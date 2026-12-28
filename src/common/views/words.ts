@@ -247,6 +247,7 @@ export const REPLICA_WORDS = {
     "The bounds are those that the annotations of the object give to an autoscaler. The view does not read whether one runs.",
   notRead: "Not read.",
   notWritten: "not written yet",
+  countsNone: "the Cluster counts none",
   notSet: "not set",
   noVersion: {
     Machines: "no Machine reports a version",
@@ -344,11 +345,11 @@ export const MACHINE_SET_WORDS = {
 // The words of the view of the MachinePools (SPEC-0010, "Words"; DESIGN.md, "Words"): the column Nodes; "set outside
 // Cluster API" (P7), with what its tooltip says alone and beside the topology; the three sentences of the note of a
 // pool with no Machines, by what its infrastructure pool says (P4); the lines of what the counters of a pool count, in
-// the three cases that have an answer (P4); the sentence of the field of P6 of a type that is not text, the one that
-// the details give a field of the model of the wrong type; "Ready Nodes: <n> of <m>" with its label and the lines of
-// its tooltip (P16); "No health: the MachinePool is deleting" (P17); why the activity of a pool reads Unknown
-// (SPEC-0003, "Activity"); and the sentence of the Empty state on the feature gate, on by default at Cluster API
-// v1.14.4 (feature/feature.go:103).
+// the three cases that have an answer (P4); the sentence of the field of P6 of an infrastructure pool with no status
+// yet, and that of a type that is not text, the one that the details give a field of the model of the wrong type;
+// "Ready Nodes: <n> of <m>" with its label and the lines of its tooltip (P16); "No health: the MachinePool is deleting"
+// (P17); why the activity of a pool reads Unknown (SPEC-0003, "Activity"); and the sentence of the Empty state on the
+// feature gate, on by default at Cluster API v1.14.4 (feature/feature.go:103).
 export const MACHINE_POOL_WORDS = {
   nodes: "Nodes",
   setOutside: "set outside Cluster API",
@@ -360,6 +361,7 @@ export const MACHINE_POOL_WORDS = {
   noMachinesYet: (kind: string) =>
     `This MachinePool has no Machines yet: its provider keeps Machines for it, as ${kind}, and has made none.`,
   noMachines: "This MachinePool has no Machines.",
+  kindNotWritten: "The field status.infrastructureMachineKind is not written yet.",
   wrongType: "The field status.infrastructureMachineKind holds a value of the wrong type, read as unknown.",
   countsMachines: [
     "Ready, Available and Up to date count the Machines of the pool whose Ready, Available and UpToDate is True.",

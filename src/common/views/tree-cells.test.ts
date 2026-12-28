@@ -286,6 +286,38 @@ describe("each column for each kind of node (P9, P10, P11)", () => {
     });
   });
 
+  it("Workers at 0: that no Machine reports a version, in the words of the list, and that nothing is written yet with no block of the Cluster", () => {
+    const versionOf = (workers: unknown) => {
+      const objects = setOf("healthy");
+
+      (named(objects, "Cluster").status as Record<string, unknown>).workers = workers;
+      return cellsOf(viewOf(objects, HEALTHY), "Workers").version;
+    };
+
+    for (const workers of [{ replicas: 0 }, {}]) {
+      expect(versionOf(workers)).toEqual({
+        text: "N/A",
+        tooltip: [{ text: "No Machine reports a version.", indentation: 0 }],
+      });
+    }
+    expect(tooltipOf(versionOf(undefined).tooltip)).toEqual(["Not written yet."]);
+  });
+
+  it("Workers of a Cluster with none: each counter N/A, with that the Cluster counts none, in the words of the list", () => {
+    const objects = setOf("healthy");
+
+    (named(objects, "Cluster").status as Record<string, unknown>).workers = {};
+
+    const { replicas } = cellsOf(viewOf(objects, HEALTHY), "Workers");
+
+    expect(replicas.text).toBe("N/A");
+    expect(tooltipOf(replicas.tooltip)).toEqual(
+      ["Desired", "Current", "Ready", "Available", "Up to date"].map(
+        (label) => `${label}: N/A, the Cluster counts none`,
+      ),
+    );
+  });
+
   it("a virtual node with no counters of the Cluster: N/A in every column but its name and its counts, with why", () => {
     const cells = cellsOf(view, "Health checks");
 

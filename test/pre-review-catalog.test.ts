@@ -1545,7 +1545,7 @@ describe("the MachineDeployments and the MachineSets in the walk (SPEC-0009, Pul
     expect(readOf("src/renderer/details/machine-deployment-details.tsx")).toContain(
       '<TableBox label="MachineSets" testIds={TEST_IDS}>',
     );
-    expect(readOf("src/renderer/details/reference-sections.tsx")).toContain("data-testid={`${testIds}-table-box`}");
+    expect(readOf("src/renderer/details/table-box.tsx")).toContain("data-testid={testId ?? `${testIds}-table-box`}");
   });
 });
 

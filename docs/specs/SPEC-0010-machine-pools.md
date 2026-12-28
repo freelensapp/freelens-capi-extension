@@ -2634,8 +2634,8 @@ under the delegation for M2, each for the review of the milestone:
   The numbers first computed from the measure of the list of the Machines
   (SPEC-0008, "Notes and deviations", the widths of the list), bases of 64.5em
   and minimums of 44.5em, scrolled sideways at no size, but cut the titles
-  "Replicas" and "Nodes" at 1280 px, in 56 px and 49 px. With its sort arrow,
-  "Replicas" is whole from about 80 px and "Nodes" from about 59 px, where
+  "Replicas" and "Nodes" at 1280 px, in 56 px and 49 px. While the list is not
+  sorted by them, "Replicas" is whole from 69 px and "Nodes" from 57 px, where
   their values, such as `N/A/1` and `N/A`, need 51 px and 28 px; so the two
   columns have the bases of their titles and give their room first after the
   namespace, with a shrink of 1.5, otherwise the Condition falls to 84 px at
@@ -3473,3 +3473,27 @@ gives the KubeadmConfig no page; and for P15, the message of the deprecated
 `BootstrapReady` of a pool is no longer as written when its reason is
 `DataSecretGenerationFailed`: "(not shown: it can quote a file)" stands in its
 place, on the page, in the details and in the tree (SPEC-0014, P12).
+
+Decided while implementing, under the delegation for M2, after the runs of the
+whole milestone in Freelens 2.2.0:
+
+- **An infrastructure pool with no status** (P4, P6, P9, P16) answers "not
+  known", and no longer "none": its provider has not said anything yet, and one
+  that does keep Machines was told wrong for the first seconds, as "None: its
+  provider keeps no Machines for this pool.". Why it is not known is "The field
+  status.infrastructureMachineKind is not written yet.", in the tooltip of the
+  Replicas, in the note of the Condition and under the sentence of the section
+  Machines, in the list, in the details and in the tree; the counters say
+  replicas, and the row of the ready Nodes does not show. A status without the
+  field is still "none" (fact 8). The pool of the set `no-status` shows it.
+- **The title of the column that is sorted** leaves the arrow of the sort its
+  room, in every list of the extension: the host draws the arrow over the last
+  31 px of the cell (freelens:table-cell.scss:80-90 and icon.scss:8 at
+  v2.2.0), and it covered the last letters of a title that just fitted. The
+  title keeps 23 px less, the 31 px without the padding of the cell, and its
+  badge cuts it with its ellipsis before the arrow; no width of a column
+  changes, and the title of any other column keeps the whole of its own. One
+  rule, `src/renderer/pages/column-head.module.scss`, and one function, `head`
+  of `src/renderer/pages/kind-list.tsx`, for the overview and for every page
+  with a list. "Replicas" and "Nodes" at 1280 px are whole while the list is not
+  sorted by them, and cut when it is.

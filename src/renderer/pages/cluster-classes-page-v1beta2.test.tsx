@@ -384,7 +384,7 @@ describe("the list layout of the page (SPEC-0012, The list; SPEC-0004, P5, P19)"
       "status",
       "age",
     ]);
-    expect(COLUMNS.map(({ title: { type, props } }) => [type, props])).toEqual(
+    expect(COLUMNS.map(({ title }) => title.props.children).map((badge) => [badge.type, badge.props])).toEqual(
       [
         "Name",
         "Namespace",
@@ -1902,7 +1902,7 @@ describe("the page as the session of the ClusterClasses reads it (SPEC-0012, Tes
         expect(classRowProblems(read, each), `${namespace}/${each.name}`).toEqual([]);
       }
     }
-    expect(CLUSTER_CLASS_COLUMNS).toEqual(COLUMNS.map(({ title: { props } }) => props.children));
+    expect(CLUSTER_CLASS_COLUMNS).toEqual(COLUMNS.map(({ title }) => title.props.children.props.children));
   });
 
   it("gives the session, of the rows that the search of the namespace of a class keeps, one with its address, and each with the namespace in a cell, as the wait of the session ends", async () => {

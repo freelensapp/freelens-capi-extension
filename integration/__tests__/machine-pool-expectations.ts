@@ -241,6 +241,8 @@ export interface ExpectedPoolDetails {
 }
 
 const KEEPS_NO_MACHINES = "None: its provider keeps no Machines for this pool.";
+// Of a pool whose infrastructure pool has no status yet, which shows no row of ready Nodes either (P9, P16).
+const MACHINES_NOT_KNOWN = "None found. Whether its provider keeps Machines is not known.";
 const NO_PROVIDER_ID = "No Node references yet. This MachinePool lists no provider ID.";
 
 /** The words of the details of each pool that the session opens, by its name. */
@@ -279,10 +281,9 @@ export const EXPECTED_POOL_DETAILS: Readonly<Record<string, ExpectedPoolDetails>
       "N/A, not written yet",
     ],
     setBy: "",
-    readyNodes: "N/A of N/A",
     asItWas: false,
     nodes: NO_PROVIDER_ID,
-    machines: KEEPS_NO_MACHINES,
+    machines: MACHINES_NOT_KNOWN,
     reported: [],
     topology: "Not managed by a topology",
     infrastructure: "Unknown",

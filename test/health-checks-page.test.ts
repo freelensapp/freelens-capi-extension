@@ -80,8 +80,12 @@ describe("the names of the parts of the two views", () => {
   });
 
   it("are, for the columns, the titles of the two pages in their order (P2, P9)", () => {
+    // The badge of each title is in a box of the view (`head` of `kind-list.tsx`).
     const titles = (columns: readonly { readonly title: unknown }[]) =>
-      columns.map(({ title }) => (title as ReactElement<{ children: string }>).props.children);
+      columns.map(
+        ({ title }) =>
+          (title as ReactElement<{ children: ReactElement<{ children: string }> }>).props.children.props.children,
+      );
 
     expect(titles(HEALTH_CHECK_PAGE_COLUMNS)).toEqual([...HEALTH_CHECK_COLUMNS]);
     expect(titles(DRAIN_RULE_PAGE_COLUMNS)).toEqual([...DRAIN_RULE_COLUMNS]);

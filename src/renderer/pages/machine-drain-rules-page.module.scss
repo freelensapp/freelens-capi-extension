@@ -137,9 +137,11 @@
   color: var(--primary);
 }
 
-// The behavior before the mark Deleting, in one cell.
+// The behavior before the mark Deleting, in one cell: at the middle of the line, as the marks of a cell stand there, so
+// that their words line up (`marks.module.scss`).
 .word {
   margin-right: 0.5em;
+  vertical-align: middle;
 }
 
 // What an empty list says after its words (SPEC-0013, "The states that are not the happy one", Empty).

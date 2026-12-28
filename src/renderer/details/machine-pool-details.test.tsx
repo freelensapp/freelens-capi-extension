@@ -430,7 +430,10 @@ describe("the sections of the details of a MachinePool (SPEC-0010, The details)"
       "Ready: N/A, not written yet",
       "Available: N/A, not written yet",
       "Up to date: N/A, not written yet",
-      "Ready Nodes: N/A of N/Adeprecated",
+    ]);
+    // Its infrastructure pool has no status either: its provider has not said whether it keeps Machines.
+    expect(rows("machines")).toEqual([
+      "Count: None found. Whether its provider keeps Machines is not known.The field status.infrastructureMachineKind is not written yet.",
     ]);
     expect(rows("nodes")).toEqual(["Count: No Node references yet. This MachinePool lists no provider ID."]);
     expect(rows("versions")).toEqual(["Wanted: v1.37.0", "Reported: N/A"]);

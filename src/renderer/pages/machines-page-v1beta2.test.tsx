@@ -321,7 +321,7 @@ describe("the list layout of the page (SPEC-0008, The list; SPEC-0004, P5, P19)"
       "Age",
     ];
 
-    expect(COLUMNS.map(({ title }) => [title.type, title.props])).toEqual(
+    expect(COLUMNS.map(({ title }) => title.props.children).map((badge) => [badge.type, badge.props])).toEqual(
       titles.map((title) => [
         Renderer.Component.WithTooltip,
         { expandable: false, "data-testid": "capi-machines-head", children: title },

@@ -1601,6 +1601,17 @@ export async function entryDrawn(frame: Frame, entry: Entry, timeout?: number): 
         timeout,
       );
     }
+    // The lists of the other pages, and the tree, draw a row before what it joins is read, such as the Machines that a
+    // health rests on, with the spinner alone in the cells that wait for it: a cell with no text for the rule of the
+    // empty cells, which reads each once, and no mark for the rules of the colors and of the contrast. Only the rows
+    // are looked at: a count above the list of the overview may take longer, and no such rule reads it.
+    if (entry.rules.includes("empty-cells")) {
+      await until(
+        `the cells of the rows of ${entry.place} ${entry.state} to be read`,
+        async () => (await rowsOf(frame, entry).locator(".Spinner").count()) === 0,
+        timeout,
+      );
+    }
     // The page of the drain rules draws its rows before the Machines and the Clusters are read, with no spinner: the cell
     // that counts the Machines says the word alone (SPEC-0013, P9). A page with no rule has no such cell.
     if (entry.place === "machine-drain-rules") {
@@ -2308,9 +2319,17 @@ const PROVIDER_TABLE_BOXES = ["deployments", "inventory", "kinds", "clusters"]
   .map((section) => `[data-testid="capi-provider-details-${section}-table-box"]`)
   .join(", ");
 
+// The boxes of the tables in the details of a Cluster, on its page, in the panel of the host and at the root of its
+// tree: that of its control plane Machines, where it names no control plane, that of its workers and that of the parts
+// of its topology (SPEC-0004, "Notes and deviations").
+const CLUSTER_TABLE_BOXES = ["control-plane-machines", "workers", "topology-parts"]
+  .map((section) => `[data-testid="capi-details-${section}"]`)
+  .join(", ");
+
 // The controls of the extension that the keyboard path reads in a place, each where its view draws its focus (P11): the
 // button of the name of each row of the page of the Clusters and that of its ClusterClass (SPEC-0012, P9), the
-// `TextButton` of the details, the panel and the details of a node, the buttons that say what they open, and the element
+// `TextButton` of the details, the panel and the details of a node, the buttons that say what they open, with the boxes
+// of the tables of the details of a Cluster, which Tab reaches and the arrow keys scroll, and the element
 // of the tree, one stop, whose focus the row of its active node draws; on the page of the Machines the button of the
 // name of each row, the link of its Cluster and the chips of the filter by Cluster (SPEC-0008, "Keyboard and focus") and
 // of that by owner (SPEC-0009, P10), of that by a health check and of that by a drain rule (SPEC-0013, P8), and in the
@@ -2345,6 +2364,10 @@ export function keyboardControlsOf(entry: Entry): string {
   switch (entry.place) {
     case "clusters":
       return '[data-testid="capi-cluster-name"] button, [data-testid="capi-cluster-class"] button';
+    case "cluster-details":
+    case "host-details":
+    case "node-details":
+      return `button[data-capi-opens], ${CLUSTER_TABLE_BOXES}, ${EVENTS_BUTTONS}`;
     case "cluster-tree":
       return '[data-testid="capi-tree"]';
     case "machines":

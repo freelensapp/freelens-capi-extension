@@ -35,8 +35,9 @@
 // The kinds that have a page of their own have a door to it, with the filter by the Cluster, in the row List: that of
 // the Machines in the Control plane and in the Workers (SPEC-0008, P2), and after it, in the Workers, those of the
 // MachineDeployments, of the MachineSets and of the MachinePools (SPEC-0009, P5; SPEC-0010, "The page and its sidebar
-// entry"), and last that of the IPAddressClaims, with no count, since the view reads none (SPEC-0015, P13). The details
-// of the root of the tree have no such row: the tree shows the objects of its Cluster itself.
+// entry"), those of the health checks and of the drain rules (SPEC-0013, P12), and last that of the IPAddressClaims
+// (SPEC-0015, P13), these last two with no count, since the view reads neither. The details of the root of the tree
+// have no such row: the tree shows the objects of its Cluster itself.
 
 import { Common, Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
@@ -68,6 +69,7 @@ import { mountedPageSource, readsNamespace } from "../reads/cluster-source";
 import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
 import { ObjectEvents } from "./events-section";
+import { TableBox } from "./table-box";
 
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 
@@ -1037,6 +1039,11 @@ function ReferenceRows({
   );
 }
 
+// Words of the lists as a tooltip of their own, "Not written yet".
+function sentenceStart(words = ""): string {
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+}
+
 // The counters of a part, headed by the unit of what they count: Machines, or Replicas for a control plane that counts
 // no Machines, and the spinner in their place while that unit is not known (SPEC-0028, P10).
 export function CountersRow({
@@ -1060,7 +1067,9 @@ export function CountersRow({
         <React.Fragment key={counter.label}>
           {index === 0 ? "" : ", "}
           {counter.count === undefined ? (
-            <WithTooltip tooltip="Not written yet" expandable={false}>{`N/A ${counter.label}`}</WithTooltip>
+            <WithTooltip tooltip={sentenceStart(counter.why)} expandable={false}>
+              {`N/A ${counter.label}`}
+            </WithTooltip>
           ) : (
             `${counter.count} ${counter.label}`
           )}
@@ -1220,73 +1229,79 @@ function ListDoorView({ door, openList }: { door: ListDoor; openList: ViewHost["
 // One row for each part (P17): its kind, and its name, a button that opens the tree of the Cluster at its node
 // (SPEC-0005, P5), what the model computes for it, and the available replicas of the desired. The name of a Machine
 // opens its details on the page of the Machines, where the view gives the way to them, and a button beside it keeps
-// its node of the tree (SPEC-0008, "Changes to the approved specs").
+// its node of the tree (SPEC-0008, "Changes to the approved specs"). Under the floor of the table its box scrolls, and
+// not the drawer.
 function PartsTable({
   rows,
+  label,
   testId,
   openNode,
   openMachine,
 }: {
   rows: readonly PartRow[];
+  // The name of its box, the section that the table is of.
+  label: string;
   testId: string;
   openNode: (node: string) => void;
   openMachine: ViewHost["openMachine"] | undefined;
 }) {
   if (rows.length === 0) return null;
   return (
-    <Table className={styles.table} scrollable={false} data-testid={testId}>
-      <TableHead flat sticky={false}>
-        <TableCell className={styles.kind}>Kind</TableCell>
-        <TableCell className={styles.partName}>Name</TableCell>
-        <TableCell className={styles.health}>Health</TableCell>
-        <TableCell className={styles.activity}>Activity</TableCell>
-        <TableCell className={styles.replicas}>Available</TableCell>
-      </TableHead>
-      {rows.map((row) => (
-        <TableRow key={`${row.kind}/${row.name}`} data-testid="capi-details-part">
-          <TableCell className={styles.kind}>{row.kind}</TableCell>
-          <TableCell className={styles.partName}>
-            <WithTooltip tooltip={row.name} expandable={false} data-testid="capi-details-part-name">
+    <TableBox label={label} testId={testId}>
+      <Table className={`${styles.table} ${styles.parts}`} scrollable={false}>
+        <TableHead flat sticky={false}>
+          <TableCell className={styles.kind}>Kind</TableCell>
+          <TableCell className={styles.partName}>Name</TableCell>
+          <TableCell className={styles.health}>Health</TableCell>
+          <TableCell className={styles.activity}>Activity</TableCell>
+          <TableCell className={styles.replicas}>Available</TableCell>
+        </TableHead>
+        {rows.map((row) => (
+          <TableRow key={`${row.kind}/${row.name}`} data-testid="capi-details-part">
+            <TableCell className={styles.kind}>{row.kind}</TableCell>
+            <TableCell className={styles.partName}>
+              <WithTooltip tooltip={row.name} expandable={false} data-testid="capi-details-part-name">
+                {row.machine && openMachine !== undefined ? (
+                  <TextButton
+                    onOpen={() => openMachine(row.namespace ?? "", row.name)}
+                    opens={`machine:${detailsAddressOf(row.namespace ?? "", row.name)}`}
+                  >
+                    {row.name}
+                  </TextButton>
+                ) : (
+                  <TextButton onOpen={() => openNode(row.node)} opens={`node:${row.node}`}>
+                    {row.name}
+                  </TextButton>
+                )}
+              </WithTooltip>
               {row.machine && openMachine !== undefined ? (
-                <TextButton
-                  onOpen={() => openMachine(row.namespace ?? "", row.name)}
-                  opens={`machine:${detailsAddressOf(row.namespace ?? "", row.name)}`}
-                >
-                  {row.name}
-                </TextButton>
-              ) : (
-                <TextButton onOpen={() => openNode(row.node)} opens={`node:${row.node}`}>
-                  {row.name}
-                </TextButton>
-              )}
-            </WithTooltip>
-            {row.machine && openMachine !== undefined ? (
-              <span className={styles.label}>
-                <TextButton
-                  onOpen={() => openNode(row.node)}
-                  opens={`node:${row.node}`}
-                  testId="capi-details-part-tree"
-                  label={`The node of ${row.name} in the tree`}
-                >
-                  tree
-                </TextButton>
-              </span>
-            ) : null}
-          </TableCell>
-          <TableCell className={styles.health}>
-            {row.pending ? <Pending /> : <HealthMark cell={row.health} testId="capi-details-part-health" />}
-          </TableCell>
-          <TableCell className={styles.activity}>
-            {row.pending ? <Pending /> : <ActivityMarks cell={row.activity} testId="capi-details-part-activity" />}
-          </TableCell>
-          <TableCell className={styles.replicas} data-testid="capi-details-part-replicas">
-            {row.available === undefined && row.desired === undefined
-              ? "N/A"
-              : `${row.available ?? "N/A"}/${row.desired ?? "N/A"}`}
-          </TableCell>
-        </TableRow>
-      ))}
-    </Table>
+                <span className={styles.label}>
+                  <TextButton
+                    onOpen={() => openNode(row.node)}
+                    opens={`node:${row.node}`}
+                    testId="capi-details-part-tree"
+                    label={`The node of ${row.name} in the tree`}
+                  >
+                    tree
+                  </TextButton>
+                </span>
+              ) : null}
+            </TableCell>
+            <TableCell className={styles.health}>
+              {row.pending ? <Pending /> : <HealthMark cell={row.health} testId="capi-details-part-health" />}
+            </TableCell>
+            <TableCell className={styles.activity}>
+              {row.pending ? <Pending /> : <ActivityMarks cell={row.activity} testId="capi-details-part-activity" />}
+            </TableCell>
+            <TableCell className={styles.replicas} data-testid="capi-details-part-replicas">
+              {row.available === undefined && row.desired === undefined
+                ? "N/A"
+                : `${row.available ?? "N/A"}/${row.desired ?? "N/A"}`}
+            </TableCell>
+          </TableRow>
+        ))}
+      </Table>
+    </TableBox>
   );
 }
 
@@ -1350,6 +1365,7 @@ function ControlPlaneView({
       {rows === undefined ? null : rows.state === "rows" ? (
         <PartsTable
           rows={rows.rows}
+          label="Control plane"
           testId="capi-details-control-plane-machines"
           openNode={openNode}
           openMachine={machines?.openMachine}
@@ -1415,6 +1431,7 @@ function WorkersView({
       <VersionsRow versions={section.versions} />
       <PartsTable
         rows={section.rows}
+        label="Workers"
         testId="capi-details-workers"
         openNode={openNode}
         openMachine={machines?.openMachine}
@@ -1728,7 +1745,7 @@ function TopologyPartState({ part }: { part: TopologyPart }) {
 }
 
 // The parts of a topology (SPEC-0012, P11, P12), the control plane first, with the columns of the upgrade while one is
-// on.
+// on, in the box that scrolls alone under the floor of the table.
 function TopologyPartsTable({
   parts,
   upgrading,
@@ -1741,52 +1758,57 @@ function TopologyPartsTable({
   return (
     <>
       <p className={styles.caption}>Parts</p>
-      <Table className={styles.topologyParts} scrollable={false} data-testid="capi-details-topology-parts">
-        <TableHead flat sticky={false}>
-          <TableCell className={styles.topologyPart}>Part</TableCell>
-          <TableCell className={styles.partClass}>Class</TableCell>
-          <TableCell className={styles.partReplicas}>Replicas</TableCell>
-          <TableCell className={styles.partVersions}>Versions</TableCell>
-          {upgrading ? <TableCell className={styles.partStage}>Stage</TableCell> : null}
-          {upgrading ? <TableCell className={styles.partState}>State</TableCell> : null}
-        </TableHead>
-        {parts.map((part) => (
-          <TableRow
-            key={part.role === "control-plane" ? part.role : `${part.kind}/${part.name}`}
-            data-testid="capi-details-topology-part"
-          >
-            <TableCell className={styles.topologyPart}>
-              <TopologyPartName part={part} openNode={openNode} />
-            </TableCell>
-            <TableCell className={styles.partClass} data-testid="capi-details-topology-part-class">
-              {part.className ??
-                (part.role === "control-plane" ? (
-                  <WithTooltip tooltip={TOPOLOGY_WORDS.noClassNote} expandable={false}>
-                    N/A
-                  </WithTooltip>
-                ) : (
-                  "N/A"
-                ))}
-            </TableCell>
-            <TableCell className={styles.partReplicas} data-testid="capi-details-topology-part-replicas">
-              {part.replicas === undefined ? REPLICA_WORDS.notSetByTopology : String(part.replicas)}
-            </TableCell>
-            <TableCell className={styles.partVersions}>
-              <TopologyPartVersions part={part} />
-            </TableCell>
-            {upgrading ? (
-              <TableCell className={styles.partStage}>
-                <TopologyPartStage part={part} />
+      <TableBox label="Parts" testId="capi-details-topology-parts">
+        <Table
+          className={upgrading ? `${styles.topologyParts} ${styles.upgradedParts}` : styles.topologyParts}
+          scrollable={false}
+        >
+          <TableHead flat sticky={false}>
+            <TableCell className={styles.topologyPart}>Part</TableCell>
+            <TableCell className={styles.partClass}>Class</TableCell>
+            <TableCell className={styles.partReplicas}>Replicas</TableCell>
+            <TableCell className={styles.partVersions}>Versions</TableCell>
+            {upgrading ? <TableCell className={styles.partStage}>Stage</TableCell> : null}
+            {upgrading ? <TableCell className={styles.partState}>State</TableCell> : null}
+          </TableHead>
+          {parts.map((part) => (
+            <TableRow
+              key={part.role === "control-plane" ? part.role : `${part.kind}/${part.name}`}
+              data-testid="capi-details-topology-part"
+            >
+              <TableCell className={styles.topologyPart}>
+                <TopologyPartName part={part} openNode={openNode} />
               </TableCell>
-            ) : null}
-            {upgrading ? (
-              <TableCell className={styles.partState}>
-                <TopologyPartState part={part} />
+              <TableCell className={styles.partClass} data-testid="capi-details-topology-part-class">
+                {part.className ??
+                  (part.role === "control-plane" ? (
+                    <WithTooltip tooltip={TOPOLOGY_WORDS.noClassNote} expandable={false}>
+                      N/A
+                    </WithTooltip>
+                  ) : (
+                    "N/A"
+                  ))}
               </TableCell>
-            ) : null}
-          </TableRow>
-        ))}
-      </Table>
+              <TableCell className={styles.partReplicas} data-testid="capi-details-topology-part-replicas">
+                {part.replicas === undefined ? REPLICA_WORDS.notSetByTopology : String(part.replicas)}
+              </TableCell>
+              <TableCell className={styles.partVersions}>
+                <TopologyPartVersions part={part} />
+              </TableCell>
+              {upgrading ? (
+                <TableCell className={styles.partStage}>
+                  <TopologyPartStage part={part} />
+                </TableCell>
+              ) : null}
+              {upgrading ? (
+                <TableCell className={styles.partState}>
+                  <TopologyPartState part={part} />
+                </TableCell>
+              ) : null}
+            </TableRow>
+          ))}
+        </Table>
+      </TableBox>
     </>
   );
 }
@@ -2159,9 +2181,10 @@ const ClusterContent = observer(({ source, namespace, name, cluster, host, metad
   const topology = topologySectionOf(details, parts, index);
   // A node of the tree of this Cluster, with its details (SPEC-0005, P5).
   const openNode = (node: string) => host.openTree(namespace, name, node);
-  // The Machines and the MachinePools on their pages, from the details of the page and of the panel; the details of the
-  // root of the tree give no way to those pages, since the tree shows the objects of its Cluster and keeps its nodes
-  // (SPEC-0008, P2, "Changes to the approved specs"; SPEC-0010, "The page and its sidebar entry"; SPEC-0005, P5).
+  // A Machine on the page of its kind, and the doors to the pages of the Machines, of the MachineDeployments and of the
+  // other kinds that have one, from the details of the page and of the panel; the details of the root of the tree give
+  // no way to those pages, since the tree shows the objects of its Cluster and keeps its nodes (SPEC-0008, P2, "Changes
+  // to the approved specs"; SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry"; SPEC-0005, P5).
   const machines: PageDoors | undefined = inTree === true ? undefined : host;
   const links: MessageLinks = {
     target: (kind, subject) => subjectTarget(details, kind, subject),

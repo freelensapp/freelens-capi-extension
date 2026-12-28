@@ -1967,8 +1967,17 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
   const EVENTS = ['[data-testid="capi-events-more"]', '[data-testid="capi-events-newest-warning"]'];
 
   it("hold the two buttons of the events in the details of every object, beside the buttons that say what they open, which those two do not (SPEC-0017, P4)", () => {
-    expect(controlsOf("cluster-details")).toEqual([...EVENTS, "button[data-capi-opens]"]);
-    expect(controlsOf("node-details")).toEqual([...EVENTS, "button[data-capi-opens]"]);
+    // With the boxes of the tables of the details of a Cluster, stops of Tab too, on its page, in the panel of the host
+    // and at the root of its tree (SPEC-0004, "Notes and deviations").
+    for (const place of ["cluster-details", "host-details", "node-details"] as const) {
+      expect(controlsOf(place), place).toEqual([
+        '[data-testid="capi-details-control-plane-machines"]',
+        '[data-testid="capi-details-topology-parts"]',
+        '[data-testid="capi-details-workers"]',
+        ...EVENTS,
+        "button[data-capi-opens]",
+      ]);
+    }
     expect(controlsOf("machine-details")).toEqual([
       ...EVENTS,
       '[data-testid="capi-machine-copy-provider-id"]',
@@ -2119,16 +2128,21 @@ describe("the focus into the details before Escape (P11)", () => {
 describe("an entry of a list that is still loading (P10)", () => {
   // The page of the Clusters as the host draws it while it loads: the head of the list from the first look, and the
   // empty state, or the rows, only from the look `drawnAt`, or never. No tree is in the frame, so no cell of one shows
-  // the spinner of its events.
-  const pageOf = (drawnAt: number, late: ".NoItems" | ".ItemListLayout .TableRow" = ".NoItems") => {
+  // the spinner of its events. A row holds the spinner of a cell that waits for what the page joins until the look
+  // `joinedAt` at it, or for ever.
+  const pageOf = (drawnAt: number, late: ".NoItems" | ".ItemListLayout .TableRow" = ".NoItems", joinedAt = 1) => {
     let looks = 0;
+    let spins = 0;
+    const locator = (inRow: string) => ({
+      count: async () => (inRow === ".Spinner" && ++spins >= joinedAt ? 0 : 1),
+    });
     const root = {
       waitFor: async () => undefined,
       getByTestId: () => ({ count: async () => 0 }),
       locator: (selector: string) => {
-        if (selector === late) return { count: async () => (++looks >= drawnAt ? 1 : 0) };
+        if (selector === late) return { count: async () => (++looks >= drawnAt ? 1 : 0), locator };
         if (selector.endsWith(".TableHead .TableCell")) return { evaluateAll: async () => [...CLUSTERS_COLUMNS] };
-        return { count: async () => 1 };
+        return { count: async () => 1, locator };
       },
     };
     const frame = {
@@ -2137,7 +2151,12 @@ describe("an entry of a list that is still loading (P10)", () => {
       evaluate: async () => true,
     };
 
-    return { frame: frame as unknown as Frame, root: root as unknown as Locator, looks: () => looks };
+    return {
+      frame: frame as unknown as Frame,
+      root: root as unknown as Locator,
+      looks: () => looks,
+      spins: () => spins,
+    };
   };
   const entryOf = (state: string) => {
     const entry = CATALOG.find((each) => each.place === "clusters" && each.state === state);
@@ -2171,6 +2190,22 @@ describe("an entry of a list that is still loading (P10)", () => {
     ).rejects.toThrow(/the parts of clusters every-state, missing a row of the list$/);
   });
 
+  it("is drawn once no cell of a row holds the spinner of what the page joins, where a rule reads the cells, and fails and says so when one always does", async () => {
+    const page = pageOf(1, ".NoItems", 3);
+
+    expect(await entryDrawn(page.frame, entryOf("every-state"), 5000)).toBe(page.root);
+    expect(page.spins()).toBe(3);
+    await expect(
+      entryDrawn(pageOf(1, ".NoItems", Number.POSITIVE_INFINITY).frame, entryOf("every-state"), 150),
+    ).rejects.toThrow(/the cells of the rows of clusters every-state to be read$/);
+
+    // An entry whose list has no row to read has no cell to wait for.
+    const empty = pageOf(1, ".NoItems", Number.POSITIVE_INFINITY);
+
+    expect(await entryDrawn(empty.frame, entryOf("empty"), 150)).toBe(empty.root);
+    expect(empty.spins()).toBe(0);
+  });
+
   it("does not wait for the empty state where the list has rows", async () => {
     const page = pageOf(Number.POSITIVE_INFINITY);
 
@@ -2191,6 +2226,7 @@ describe("an entry over a tree that still reads its events (SPEC-0017, P12)", ()
       locator: (selector: string) => ({
         count: async () => (selector === ".ItemListLayout" ? 0 : 1),
         evaluateAll: async () => [...TREE_COLUMNS],
+        locator: () => ({ count: async () => 0 }),
       }),
     };
     const frame = {

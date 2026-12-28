@@ -123,24 +123,30 @@ export function infrastructurePoolReads(
 }
 
 // What the infrastructure pool says of the Machines of its pool (P6): the kind of the Machines that its provider keeps;
-// none; no answer yet; or not known, the object not read, or the field of a type that is not text.
+// none; no answer yet; or not known, the object not read, its status not written yet, or the field of a type that is
+// not text.
 export type MachineKindAnswer =
   | { readonly answer: "kind"; readonly kind: string }
   | { readonly answer: "none" }
   | { readonly answer: "pending" }
   | { readonly answer: "not-known"; readonly cause: "not-read"; readonly why: string }
-  | { readonly answer: "not-known"; readonly cause: "wrong-type" };
+  | { readonly answer: "not-known"; readonly cause: "not-written" | "wrong-type" };
 
 // `status.infrastructureMachineKind` of an infrastructure pool, the one field that the view reads of an object of a
 // provider beyond what the status model reads (SPEC-0010, P6, decided by the maintainer on 2026-12-08), read as the
 // controller reads it, set and not empty (fact 8), from the plain data of the object: a text that is not empty is a
-// kind, a field that is missing or empty is none, and a value of any other type is not known. Nothing else of the
-// object is read here.
+// kind, a field that is missing or empty is none, and a value of any other type is not known. An object with no status
+// at all is not known either: its provider has not said anything yet, and "none" would be said of one that does keep
+// Machines (SPEC-0010, "Notes and deviations"). Nothing else of the object is read here.
 export function machineKindOf(read: InfrastructurePoolRead): MachineKindAnswer {
   if (read.state === "pending") return { answer: "pending" };
   if (read.state === "unread") return { answer: "not-known", cause: "not-read", why: read.why };
 
-  const kind = fieldsOf(read.object.status)?.infrastructureMachineKind;
+  const status = fieldsOf(read.object.status);
+
+  if (status === undefined) return { answer: "not-known", cause: "not-written" };
+
+  const kind = status.infrastructureMachineKind;
 
   if (kind === undefined || kind === null || kind === "") return { answer: "none" };
   return typeof kind === "string" ? { answer: "kind", kind } : { answer: "not-known", cause: "wrong-type" };
@@ -158,6 +164,13 @@ export function notReadWords(why: string): string {
   return why.startsWith(REPLICA_WORDS.notRead) ? why : `${REPLICA_WORDS.notRead} ${why}`.trim();
 }
 
+// Why the view does not know the field, the one text of the counters, of the note of a pool with no Machine and of the
+// section Machines (P4, P9).
+export function notKnownWords(answer: Extract<MachineKindAnswer, { answer: "not-known" }>): string {
+  if (answer.cause === "not-read") return notReadWords(answer.why);
+  return answer.cause === "not-written" ? MACHINE_POOL_WORDS.kindNotWritten : MACHINE_POOL_WORDS.wrongType;
+}
+
 // The line of what the counters of a pool count, in the tooltip of its Replicas cell (P4): none while the read is
 // pending, never "Not read.", which is an answer; where the view does not know the field, why, and that the
 // infrastructure pool tells what the counters count, with nothing of what they copy.
@@ -170,10 +183,7 @@ export function countersLine(answer: MachineKindAnswer): readonly string[] {
     case "pending":
       return [];
     case "not-known":
-      return [
-        answer.cause === "wrong-type" ? MACHINE_POOL_WORDS.wrongType : notReadWords(answer.why),
-        MACHINE_POOL_WORDS.countsNotKnown,
-      ];
+      return [notKnownWords(answer), MACHINE_POOL_WORDS.countsNotKnown];
   }
 }
 
@@ -189,10 +199,7 @@ export function noMachinesWords(answer: MachineKindAnswer): readonly string[] | 
     case "pending":
       return undefined;
     case "not-known":
-      return [
-        MACHINE_POOL_WORDS.noMachines,
-        answer.cause === "wrong-type" ? MACHINE_POOL_WORDS.wrongType : notReadWords(answer.why),
-      ];
+      return [MACHINE_POOL_WORDS.noMachines, notKnownWords(answer)];
   }
 }
 

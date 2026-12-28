@@ -41,6 +41,7 @@ import {
   controlPlaneUnitOf,
   controlPlaneVersionsOf,
   healthCell,
+  noPartCounterWords,
   notWrittenWords,
 } from "./cluster-cells";
 import { isOfCluster } from "./cluster-filter";
@@ -604,6 +605,8 @@ function rowsOf<T extends Part>(found: readonly T[] | InputState, row: (part: T)
 export interface Counter {
   readonly label: string;
   readonly count: number | undefined;
+  // Why a counter with no count is N/A.
+  readonly why?: string;
 }
 
 const COUNTERS = [
@@ -618,7 +621,11 @@ function countersOf(cluster: ClusterObject, part: "controlPlane" | "workers"): C
   const counters = fieldsOf(fieldsOf(cluster.status)?.[part]);
 
   if (counters === undefined) return undefined;
-  return COUNTERS.map(([field, label]) => ({ label, count: countOf(counters[field]) }));
+  return COUNTERS.map(([field, label]) => {
+    const count = countOf(counters[field]);
+
+    return count === undefined ? { label, count, why: noPartCounterWords(cluster, part) } : { label, count };
+  });
 }
 
 export type { VersionCount };

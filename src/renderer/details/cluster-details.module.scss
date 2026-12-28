@@ -121,8 +121,20 @@ div.remark:not(:last-child) {
 // with the text beside them. The host draws each as a box of the line that cuts what overflows, and such a box stands
 // on the baseline by the bottom edge of its margin, not by its words (CSS 2.1, 10.8.1): on the baseline, its words rise
 // above the text beside it and its row grows taller than the others. A box that is not of a line does not take the rule.
-.details :global(.DrawerItem) > :global(.value) div {
+// The same in a cell of the tables of the details, where such a text stands beside plain words, as the age of a
+// resource of a ClusterResourceSet beside its name: it stood 3 px above them.
+.details :global(.DrawerItem) > :global(.value) div,
+.details :global(.TableCell) div {
   vertical-align: middle;
+}
+
+// A value wraps, a text with its tooltip as the rest (SPEC-0004, "Notes and deviations"): the host keeps such a text on
+// one line and cuts it with an ellipsis, by a rule of three classes (freelens:badge.module.scss,
+// `.badge:not(.scrollable):not(.isExpanded)`, at v2.2.0), which this one outweighs in whichever order the two load. A
+// mark keeps its line, and so do the labels in the metadata of the host, which a click on them opens. A cell of a table
+// says for itself what it cuts.
+.details :global(.DrawerItem):not(:global(.labelsOnly)) > :global(.value) div:not([data-tone]) {
+  white-space: normal;
 }
 
 // The labels of the conditions wrap in the column that the host gives the labels of its items, 30% of the row unless a
@@ -191,6 +203,20 @@ div.remark:not(:last-child) {
   }
 }
 
+// The table of the parts of a Cluster, in a box that scrolls sideways alone, `.tableBox` below. The `min-width` is the
+// floor under which it scrolls, the smallest widths of its columns, summed: 448 px (SPEC-0004, "Notes and deviations").
+.table.parts {
+  min-width: 32em;
+}
+
+// The table of the handlers of an ExtensionConfig (SPEC-0015, P11). The host breaks the words of a cell anywhere, and
+// cut "validate.with-settings" before its last letter: a name breaks after its period or its hyphen, where the view
+// puts a chance to, and inside a word only when the column does not hold the word.
+.table.handlers :global(.TableCell) {
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+
 // A text with its tooltip that takes the lines that it needs: the host keeps such a text on one line and cuts it, with
 // a rule of three classes (freelens:badge.module.scss, `.badge:not(.scrollable):not(.isExpanded)`, at v2.2.0), which
 // the class written three times and the element outweigh in whichever order the two load.
@@ -207,9 +233,16 @@ div.remark:not(:last-child) {
 
 // The table of the parts of a topology (SPEC-0012, P11, P12): a row takes as many lines as it needs, and no cell is cut.
 // The widths, in em of the font of the table as above, share the 47em that the details open with between six columns
-// while an upgrade is on; they wait for their own measure in the running app.
+// while an upgrade is on; they wait for their own measure in the running app. The `min-width` is the floor under which
+// its box, `.tableBox` below, scrolls sideways alone: the smallest widths of its columns, summed, 322 px, and 532 px
+// with the two columns of an upgrade.
 .topologyParts {
+  min-width: 23em;
   margin: 0.25em 0 0.5em;
+
+  &.upgradedParts {
+    min-width: 38em;
+  }
 
   // The host breaks the words of a cell anywhere and centers its content (table-cell.scss, at v2.2.0).
   :global(.TableCell) {
@@ -272,8 +305,8 @@ div.remark:not(:last-child) {
 // gives way before the floor is the column with the largest shrink, down to its smallest width, then the name. The
 // widths and the floors are in em of the font of the table, 14 px, and were measured in Freelens 2.2.0 on the fixtures:
 // as the drawer opens, at 725 px, the box has 661 px and neither table scrolls; at 300 px, its narrowest, the box has
-// 236 px and each table scrolls at its floor, 413 px and 574 px (SPEC-0012, "Notes and deviations"). The table of the
-// MachineSets of a rollout, below, stands in the same box.
+// 236 px and each table scrolls at its floor, 413 px and 574 px (SPEC-0012, "Notes and deviations"). Every nested table
+// of the details but those of the events and of the Members of a control plane stands in the same box.
 .tableBox {
   container-type: inline-size;
   max-width: 100%;
@@ -493,12 +526,6 @@ div.remark:not(:last-child) {
     flex: 1 1 100%;
     padding-top: 0;
     padding-left: 2em;
-  }
-
-  // The state and the age of a resource, each a box of the line that cuts what overflows, stand at its middle, as in
-  // the values of the details above: on the baseline they rise above the name beside them.
-  :global(.TableCell).setResources .whole > div {
-    vertical-align: middle;
   }
 }
 

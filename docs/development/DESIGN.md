@@ -185,7 +185,9 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   tooltip of its own, and no cell expands on a click (kit, `docs/design.md`,
   "Lists"; SPEC-0004, P12, "Notes and deviations"). A
   title of the head that its column does not hold is cut the same way, by a
-  badge whose tooltip carries it whole. A list of a kind with no status shows
+  badge whose tooltip carries it whole, and that of the column that is sorted
+  is cut before the arrow of the sort, never under it (SPEC-0010, "Notes and
+  deviations"). A list of a kind with no status shows
   no column of health or activity, and Deleting as the state of a row that is
   deleting (SPEC-0003, P16).
   - Activity: each activity, in a mark of its tone, with its state when it is
@@ -279,7 +281,15 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   version and the counts of the Machines take the lines that they need, so that
   no width cuts a word. Under its floor, 618 px, it keeps its widths and scrolls
   sideways inside its own box, alone, which Tab reaches, as each table of a
-  ClusterClass does (SPEC-0009, P9, "Notes and deviations").
+  ClusterClass does (SPEC-0009, P9, "Notes and deviations"). The other nested
+  tables of the details stand in the same box, but for that of the Members,
+  which has its own, and those of the events, which wrap down to any width:
+  among them the parts of a Cluster, with a floor of 448 px, and the parts of
+  its topology, 322 px, or 532 px while an upgrade is on (SPEC-0004 and
+  SPEC-0012, "Notes and deviations").
+- A value of the details wraps, a text with a tooltip too, where a cell of a
+  list cuts it with an ellipsis; a mark keeps its line (SPEC-0004, "Notes and
+  deviations").
 - The columns of state sort worst first: the health Unhealthy, Degraded,
   Unknown, Healthy, then no health; the activities in the order of the closed
   set of SPEC-0003 by the first of a row, then Unknown alone, then Idle; a
@@ -410,11 +420,11 @@ variable (SPEC-0006, P4, P16).
   MachineHealthCheck is deleting", in that of the ClusterResourceSets "No
   health: the ClusterResourceSet is deleting", in that of the IP addresses
   "No health: the IPAddressClaim is deleting", and in that of the runtime
-  extensions "No health: the ExtensionConfig is deleting". A MachinePool that is deleting is
-  the exception, since the project writes no stage for a pool: in its list, the
-  cells Condition and Status read N/A with "No health: the MachinePool is
-  deleting", and on its node in the tree with "No health: it is deleting.",
-  neither with a word of a stage (SPEC-0010, P17).
+  extensions "No health: the ExtensionConfig is deleting". A MachinePool that is
+  deleting is the exception, since the project writes no stage for a pool: in
+  its list, the cells Condition and Status read N/A with "No health: the
+  MachinePool is deleting", and on its node in the tree with "No health: it is
+  deleting.", neither with a word of a stage (SPEC-0010, P17).
 - The role of an object of a provider is said in the words of the closed set of
   SPEC-0003, the eight of `ProviderRole`: infrastructure cluster, control plane,
   infrastructure machine, bootstrap config, infrastructure machine pool, IPAM
@@ -456,18 +466,20 @@ variable (SPEC-0006, P4, P16).
   names the kind of the Machines that the provider keeps, also at zero and
   while the pool has no Machine; replicas where it names none, and where the
   view does not know it, the infrastructure pool or its definition not read,
-  or the field of a type that is not text; and the spinner of the host in the
-  place of the word while that read is pending, never "Not read.", which is an
-  answer. The tooltip of the Replicas cell says, with the counters, what they
-  count: for Machines, that Ready, Available and Up to date count the Machines
-  of the pool whose `Ready`, `Available` and `UpToDate` is `True`, and that
-  Current is the count that its infrastructure pool reports; for replicas of a
-  pool whose provider keeps no Machines, that Ready and Available copy
-  Current, whatever the readiness of the Nodes, that Up to date copies
-  Desired, and that Current is the count that its infrastructure pool reports;
-  and, where the view does not know the field, "Not read." with why, or "The
-  field status.infrastructureMachineKind holds a value of the wrong type, read
-  as unknown.", and that the infrastructure pool tells what these counters
+  that pool with no status yet, or the field of a type that is not text; and the
+  spinner of the host in the place of the word while that read is pending, never
+  "Not read.", which is an answer. The tooltip of the Replicas cell says, with
+  the counters, what they count: for Machines, that Ready, Available and Up to
+  date count the Machines of the pool whose `Ready`, `Available` and `UpToDate`
+  is `True`, and that Current is the count that its infrastructure pool reports;
+  for replicas of a pool whose provider keeps no Machines, that Ready and
+  Available copy Current, whatever the readiness of the Nodes, that Up to date
+  copies Desired, and that Current is the count that its infrastructure pool
+  reports; and, where the view does not know the field, "Not read." with why,
+  "The field status.infrastructureMachineKind is not written yet." for an
+  infrastructure pool with no status, or "The field
+  status.infrastructureMachineKind holds a value of the wrong type, read as
+  unknown.", and that the infrastructure pool tells what these counters
   count, with nothing of what they copy. The count of each version reported
   takes the same word (SPEC-0010, P4, P5, P6). The word is the same in the
   list, in the details and on the node of the pool in the tree. The section
@@ -484,8 +496,9 @@ variable (SPEC-0006, P4, P16).
   readiness of their Nodes.", where its infrastructure pool names no kind;
   "This MachinePool has no Machines yet: its provider keeps Machines for it,
   as <Kind>, and has made none.", where it names one; "This MachinePool has no
-  Machines.", with "Not read." and why, or the words of the field of the wrong
-  type, where the view does not know it; and the spinner of the host in the
+  Machines.", with "Not read." and why, the words of the field of the wrong
+  type, or "The field status.infrastructureMachineKind is not written yet.",
+  where the view does not know it; and the spinner of the host in the
   place of the sentence while the read is pending. The health stays the
   Unknown of the model in each (SPEC-0010, P4; SPEC-0003, P10).
 - The column Nodes of the list of the MachinePools shows the number of the
@@ -562,12 +575,17 @@ variable (SPEC-0006, P4, P16).
   replica reports a version", in the word of what the counters count, and "no
   version is reported" while that word is pending; past 0, "status.versions is
   not written", as on a Cluster API before v1.14, whose status has no such field
-  (SPEC-0009, "Notes and deviations"). Who sets its replicas is said after the
-  desired, in the tooltip of its Replicas cell, by the topology of its Cluster
-  alone, in the words that a MachinePool has for it, "Not read." and the
-  spinner of the host among them, and nothing is said of one that no topology
-  owns; the bounds that its annotations give to an autoscaler follow, as those
-  of a pool do (SPEC-0009, P8).
+  (SPEC-0009, "Notes and deviations"). The Version of a Cluster, and that of the
+  nodes Workers and Control plane of the tree, say why by the same rule: at 0,
+  and where the Cluster counts none, "no Machine reports a version", or "no
+  replica reports a version"; while that count is not written, and past 0, "not
+  written yet"; where the Cluster counts none, each of its counters is N/A, with
+  "the Cluster counts none" (SPEC-0004, "Notes and deviations"). Who sets its
+  replicas is said after the desired, in the tooltip of its Replicas cell, by
+  the topology of its Cluster alone, in the words that a MachinePool has for it,
+  "Not read." and the spinner of the host among them, and nothing is said of one
+  that no topology owns; the bounds that its annotations give to an autoscaler
+  follow, as those of a pool do (SPEC-0009, P8).
 - The search of the list of the MachineDeployments matches, beside the fields
   of the host, the Cluster, the version wanted and those reported, the words
   that its columns of state show, and "paused by spec.paused" while
@@ -1079,13 +1097,13 @@ variable (SPEC-0006, P4, P16).
   allowed says "<n> of <expected> targets are not healthy, above the limit", or
   "1 of <expected> targets is not healthy, above the limit", or either with
   ", below the range", or "Remediation is not allowed" when the counts tell
-  neither, and the tooltip of either mark ends with the condition and its message.
-  The tooltip of a cell that has such lines begins with the text of the cell,
-  whole, since the column can cut it, as in Targets and in Unhealthy.
+  neither, and the tooltip of either mark ends with the condition and its
+  message. The tooltip of a cell that has such lines begins with the text of the
+  cell, whole, since the column can cut it, as in Targets and in Unhealthy.
   A trigger that no pass can read says "The range ends before it begins:
   remediation never starts" or "The limit is not valid: remediation never
-  starts", in the tooltip of the N/A, or before the other lines in that of a mark
-  left from an earlier pass (SPEC-0013, P2, P5, "Notes and deviations").
+  starts", in the tooltip of the N/A, or before the other lines in that of a
+  mark left from an earlier pass (SPEC-0013, P2, P5, "Notes and deviations").
 - The columns of that list sort by what needs a look: Targets by how many are
   not healthy, the most first, "No targets" right before a count of 0; Unhealthy
   by its number, the highest first; Remediation with Not allowed first, then
@@ -1107,8 +1125,8 @@ variable (SPEC-0006, P4, P16).
 - The section Targets of a MachineHealthCheck has the rows "Watched", "Healthy",
   "Unhealthy", "Waiting", "Next", "Skipped", "Not yet in" and "Selector".
   Unhealthy reads N/A, here and in the list, with "the check fails before it
-  writes a verdict" in the tooltip, while the trigger is not valid, no target has
-  a verdict that fails and not every target is healthy.
+  writes a verdict" in the tooltip, while the trigger is not valid, no target
+  has a verdict that fails and not every target is healthy.
   Watched is the number of its targets, as "3 Machines", a button that opens the
   Machines that it watches, or "No targets" with no button. Waiting is a number,
   whose tooltip says "Starting, deleting, or with no verdict yet; before Cluster
@@ -1138,9 +1156,10 @@ variable (SPEC-0006, P4, P16).
   remediation", the request that the check made for it, the kind and the name as
   text, and "also watched by" with each other check whose targets name it. 20
   lines are drawn, then "and <n> more"; with none, "No target is unhealthy.",
-  or, where Unhealthy reads N/A for a trigger that is not valid, "No verdict: the
-  check fails before it writes one."; a check with no status has no such section. While the Machines are not
-  read, the section says why, with the permission (SPEC-0013, P5, P6).
+  or, where Unhealthy reads N/A for a trigger that is not valid, "No verdict:
+  the check fails before it writes one."; a check with no status has no such
+  section. While the Machines are not read, the section says why, with the
+  permission (SPEC-0013, P5, P6).
 - The section Remediation of a MachineHealthCheck has the mark of its list, and
   the rows "Trigger", "Allowed now", "By" and "Held back". The trigger reads "at
   most <n> not healthy", "at most <p>%, <bound> of <expected>, not healthy",
@@ -1165,26 +1184,26 @@ variable (SPEC-0006, P4, P16).
   turns it off" where it does, or "Not read." with why and the permission. The
   tree has no such row, since the section Place there is that of the node
   (SPEC-0013, P12, "Notes and deviations").
-- The list of the drain rules has, between the Namespace and the Age, the columns
-  "Behavior", "Order", "Machines" and "Pods", and no column of state, since the
-  kind has no status (SPEC-0013, P9; SPEC-0003, P16). Behavior reads `Drain`,
-  `Skip` or `WaitCompleted`, and N/A with "not set" or "not one of Drain, Skip,
-  WaitCompleted"; the mark Deleting stands after it for a rule that is deleting.
-  Order is a number, 0 with "not set: 0" where the rule sets none and with "fixed
-  by the project" for WaitCompleted, and N/A with "its Pods are not waited for"
-  for Skip, or with "not a whole number". Machines reads "All of the namespace",
-  "1 Machine" or "<n> Machines", and "Machines" alone while the Machines or the
-  Clusters load, or with "the Machines were not read" or "the Clusters were not
-  read"; each of these is a button that opens the page of the Machines with the
-  filter by the rule. "Selector not valid", which is no button, takes their place
-  for a rule that has a selector that Kubernetes refuses. Pods reads "All", "1
-  selector" or "<n> selectors".
+- The list of the drain rules has, between the Namespace and the Age, the
+  columns "Behavior", "Order", "Machines" and "Pods", and no column of state,
+  since the kind has no status (SPEC-0013, P9; SPEC-0003, P16). Behavior reads
+  `Drain`, `Skip` or `WaitCompleted`, and N/A with "not set" or "not one of
+  Drain, Skip, WaitCompleted"; the mark Deleting stands after it for a rule that
+  is deleting. Order is a number, 0 with "not set: 0" where the rule sets none
+  and with "fixed by the project" for WaitCompleted, and N/A with "its Pods are
+  not waited for" for Skip, or with "not a whole number". Machines reads "All of
+  the namespace", "1 Machine" or "<n> Machines", and "Machines" alone while the
+  Machines or the Clusters load, or with "the Machines were not read" or "the
+  Clusters were not read"; each of these is a button that opens the page of the
+  Machines with the filter by the rule. "Selector not valid", which is no
+  button, takes their place for a rule that has a selector that Kubernetes
+  refuses. Pods reads "All", "1 selector" or "<n> selectors".
 - The columns of that list sort by what an operator looks for: Behavior by its
-  word; Order by its number, the lowest first; Machines with "Selector not valid"
-  first, then "All of the namespace", then the number, the highest first; Pods
-  with "All" first, then the number, the highest first; a missing value last. The
-  search matches the behavior, "Deleting" and "Selector not valid" beside the name
-  and the namespace (SPEC-0013, P9).
+  word; Order by its number, the lowest first; Machines with "Selector not
+  valid" first, then "All of the namespace", then the number, the highest first;
+  Pods with "All" first, then the number, the highest first; a missing value
+  last. The search matches the behavior, "Deleting" and "Selector not valid"
+  beside the name and the namespace (SPEC-0013, P9).
 - The details of a MachineDrainRule have four sections, "Rule", "Machines",
   "Pods" and "Order among the rules". Under Behavior one line says what it does:
   "The Pods are evicted, in the order below"; "The Pods are left on the Node and
@@ -1203,19 +1222,19 @@ variable (SPEC-0006, P4, P16).
   While it stays, the drain of a Machine of this namespace fails" (SPEC-0013,
   P10, P11).
 - The row "Applies to" of the same details reads "<n> Machines of <m> Clusters",
-  each in the singular at 1, a button that opens those Machines on their page, or
-  "Not read. The Machines of this namespace could not be read.", or the Clusters,
-  with the message of the cluster and the permission, or "Selector not valid", as
-  the row "Tried before this rule" does too; the row "Clusters" names ten of them at
-  most, each a link, then "and <n> more". The section Pods ends with "The Pods are
-  in the workload clusters, which the extension does not read." The last section
-  says what is decided before any rule, that the first rule by name that matches a
-  Pod decides, and that a Machine annotated
-  `machine.cluster.x-k8s.io/exclude-node-draining` is not drained; its row "Tried
-  before this rule" names the rules of a lower name that apply to a Machine of
-  this one, each a button that opens its details, or "None: this rule is tried
-  first", or "None: this rule applies to no Machine" (SPEC-0013, P10, "Notes and
-  deviations").
+  each in the singular at 1, a button that opens those Machines on their page,
+  or "Not read. The Machines of this namespace could not be read.", or the
+  Clusters, with the message of the cluster and the permission, or "Selector not
+  valid", as the row "Tried before this rule" does too; the row "Clusters" names
+  ten of them at most, each a link, then "and <n> more". The section Pods ends
+  with "The Pods are in the workload clusters, which the extension does not
+  read." The last section says what is decided before any rule, that the first
+  rule by name that matches a Pod decides, and that a Machine annotated
+  `machine.cluster.x-k8s.io/exclude-node-draining` is not drained; its row
+  "Tried before this rule" names the rules of a lower name that apply to a
+  Machine of this one, each a button that opens its details, or "None: this rule
+  is tried first", or "None: this rule applies to no Machine" (SPEC-0013, P10,
+  "Notes and deviations").
 - The section Place of the details of a Machine has the row "Drain rules" after
   the row Health checks, on its page and in its panel, and not in the tree: each
   rule that applies to the Machine, by name, a button that opens its details, or
@@ -1231,21 +1250,21 @@ variable (SPEC-0006, P4, P16).
   which one is missing (SPEC-0015, P2): N/A with "This claim names no Cluster",
   with "No controller owner" and with "No address yet", or "IPAddress <name> not
   found" when the claim names one that is not there. The Machine of a claim is
-  the one whose infrastructure machine is the controller owner of the claim; with
-  none, the cell shows the kind and the name of the owner as text, with "No
-  Machine names the owner of this claim" (SPEC-0015, P5). A value that rests on a
-  kind that could not be read never says that it is not there: the address of a
-  claim then reads N/A, and its Cluster, its owner and its pool stay as text. The
-  address and the owner say "Not read." with the permission, the pool says "Not
-  read." with why and the message of the cluster, and the Cluster says what the
-  list of the Machines says of it.
+  the one whose infrastructure machine is the controller owner of the claim;
+  with none, the cell shows the kind and the name of the owner as text, with "No
+  Machine names the owner of this claim" (SPEC-0015, P5). A value that rests on
+  a kind that could not be read never says that it is not there: the address of
+  a claim then reads N/A, and its Cluster, its owner and its pool stay as text.
+  The address and the owner say "Not read." with the permission, the pool says
+  "Not read." with why and the message of the cluster, and the Cluster says what
+  the list of the Machines says of it.
 - The Status of a claim in that list is the first of these that holds, the
   first, the third and the fourth only while the claim waits for an address:
   "Cluster <name> not found: the provider does not serve this claim"; the
-  headline of its `Ready`, or the reason when it has no message; "Pool <name> not
-  found"; "Pool <name> not ready: " with the headline of the `Ready` of the pool,
-  or its reason. Else N/A, with "No Ready condition on this claim". A paused
-  Cluster and a controller that is not available show in Activity and in
+  headline of its `Ready`, or the reason when it has no message; "Pool <name>
+  not found"; "Pool <name> not ready: " with the headline of the `Ready` of the
+  pool, or its reason. Else N/A, with "No Ready condition on this claim". A
+  paused Cluster and a controller that is not available show in Activity and in
   Condition, never here (SPEC-0015, P2).
 - The details of a claim, on its page and in the tree, whose pool has a
   definition that names no provider say so among the notes of the Status
@@ -1258,32 +1277,33 @@ variable (SPEC-0006, P4, P16).
   Cluster or of the pool, and never that of its own `Ready`, which the section
   shows below. An IPAddress has a Status section there only while it is
   deleting, since it has no health (SPEC-0015, P6, P7, "Notes and deviations").
-  The health of a claim that writes no `Ready` rests there on "IPAddress <name>",
-  or on "No address yet", or on "The claim names no IPAddress" when the claim
-  controls one that it does not name, or when the IPAddresses are not read. A
-  claim whose Cluster is not there has no note that this Cluster was not read
-  (SPEC-0015, "Notes and deviations").
+  The health of a claim that writes no `Ready` rests there on "IPAddress
+  <name>", or on "No address yet", or on "The claim names no IPAddress" when the
+  claim controls one that it does not name, or when the IPAddresses are not
+  read. A claim whose Cluster is not there has no note that this Cluster was not
+  read (SPEC-0015, "Notes and deviations").
 - The section Place of a claim has its Cluster and its Machine, each N/A or why
   there is none, with the words of the list, above, and its owner, in a row of
-  its own, left out for a claim that nothing controls. The owner is a link to the details of the host when it is of
-  a kind of a provider whose definition was read, with "The link rests on the
-  definition of its kind: this view does not read the owner." in its tooltip;
-  else it is text, with "Its definition could not be read, so there is no link
-  to it.", or, for a kind of Cluster API, "It is of a kind of Cluster API, whose
-  details this link does not open.", or, for one of the core group, "It is of a
-  core kind of Kubernetes, to which this view gives no link.". That of an
-  address has the claim that it names, or "Claim <name> not found" when the claims of its namespace were read
-  and hold none of that name; through the claim, its Cluster and its Machine;
-  its pool, with the rows "Pool health" and "Pool Ready" where the pool was
-  read; and, when the claim names another one, the row "Pool of the claim". An
-  address whose claim is there and holds another one, or does not own it, says
-  "It is the address of no claim: " with the words of the notice, below
-  (SPEC-0015, P5, P7, P9, "Notes and deviations").
+  its own, left out for a claim that nothing controls. The owner is a link to
+  the details of the host when it is of a kind of a provider whose definition
+  was read, with "The link rests on the definition of its kind: this view does
+  not read the owner." in its tooltip; else it is text, with "Its definition
+  could not be read, so there is no link to it.", or, for a kind of Cluster API,
+  "It is of a kind of Cluster API, whose details this link does not open.", or,
+  for one of the core group, "It is of a core kind of Kubernetes, to which this
+  view gives no link.". That of an address has the claim that it names, or
+  "Claim <name> not found" when the claims of its namespace were read and hold
+  none of that name; through the claim, its Cluster and its Machine; its pool,
+  with the rows "Pool health" and "Pool Ready" where the pool was read; and,
+  when the claim names another one, the row "Pool of the claim". An address
+  whose claim is there and holds another one, or does not own it, says "It is
+  the address of no claim: " with the words of the notice, below (SPEC-0015, P5,
+  P7, P9, "Notes and deviations").
 - The section Pool of a claim shows the kind, the name and the group of its
   pool, the health of the pool and its `Ready` with the message nested, or, in
   their place, "Not read." with why, "Pool <name> not found" or why its
-  reference names no pool. In the tree, where an IPAddress has that section too, it
-  shows no health, and the tooltip of the link says "The link rests on the
+  reference names no pool. In the tree, where an IPAddress has that section too,
+  it shows no health, and the tooltip of the link says "The link rests on the
   definition of its kind: the tree does not read the pool." (SPEC-0015, P7,
   "Notes and deviations").
 - The section Address shows the IPAddress with its prefix, and a button beside
@@ -1294,8 +1314,8 @@ variable (SPEC-0006, P4, P16).
   row "Family" says IPv6 when the address holds a colon, else IPv4 (SPEC-0015,
   P7).
 - The notice over that list counts the addresses that no row shows, "<n>
-  addresses with no claim", or "1 address with no claim", and says of each, after
-  the address with its prefix, "claim <name> not found", "claim <name> has
+  addresses with no claim", or "1 address with no claim", and says of each,
+  after the address with its prefix, "claim <name> not found", "claim <name> has
   another address", "claim <name> names IPAddress <other>, not found", when the
   one that the claim names is not there, or "claim <name> does not own it". Each
   address is a button, labelled with its text, then ", open the details of
@@ -1319,19 +1339,19 @@ variable (SPEC-0006, P4, P16).
 - The Status section of an ExtensionConfig says, while `Discovered` is `False`,
   "When the controllers start again, they try the discovery for 60 seconds and
   then stop: no Cluster is reconciled until it works" (SPEC-0015, P11, 2).
-- The section Endpoint has the rows "Service", or "URL host", and "Port", as text
-  and no link, then "Path", which reads "set" or "none", and "CA bundle", which
-  reads "set", "not set" or "not readable". Under the bundle stands "Injected from
-  the Secret <namespace>/<name>" when the annotation names one, or "To be
-  injected from the Secret <namespace>/<name>" while no bundle is set, as text
-  too (SPEC-0015, P11, 3, "Notes and deviations").
+- The section Endpoint has the rows "Service", or "URL host", and "Port", as
+  text and no link, then "Path", which reads "set" or "none", and "CA bundle",
+  which reads "set", "not set" or "not readable". Under the bundle stands
+  "Injected from the Secret <namespace>/<name>" when the annotation names one,
+  or "To be injected from the Secret <namespace>/<name>" while no bundle is set,
+  as text too (SPEC-0015, P11, 3, "Notes and deviations").
 - The section Handlers has a row for each handler, by its hook, then its name:
   the name as a class takes it, with a button that copies it, labelled "Copy the
   name of the handler <name>", the hook with its version in the tooltip, the
-  timeout, as "10 s", and the failure policy. A timeout that is not set reads "10 s (default)", and a policy "Fail
-  (default)". Over handlers that `Discovered` does not confirm, since it is
-  `False` or is not there, stands "From the last discovery that worked"
-  (SPEC-0015, P11, 4).
+  timeout, as "10 s", and the failure policy. A timeout that is not set reads
+  "10 s (default)", and a policy "Fail (default)". Over handlers that
+  `Discovered` does not confirm, since it is `False` or is not there, stands
+  "From the last discovery that worked" (SPEC-0015, P11, 4).
 - The section Namespaces of an extension says "All namespaces", "Not set" or
   "Selector not valid", or the selector and the namespaces that it matches, each
   the namespace badge, with their number, or "The host holds no labels of the
@@ -1343,16 +1363,17 @@ variable (SPEC-0006, P4, P16).
   handler of it, each a button that opens the details of the class; the line is
   left out for an extension that does not answer that hook, unless a class names
   it all the same or the classes were not all read. One that names a handler
-  which ends in a dot and the name of the extension, and which the extension does
-  not have, is there too, whatever the hooks, with "Not discovered", a word of
-  fact and no health. With no class, "No ClusterClass of the selected namespaces names a handler of this
-  extension for its upgrade plan"; with the classes not read, "Not read." with
-  the permission. For the hooks of an external patch, "Called for the
-  ClusterClasses whose patches name it, which this view does not read"; for
-  those of the life of a Cluster, "Called for every Cluster with a managed
-  topology of the namespaces above"; and for those of an update in place,
-  "Called for the MachineSets of the namespaces above, to update them in place",
-  or the Machines. A hook that the release does not have has no line.
+  which ends in a dot and the name of the extension, and which the extension
+  does not have, is there too, whatever the hooks, with "Not discovered", a word
+  of fact and no health. With no class, "No ClusterClass of the selected
+  namespaces names a handler of this extension for its upgrade plan"; with the
+  classes not read, "Not read." with the permission. For the hooks of an
+  external patch, "Called for the ClusterClasses whose patches name it, which
+  this view does not read"; for those of the life of a Cluster, "Called for
+  every Cluster with a managed topology of the namespaces above"; and for those
+  of an update in place, "Called for the MachineSets of the namespaces above, to
+  update them in place", or the Machines. A hook that the release does not have
+  has no line.
 - The column Clusters of the list of the ClusterResourceSets shows
   `<complete> of <reached>`: of the Clusters that a set reaches now, those that
   its selector selects and that are not deleting, how many have every resource
@@ -1742,9 +1763,9 @@ variable (SPEC-0006, P4, P16).
   section for it (SPEC-0013, P12, "Notes and deviations").
 - The MachineDrainRules of a Cluster, in its details: after the button of the
   MachineHealthChecks the same row "List" holds "MachineDrainRules", with no
-  count, since the view of a Cluster reads no drain rule. It opens the page of the
-  drain rules with the filter by that Cluster, and it is always there, by the rule
-  of the button of the IPAddressClaims, below (SPEC-0013, P12).
+  count, since the view of a Cluster reads no drain rule. It opens the page of
+  the drain rules with the filter by that Cluster, and it is always there, by
+  the rule of the button of the IPAddressClaims, below (SPEC-0013, P12).
 - The IPAddressClaims of a Cluster, in its details: the last button of the same
   row "List" is "IPAddressClaims", with no count, since the view of a Cluster
   reads no claim. It opens the page of the IP addresses with the filter by that
@@ -1798,12 +1819,12 @@ variable (SPEC-0006, P4, P16).
   "MachineDrainRule <name>" and the same words with that kind and with "drain
   rule", and two of its own: "A selector of the MachineDrainRule <name> in
   <namespace> is not valid, so it selects no Machine, and the drain of a Machine
-  of the namespace fails.", and, with the Clusters not read, for a rule that asks
-  their labels, "The Clusters of the namespace <namespace>, whose labels the
-  MachineDrainRule <name> asks, could not be read.": a rule that asks none lists
-  its Machines all the same. While the rules, the Machines or the Clusters that a
-  rule asks load, it shows the spinner of the host and no such words (SPEC-0013,
-  P8, "Notes and deviations").
+  of the namespace fails.", and, with the Clusters not read, for a rule that
+  asks their labels, "The Clusters of the namespace <namespace>, whose labels
+  the MachineDrainRule <name> asks, could not be read.": a rule that asks none
+  lists its Machines all the same. While the rules, the Machines or the Clusters
+  that a rule asks load, it shows the spinner of the host and no such words
+  (SPEC-0013, P8, "Notes and deviations").
 - The list of the MachineDeployments with no row says "No MachineDeployments
   in the selected namespaces", and under the filter by Cluster "No
   MachineDeployments of <cluster> in <namespace>"; for a namespace that the
@@ -1871,23 +1892,24 @@ variable (SPEC-0006, P4, P16).
 - The list of the IP addresses with no row says "No IPAddressClaims in the
   selected namespaces", and under the filter by Cluster "No IPAddressClaims of
   <cluster> in <namespace>"; for a namespace that the page did not read, and for
-  a value that names no Cluster, it says what the list of the Machines says, with
-  its own kind. Its filter shows as the chip of that list (SPEC-0015, "The
+  a value that names no Cluster, it says what the list of the Machines says,
+  with its own kind. Its filter shows as the chip of that list (SPEC-0015, "The
   states that are not the happy one"). For a value of `details` that is of
   neither of its two forms, the details say "The address names no IPAddressClaim
   and no IPAddress: the value of details is "<value>", which is neither
   <namespace>/<name> nor address/<namespace>/<name>." (SPEC-0015, "Two pages").
 - The list of the runtime extensions with no row says "No ExtensionConfigs in
   this cluster", whatever the filter of the namespaces selects, and nothing of
-  the feature gate of the controllers, which no object tells. A refusal says "You
-  may not list the ExtensionConfigs of this cluster", with the permission over
-  the whole cluster, and never that some namespaces were read.
+  the feature gate of the controllers, which no object tells. A refusal says
+  "You may not list the ExtensionConfigs of this cluster", with the permission
+  over the whole cluster, and never that some namespaces were read.
   The details of one that is not there say "ExtensionConfig <name> not found",
   those of one that went away while they were open "This ExtensionConfig is not
   there any more: what it showed is kept until the details close.", and those of
   a value that is no name "The address names no ExtensionConfig: the value of
   details is "<value>", which is not the name of one.", under the title
-  "ExtensionConfig" alone (SPEC-0015, "The states that are not the happy one", "Notes and deviations").
+  "ExtensionConfig" alone (SPEC-0015, "The states that are not the happy one",
+  "Notes and deviations").
 - The list of the providers with no row says, in the place of its table, the
   sentence of the part of the providers of an overview: what it looked for, or
   that whether the cluster holds a provider is not known, and why. When its
@@ -1980,8 +2002,9 @@ variable (SPEC-0006, P4, P16).
   another controller may.". A first read that failed or was refused reads "The
   events could not be read", a later one that failed "The events could not be
   read again, at <time>", and a list that is not followed "Read at <time>, not
-  followed". The permission reads "Reading them takes list and watch on events of
-  the core group, in that namespace or over the whole cluster." (SPEC-0017, P6).
+  followed". The permission reads "Reading them takes list and watch on events
+  of the core group, in that namespace or over the whole cluster." (SPEC-0017,
+  P6).
 - The column Events of a tree says "Warning, <age>" for an object with a
   Warning, with the age of the newest and no age for one with no time, and its
   tooltip each reason once, the newest first, with its age, and never a message;
@@ -2031,11 +2054,11 @@ variable (SPEC-0006, P4, P16).
   Operator has installed: `v1.14.3, wanted v1.14.4` while the object asks for
   another, higher or lower, and `Provisioning v1.14.4` while none is installed,
   or `Provisioning` alone while none is set either. An entry of the inventory
-  with another version follows, as `inventory v1.13.2`, and the tooltip says that
-  the operator does not update it; the namespace of a provider names the entry
-  the same way. Where entries alone name the provider, the cell gives what they
-  say, with no word before it. Two values that differ carry no tone: no rule of
-  the model reads them (SPEC-0016, P2).
+  with another version follows, as `inventory v1.13.2`, and the tooltip says
+  that the operator does not update it; the namespace of a provider names the
+  entry the same way. Where entries alone name the provider, the cell gives what
+  they say, with no word before it. Two values that differ carry no tone: no
+  rule of the model reads them (SPEC-0016, P2).
 - The root entry of the sidebar is "Cluster API". A page whose title would
   collide with one of the host is qualified with the word of the domain:
   "Workload Clusters" (SPEC-0004, P4), and "Management Cluster", the overview,
@@ -2062,8 +2085,8 @@ variable (SPEC-0006, P4, P16).
   operator looks for, and its details "IPAddressClaim: <name>" or "IPAddress:
   <name>", by the kind of their object (SPEC-0015, "Two pages"). The page of the
   ExtensionConfigs is titled "Runtime Extensions", as the project calls them,
-  and its details "ExtensionConfig: <name>" (SPEC-0015, "Two pages"). The page of the
-  providers is "Providers", and its details have the
+  and its details "ExtensionConfig: <name>" (SPEC-0015, "Two pages"). The page
+  of the providers is "Providers", and its details have the
   manifest label of the provider alone for their title, since a provider is the
   object of no one kind (SPEC-0016, P12, "The details").
 - A notice says what was looked for, what could not be read, the message of
@@ -2093,10 +2116,10 @@ variable (SPEC-0006, P4, P16).
   with 110 (SPEC-0014, P1), the page of the IP addresses, "IP Addresses", with
   120 (SPEC-0015, "Two pages"), the page of the runtime extensions, "Runtime
   Extensions", with 130 (SPEC-0015, "Two pages"), and the page of the
-  providers, "Providers", the last, with 140 (SPEC-0016, P12). The target of the root
-  entry stays the page of the Clusters, which no user sees: a click on an entry
-  with children only expands or collapses it, and it is active while one of its
-  children is, whatever its target (SPEC-0006, P1).
+  providers, "Providers", the last, with 140 (SPEC-0016, P12). The target of the
+  root entry stays the page of the Clusters, which no user sees: a click on an
+  entry with children only expands or collapses it, and it is active while one
+  of its children is, whatever its target (SPEC-0006, P1).
 - **A page of a kind.** The list layout of the host, with no selection, no menu
   and no remove button of the host, whose details are those of the extension
   (SPEC-0001, A7; SPEC-0004, P19). Its rows keep an empty cell of the menu,
@@ -2129,16 +2152,16 @@ variable (SPEC-0006, P4, P16).
   (SPEC-0009, P6; SPEC-0010, P13; SPEC-0011, P9; SPEC-0013, P2), and the
   ClusterClasses, which belong to no Cluster, by
   their name, then the namespace (SPEC-0012, P5). The drain rules sort by their
-  namespace, then the name, both by their code units, which is the order in which
-  the rules of a namespace are tried (SPEC-0013, P9). The ClusterResourceSets, which
-  are of no one Cluster, sort by their namespace, then the name (SPEC-0014, "The
-  list of the ClusterResourceSets"). The IPAddressClaims sort by
-  their Activity instead, since the first question of their page is who waits:
-  those that wait for an address first, the oldest first, then the others by
-  their activity, their Cluster and their name (SPEC-0015, P2). The
-  ExtensionConfigs, which are of no Cluster and of no namespace, sort by their
-  Condition, the worst health first, then the name (SPEC-0015, P10). A sort that the
-  user changed stays, by the id of the list.
+  namespace, then the name, both by their code units, which is the order in
+  which the rules of a namespace are tried (SPEC-0013, P9). The
+  ClusterResourceSets, which are of no one Cluster, sort by their namespace,
+  then the name (SPEC-0014, "The list of the ClusterResourceSets"). The
+  IPAddressClaims sort by their Activity instead, since the first question of
+  their page is who waits: those that wait for an address first, the oldest
+  first, then the others by their activity, their Cluster and their name
+  (SPEC-0015, P2). The ExtensionConfigs, which are of no Cluster and of no
+  namespace, sort by their Condition, the worst health first, then the name
+  (SPEC-0015, P10). A sort that the user changed stays, by the id of the list.
   One page lists objects of several kinds, the
   control planes of every provider: the KubeadmControlPlanes, by their kind, and
   the control planes of the other providers that the Clusters name, since only
@@ -2343,21 +2366,21 @@ variable (SPEC-0006, P4, P16).
   and no button opens a page. From the details of a Machine, each check that
   watches it opens its details on this page (SPEC-0013, P6, P7, P12). The
   parameter `details` of the page of the drain rules, `machine-drain-rules`, is
-  `<namespace>/<name>` of a MachineDrainRule, whose details are one content in two
-  places, the drawer of the page and the panel in the details of the host, and in
-  no tree, since a rule is of no one Cluster. From both, the Clusters open their
-  details, the number of the Machines opens their page with the filter by the
-  rule, and a rule tried before this one opens its own details; from the details
-  of a Machine, each rule that applies to it opens here (SPEC-0013, P1, P10, P12,
-  P13). The
+  `<namespace>/<name>` of a MachineDrainRule, whose details are one content in
+  two places, the drawer of the page and the panel in the details of the host,
+  and in no tree, since a rule is of no one Cluster. From both, the Clusters
+  open their details, the number of the Machines opens their page with the
+  filter by the rule, and a rule tried before this one opens its own details;
+  from the details of a Machine, each rule that applies to it opens here
+  (SPEC-0013, P1, P10, P12, P13). The
   parameter `details` of the page of the ClusterResourceSets,
   `cluster-resource-sets`, is `<namespace>/<name>` of a ClusterResourceSet,
   whose details are one content in the same three places, read outside the
   namespaces of the page as those of a Machine are (SPEC-0014, "The details of a
   ClusterResourceSet", P4). From the page and from the panel, the name of a
   Cluster of its table opens the details of that Cluster, and "tree" beside it
-  the node of the set in the tree of that Cluster; a Cluster that was not read or
-  is not there is text with why, and has no "tree". In the
+  the node of the set in the tree of that Cluster; a Cluster that was not read
+  or is not there is text with why, and has no "tree". In the
   tree the name of the Cluster selects the root, and there is no "tree". A
   resource is text in every place (SPEC-0014, P5, P8). The parameter
   `details` of the page of the IP addresses, `ip-addresses`, is
@@ -2385,30 +2408,30 @@ variable (SPEC-0006, P4, P16).
   node of it. That link shows with no read of the extension, so it departs from
   the rule of a link to an object that the view read (SPEC-0004, P18), and the
   details that it opens say when there is none (SPEC-0015, P13, "Notes and
-  deviations"). The parameter `details` of the page of the providers, `providers`, is the
-  manifest label of a provider, as `infrastructure-docker`, its only parameter:
-  any text is a label, so none is refused, and one that no row holds is not
-  found. Its details are the Summary with the Status section of each object of
-  the operator, then Controller, Install and upgrade once for each object of the
-  operator, Inventory, Kinds and Clusters, with no metadata of the host and no
-  events, since a provider is no one object (SPEC-0016, "The details", "Scope";
-  SPEC-0017, "Scope"). A section with nothing to show says why in its place,
-  Clusters after its "0" or "N/A"; Install and upgrade is there for an object of
-  the operator alone.
+  deviations"). The parameter `details` of the page of the providers,
+  `providers`, is the manifest label of a provider, as `infrastructure-docker`,
+  its only parameter: any text is a label, so none is refused, and one that no
+  row holds is not found. Its details are the Summary with the Status section of
+  each object of the operator, then Controller, Install and upgrade once for
+  each object of the operator, Inventory, Kinds and Clusters, with no metadata
+  of the host and no events, since a provider is no one object (SPEC-0016, "The
+  details", "Scope"; SPEC-0017, "Scope"). A section with nothing to show says
+  why in its place, Clusters after its "0" or "N/A"; Install and upgrade is
+  there for an object of the operator alone.
 - **The doors to a provider.** The title of the part "Providers" of an overview
   opens the page of the providers; the label of a row of that part, and a click
   on the row, open the details of the provider there. The cause Controller not
   available has beside it, in the details of every kind that shows it, in the
   panels and in the details of a node of a tree, the link "Open the provider",
   to the same details: beside the cause and not in its tooltip, since a tooltip
-  takes no click, so a cell of a list has none. It and the handler of the upgrade
-  plan of a ClusterClass are the links of the details of a node that open
-  another page of the extension, since a provider and an ExtensionConfig are no
-  nodes of a tree (SPEC-0009, P10; SPEC-0015, P13). In the details of a provider, a Cluster
-  that it serves opens its details on the page of the Clusters, the core has
-  "Every Cluster", to that page with no parameter, and a kind that a page of the
-  extension lists opens that page with no parameter; another kind is text
-  (SPEC-0016, P8, P14).
+  takes no click, so a cell of a list has none. It and the handler of the
+  upgrade plan of a ClusterClass are the links of the details of a node that
+  open another page of the extension, since a provider and an ExtensionConfig
+  are no nodes of a tree (SPEC-0009, P10; SPEC-0015, P13). In the details of a
+  provider, a Cluster that it serves opens its details on the page of the
+  Clusters, the core has "Every Cluster", to that page with no parameter, and a
+  kind that a page of the extension lists opens that page with no parameter;
+  another kind is text (SPEC-0016, P8, P14).
 - **The Machines of one Cluster.** The page of the Machines takes a second
   parameter, `cluster`, `<namespace>/<name>` of a Cluster, and then lists the
   Machines of that Cluster alone, counted in its header, under a chip after the
@@ -2431,18 +2454,18 @@ variable (SPEC-0006, P4, P16).
   sidebar entry"). The page of the health checks takes it by the same rules, for
   the MachineHealthChecks of one Cluster, with the same chip, and the details of
   a Cluster open it from the row "List" of the workers (SPEC-0013, P3, P12). The
-  page of the drain rules takes it too, with the same chip, for the rules that can
-  apply to a Machine of that Cluster: those of its namespace that select every
-  Machine, or that have an entry whose `clusterSelector` matches its labels, or is
-  absent or empty, and those with a selector that is not valid, which fail every
-  drain there; the details of a Cluster open it from the same row (SPEC-0013, P3,
-  P12). The
+  page of the drain rules takes it too, with the same chip, for the rules that
+  can apply to a Machine of that Cluster: those of its namespace that select
+  every Machine, or that have an entry whose `clusterSelector` matches its
+  labels, or is absent or empty, and those with a selector that is not valid,
+  which fail every drain there; the details of a Cluster open it from the same
+  row (SPEC-0013, P3, P12). The
   page of the ClusterResourceSets takes it too, with the same chip,
   for the sets of that Cluster: those that reach it and those whose resources a
   binding of the Cluster records, the sets of the node Add-ons of its tree; the
   details of a Cluster open it from their section Add-ons, and the tree does not
-  (SPEC-0014, P3). The page of the IP addresses takes it too, with the same chip, for the claims
-  whose field `spec.clusterName`, or else whose label
+  (SPEC-0014, P3). The page of the IP addresses takes it too, with the same
+  chip, for the claims whose field `spec.clusterName`, or else whose label
   `cluster.x-k8s.io/cluster-name`, names the Cluster; the details of a Cluster
   open it from the row "List" of the workers, and the tree does not (SPEC-0015,
   P1, P5, P13).
@@ -2494,11 +2517,11 @@ variable (SPEC-0006, P4, P16).
   (SPEC-0013, P4, P8, P12).
 - **The Machines of one drain rule.** The page of the Machines takes a fifth
   parameter, `drain-rule`, `<namespace>/<name>` of a MachineDrainRule, and then
-  lists the Machines that the rule applies to, by the labels of each and by those
-  of its Cluster, by the rules of the filter by health check, with a chip of its
-  own. The number of the Machines in the list of the rules and in the details of
-  one opens the page with it and with no other parameter (SPEC-0013, P8, P10,
-  P12).
+  lists the Machines that the rule applies to, by the labels of each and by
+  those of its Cluster, by the rules of the filter by health check, with a chip
+  of its own. The number of the Machines in the list of the rules and in the
+  details of one opens the page with it and with no other parameter (SPEC-0013,
+  P8, P10, P12).
 - **The overview.** A page of its own, `overview`, titled "Management Cluster",
   with two parameters: `details`, as a page of a kind has it, for the details of
   a Cluster over the overview, and `show`, what its list shows, one value of a
@@ -2609,16 +2632,17 @@ variable (SPEC-0006, P4, P16).
 - The pool of an IPAddressClaim, or of an IPAddress, is such a link on the page
   of the IP addresses, in their details and in the panels, its text the kind and
   the name, its group first in the tooltip of the list, and in the details on a
-  line under it. A pool whose kind has no namespace is a link by its definition alone, and the tooltip says
-  so: "Its kind has no namespace: the link rests on its definition, and this view
-  does not read the pool." One whose reference names no group is text, with "Its
-  reference names no API group, and so no kind."; one that names a kind of
-  Cluster API is text, with "It names a kind of Cluster API, which is no pool:
-  this view does not read it."; and one that is not there is text, with "Pool
-  <name> not found" (SPEC-0015, P4, "Notes and deviations"). In the tree the
-  pool is no node, and a link by its definition alone whatever the scope of its
-  kind, as its tooltip says, so that it never reads "not found" there; where the
-  definition gives no link, it is text with why (SPEC-0015, P7).
+  line under it. A pool whose kind has no namespace is a link by its definition
+  alone, and the tooltip says so: "Its kind has no namespace: the link rests on
+  its definition, and this view does not read the pool." One whose reference
+  names no group is text, with "Its reference names no API group, and so no
+  kind."; one that names a kind of Cluster API is text, with "It names a kind of
+  Cluster API, which is no pool: this view does not read it."; and one that is
+  not there is text, with "Pool <name> not found" (SPEC-0015, P4, "Notes and
+  deviations"). In the tree the pool is no node, and a link by its definition
+  alone whatever the scope of its kind, as its tooltip says, so that it never
+  reads "not found" there; where the definition gives no link, it is text with
+  why (SPEC-0015, P7).
 - The link opens the details of the host for the object at that version, when
   the object is in the store that the view read (SPEC-0001, A6): in the details
   of a Cluster, of a Machine, of a MachinePool and of a KubeadmControlPlane,
@@ -3233,15 +3257,15 @@ rest (SPEC-0014, P12).
 The `TopologyReconciled` of a Cluster can repeat the refusal of a
 KubeadmConfigTemplate, or of another object of the kubeadm kinds, that the
 patches of its class made not valid, with a whole entry of `files` or of `users`
-in it, and what sums that condition up can repeat it too. The same function takes
-the refused value out of the message of any condition, for an entry of `files`, of
-`users` or of `bootstrapTokens` and for a field of `joinConfiguration.discovery`:
-"(not shown: it can hold a file, a password or a token)" stands in its place,
-after the path of the field and before why it was refused, which show as written.
-Where the end of the value is not found, "(the rest is not shown: it can hold a
-file, a password or a token)" stands in the place of the rest of the line
-(SPEC-0014, P12, and its "Notes and deviations", "A refusal that a topology
-repeats").
+in it, and what sums that condition up can repeat it too. The same function
+takes the refused value out of the message of any condition, for an entry of
+`files`, of `users` or of `bootstrapTokens` and for a field of
+`joinConfiguration.discovery`: "(not shown: it can hold a file, a password or a
+token)" stands in its place, after the path of the field and before why it was
+refused, which show as written. Where the end of the value is not found, "(the
+rest is not shown: it can hold a file, a password or a token)" stands in the
+place of the rest of the line (SPEC-0014, P12, and its "Notes and deviations",
+"A refusal that a topology repeats").
 
 The message of a condition of a kind of the Cluster API Operator shows each
 address in it, from its scheme to the quote that closes it or to the next space,

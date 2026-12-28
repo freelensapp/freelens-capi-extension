@@ -24,7 +24,7 @@ import {
   countersLine,
   countersWordOf,
   machineKindOf,
-  notReadWords,
+  notKnownWords,
   readyNodesRow,
   replicasSetBy,
 } from "./machine-pool-cells";
@@ -34,7 +34,7 @@ import { clusterPlaceOf, flagOf, lookup, referenceView } from "./reference-secti
 import { countersOf, MACHINE_POOL_WORKERS, TOPOLOGY_OWNED, versionsOf } from "./replica-cells";
 import { counterRows, templateFieldsOf, topologyRow, versionRows } from "./replica-sections";
 import { addressOf } from "./tree-address";
-import { MACHINE_DETAIL_WORDS, MACHINE_POOL_DETAIL_WORDS, MACHINE_POOL_WORDS } from "./words";
+import { MACHINE_DETAIL_WORDS, MACHINE_POOL_DETAIL_WORDS } from "./words";
 
 import type { KubeObjectData, MachinePoolObject } from "../status/index";
 import type { ConditionView, SubjectTarget } from "./cluster-details";
@@ -294,7 +294,7 @@ function machinesSection(input: MachinePoolDetailsInput, answer: MachineKindAnsw
         state: "none",
         sentence: MACHINE_POOL_DETAIL_WORDS.machinesNotKnown,
         tooltip: [],
-        why: answer.cause === "wrong-type" ? MACHINE_POOL_WORDS.wrongType : notReadWords(answer.why),
+        why: notKnownWords(answer),
       };
   }
 }

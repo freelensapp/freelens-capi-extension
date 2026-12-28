@@ -325,7 +325,7 @@ describe("the list layout of the page (SPEC-0013, P1, P2; SPEC-0004, P19)", () =
       "Age",
     ];
 
-    expect(COLUMNS.map((column) => [column.title.type, column.title.props])).toEqual(
+    expect(COLUMNS.map(({ title }) => title.props.children).map((badge) => [badge.type, badge.props])).toEqual(
       titles.map((text) => [
         Renderer.Component.WithTooltip,
         { expandable: false, "data-testid": "capi-machine-health-checks-head", children: text },

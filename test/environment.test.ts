@@ -23,7 +23,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { gzipSync } from "node:zlib";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { filesOfTarball, headerChecksum } from "../e2e/scripts/archives.mts";
 import {
   assertDigest,
@@ -7926,6 +7926,25 @@ function preReviewWalks(
   }
 }
 
+// The `pnpm` of the steps of the pass, which records its arguments and ends with the status that its env gives: one
+// file for every step, written at the first one, since a system that checks an executable the first time that it runs
+// takes 400 ms for a new one, and a case that wrote one for each of its six steps once ran out of its time.
+let pnpmFolder: string | undefined;
+
+function pnpmOfTheSteps(): string {
+  if (pnpmFolder === undefined) {
+    pnpmFolder = mkdtempSync(join(tmpdir(), "pre-review-pnpm-"));
+    writeFileSync(join(pnpmFolder, "pnpm"), '#!/bin/sh\necho "pnpm $*" >> "$RUNNER_TEMP/pnpm"\nexit "$PNPM_STATUS"\n', {
+      mode: 0o755,
+    });
+  }
+  return pnpmFolder;
+}
+
+afterAll(() => {
+  if (pnpmFolder !== undefined) rmSync(pnpmFolder, { recursive: true, force: true });
+});
+
 // A step of a job of the workflow of the pass run by bash in a folder made for it, which stands for RUNNER_TEMP, with a
 // `pnpm` that records its arguments and ends with the status given, and the files given, made there first; given the
 // expressions of a run, the step takes its env from the workflow as written, `runner.temp` that folder, and the env
@@ -7944,14 +7963,6 @@ function preReviewStep(
   const folder = mkdtempSync(join(tmpdir(), "pre-review-step-"));
 
   try {
-    mkdirSync(join(folder, "bin"));
-    writeFileSync(
-      join(folder, "bin", "pnpm"),
-      `#!/bin/sh\necho "pnpm $*" >> "$RUNNER_TEMP/pnpm"\nexit ${pnpmStatus}\n`,
-      {
-        mode: 0o755,
-      },
-    );
     const run = steps.find((each) => each.get("name")?.value === step);
 
     writeFileSync(join(folder, "step.sh"), scriptOf(run));
@@ -7963,7 +7974,8 @@ function preReviewStep(
     const result = spawnSync("bash", ["-e", "-o", "pipefail", join(folder, "step.sh")], {
       encoding: "utf8",
       env: {
-        PATH: `${join(folder, "bin")}:${process.env.PATH}`,
+        PATH: `${pnpmOfTheSteps()}:${process.env.PATH}`,
+        PNPM_STATUS: String(pnpmStatus),
         RUNNER_TEMP: folder,
         GITHUB_OUTPUT: join(folder, "output"),
         ...(expressions === undefined ? {} : stepEnvOf(run, { ...expressions, "runner.temp": folder })),

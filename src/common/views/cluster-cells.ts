@@ -11,7 +11,7 @@
 import { compareKubernetesVersions, parseKubernetesVersion } from "../parsers/kubernetes-version";
 import { countOf, fieldsOf, listOf, textOf } from "./objects";
 import { classReferenceOf, contractReferenceOf, isKubeadmControlPlane } from "./references";
-import { ACTIVITY_ORDER, caNotInjectedSentence } from "./words";
+import { ACTIVITY_ORDER, caNotInjectedSentence, REPLICA_WORDS } from "./words";
 
 import type { ConditionMessage, MessageLine } from "../parsers/condition-message";
 import type { ParsedTime } from "../parsers/time";
@@ -105,7 +105,8 @@ export function hasMachineTemplate(object: KubeObjectData): boolean {
 }
 
 // The counters of the control plane or of the workers of a Cluster, as the project sums them (SPEC-0001, R2.12,
-// R2.13), each in the unit of what it counts (SPEC-0028, P10). A counter that the project has not written is N/A.
+// R2.13), each in the unit of what it counts (SPEC-0028, P10). A counter that the project has not written is N/A,
+// with why (`noPartCounterWords`).
 export function countersCell(
   cluster: ClusterObject,
   part: "controlPlane" | "workers",
@@ -123,7 +124,7 @@ export function countersCell(
   const tooltip = COUNTERS.map(([field, label]) => {
     const count = countOf(counters?.[field]);
 
-    return `${label}: ${count === undefined ? "N/A, not written yet" : countIn(count, unit)}`;
+    return `${label}: ${count === undefined ? `N/A, ${noPartCounterWords(cluster, part)}` : countIn(count, unit)}`;
   });
 
   if (part === "workers" && poolsWithoutMachines > 0) {
@@ -231,6 +232,51 @@ function countLine(entry: VersionCount, unit: CountedUnit | "pending" = "Machine
     : `${entry.version}: ${countIn(entry.replicas, unit)}`;
 }
 
+// Why no version is reported, by how many Machines, or replicas, there are now: not written yet while no count is
+// written; at 0, that nothing of what the counters count reports one, since the project computes no version from no
+// Machine (internal/util/version/version.go:65-68); past 0, the words of the caller. One rule for the objects with
+// replicas (`noVersionWords` of `replica-cells.ts`) and for the two parts of a Cluster (SPEC-0009 and SPEC-0004, "Notes
+// and deviations").
+export function noVersionReported(
+  current: number | undefined,
+  word: CountedUnit | "pending",
+  pastZero: string = REPLICA_WORDS.notWritten,
+): string {
+  if (current === undefined) return REPLICA_WORDS.notWritten;
+  return current === 0 ? REPLICA_WORDS.noVersion[word] : pastZero;
+}
+
+// Whether the status of a Cluster says that it counts none in its control plane or in its workers, by an empty block. It
+// says so where the Cluster counts the objects itself, its workers always and its control plane with neither a reference
+// nor a topology: the project leaves the block there with every counter out when it finds none. The block of a control
+// plane that an object gives is empty also while that object is not there or has no counter, and a block that is missing
+// was not written yet (cluster-api:core/reconcilers/cluster/cluster_controller_status.go:121-124, 182-206 and 208-211 at
+// v1.15.1, the same at v1.14.4).
+function countsNone(cluster: ClusterObject, part: "controlPlane" | "workers"): boolean {
+  const spec = fieldsOf(cluster.spec);
+  const counters = fieldsOf(fieldsOf(cluster.status)?.[part]);
+  const counted = part === "workers" || (spec?.controlPlaneRef === undefined && spec?.topology === undefined);
+
+  return counted && counters !== undefined && Object.keys(counters).length === 0;
+}
+
+// Why the status of a Cluster holds no version of its control plane or of its workers.
+export function noPartVersionWords(
+  cluster: ClusterObject,
+  part: "controlPlane" | "workers",
+  word: CountedUnit | "pending" = "Machines",
+): string {
+  const current = countOf(fieldsOf(fieldsOf(cluster.status)?.[part])?.replicas);
+
+  return noVersionReported(countsNone(cluster, part) ? 0 : current, word);
+}
+
+// Why a counter of the control plane or of the workers of a Cluster is N/A, in the list, in the tree and in the details
+// (SPEC-0004, "Notes and deviations").
+export function noPartCounterWords(cluster: ClusterObject, part: "controlPlane" | "workers"): string {
+  return countsNone(cluster, part) ? REPLICA_WORDS.countsNone : REPLICA_WORDS.notWritten;
+}
+
 // Where the versions of a control plane come from, in the words of the tooltip of the cell (SPEC-0028, P11).
 const FROM_WORDS = {
   cluster: "",
@@ -242,7 +288,7 @@ const FROM_WORDS = {
 // `controlPlaneVersionsOf` reads them, oldest first, or the spinner while the object of the control plane that would
 // give them loads (SPEC-0028, P11). The tooltip lists the versions of the control plane, with where they come from when
 // the Cluster did not copy them, and of the workers, each with its count in the unit of what it counts (SPEC-0028,
-// P10), and says why the control plane gives none.
+// P10), and says why one of the two gives none.
 export function versionCell(cluster: ClusterObject, controlPlane: ControlPlaneOfRow = undefined): VersionCell {
   const topology = textOf(fieldsOf(fieldsOf(cluster.spec)?.topology)?.version);
   const fromTopology = topology !== undefined && topology !== "";
@@ -257,12 +303,16 @@ export function versionCell(cluster: ClusterObject, controlPlane: ControlPlaneOf
         ? "N/A, the control plane was not read"
         : own.state === "pending"
           ? "N/A, the control plane is still loading"
-          : "N/A, not written yet";
+          : `N/A, ${noPartVersionWords(cluster, "controlPlane", unit)}`;
+  const workersLine =
+    workers.length === 0
+      ? `N/A, ${noPartVersionWords(cluster, "workers")}`
+      : workers.map((entry) => countLine(entry)).join(", ");
   const shown = fromTopology ? [topology] : own.state === "written" ? own.versions.map((entry) => entry.version) : [];
   const tooltip = [
     ...(fromTopology ? [`Topology: ${topology}`] : []),
     `Control plane: ${controlPlaneLine}`,
-    `Workers: ${workers.length === 0 ? "N/A, not written yet" : workers.map((entry) => countLine(entry)).join(", ")}`,
+    `Workers: ${workersLine}`,
   ];
 
   return { text: shown.length === 0 ? "N/A" : shown.join(", "), tooltip, first: shown[0], pending };

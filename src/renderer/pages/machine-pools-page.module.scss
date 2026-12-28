@@ -40,12 +40,12 @@
   // basis, and a little over in a list with no scrollbar;
   // the minimums add up to 44.5em, 623 px, 7 px less than a row has at 1024 px.
   //
-  // The Replicas and the Nodes have the bases of their titles: with its sort arrow, "Replicas" is whole from about
-  // 80 px and "Nodes" from about 59 px, where their values, such as `N/A/1` and `N/A`, need 51 px and 28 px. So they
-  // give their room first after the namespace, one and a half times as fast as the name, and are at their minimums at
-  // 1024 px, where the Condition keeps 91 px; otherwise the Condition falls to 84 px there and cuts "Unknown". Their
-  // room comes from the Status, whose sentences are cut at any width of the window and whole in their tooltip, from
-  // the name and from the Cluster.
+  // The Replicas and the Nodes have the bases of their titles while the list is not sorted by them, whole from 69 px
+  // and 57 px; sorted by one, its title leaves the arrow of the sort 23 px (`column-head.module.scss`) and is cut
+  // before it. Their values, such as `N/A/1` and `N/A`, need 51 px and 28 px. So they give their room first after the
+  // namespace, one and a half times as fast as the name, and are at their minimums at 1024 px, where the Condition
+  // keeps 91 px; otherwise the Condition falls to 84 px there and cuts "Unknown". Their room comes from the Status,
+  // whose sentences are cut at any width of the window and whole in their tooltip, from the name and from the Cluster.
   :global(.Table) :global(.TableCell) {
     white-space: nowrap;
     overflow: hidden;
@@ -73,17 +73,18 @@
       min-width: 4.75em;
     }
 
-    // 5.75em, 81 px, holds the title "Replicas" with its sort arrow, whole from about 80 px, and the values whole,
-    // which need far less: `N/A/1`, 51 px. It gives its room first after the namespace, one and a half times as fast
-    // as the name, down to 3.5em, 49 px at 1024 px, where its title is cut and one cell of three shows 4 characters.
+    // 5.75em, 81 px, holds the title "Replicas", whole from 69 px when the list is not sorted by it, and the values
+    // whole, which need far less: `N/A/1`, 51 px. It gives its room first after the namespace, one and a half times as
+    // fast as the name, down to 3.5em, 49 px at 1024 px, where its title is cut and one cell of three shows 4
+    // characters.
     &.replicas {
       flex: 0.5 1.5 5.75em;
       min-width: 3.5em;
     }
 
-    // 4.25em, 60 px, holds the title "Nodes" with its sort arrow, whole from about 59 px, and the values whole, which
-    // need far less: `N/A`, 28 px. It shrinks as the Replicas do, down to 3em, 42 px at 1024 px, where its title is cut
-    // and the values are still whole.
+    // 4.25em, 60 px, holds the title "Nodes", whole from 57 px when the list is not sorted by it, and the values whole,
+    // which need far less: `N/A`, 28 px. It shrinks as the Replicas do, down to 3em, 42 px at 1024 px, where its title
+    // is cut and the values are still whole.
     &.nodes {
       flex: 0.5 1.5 4.25em;
       min-width: 3em;

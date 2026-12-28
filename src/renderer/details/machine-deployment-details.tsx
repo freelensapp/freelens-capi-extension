@@ -48,7 +48,7 @@ import {
   viewHostOf,
 } from "./cluster-details-v1beta2";
 import { NodeStatusView } from "./node-status";
-import { ClusterValue, clusterOwnerNameOf, DoorButton, Refusal, TableBox, useClock } from "./reference-sections";
+import { ClusterValue, clusterOwnerNameOf, DoorButton, Refusal, useClock } from "./reference-sections";
 import {
   MachinesSectionView,
   machineResultsOf,
@@ -58,6 +58,7 @@ import {
   SelectorItem,
 } from "./replica-details";
 import { MachineCountsView, ReplicasSectionView, TopologyItem, VersionsSectionView, Words } from "./replica-sections";
+import { TableBox } from "./table-box";
 
 import type { ReactElement } from "react";
 

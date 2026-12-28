@@ -41,11 +41,10 @@
   // bases of their titles, and give their room first after the namespace; the room of the title "Up to date" comes from
   // the name, from the Cluster and from the Status.
   //
-  // At 1280 px every title is whole but "Namespace"; at 1024 px "Namespace", "Replicas" and "Up to date" are cut. The
-  // host draws the arrow of the sort over the title of its column, from 31 px before the end of the cell, and it covers
-  // the end of a title with less room than that beside it: of "Cluster" at 1024 px and of "Version" at 1600 px, and so
-  // of "Replicas" and of "Up to date" at 1280 px, with 20 px and 16 px, when the list is sorted by them, which no
-  // measure had.
+  // At 1280 px every title is whole but "Namespace"; at 1024 px "Namespace", "Replicas" and "Up to date" are cut. In
+  // the column that is sorted the title leaves the arrow of the sort its room, the 31 px before the end of the cell,
+  // and is cut before it where it has less than that beside it (`column-head.module.scss`): "Cluster", the default, at
+  // 1024 px, "Replicas" and "Up to date" at 1280 px, and "Version" also at 1600 px, when the list is sorted by them.
   :global(.Table) :global(.TableCell) {
     white-space: nowrap;
     overflow: hidden;

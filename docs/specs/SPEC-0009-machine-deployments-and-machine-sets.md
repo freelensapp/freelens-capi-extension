@@ -2672,10 +2672,11 @@ under the delegation for M2, each for the review of the milestone:
   tooltip, as the titles are. The host draws the arrow of the sort over the
   title of its column, from 31 px before the end of the cell
   (freelens:table-cell.scss:80-90 and icon.scss:8, the same at `v2.1.0` and at
-  `v2.2.0`), and it covers the end of a title with less room than that beside
-  it: of "Cluster" at 1024 px and of "Version" at 1600 px, and so of "Replicas"
-  and of "Up to date" at 1280 px, when the list is sorted by them, which no
-  measure had. Up to date is the column that no other list has
+  `v2.2.0`), and it covered the end of a title with less room than that beside
+  it: such a title is now cut before the arrow (SPEC-0010, "Notes and
+  deviations"), "Cluster" at 1024 px, "Replicas" and "Up to date" at 1280 px,
+  and "Version" also at 1600 px, when the list is sorted by them. Up to date is
+  the column that no other list has
   (`src/renderer/pages/machine-deployments-page.module.scss`).
 - **What the unit cases cannot show.** No fixture set holds a rollout with a
   Scaling up of the current MachineSet: in `scaling-up-held` the MachineSet has
@@ -3089,15 +3090,15 @@ for the review of the milestone:
   of its box in the drawer as it opens, and what the box has left goes to the
   name and to the Machines. Under the floor it scrolls inside the box that the
   tables of a ClusterClass have, `TableBox` of
-  `src/renderer/details/reference-sections.tsx`, a stop of Tab. The numbers come
-  from the widths measured of the words and of the marks in that font
-  (SPEC-0011, "Notes and deviations"). Measured on 2026-12-26 in Freelens 2.2.0
-  in the drawer as it opens, they are 66, 125, 57, 57, 189, 78 and 89 px in the
-  order of the columns: on six MachineDeployments of the fixtures in the dark
-  theme at a window 1280 px wide, and, for that of `rolling-out`, in the light
-  one, at 1024 px, in the panel and on the node in the tree. No title and no
-  cell is cut there, and nothing scrolls sideways. A row is written where the
-  rows are mapped: the table of the host draws nothing of a component around one
+  `src/renderer/details/table-box.tsx`, a stop of Tab. The numbers come from the
+  widths measured of the words and of the marks in that font (SPEC-0011, "Notes
+  and deviations"). Measured on 2026-12-26 in Freelens 2.2.0 in the drawer as it
+  opens, they are 66, 125, 57, 57, 189, 78 and 89 px in the order of the
+  columns: on six MachineDeployments of the fixtures in the dark theme at a
+  window 1280 px wide, and, for that of `rolling-out`, in the light one, at 1024
+  px, in the panel and on the node in the tree. No title and no cell is cut
+  there, and nothing scrolls sideways. A row is written where the rows are
+  mapped: the table of the host draws nothing of a component around one
   (AGENTS.md, "Rules That Fail Silently").
 - **A repeated key in the details of the host.** The details of the host for a
   custom resource key a row for each printer column of the definition by the

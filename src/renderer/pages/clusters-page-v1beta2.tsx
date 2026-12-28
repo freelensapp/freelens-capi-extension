@@ -50,7 +50,7 @@ import { PageReads, storeKey, storesKey } from "../reads/page-reads";
 import { clustersKind, clustersPageKinds, storeOfModel } from "../reads/page-stores";
 import { holdProvidersRead, providersObjects } from "../reads/providers-read";
 import styles from "./clusters-page.module.scss";
-import { headerWith, KindChip, SEARCH } from "./kind-list";
+import { head as columnHead, headerWith, KindChip, SEARCH } from "./kind-list";
 import { viewDoors } from "./view-doors";
 
 import type { Common } from "@freelensapp/extensions";
@@ -78,14 +78,8 @@ export const TABLE_ID = "clusterApiClustersTable";
 
 export const PAGE_TITLE = Cluster.crd.title;
 
-// The title of a column, in a flat badge of the host that never expands, as the content of a cell is: a title that its
-// column does not hold is cut by the badge with an ellipsis, and the tooltip of the badge carries it whole.
 function head(title: string) {
-  return (
-    <WithTooltip expandable={false} data-testid="capi-clusters-head">
-      {title}
-    </WithTooltip>
-  );
+  return columnHead(title, "capi-clusters-head");
 }
 
 // The columns, in this order (P7): those of the domain, then those of state.

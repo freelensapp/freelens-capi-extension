@@ -1062,9 +1062,12 @@ Decided while implementing the fourth pull request, under the delegation for M2:
   with "not a whole number". A negative one is an order like the others. With no
   behavior of F11 the Order is N/A too, and Behavior says why.
 - **Deleting in the details** stands beside Behavior, as in the list: a kind with
-  no status has no section Status (SPEC-0003, P16). The page holds the read of the
-  providers (P13) as every list does, and hands the model nothing of it, since the
-  model of such a kind takes nothing from it.
+  no status has no section Status (SPEC-0003, P16). In the list the behavior
+  stood on the baseline, off the line of the mark: since the small corrections
+  at the end of M2 it stands at the middle, as the marks do (decided under the
+  delegation for M2). The page holds the read of the providers (P13) as every
+  list does, and hands the model nothing of it, since the model of such a kind
+  takes nothing from it.
 - **A rule is of no Cluster**, so the view of one object that the kinds with
   replicas share (`replica-details.tsx`) no longer asks for the Cluster of its
   object, and without one opens no node of a tree.

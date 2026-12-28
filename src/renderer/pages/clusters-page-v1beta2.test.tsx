@@ -251,7 +251,7 @@ describe("the list layout of the page (P5, P19; SPEC-0001, A7)", () => {
       "Age",
     ];
 
-    expect(COLUMNS.map(({ title }) => [title.type, title.props])).toEqual(
+    expect(COLUMNS.map(({ title }) => title.props.children).map((badge) => [badge.type, badge.props])).toEqual(
       titles.map((title) => [
         Renderer.Component.WithTooltip,
         { expandable: false, "data-testid": "capi-clusters-head", children: title },

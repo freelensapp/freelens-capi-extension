@@ -3994,3 +3994,13 @@ class names, on the page, in the panel and in the tree, says that it has no view
 of its own and that the tree of a Cluster shows the templates that the parts of
 that Cluster name, in the place of "This kind has no view yet.". A template that
 only a class names is a node of no tree, and so has no view (SPEC-0014, P9).
+
+Decided while implementing the small corrections at the end of M2, under the
+delegation for M2: the table of the parts of a topology (P11, P12) stands in the
+box of P16, by the name Parts, since the drawer itself scrolled sideways for it,
+556 px in a drawer of 500 px while an upgrade was on. Its floor is what its
+columns take at their smallest: 322 px, and 532 px with the two of an upgrade.
+The box is one component for every details that has one, `TableBox` of
+`src/renderer/details/table-box.tsx`. When the drawer does scroll sideways
+around the tables of a class, the session of the ClusterClasses names what is
+wider than it, three elements at most, each with its box.

@@ -220,7 +220,11 @@ export function tableBoxesProblems(
       const scrolls = scrollWidth > boxWidth + PIXEL;
       const sizes = `a box of ${boxWidth} px, a floor of ${floor} px`;
 
-      if (box.drawerScrolls) problems.push(`${at}: the drawer scrolls sideways`);
+      if (box.drawerScrolls) {
+        const past = box.pastDrawer ?? [];
+
+        problems.push(`${at}: the drawer scrolls sideways${past.length === 0 ? "" : ` for ${past.join("; ")}`}`);
+      }
       if (floor === 0) problems.push(`${at}: the table has no floor`);
       else if (Math.abs(floor - TABLE_FLOORS[kind]) > PIXEL) {
         problems.push(`${at}: a floor of ${floor} px, and ${TABLE_FLOORS[kind]} px was measured`);

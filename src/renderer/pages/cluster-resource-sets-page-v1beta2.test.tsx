@@ -357,7 +357,7 @@ describe("the list layout of the page (SPEC-0014, P1, P2; SPEC-0004, P19)", () =
   it("gets a title for each column in a flat badge of the host, the columns of the spec in their order, each with a sort of its own", async () => {
     const titles = ["Name", "Namespace", "Clusters", "Resources", "Strategy", "Activity", "Condition", "Status", "Age"];
 
-    expect(COLUMNS.map((column) => [column.title.type, column.title.props])).toEqual(
+    expect(COLUMNS.map(({ title }) => title.props.children).map((badge) => [badge.type, badge.props])).toEqual(
       titles.map((text) => [
         Renderer.Component.WithTooltip,
         { expandable: false, "data-testid": "capi-cluster-resource-sets-head", children: text },

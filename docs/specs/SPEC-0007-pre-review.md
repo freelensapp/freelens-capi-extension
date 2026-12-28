@@ -5313,6 +5313,15 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   - The seconds of an entry of the ten places that came with SPEC-0009, SPEC-0011, SPEC-0014 and SPEC-0016 are no longer
     estimates: they come from the full run of the evening of 2026-12-27. Those of the four new places are, until a full
     run measures them.
+- Decided while implementing the small corrections at the end of M2, under the delegation for M2 and not by the
+  maintainer: an entry with the rule of the empty cells is read once no cell of the rows in view holds the spinner of
+  what the page joins (`entryDrawn`). A list draws its rows before that is read, a cell with the spinner alone has no
+  text for that rule, and the rules of the marks would miss the mark that comes in its place. The rows alone are looked
+  at, and not the counts above the list of the overview. The empty state and the rows of a list were awaited already.
+- Decided the same way, for P11: the boxes of the tables in the details of a Cluster are stops of Tab that the extension
+  gives (SPEC-0004, "Notes and deviations"), so `keyboardControlsOf` names them for the three places that show those
+  details, the page, the panel of the host and the node of the tree. Without it the path would measure them as controls
+  of the host.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).
