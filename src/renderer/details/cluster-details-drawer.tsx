@@ -7,9 +7,9 @@
 // its list, open while the parameter `details` of the page names a Cluster (P6). Its title, "Cluster: <name>", the
 // copy of the name, its width, which the details of the host share, and its closing are those of the host: it closes
 // on its icon, on Escape, through a listener on the window, and on a click anywhere outside every drawer, which a
-// click on a row does not reach, since the row stops the click as it handles it. Its toolbar stays empty until the
-// actions of M3. The content renders inside an error boundary of its own, so that an error in the details leaves the
-// list.
+// click on a row does not reach, since the row stops the click as it handles it. Its toolbar has Pause and Resume
+// (SPEC-0019), from what the details read. The content renders inside an error boundary of its own, and the toolbar in
+// another, so that an error in the details leaves the list.
 //
 // Closing them by their icon or by Escape gives the focus back to the name of the Cluster in the list, and a click
 // outside only while the focus is still in the details or on the body of the page; one Escape closes the details of the
@@ -19,13 +19,15 @@
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { detailsAddressOf } from "../../common/views/details-address";
 import styles from "./cluster-details.module.scss";
 import { SourcedClusterView } from "./cluster-details-v1beta2";
 import { focusBackLater, useDrawerClose } from "./drawer-focus";
+import { PauseToolbar } from "./pause-button";
 
 import type { DetailsAddress } from "../../common/views/details-address";
+import type { PauseSource } from "../../common/views/pause";
 import type { ClusterSource } from "../reads/cluster-source";
 import type { ViewHost } from "./cluster-details-v1beta2";
 
@@ -56,6 +58,10 @@ export const ClusterDetailsDrawer = observer(({ address, page, host, close, focu
   // What cancels the focus still to give back, once the details of the host have closed too (SPEC-0028, P17).
   const again = useRef<(() => void) | undefined>(undefined);
 
+  // What the details read for the pause, while they show a Cluster. A source is a function, which the setter would call.
+  const [pause, setPause] = useState<PauseSource>();
+  const onPause = useCallback((source: PauseSource | undefined) => setPause(() => source), []);
+
   useEffect(() => () => again.current?.(), []);
 
   const onClose = useDrawerClose(open, DETAILS_TEST_ID, ({ back, outside }) => {
@@ -76,6 +82,13 @@ export const ClusterDetailsDrawer = observer(({ address, page, host, close, focu
       open={open}
       title={titleOf(address)}
       onClose={onClose}
+      toolbar={
+        address.state !== "cluster" || pause === undefined ? undefined : (
+          <ErrorBoundary resetKey={detailsAddressOf(address.namespace, address.name)}>
+            <PauseToolbar cluster={{ namespace: address.namespace, name: address.name }} source={pause} />
+          </ErrorBoundary>
+        )
+      }
       data-testid={DETAILS_TEST_ID}
       testIdForClose={`${DETAILS_TEST_ID}-close`}
     >
@@ -87,6 +100,7 @@ export const ClusterDetailsDrawer = observer(({ address, page, host, close, focu
             name={address.name}
             host={host}
             metadata={true}
+            onPause={onPause}
           />
         </ErrorBoundary>
       ) : address.state === "invalid" ? (

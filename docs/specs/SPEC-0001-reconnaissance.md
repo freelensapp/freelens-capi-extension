@@ -4063,3 +4063,11 @@ healthy and rolling out, or unhealthy and provisioning.
   - R7.24: a write goes, as the reads do, through the renderer to the cluster of
     the frame, by the client that `KubeJsonApi.forCluster` of the host gives for
     it (SPEC-0018, H1); the main process has no part in it.
+- Amended by SPEC-0019, in its first pull request, for R4.58 and R4.60, with no
+  rule changed: at `v1.15.1` the topology controllers of the MachineDeployments
+  and of the MachineSets are merged into the main controllers of the two kinds,
+  with the same reach: they stop on the field and on the annotation, and keep
+  their finalizers while paused
+  (`core/reconcilers/machinedeployment/machinedeployment_controller.go:230-236`).
+  The files under `core/reconcilers/topology/` that the two facts cite are those
+  of the release that this spec reviewed.

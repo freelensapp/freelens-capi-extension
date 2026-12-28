@@ -158,6 +158,10 @@ export interface ActionPlan {
   readonly writes: readonly WriteRequest[];
   /** The dry run of G10. */
   readonly check?: CheckRequest;
+  /** The values that the plan rests on, as text: another text than the one first shown is "Changed" (SPEC-0019). */
+  readonly basis?: string;
+  /** What "Changed" says of a plan with a `basis`, and the button that takes the plan of now; none, nothing is left. */
+  readonly changed?: { readonly words: string; readonly button?: string };
   /** What happens then. */
   readonly then: readonly string[];
   /** Who else writes the field, and what holds it. */
@@ -254,6 +258,8 @@ export interface KnownOfAction {
   readonly writes: readonly ConfirmedWrite[];
   readonly sending: boolean;
   readonly standing?: StandingOutcome;
+  /** The `basis` first shown, or taken since, and whether an answer found another value than the store has. */
+  readonly basis?: { readonly shown: string; readonly refuted: boolean };
   /** The dry run of the plan: whether the user may send it, and its answer for the input of now. */
   readonly check?: { readonly permission: PermissionAnswer; readonly outcome?: WriteOutcome };
   readonly typedName: string;
@@ -492,13 +498,16 @@ function statesOf(known: KnownOfAction): ConfirmationState[] {
   if (plan.notReady !== undefined) states.push({ name: "not-ready", words: plan.notReady, on: false });
 
   const changed = late ? undefined : writes.find(({ shown, live }) => shown !== live);
+  const otherBasis = late ? undefined : otherBasisOf(known);
 
-  if (changed !== undefined) states.push(changedStateOf(changed));
+  if (otherBasis !== undefined) states.push(otherBasis);
+  else if (changed !== undefined) states.push(changedStateOf(changed));
 
   if (plan.missing !== undefined && plan.missing.length > 0) {
     states.push({ name: "input-refused", words: STATE_WORDS.missing, missing: plan.missing, on: false });
   } else if (plan.problem !== undefined) states.push({ name: "input-refused", words: plan.problem, on: false });
-  else if (!late && writesToSend(writes).length === 0) states.push({ name: "input-refused", on: false });
+  else if (!late && writesToSend(writes).length === 0)
+    states.push({ name: "input-refused", ...nothingLeftOf(plan), on: false });
 
   if (plan.waiting !== undefined) states.push({ name: "reading", words: plan.waiting, on: false });
 
@@ -540,6 +549,21 @@ function changedStateOf({ request, shown, live }: ConfirmedWrite): ConfirmationS
   }
   // A mark that somebody else set or took off as it was asked leaves nothing to do (SPEC-0021).
   return { name: "changed", ...words, ...(changesNothing(request, live) ? {} : { use: "Use it" }), on: false };
+}
+
+/** "Changed" of a plan with a `basis`: with no button while the store has nothing newer than an answer that refuted it. */
+function otherBasisOf({ plan, basis }: KnownOfAction): ConfirmationState | undefined {
+  if (basis === undefined || plan.gone !== undefined || plan.problem !== undefined) return undefined;
+
+  const moved = plan.basis !== basis.shown;
+
+  if (!moved && !basis.refuted) return undefined;
+  return { name: "changed", words: plan.changed?.words, use: moved ? plan.changed?.button : undefined, on: false };
+}
+
+/** The words of a plan with a `basis` that has nothing left as the confirmation opens: no other was shown before it. */
+function nothingLeftOf({ changed }: ActionPlan): { words?: string } {
+  return changed === undefined || changed.button !== undefined ? {} : { words: changed.words };
 }
 
 function wordsOf(

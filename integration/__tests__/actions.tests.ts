@@ -100,6 +100,7 @@ import {
   replicaDetailsOf,
 } from "./machine-deployments-page";
 import { MACHINE_POOL_LIST, machinePoolDetailsOf, openMachinePoolsPage } from "./machine-pools-page";
+import { pauseCases } from "./pause-steps";
 import { requestLines, requestsBetween, scaleRequests, secretRequests, v1beta1Requests } from "./request-checks";
 import { detailsOf, openTree, titleOf, until } from "./tree-page";
 
@@ -110,6 +111,7 @@ import type { KubeObject } from "../../e2e/scripts/fixtures.mts";
 import type { NamedWrite, ScaledTarget } from "./actions-objects";
 import type { ReadNotification } from "./actions-page";
 import type { AppSession } from "./extension-helpers";
+import type { StepAnswer } from "./pause-steps";
 
 const viewTimeout = { timeout: 60 * 1000 };
 const stepTimeout = 180 * 1000;
@@ -259,17 +261,14 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
   // A step of a case, with every request that is no GET that the frame sends in it, in their order and each whole, and the
   // answers to them that are no success, each by its method, its path and its status. `run` gives the requests that it
   // must have sent, once it is over.
-  async function step(
-    run: () => Promise<readonly NamedWrite[]>,
-    answers: readonly { readonly target: ScaledTarget; readonly status: string }[] = [],
-  ) {
+  async function step(run: () => Promise<readonly NamedWrite[]>, answers: readonly StepAnswer[] = []) {
     const { session, frame, recorder } = opened();
     const leftOutBefore = session.writeAnswersLeftOut().length;
     const end = session.expectWriteAnswers(
-      answers.map(({ target, status }) => ({
+      answers.map(({ path, status }) => ({
         frameHost: new URL(frame.url()).host,
         method: "PATCH",
-        path: pathOf(target),
+        path,
         status,
       })),
     );
@@ -683,7 +682,7 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
           scaleOf(REFUSED, uidOf(before), Number(numberOf(before)), POLICY_REFUSES),
           scaleOf(REFUSED, uidOf(before), Number(numberOf(before)), 6),
         ];
-      }, [{ target: REFUSED, status: "422" }]);
+      }, [{ path: pathOf(REFUSED), status: "422" }]);
       expect(specProblems(before, read(REFUSED), 6)).toEqual([]);
     },
     stepTimeout,
@@ -749,7 +748,7 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
         expect(await notificationsOf(frame)).toEqual([]);
         await cancel(dialog);
         return [reviewOf(DEPLOYMENT), scaleOf(DEPLOYMENT, uidOf(before), 4, 5)];
-      }, [{ target: DEPLOYMENT, status: "422" }]);
+      }, [{ path: pathOf(DEPLOYMENT), status: "422" }]);
       expect(specProblems(before, read(DEPLOYMENT), 6)).toEqual([]);
     },
     stepTimeout,
@@ -782,7 +781,7 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
           },
         ]);
         return [reviewOf(DEPLOYMENT), scaleOf(DEPLOYMENT, uidOf(before), 6, 3)];
-      }, [{ target: DEPLOYMENT, status: "500" }]);
+      }, [{ path: pathOf(DEPLOYMENT), status: "500" }]);
       expect(specProblems(before, read(DEPLOYMENT), 3)).toEqual([]);
     },
     stepTimeout,
@@ -814,7 +813,7 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
         expect(await notificationsOf(frame)).toEqual([]);
         await cancel(dialog);
         return [reviewOf(DEPLOYMENT), scaleOf(DEPLOYMENT, uidOf(before), 3, 4)];
-      }, [{ target: DEPLOYMENT, status: "422" }]);
+      }, [{ path: pathOf(DEPLOYMENT), status: "422" }]);
       if (after === undefined) throw new Error("The MachineDeployment was not made again");
       expect(specProblems(after, read(DEPLOYMENT), 3)).toEqual([]);
     },
@@ -857,6 +856,18 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
     },
     stepTimeout,
   );
+
+  pauseCases({
+    opened,
+    kubectl: cluster.kubectl,
+    namespace: "freelens-capi-pause",
+    wrote: console.log,
+    step,
+    dialog: { confirm, cancel, untilState, notificationsOf },
+    apply: (namespace, objects) => void applyObjects(cluster, namespace, objects),
+    remove: (namespace) => removeObjects(cluster, namespace),
+    hold: (path) => holdRequest(opened().session, opened().frame, { method: "PATCH", path, at: "sent" }),
+  });
 
   it("sends no request that is no GET but those that the steps name, reads no Secret, and asks for nothing at v1beta1 and for no subresource scale (Safety)", async () => {
     const { session, recorder } = opened();

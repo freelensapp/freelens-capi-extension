@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { holdsKubeadmConfiguration, lastManagerOfReplicas, managersOf } from "./managed-fields";
+import {
+  canWriteAgain,
+  holdsKubeadmConfiguration,
+  lastManagerOfReplicas,
+  managersOf,
+  managersOfPause,
+} from "./managed-fields";
 
 import type { KubeObjectData } from "../status/index";
 
@@ -117,4 +123,67 @@ describe("the manager that wrote the replicas last (SPEC-0018, G3)", () => {
       expect(lastOf([wrote("another-tool", "2026-01-01T00:00:01Z", fieldsV1 ?? null)])).toBeUndefined();
     }
   });
+});
+
+describe("the managers of a pause (SPEC-0019, SPEC-0018, G3)", () => {
+  const FIELD = { "f:spec": { "f:paused": {} } };
+  const ANNOTATION = { "f:metadata": { "f:annotations": { "f:cluster.x-k8s.io/paused": {} } } };
+  const cluster = (managedFields?: unknown) => objectOf("cluster.x-k8s.io", "Cluster", managedFields);
+  const wrote = (manager: string, seconds?: number, fieldsV1: unknown = FIELD) => ({
+    manager,
+    operation: "Update",
+    fieldsV1,
+    ...(seconds === undefined ? {} : { time: `2026-01-01T00:00:0${seconds}Z` }),
+  });
+
+  it("are those of the entries that hold the field, or the annotation, each of its own form", () => {
+    const object = cluster([wrote("one", 1), wrote("two", 2, ANNOTATION), wrote("three", 3, { "f:spec": {} })]);
+
+    expect(managersOfPause(object, "field")).toEqual(["one"]);
+    expect(managersOfPause(object, "annotation")).toEqual(["two"]);
+  });
+
+  it("are the last by their time first, each once, and one with no time after every one that has one", () => {
+    const entries = [wrote("untimed"), wrote("first", 1), wrote("last", 3), wrote("first", 2), wrote("untimed-last")];
+
+    expect(managersOfPause(cluster(entries), "field")).toEqual(["last", "first", "untimed-last", "untimed"]);
+    expect(managersOfPause(cluster([wrote("one", 1), wrote("other", 1)]), "field")).toEqual(["other", "one"]);
+    expect(managersOfPause(cluster([wrote("timed", 1), { ...wrote("not a time"), time: "soon" }]), "field")).toEqual([
+      "timed",
+      "not a time",
+    ]);
+  });
+
+  it("follow the keys from the root, and no word elsewhere", () => {
+    for (const fieldsV1 of [
+      { "f:status": { "f:paused": {} } },
+      { "f:spec": { "f:topology": { "f:paused": {} } } },
+      { "f:paused": {} },
+      { "f:metadata": { "f:labels": { "f:cluster.x-k8s.io/paused": {} } } },
+      null,
+      "f:spec",
+    ]) {
+      expect(managersOfPause(cluster([wrote("another-tool", 1, fieldsV1)]), "field")).toEqual([]);
+      expect(managersOfPause(cluster([wrote("another-tool", 1, fieldsV1)]), "annotation")).toEqual([]);
+    }
+  });
+
+  it("are none with no managed fields, and with entries that name no one", () => {
+    expect(managersOfPause(cluster(), "field")).toEqual([]);
+    expect(managersOfPause(cluster(["clusterctl", null, wrote(""), { fieldsV1: FIELD }]), "field")).toEqual([]);
+  });
+
+  it.each(["manager", "capi-topology", "capi-", "Freelens", "kubectl", "kubectl-patch"])(
+    "are not said to write again when they are %s",
+    (manager) => {
+      expect(canWriteAgain(manager)).toBe(false);
+    },
+  );
+
+  it.each(["clusterctl", "managers", "capi", "Freelens-other", "my-kubectl"])(
+    "are said to write again when they are another, as %s",
+    (manager) => {
+      expect(canWriteAgain(manager)).toBe(true);
+    },
+  );
 });

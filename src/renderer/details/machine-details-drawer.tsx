@@ -31,6 +31,8 @@ import styles from "./cluster-details.module.scss";
 import { focusBackLater, useDrawerClose } from "./drawer-focus";
 import { SourcedMachineView } from "./machine-details";
 
+import type { ReactElement } from "react";
+
 import type { DetailsAddress } from "../../common/views/details-address";
 import type { ViewHost } from "./cluster-details-v1beta2";
 import type { MachineSource } from "./machine-details";
@@ -50,6 +52,8 @@ export interface MachineDetailsDrawerProps {
   readonly close: () => void;
   // Gives the focus to the name of a Machine in the list, by its address.
   readonly focusName: (address: string) => void;
+  // The actions on the object as a whole, before the closing icon (SPEC-0018, G11).
+  readonly toolbar?: ReactElement;
 }
 
 function titleOf(address: DetailsAddress): string {
@@ -57,7 +61,8 @@ function titleOf(address: DetailsAddress): string {
   return address.state === "invalid" ? "Machine" : "";
 }
 
-export const MachineDetailsDrawer = observer(({ address, page, host, close, focusName }: MachineDetailsDrawerProps) => {
+export const MachineDetailsDrawer = observer((props: MachineDetailsDrawerProps) => {
+  const { address, page, host, close, focusName, toolbar } = props;
   const open = address.state !== "closed";
   // What cancels the focus still to give back, once the details of the host have closed too (SPEC-0028, P17).
   const again = useRef<(() => void) | undefined>(undefined);
@@ -82,6 +87,7 @@ export const MachineDetailsDrawer = observer(({ address, page, host, close, focu
       open={open}
       title={titleOf(address)}
       onClose={onClose}
+      toolbar={toolbar}
       data-testid={DETAILS_TEST_ID}
       testIdForClose={`${DETAILS_TEST_ID}-close`}
     >

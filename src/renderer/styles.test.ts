@@ -220,17 +220,28 @@ describe("the cells of the list (P12; kit, Lists)", () => {
 describe("the focus of the buttons of the view (kit, Interaction and performance)", () => {
   const page = readFileSync(join(RENDERER, "pages", "clusters-page.module.scss"), "utf8");
   const details = readFileSync(join(RENDERER, "details", "cluster-details.module.scss"), "utf8");
+  const toolbarIcon = readFileSync(join(RENDERER, "details", "toolbar-icon.module.scss"), "utf8");
 
   // The host takes the outline away from every element, so each button of the view draws its focus itself, in a token
   // of the theme and inside its box, which the badge that holds the name would otherwise cut.
   it.each([
     ["the name of a row", () => page, ".nameButton:focus-visible"],
     ["a Cluster named in a message", () => details, ".textButton:focus-visible"],
+    ["the icon of an action", () => toolbarIcon, ".toolbarIcon:focus-visible"],
   ])("draws the focus of %s with a token of the theme, inside its box", (_name, text, selector) => {
     const rule = declarationsOf(text(), selector);
 
     expect(rule).toMatch(/outline: 2px solid var\(--[\w-]+\);/);
     expect(rule).toMatch(/outline-offset: -2px;/);
+  });
+
+  // The walk of the pass looks for an outline in `--primary` (SPEC-0007, P11), which many themes give to the title of the
+  // drawer under the icon too: the ring around it is the one that shows there (SPEC-0026, P1).
+  it("draws the focus of the icon of an action in --primary, with the ring of the host around it", () => {
+    const rule = declarationsOf(toolbarIcon, ".toolbarIcon:focus-visible");
+
+    expect(rule).toMatch(/outline: 2px solid var\(--primary\);/);
+    expect(rule).toMatch(/box-shadow: 0 0 0 2px var\(--icon-focus-color, var\(--blue\)\);/);
   });
 });
 

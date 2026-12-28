@@ -24,8 +24,11 @@ import {
 import { withoutProvidersRead } from "../../../test/provider-sources";
 import { clusterViewOf } from "../../common/views/cluster-view";
 import { indexContext } from "../../common/views/context";
+import { pauseVerbsOf } from "../../common/views/pause";
 import markStyles from "../components/marks.module.scss";
 import { heldProvidersRead } from "../reads/providers-read";
+import { ActionDialog } from "../writes/action-dialog";
+import { closeAction } from "../writes/action-state";
 import styles from "./clusters-page.module.scss";
 import { ClustersPage, COLUMNS, TABLE_ID } from "./clusters-page-v1beta2";
 
@@ -35,6 +38,7 @@ import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { ApiName, HostObject } from "../../../test/host-stores";
 import type * as View from "../../common/views/cluster-view";
 import type * as Context from "../../common/views/context";
+import type * as Pause from "../../common/views/pause";
 
 // The indexes of the context, counted where the page builds them.
 vi.mock("../../common/views/context", async (importOriginal) => {
@@ -48,6 +52,13 @@ vi.mock("../../common/views/cluster-view", async (importOriginal) => {
   const actual = await importOriginal<typeof View>();
 
   return { ...actual, clusterViewOf: vi.fn(actual.clusterViewOf) };
+});
+
+// The function of the actions of a pause, which a case makes throw (SPEC-0019).
+vi.mock("../../common/views/pause", async (importOriginal) => {
+  const actual = await importOriginal<typeof Pause>();
+
+  return { ...actual, pauseVerbsOf: vi.fn(actual.pauseVerbsOf) };
 });
 
 // The cases of SPEC-0004, "Tests", "Unit", `clusters-page-v1beta2.test.tsx`: the props that the layout of the host
@@ -1428,6 +1439,194 @@ describe("the details of the extension (P6, P13, P15)", () => {
 
     expect(drawer().queryByText("TypeError: the view failed")).toBeNull();
     expect(drawer().getByTestId("capi-details-section-status")).toBeDefined();
+  });
+});
+
+// U3 of SPEC-0019, with the request whole: the page, its details, the confirmation and the module that writes together.
+describe("Pause and Resume in the details of a Cluster (SPEC-0019)", () => {
+  const PAUSED = "freelens-capi-paused";
+  const ANNOTATION = "cluster.x-k8s.io/paused";
+  type Fields = Record<string, any>;
+
+  let versions = 1;
+
+  // The Cluster of `paused` as a case has it: the same object, at a version of its own.
+  function pausedCluster(change: (cluster: Fields) => void = () => undefined): HostObject {
+    const [cluster] = ofKind<KubeObject>(fixtureSet("paused"), "Cluster");
+    const copy = structuredClone(cluster) as unknown as Fields;
+
+    Object.assign(copy.metadata, { uid: "uid-paused", resourceVersion: String(++versions) });
+    change(copy);
+    return hostObject(copy);
+  }
+
+  const notPaused = (cluster: Fields) => {
+    delete cluster.spec.paused;
+  };
+  const annotationAlone = (cluster: Fields) => {
+    delete cluster.spec.paused;
+    cluster.metadata.annotations = { ...cluster.metadata.annotations, [ANNOTATION]: "true" };
+  };
+
+  async function opened(cluster: HostObject) {
+    const stores = serve();
+
+    host.answer.mockImplementation(({ method }) => ({
+      status: 200,
+      body: method === "POST" ? { status: { allowed: true } } : { kind: "Cluster", metadata: cluster.metadata },
+    }));
+    hold(stores, ["healthy", "paused"]);
+    stores.clusters?.set([cluster]);
+    select([PAUSED]);
+    render(
+      <>
+        {pageOf(detailsParam(`${PAUSED}/${PAUSED}`))}
+        <ActionDialog />
+      </>,
+    );
+    await loadEvery([PAUSED]);
+    return (next: HostObject[]) => act(async () => stores.clusters?.set(next));
+  }
+
+  const icons = () =>
+    within(screen.getByTestId("capi-cluster-details"))
+      .queryAllByRole("button")
+      .map((button) => button.dataset.testid)
+      .filter((testId) => testId === "capi-pause" || testId === "capi-resume");
+  const press = (testId: string) => act(async () => void fireEvent.click(screen.getByTestId(testId)));
+  const patches = () => host.requests.filter(({ method }) => method === "PATCH");
+  const stateName = () => screen.getByTestId("capi-action-state").dataset.state;
+
+  afterEach(() => act(() => closeAction()));
+
+  it.each<[string, (cluster: Fields) => void, string[]]>([
+    ["Pause for a Cluster that is not paused", notPaused, ["capi-pause"]],
+    ["Resume for one that its field pauses", () => undefined, ["capi-resume"]],
+    ["both under the annotation alone", annotationAlone, ["capi-pause", "capi-resume"]],
+    [
+      "Resume for one that is being deleted, which only the pause holds",
+      (cluster) => {
+        cluster.metadata.deletionTimestamp = "2026-10-01T00:00:00Z";
+      },
+      ["capi-resume"],
+    ],
+  ])("has in its toolbar %s", async (_name, change, expected) => {
+    await opened(pausedCluster(change));
+
+    expect(icons()).toEqual(expected);
+  });
+
+  it("has none once the Cluster is not there", async () => {
+    const hold = await opened(pausedCluster());
+
+    await hold([]);
+    // The details keep what they showed, and offer nothing on what is not there.
+    expect(screen.getByTestId("capi-cluster-details").textContent).toContain("This Cluster is not there any more");
+    expect(screen.queryByTestId("capi-details-resume")).toBeNull();
+    expect(icons()).toEqual([]);
+  });
+
+  it("pauses with one request, whole, and turns to Resume with the store", async () => {
+    const hold = await opened(pausedCluster(notPaused));
+
+    await press("capi-pause");
+    expect(screen.getByRole("dialog", { name: `Pause Cluster ${PAUSED}` })).toBeDefined();
+    expect(patches()).toEqual([]);
+    await press("capi-action-confirm");
+
+    expect(patches().map(({ url, body }) => [url, body])).toEqual([
+      [
+        `/apis/cluster.x-k8s.io/v1beta2/namespaces/${PAUSED}/clusters/${PAUSED}`,
+        [
+          { op: "test", path: "/metadata/uid", value: "uid-paused" },
+          { op: "test", path: "/spec/paused", value: null },
+          { op: "add", path: "/spec/paused", value: true },
+        ],
+      ],
+    ]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(host.notifications).toEqual([
+      { kind: "ok", message: `Asked to pause Cluster ${PAUSED}. Its details say which objects have stopped.` },
+    ]);
+    // The view follows the cluster alone (SPEC-0018, G7).
+    expect(icons()).toEqual(["capi-pause"]);
+    await hold([pausedCluster()]);
+    expect(icons()).toEqual(["capi-resume"]);
+  });
+
+  it("follows the store while the confirmation is open, and takes both forms away in one request", async () => {
+    const hold = await opened(pausedCluster());
+
+    await press("capi-details-resume");
+    await hold([
+      pausedCluster((cluster) => {
+        cluster.metadata.annotations = { ...cluster.metadata.annotations, [ANNOTATION]: "true" };
+      }),
+    ]);
+    expect(stateName()).toBe("changed");
+    await press("capi-action-use");
+    await press("capi-action-confirm");
+
+    expect(
+      patches().map(({ body }) => (body as { op: string; path: string }[]).map(({ op, path }) => [op, path])),
+    ).toEqual([
+      [
+        ["test", "/metadata/uid"],
+        ["test", "/spec/paused"],
+        ["test", "/metadata/annotations/cluster.x-k8s.io~1paused"],
+        ["remove", "/spec/paused"],
+        ["remove", "/metadata/annotations/cluster.x-k8s.io~1paused"],
+      ],
+    ]);
+  });
+
+  it("offers nothing more when somebody else resumed it meanwhile", async () => {
+    const hold = await opened(pausedCluster());
+
+    await press("capi-resume");
+    await hold([pausedCluster(notPaused)]);
+
+    expect([stateName(), screen.getByTestId("capi-action-state").textContent]).toEqual([
+      "changed",
+      "This Cluster is not paused any more.",
+    ]);
+    expect(screen.queryByTestId("capi-action-use")).toBeNull();
+  });
+
+  it("asks for the name of a Cluster that is being deleted before it resumes it", async () => {
+    await opened(
+      pausedCluster((cluster) => {
+        cluster.metadata.deletionTimestamp = "2026-10-01T00:00:00Z";
+      }),
+    );
+    await press("capi-resume");
+
+    const confirm = screen.getByTestId<HTMLButtonElement>("capi-action-confirm");
+    const typeName = (value: string) =>
+      act(async () => void fireEvent.change(screen.getByTestId("capi-action-name"), { target: { value } }));
+
+    expect(screen.getByRole("dialog").textContent).toContain("its deletion goes on at once");
+    expect([stateName(), confirm.disabled]).toEqual(["name-to-type", true]);
+    await typeName(`${PAUSED}x`);
+    expect(confirm.disabled).toBe(true);
+    await typeName(PAUSED);
+    expect(confirm.disabled).toBe(false);
+  });
+
+  it("throws in its toolbar alone, and the details stay", async () => {
+    const verbsOf = vi.mocked(pauseVerbsOf);
+    const real = verbsOf.getMockImplementation() as typeof pauseVerbsOf;
+
+    verbsOf.mockImplementation(() => {
+      throw new TypeError("the pause failed");
+    });
+    onTestFinished(() => void verbsOf.mockImplementation(real));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await opened(pausedCluster(notPaused));
+
+    expect(screen.getByText("TypeError: the pause failed")).toBeDefined();
+    expect(screen.getByTestId("capi-details-section-status")).toBeDefined();
+    expect(screen.getAllByTestId("host-row")).toHaveLength(1);
   });
 });
 

@@ -101,8 +101,10 @@ variant.
 
 ## Walk through the Clusters
 
-The view of the Clusters ([SPEC-0004](../specs/SPEC-0004-clusters.md)) reads
-and writes nothing; what each part shows is in
+The view of the Clusters ([SPEC-0004](../specs/SPEC-0004-clusters.md)) reads,
+and writes nothing but the pause of a Cluster, which Pause and Resume in its
+details write once you confirm them
+([SPEC-0019](../specs/SPEC-0019-pause-and-resume.md)); what each part shows is in
 [DESIGN.md](DESIGN.md).
 
 <!-- pre-review: sidebar demo -->
@@ -141,7 +143,12 @@ and writes nothing; what each part shows is in
    with its details; the topology, the network and the conditions, each with
    its weight; and last the events about the Cluster, the newest first, with a
    first line in the details that names the newest Warning when there is one.
-   Escape, the close icon, or a click outside closes them.
+   Escape, the close icon, or a click outside closes them. The toolbar has "Pause
+   this Cluster": its confirmation says what stops, and Cancel writes nothing.
+   Once you confirm it on `freelens-capi-md`, the row "Paused objects" counts the
+   objects that say that they are paused, and the line that says how the Cluster
+   is paused ends with "Resume", which lists what waited. Resume it before you go
+   on.
 <!-- pre-review: host-details demo-md -->
 <!-- pre-review: host-details demo-mp -->
 3. **The details of Freelens.** Freelens keeps its own list and details of the
@@ -251,9 +258,9 @@ each part shows is in [DESIGN.md](DESIGN.md).
 ## Walk through the tree of a Cluster
 
 The tree of a Cluster ([SPEC-0005](../specs/SPEC-0005-cluster-tree.md)) reads,
-and writes nothing but what the button Scale of the details of its workers
-writes once you confirm it, as on their pages; what each part shows is in
-[DESIGN.md](DESIGN.md).
+and writes nothing but what the button Scale of the details of its workers, and
+Pause and Resume of those of its root, write once you confirm it, as on their
+pages; what each part shows is in [DESIGN.md](DESIGN.md).
 
 <!-- pre-review: cluster-tree demo-md -->
 <!-- pre-review: cluster-tree demo-mp -->

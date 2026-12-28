@@ -221,6 +221,18 @@ and the tie of its catalog to the registrations of the extension by
 `pnpm test:integration:real-project` the sessions of the real tier in Freelens
 dev ("Tests of the real tier").
 
+The unit cases of the pause of a Cluster (SPEC-0019, U1 to U4) prove what it
+asks, what it says and when. `src/common/views/pause.test.ts` has each row of
+the tables of words alone and absent, and no case in which the confirmation says
+that nothing waits; `pause-reads.test.ts` beside it, the objects that each place
+reads, on those of the fixtures; `src/common/status/freshness.test.ts`, the
+`PauseWord` of each kind; `write-requests.test.ts` and `cluster-writes.test.ts`,
+the body of each request, with every `test` before every change, and the read
+after an answer that does not say what was written; `action-dialog.test.tsx`, a
+plan whose forms change while its confirmation is open; and
+`pause-button.test.tsx` with the tests of the drawers, which action each place
+offers.
+
 ## The test environment
 
 Two tiers, each a kind cluster of its own name, with the version of kind that
@@ -3878,6 +3890,46 @@ alone:
   that the requests of the frame that are no GET are those that its steps name,
   and its end deletes the two objects, also when a check failed.
 
+### The steps of the pause of a Cluster
+
+Pause and Resume are steps of the two sessions of the actions, and one of the
+restricted session. They are in modules of their own, which those sessions call:
+`pause-steps.ts` for the cluster of the definitions, `pause-real-steps.ts` for
+the real project, and `pause-checks.ts`, the checks on plain data that both use
+and that `test/pause-checks.test.ts` proves without a cluster (SPEC-0019,
+"Tests"). Each step names every request of the frame that is no GET, the PATCH
+by its path and its body, and `kubectl` reads the object back.
+
+On the definitions, where no controller and no webhook of the project runs:
+
+- a Pause from the list by the mouse and from the root of the tree by the
+  keyboard alone: `spec.paused` is `true` and the rest of the spec is as it was,
+  the toolbar turns to Resume, and every object is under "Not yet", until
+  `kubectl` writes the condition `Paused` in the status of one, which the row
+  then counts (D1);
+- a Resume of both forms from the panel in the details of the host, with one
+  PATCH after which neither is there; and a pause that somebody else changes,
+  while the confirmation is open and while its PATCH is on its way (D2);
+- the name to type, for a field that `kubectl patch --field-manager=clusterctl`
+  wrote and for a Cluster that is being deleted: one wrong letter keeps the
+  button off, and nothing changes (D3);
+- a policy that refuses the pause, whose sentence stays in the confirmation with
+  nothing written; and, in the restricted session, the words for a user who may
+  not patch the Clusters (D5).
+
+On the real project, where each wait has its limit:
+
+- a Pause stops every kind that the field reaches: a MachineDeployment that is
+  scaled makes no Machine for a minute, and a Machine that is deleted stays;
+  the Resume names both, and then they go on (R1);
+- the annotation alone leaves the machines running, a deletion included; one
+  Resume takes away both forms; and a deletion that has begun, held by a hook of
+  the step, waits through a pause and ends after the resume (R2).
+
+What no session tries: a resume in the middle of a `clusterctl move`, which
+takes two management clusters, and a Cluster whose ClusterClass is gone, whose
+refusal was measured by hand (SPEC-0019, "Notes and deviations").
+
 ### The code that the sessions share
 
 The code the sessions share is in `integration/__tests__/extension-helpers.ts`:
@@ -5993,6 +6045,25 @@ version of their definition, `v1alpha2`, and the frame reads them there. The pat
 of the service that is not there and the value of the setting are made up, and
 start with `never-shown-`: no text, attribute or tooltip that the session reads
 may hold them.
+
+### The writes of the steps of the pause
+
+The steps of the pause of a Cluster are among the few whose frame writes: one
+PATCH of a Cluster for each Pause and each Resume, and the question about the
+permission, a POST that stores nothing, as each confirmation opens. They write
+only to objects that the run made or that its scripts brought up (SPEC-0019,
+"Tests"):
+
+- on the definitions, to Clusters of their own in a namespace of theirs, which
+  goes at the end, also after a failure. The Cluster that is being deleted is
+  held by the finalizer of the fixtures, which the end of the steps takes away;
+  the policy that refuses the pause goes with the rest;
+- on the real project, to the Cluster `freelens-capi-md`, which they pause and
+  resume, and to MachineDeployments outside its topology that the session makes.
+  They end with nothing paused, also after a failure.
+
+`kubectl` makes the changes that stand for somebody else, on the cluster of the
+run and never on the current context.
 
 ### The second identity of the restricted session
 

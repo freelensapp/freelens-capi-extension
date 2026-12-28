@@ -73,6 +73,8 @@
 //    not patch (SPEC-0018, "Tests", D5): the confirmation says so and stays off; and with the question about the
 //    permission held past its five seconds, the one PATCH that the cluster refuses, with its message once and the object
 //    as it was. It is the one case whose frame sends a write;
+// 64. after it, the Clusters granted in the namespace of `healthy`: Pause in the toolbar of its Cluster, for who reads and
+//    may not patch (SPEC-0019, "Tests", D5): the confirmation says so, stays off, and no PATCH is sent;
 // 39. to 42. the page of the control planes (SPEC-0011, "Tests", the restricted identity): the Clusters refused in the
 //    namespace of `healthy`, said once, its KubeadmControlPlane staying with its Cluster as text and why; the
 //    KubeadmControlPlanes refused there, said once, over the row of `paused` and in the place of the rows; the Machines,
@@ -373,6 +375,7 @@ import {
   scrollerOf,
 } from "./machines-page";
 import { EXPECTED_PANELS, parsedGroup } from "./overview-expectations";
+import { restrictedPauseCase } from "./pause-steps";
 import { readHeader, showEntries } from "./pre-review-walk";
 import { clustersServedBy, DEFINITIONS_PROVIDER_TYPES, DEFINITIONS_PROVIDERS } from "./provider-expectations";
 import { notRecordedProblems } from "./providers-checks";
@@ -4063,6 +4066,30 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     },
     stepTimeout,
   );
+
+  restrictedPauseCase({
+    opened,
+    kubectl: cluster.kubectl,
+    namespace: HEALTHY,
+    cluster: HEALTHY_CLUSTER,
+    ready: () => startStep(grantedWhole(CLUSTERS_IN_HEALTHY), { reload: true }),
+    dialog: { confirm, cancel, untilState, notificationsOf },
+    step: async (run) => {
+      const { session } = opened();
+      const recorder = recordRequests(session.window);
+      const from = Date.now();
+
+      try {
+        const expected = await run();
+
+        await untilQuiet(recorder, from);
+        expect(namedWrites(requestsBetween(recorder.requests(), from))).toEqual(expected);
+        expect(await session.newErrors()).toEqual([]);
+      } finally {
+        recorder.stop();
+      }
+    },
+  });
 
   // The access of a case of the page of the control planes, or, with TEST_PLANT_CONTROL_PLANES_GRANTED, the same with
   // nothing refused, so that the first wait of the case for what a refusal shows ends with its words.

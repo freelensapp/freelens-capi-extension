@@ -672,9 +672,9 @@ kubeconfig actions, which hand it only to the user who asked.
   for the frame in `clusterFrameComponents`, outside the pages, so that an
   outcome is told also when the page that asked is gone. The check of Safety,
   `src/renderer/read-only.test.ts`, holds that module to its list and to rules
-  of its own, and finds no write in any other. The one
-  action is the scaling of a MachineDeployment, of a MachineSet and of a
-  MachinePool. Who may be scaled, what is written and what the confirmation says
+  of its own, and finds no write in any other (SPEC-0018, G1, G2, G4, G7, G8).
+- **The scaling of the workers**, of a MachineDeployment, of a MachineSet and of
+  a MachinePool. Who may be scaled, what is written and what the confirmation says
   are pure functions, `scalingOf` and `scalePlanOf` of
   `src/common/views/scaling.ts`, over the answers that the row Desired has
   already, so that the row and the action never disagree. The button and its form
@@ -682,7 +682,28 @@ kubeconfig actions, which hand it only to the user who asked.
   `ReplicasSectionView` draws in the row Desired of the three places that share
   it, for the kinds that give it a `Scaling`. The mounted button hands the object
   of each render to the open confirmation, which so follows the live value
-  (SPEC-0018, G1, G2, G4, G7, G8, P1 to P5).
+  (SPEC-0018, P1 to P5).
+- **The pause of a Cluster.** What a view knows of it is one value, `PauseInput`
+  of `src/common/views/pause.ts`: the Cluster, its objects, each with the result
+  of the status model, and the kinds that are loading or could not be read.
+  `src/common/views/pause-reads.ts` makes it, by `pauseInputOf` from the reads
+  that the drawer of the list and the panel in the details of the host share,
+  and by `treePauseInputOf` from the nodes of a tree with their statuses. No
+  read is added for it. Over it `pause.ts`, pure, says which of Pause and Resume
+  is offered (`pauseVerbsOf`), builds the request with every word of its
+  confirmation (`pausePlanOf`), and gives the row "Paused objects"
+  (`pausedObjectsOf`), so that the row and the confirmation speak of the same
+  objects. What asks a pause of an object, whether the object says it, and
+  whether its spec changed since its controllers observed it is a `PauseWord` of
+  the status model, the member `pause` of its result, which no view derives.
+  `src/renderer/details/pause-button.tsx` draws the icons of the toolbar, the
+  text button and the row, over one `Action`: what it is given is a function
+  that reads the stores again, a `PauseSource`, and not a value, since an open
+  confirmation calls it at each render and follows what the cluster says.
+  Such an action rests on several values and not on one, which its plan gives as
+  text, the `basis`: when it changes, the confirmation reads "Changed". One
+  request can change two fields of an object, the second in `also`, and every
+  `test` of it comes before every change (SPEC-0019, P1 to P6, "The requests").
 - **Secrets.** The content of a Secret, of bootstrap data, and the fields of
   KubeadmConfig and KubeadmControlPlane that hold a join token, a password
   or the content of a file are never shown and never logged. What the tree says

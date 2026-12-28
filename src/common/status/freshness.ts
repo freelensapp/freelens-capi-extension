@@ -77,6 +77,83 @@ export interface Pause {
   readonly since: ParsedTime | undefined;
 }
 
+// What an object says of its pause, beside the pause itself (SPEC-0019, P6 and "Changes to the approved specs"): no mark,
+// health or tone reads it.
+export interface PauseWord {
+  // What asks the pause of its controllers, as they honour it (P19): `spec.paused` of its Cluster, which for a Cluster is
+  // its own, or the annotation of its Cluster for the kind that reads that; its own annotation; both, or neither.
+  readonly asked: "cluster" | "object" | "both" | "none";
+  // Its condition `Paused`; `nothing` when it has none.
+  readonly said: "paused" | "not-paused" | "nothing";
+  // Whether its spec changed since its controllers observed it (SPEC-0019, F7); always `no` for a Cluster.
+  readonly changed: "yes" | "no" | "not-known";
+}
+
+// The word of an object that the model says nothing of: a kind that it does not know, or that has no status.
+export const NO_PAUSE_WORD: PauseWord = { asked: "none", said: "nothing", changed: "not-known" };
+
+// What an object says of its pause (SPEC-0019, P6), of a kind that the model knows. What cannot be read is noted by the
+// marks of freshness, which read the same fields, so that the notes of these reads are dropped.
+export function pauseWordOf(
+  rule: KindRule,
+  object: KubeObjectData,
+  conditions: ConditionsResult,
+  context: StatusContext,
+): PauseWord {
+  if (!rule.hasStatus) return NO_PAUSE_WORD;
+
+  const read = conditions.state === "read" ? conditions.conditions : [];
+  const status = conditionOf(read, "Paused")?.status;
+
+  return {
+    asked: askedOf(rule, object, context),
+    said: status === "True" ? "paused" : status === "False" ? "not-paused" : "nothing",
+    changed: changedOf(rule, object, read),
+  };
+}
+
+// Each form that asks the pause, where `pauseRequested` stops at the first (P19).
+function askedOf(rule: KindRule, object: KubeObjectData, context: StatusContext): PauseWord["asked"] {
+  if (rule.pause === "none") return "none";
+
+  const own = rule.pause !== "cluster" && annotationPauses(object, "", []);
+  const cluster = isCluster(rule) ? object : namesNoCluster(rule, object) ? undefined : context.cluster;
+  const byCluster =
+    rule.pause !== "object" && cluster !== undefined && clusterPauses(cluster, rule.pause === "cluster", "", []);
+
+  if (own && byCluster) return "both";
+  if (byCluster) return "cluster";
+  return own ? "object" : "none";
+}
+
+// Whether the spec changed since the controllers of the object observed it (SPEC-0019, F7). The generation of a Cluster
+// tells nothing, since the write of `spec.paused` raises it. The `observedGeneration` of the condition `Paused` is not
+// read: it follows the generation while the object is paused. A kind of Cluster API that honours the pause of its
+// Cluster writes the generation that it observed, so that one with none was never observed; a kind of a provider with
+// none, a DevMachine, does not say.
+function changedOf(
+  rule: KindRule,
+  object: KubeObjectData,
+  conditions: readonly WeightedCondition[],
+): PauseWord["changed"] {
+  if (isCluster(rule)) return "no";
+
+  const notes: Note[] = [];
+  const observed = observedGenerationOf(rule, object, conditions, notes);
+  const generation = readCount(fieldOf(readFields(object.metadata), "generation"));
+
+  if (notes.length > 0 || generation === UNREADABLE) return "not-known";
+  if (observed === undefined) {
+    return rule.pause === "object-or-cluster" && rule.apiVersion !== undefined ? "yes" : "not-known";
+  }
+  return generation !== undefined && observed < generation ? "yes" : "no";
+}
+
+// Whether a rule is that of a Cluster, which is its own Cluster.
+function isCluster(rule: KindRule): boolean {
+  return rule.kind === "Cluster" && rule.role === undefined;
+}
+
 // Whether a Cluster requests the pause of its objects: by `spec.paused`, and, for the kinds that read its
 // annotation too, an IPAddressClaim, by the annotation (P19).
 function clusterPauses(cluster: KubeObjectData, withAnnotation: boolean, prefix: string, notes: Note[]): boolean {
@@ -127,8 +204,7 @@ function pauseRequested(rule: KindRule, object: KubeObjectData, context: StatusC
   if (rule.pause === "none") return false;
   if (rule.pause !== "cluster" && annotationPauses(object, "", notes)) return true;
   if (rule.pause === "object") return false;
-  // A Cluster is its own Cluster.
-  if (rule.kind === "Cluster" && rule.role === undefined) return clusterPauses(object, false, "", notes);
+  if (isCluster(rule)) return clusterPauses(object, false, "", notes);
   if (namesNoCluster(rule, object)) return false;
   if (context.cluster === undefined) {
     notes.push({ code: "input-not-given", input: "cluster" });

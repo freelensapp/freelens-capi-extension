@@ -160,6 +160,15 @@ const LISTED_WRITES = [
   { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/replicas" },
   { verb: "patch", group: "cluster.x-k8s.io", resource: "machinesets", path: "/spec/replicas" },
   { verb: "patch", group: "cluster.x-k8s.io", resource: "machinepools", path: "/spec/replicas" },
+  // SPEC-0019, P1: the pause of a Cluster, whose field is set or taken away and whose annotation is only taken away.
+  { verb: "patch", group: "cluster.x-k8s.io", resource: "clusters", path: "/spec/paused", to: [true, null] },
+  {
+    verb: "patch",
+    group: "cluster.x-k8s.io",
+    resource: "clusters",
+    path: "/metadata/annotations/cluster.x-k8s.io~1paused",
+    to: [null],
+  },
 ];
 // The list, which no other module names, so that none adds a line to it while the extension runs.
 const LIST = /\bALLOWED_WRITES\b/;

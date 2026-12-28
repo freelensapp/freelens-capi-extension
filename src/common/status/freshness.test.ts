@@ -7,7 +7,9 @@
 // from the fixtures of SPEC-0002 (test/status-objects.ts); a case that changes one says what it changes.
 
 import { describe, expect, it } from "vitest";
+import { fixtureSet } from "../../../test/fixture-sets";
 import {
+  CAPTURE,
   contextOf,
   healthy,
   machinePools,
@@ -19,10 +21,12 @@ import {
   scalingUp,
   withCondition,
   withMetadata,
+  withoutCondition,
   withoutStatus,
   withSpec,
   withStatus,
 } from "../../../test/status-objects";
+import { nameOf, ObjectSet } from "../../../test/status-views";
 import { statusOf } from "./index";
 
 import type { FreshnessMark, KubeObjectData, Note, StatusContext } from "./index";
@@ -576,5 +580,179 @@ describe("a kind with no status, and an object with no status yet", () => {
 
   it("marks the pause of an object with no status yet that is requested", () => {
     expect(causesOf(withoutStatus(healthy.workerMachine), contextOf({ cluster: pausedCluster }))).toEqual(["Paused"]);
+  });
+});
+
+// What an object says of its pause (SPEC-0019, P6 and U4), which no mark and no health reads.
+describe("PauseWord (SPEC-0019, P6)", () => {
+  const wordOf = (object: KubeObjectData, context: StatusContext = contextOf()) => statusOf(object, context).pause;
+  const annotated = <T extends object>(object: T) => withMetadata(object, { annotations: pausedByAnnotation });
+  const ofHealthy = contextOf({ cluster: healthy.cluster });
+  const ofPaused = contextOf({ cluster: pausedCluster });
+
+  it("says what the condition Paused says, and nothing without one or with another status", () => {
+    const { workerMachine } = healthy;
+
+    expect(wordOf(paused.workerMachine, contextOf({ cluster: paused.cluster })).said).toBe("paused");
+    expect(wordOf(workerMachine, ofHealthy).said).toBe("not-paused");
+    expect(wordOf(withCondition(workerMachine, "Paused", { status: "Unknown" }), ofHealthy).said).toBe("nothing");
+    expect(wordOf(withoutCondition(workerMachine, "Paused"), ofHealthy).said).toBe("nothing");
+    // The request alone says nothing: the controller did not answer yet.
+    expect(wordOf(workerMachine, ofPaused)).toMatchObject({ asked: "cluster", said: "not-paused" });
+  });
+
+  it.each([
+    ["a Machine", healthy.workerMachine, {}],
+    ["a MachineSet", healthy.machineSet, {}],
+    ["a MachineDeployment", healthy.machineDeployment, {}],
+    ["a MachinePool", machinePools.machinePool, {}],
+    ["a MachineHealthCheck", healthy.machineHealthCheck, {}],
+    ["a KubeadmControlPlane", healthy.kubeadmControlPlane, {}],
+    ["a KubeadmConfig", healthy.kubeadmConfig, {}],
+    ["an infrastructure cluster", healthy.devCluster, { role: "infrastructure-cluster" }],
+    ["an infrastructure machine", healthy.devMachine, { role: "infrastructure-machine" }],
+    ["an infrastructure machine pool", machinePools.devMachinePool, { role: "infrastructure-machine-pool" }],
+  ] as const)(
+    "is asked of %s by the field of its Cluster, by its own annotation, by both, or by neither",
+    (_, given, role) => {
+      const object = given as KubeObjectData;
+      const askedOf = (each: KubeObjectData, cluster: unknown) =>
+        wordOf(each, contextOf({ ...role, cluster: cluster as never })).asked;
+
+      expect(askedOf(object, healthy.cluster)).toBe("none");
+      expect(askedOf(object, pausedCluster)).toBe("cluster");
+      expect(askedOf(annotated(object), healthy.cluster)).toBe("object");
+      expect(askedOf(annotated(object), pausedCluster)).toBe("both");
+      // The annotation of the Cluster pauses the Cluster alone.
+      expect(askedOf(object, annotated(healthy.cluster))).toBe("none");
+      expect(askedOf(object, undefined)).toBe("none");
+    },
+  );
+
+  it("is asked of a Cluster by its own field and annotation", () => {
+    expect(wordOf(healthy.cluster).asked).toBe("none");
+    expect(wordOf(pausedCluster).asked).toBe("cluster");
+    expect(wordOf(annotated(healthy.cluster)).asked).toBe("object");
+    expect(wordOf(annotated(pausedCluster)).asked).toBe("both");
+  });
+
+  it("is asked of a ClusterClass, a ClusterResourceSet and an ExtensionConfig by their annotation alone", () => {
+    for (const object of [healthy.clusterClass, healthy.clusterResourceSet, extensionConfig]) {
+      expect(wordOf(object, ofPaused).asked).toBe("none");
+      expect(wordOf(annotated(object), ofPaused).asked).toBe("object");
+    }
+  });
+
+  it("is asked of an IPAddressClaim by the field or the annotation of its Cluster, never by its own", () => {
+    expect(wordOf(ipAddressClaim, ofPaused).asked).toBe("cluster");
+    expect(wordOf(ipAddressClaim, contextOf({ cluster: annotated(healthy.cluster) })).asked).toBe("cluster");
+    expect(wordOf(annotated(ipAddressClaim), ofHealthy).asked).toBe("none");
+    // A claim that names no Cluster belongs to none, whatever the view gives.
+    expect(wordOf(withSpec(ipAddressClaim, { clusterName: undefined }), ofPaused).asked).toBe("none");
+  });
+
+  it("is asked of no template, no kind of the operator and no kind that the model does not know", () => {
+    const nothing = { asked: "none", said: "nothing", changed: "not-known" };
+
+    expect(
+      wordOf(annotated(healthy.devMachineTemplate), contextOf({ role: "template", cluster: pausedCluster })),
+    ).toEqual(nothing);
+    expect(wordOf(annotated({ ...healthy.workerMachine, kind: "UnknownKind" }), ofPaused)).toEqual(nothing);
+    expect(
+      wordOf(
+        annotated({ ...healthy.workerMachine, apiVersion: "operator.cluster.x-k8s.io/v1alpha2", kind: "CoreProvider" }),
+      ).asked,
+    ).toBe("none");
+  });
+
+  it("says that an object changed when its status describes an older generation", () => {
+    const at = (generation: number | undefined, observedGeneration: number) =>
+      wordOf(withStatus(withMetadata(healthy.machineDeployment, { generation }), { observedGeneration }), ofPaused)
+        .changed;
+
+    expect(at(4, 3)).toBe("yes");
+    expect(at(4, 4)).toBe("no");
+    expect(at(undefined, 1)).toBe("no");
+    // Of a kind with no generation in its status, that of the condition that sums it up.
+    expect(wordOf(ipAddressClaim, ofPaused).changed).toBe("yes");
+    expect(wordOf(withMetadata(ipAddressClaim, { generation: 1 }), ofPaused).changed).toBe("no");
+  });
+
+  it("does not read the generation of the condition Paused, which follows it while the object is paused", () => {
+    const machine = withStatus(withMetadata(paused.workerMachine, { generation: 4 }), { observedGeneration: 3 });
+
+    expect(wordOf(withCondition(machine, "Paused", { observedGeneration: 4 }), ofPaused).changed).toBe("yes");
+  });
+
+  it("says yes with no observed generation on a kind of Cluster API, and that a DevMachine does not tell", () => {
+    const devMachine = contextOf({ role: "infrastructure-machine", cluster: pausedCluster });
+
+    expect(wordOf(withoutStatus(healthy.workerMachine), ofPaused).changed).toBe("yes");
+    expect(wordOf(withoutStatus(healthy.kubeadmControlPlane), ofPaused).changed).toBe("yes");
+    expect(wordOf(withoutStatus(healthy.devMachine), devMachine).changed).toBe("not-known");
+    expect(wordOf(withoutStatus(healthy.clusterResourceSet)).changed).toBe("not-known");
+    // A generation of the wrong type tells nothing.
+    expect(wordOf(withStatus(healthy.workerMachine, { observedGeneration: "1" }), ofPaused).changed).toBe("not-known");
+    expect(wordOf(withMetadata(healthy.workerMachine, { generation: "2" }), ofPaused).changed).toBe("not-known");
+  });
+
+  it("never says that a Cluster changed, whose generation the write of the pause raises", () => {
+    expect(wordOf(withStatus(withMetadata(pausedCluster, { generation: 9 }), { observedGeneration: 1 })).changed).toBe(
+      "no",
+    );
+  });
+
+  // The objects of the providers of these sets have the generation in the condition that sums them up.
+  it.each([
+    [
+      "paused",
+      {
+        Cluster: "cluster paused no",
+        ClusterClass: "none not-paused no",
+        ClusterResourceSet: "none not-paused no",
+        ClusterResourceSetBinding: "none nothing not-known",
+        DevCluster: "cluster paused no",
+        DevClusterTemplate: "none nothing not-known",
+        DevMachine: "cluster paused no",
+        DevMachinePoolTemplate: "none nothing not-known",
+        DevMachineTemplate: "none nothing not-known",
+        KubeadmConfig: "cluster paused no",
+        KubeadmConfigTemplate: "none nothing not-known",
+        KubeadmControlPlane: "cluster paused no",
+        KubeadmControlPlaneTemplate: "none nothing not-known",
+        Machine: "cluster paused no",
+        MachineDeployment: "cluster paused no",
+        MachineHealthCheck: "cluster paused no",
+        MachineSet: "cluster paused no",
+      },
+    ],
+    [
+      "kamaji-paused",
+      {
+        Cluster: "cluster paused no",
+        ClusterResourceSet: "none not-paused no",
+        ClusterResourceSetBinding: "none nothing not-known",
+        DevCluster: "cluster paused no",
+        DevMachine: "cluster paused no",
+        DevMachineTemplate: "none nothing not-known",
+        // Its provider had written no condition Paused at the capture.
+        KamajiControlPlane: "cluster nothing no",
+        KubeadmConfig: "cluster paused no",
+        KubeadmConfigTemplate: "none nothing not-known",
+        Machine: "cluster paused no",
+        MachineDeployment: "cluster paused no",
+        MachineSet: "cluster paused no",
+        TenantControlPlane: "none nothing not-known",
+      },
+    ],
+  ])("is, on every object of the set %s", (state, expected: Record<string, string>) => {
+    const set = new ObjectSet(state, fixtureSet(state));
+
+    expect(new Set(set.objects.map(({ kind }) => kind))).toEqual(new Set(Object.keys(expected)));
+    for (const object of set.objects) {
+      const { asked, said, changed } = set.statusOf(object, CAPTURE).pause;
+
+      expect(`${asked} ${said} ${changed}`, nameOf(object)).toBe(expected[object.kind]);
+    }
   });
 });

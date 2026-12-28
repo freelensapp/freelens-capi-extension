@@ -24,7 +24,7 @@ const LINES: readonly AllowedWrite[] = [
   { verb: "delete", group: GROUP, resource: "machines" },
   { verb: "annotate", group: GROUP, resource: "machines", key: MARK },
   { verb: "create", group: GROUP, resource: "clusters" },
-  { verb: "patch", group: GROUP, resource: "clusters", path: "/spec/paused", checkOnly: true },
+  { verb: "patch", group: GROUP, resource: "clusters", path: "/spec/example", checkOnly: true },
 ];
 
 const REVIEWS = "/apis/authorization.k8s.io/v1/selfsubjectaccessreviews";
@@ -66,8 +66,8 @@ const checkedAlone: FieldPatch = {
   verb: "patch",
   target: { ...creation.target, uid: "uid-demo" },
   guards: [],
-  path: "/spec/paused",
-  label: "spec.paused",
+  path: "/spec/example",
+  label: "spec.example",
   from: null,
   to: true,
 };
@@ -624,7 +624,7 @@ describe("what never leaves", () => {
 
   it("is a write that the list has as a check alone (SPEC-0025), whose dry run is sent and whose right is asked", async () => {
     expect(() => sendWrite(checkedAlone)).toThrow(
-      "Only a check in ALLOWED_WRITES: patch clusters.cluster.x-k8s.io /spec/paused",
+      "Only a check in ALLOWED_WRITES: patch clusters.cluster.x-k8s.io /spec/example",
     );
     expect(sent()).toEqual([]);
 
@@ -635,12 +635,28 @@ describe("what never leaves", () => {
     expect(sent()).toEqual([`PATCH ${DEMO}?dryRun=All`, `POST ${REVIEWS}`]);
   });
 
+  // SPEC-0019, P1: a write of two fields is one request, so one that is a check alone holds the other back.
+  it("is a write of two fields, one of which the list has as a check alone", () => {
+    (ALLOWED_WRITES as AllowedWrite[]).push({ verb: "patch", group: GROUP, resource: "clusters", path: "/spec/other" });
+
+    const other = { path: "/spec/other", label: "spec.other", from: null, to: true };
+    const { path, label, from, to } = checkedAlone;
+
+    for (const both of [
+      { ...checkedAlone, also: [other] },
+      { ...checkedAlone, ...other, also: [{ path, label, from, to }] },
+    ]) {
+      expect(() => sendWrite(both)).toThrow("Only a check in ALLOWED_WRITES");
+    }
+    expect(sent()).toEqual([]);
+  });
+
   it("is sent when another line has the same field with no such mark", async () => {
     (ALLOWED_WRITES as AllowedWrite[]).push({
       verb: "patch",
       group: GROUP,
       resource: "clusters",
-      path: "/spec/paused",
+      path: "/spec/example",
     });
     answers(() => ({ status: 200, body: { metadata: { uid: "uid-demo" } } }));
 

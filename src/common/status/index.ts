@@ -39,7 +39,7 @@ import {
 } from "./control-plane";
 import { deprecatedReasonOf } from "./deprecated-reason";
 import { isFields } from "./fields";
-import { freshnessOf, withOwnCluster } from "./freshness";
+import { freshnessOf, NO_PAUSE_WORD, pauseWordOf, withOwnCluster } from "./freshness";
 import { deprecatedFailureOf, healthOf, identityOf, phaseOf, unknownHealth } from "./health";
 import {
   healthCheckStatusOf,
@@ -60,7 +60,7 @@ import { toneOf } from "./tone";
 
 import type { Activities } from "./activity";
 import type { ConditionsResult } from "./conditions";
-import type { FreshnessMark } from "./freshness";
+import type { FreshnessMark, PauseWord } from "./freshness";
 import type { Health, KindRule, Note, ObjectIdentity, Phase } from "./health";
 import type { HealthCheckStatus, RemediationMark } from "./health-checks";
 import type { Tone } from "./tone";
@@ -79,7 +79,7 @@ export type { ClassAcceptance } from "./cluster-class";
 export type { ConditionsResult, Polarity, Weight, WeightedCondition } from "./conditions";
 export type { ContractReady } from "./contract";
 export type { DeprecatedReason, DeprecatedReasonType } from "./deprecated-reason";
-export type { FreshnessCause, FreshnessMark } from "./freshness";
+export type { FreshnessCause, FreshnessMark, PauseWord } from "./freshness";
 export type {
   AppliedToCluster,
   ContextInput,
@@ -116,6 +116,8 @@ export interface ObjectStatus {
   readonly tone: Tone;
   readonly activities: Activities;
   readonly freshness: readonly FreshnessMark[];
+  // What asks its pause, what it says of it, and whether it changed meanwhile (SPEC-0019, P6).
+  readonly pause: PauseWord;
   // The phase of a kind that has one (Cluster, Machine, MachineDeployment, MachinePool).
   readonly phase: Phase | undefined;
   // The mark of remediation of a MachineHealthCheck (P11).
@@ -276,6 +278,7 @@ export function statusOf(object: KubeObjectData, given: StatusContext): ObjectSt
     tone,
     activities,
     freshness: freshness.marks,
+    pause: known ? pauseWordOf(rule, read, conditions, context) : NO_PAUSE_WORD,
     phase: phase.phase,
     remediation,
     notes: mergeNotes(

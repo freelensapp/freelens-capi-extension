@@ -150,6 +150,11 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
   const inFlight = useRef(false);
   // The plan of the last send: that of now can say something else, once the object has the value.
   const sentPlan = useRef<ActionPlan>(undefined);
+  // The `basis` first shown, or taken since; the last plan that had it, which is drawn while that of now has another; and
+  // the one that an answer refuted, until the store has a newer one (SPEC-0019).
+  const [basis, setBasis] = useState<string>();
+  const kept = useRef<ActionPlan>(undefined);
+  const [refuted, setRefuted] = useState<string>();
 
   const liveOf = (request: WriteRequest): FieldValue => {
     const answer = answered.get(writeKeyOf(request));
@@ -171,17 +176,21 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
     plan,
     writes: plan.writes.map((request) => {
       const first = shown.get(writeKeyOf(request));
+      // A plan with a `basis` can have another write by now, so its object is that of the plan that is kept.
+      const [write] = kept.current?.writes ?? [];
+      const uid = write === undefined ? first?.uid : uidOf(write);
 
       return {
         request,
         live: liveOf(request),
-        shown: first === undefined ? storedOf(request) : first.value,
-        replaced: (first !== undefined && first.uid !== uidOf(request)) || isReplaced(object, request),
+        shown: first === undefined || plan.basis !== undefined ? storedOf(request) : first.value,
+        replaced: (uid !== undefined && uid !== uidOf(request)) || isReplaced(object, request),
         permission: permissionOf(request),
       };
     }),
     sending,
     standing,
+    basis: basis === undefined ? undefined : { shown: basis, refuted: refuted === plan.basis },
     check:
       plan.check === undefined
         ? undefined
@@ -201,7 +210,8 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
   const plan = action.plan(input);
   const known = knownOf(plan);
   const state = confirmationOf(known);
-  const toSend = plan.problem === undefined ? writesToSend(known.writes) : [];
+  const drawn = basis === undefined || plan.basis === basis ? plan : (kept.current ?? plan);
+  const toSend = drawn.problem === undefined ? writesToSend(knownOf(drawn).writes) : [];
 
   usePermissions(
     action.asks === undefined ? questionsOf(plan) : question === undefined ? [] : [askedBy(question)],
@@ -234,6 +244,13 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
     }
     // The box is ticked for one text, and does not come back with it (SPEC-0025, P9).
     if (acknowledged !== undefined && plan.acknowledge?.of !== acknowledged) setAcknowledged(undefined);
+  });
+
+  useEffect(() => {
+    if (plan.basis === undefined || plan.problem !== undefined || plan.gone !== undefined) return;
+    if (basis === undefined) setBasis(plan.basis);
+    if ((basis ?? plan.basis) === plan.basis && !known.writes.some(({ replaced }) => replaced)) kept.current = plan;
+    if (refuted !== undefined && refuted !== plan.basis) setRefuted(undefined);
   });
 
   const isOpen = () => openedAction() === opened;
@@ -330,11 +347,14 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
         }
         if (!isOpen()) {
           const before = sent.length === 0 ? undefined : `Written before it: ${sent.join(", ")}.`;
-          const text = [...endWordsOf(action, request, outcome), before].filter((part) => part !== undefined).join(" ");
+          const text = [...endWordsOf(action, confirmed, request, outcome), before]
+            .filter((part) => part !== undefined)
+            .join(" ");
 
           if (outcome.state === "refused") Notifications.error(text);
           else Notifications.info(text);
-        } else if (outcome.state === "changed") {
+        } else if (outcome.state === "changed" && confirmed.basis !== undefined) setRefuted(confirmed.basis);
+        else if (outcome.state === "changed") {
           const now = known.writes.find((write) => writeKeyOf(write.request) === writeKeyOf(request))?.request;
 
           setAnswered((map) =>
@@ -376,7 +396,8 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
     setNotSent(false);
   };
 
-  const useLive = () =>
+  const useLive = () => {
+    setBasis(plan.basis);
     setShown(
       (map) =>
         new Map([
@@ -386,6 +407,7 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
           ),
         ]),
     );
+  };
 
   const form =
     Form === undefined ? null : (
@@ -444,12 +466,14 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
                 return (
                   <div key={writeKeyOf(request)} className={styles.write}>
                     <div>{line.request}</div>
-                    {line.field === undefined ? null : <div>{line.field}</div>}
+                    {[line.field, ...(line.also ?? [])].map((field) =>
+                      field === undefined ? null : <div key={field}>{field}</div>,
+                    )}
                   </div>
                 );
               })}
             />
-            {(plan.lists ?? []).map((list, index) => (
+            {(drawn.lists ?? []).map((list, index) => (
               <ListPart key={index} list={list} />
             ))}
             {Preview === undefined ? null : (
@@ -459,9 +483,9 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
                 </ErrorBoundary>
               </div>
             )}
-            <Part title="What happens then" lines={plan.then} />
-            <Part title={plan.othersTitle ?? OTHERS_TITLE} lines={plan.others} />
-            <Part title="What is not undone" lines={plan.notUndone} />
+            <Part title="What happens then" lines={drawn.then} />
+            <Part title={drawn.othersTitle ?? OTHERS_TITLE} lines={drawn.others} />
+            <Part title="What is not undone" lines={drawn.notUndone} />
           </div>
         </div>
         <div className={styles.footer}>
@@ -486,14 +510,14 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
             ))}
           </div>
           {/* Under the line that asks for it, and never scrolled away. */}
-          {plan.typedName === undefined || nameless ? null : (
+          {drawn.typedName === undefined || nameless ? null : (
             <fieldset disabled={sending} className={styles.name}>
               <DrawerItem name="Name">
                 <Input
                   value={typedName}
                   onChange={setTypedName}
                   blurOnEnter={false}
-                  aria-label={`Type ${plan.typedName} to confirm`}
+                  aria-label={`Type ${drawn.typedName} to confirm`}
                   data-testid="capi-action-name"
                 />
               </DrawerItem>
@@ -517,7 +541,7 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
             <Button
               primary
               type="submit"
-              label={plan.confirm}
+              label={drawn.confirm}
               waiting={sending}
               disabled={!state.on}
               data-testid="capi-action-confirm"
@@ -619,10 +643,13 @@ function acceptanceOf(
 // `quiet` (SPEC-0024, P13).
 function endWordsOf(
   { title, quiet }: OpenedAction["action"],
+  { changed }: ActionPlan,
   request: WriteRequest,
   outcome: Exclude<WriteOutcome, AcceptedOutcome>,
 ): readonly (string | undefined)[] {
   if (quiet === true && outcome.state === "refused") return [quietRefusalOf(request)];
+
+  if (outcome.state === "changed" && changed !== undefined) return [`${title}:`, changed.words, "Nothing was written."];
 
   const { words, message } = outcomeWordsOf(outcome, shownOf(request));
 

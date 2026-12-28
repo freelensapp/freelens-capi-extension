@@ -855,3 +855,70 @@ describe("the open action of the frame", () => {
     expect(focus).not.toHaveBeenCalled();
   });
 });
+
+describe("a plan with a basis (SPEC-0019, Changed)", () => {
+  const CHANGED = { words: "The pause changed while you were here.", button: "Show it as it is now" };
+  const basis = (over: Partial<ActionPlan>, refuted = false, rest: Partial<KnownOfAction> = {}) =>
+    withPlan({ basis: "a", changed: CHANGED, ...over }, { basis: { shown: "a", refuted }, ...rest });
+
+  it.each<[string, KnownOfAction, unknown]>([
+    ["is ready while its basis is the one shown", basis({}), { name: "ready", on: true }],
+    [
+      "is changed with another, in the words and with the button of the plan of now",
+      basis({ basis: "b" }),
+      { name: "changed", words: CHANGED.words, use: CHANGED.button, on: false },
+    ],
+    [
+      "offers nothing when nothing is left",
+      basis({ basis: "b", changed: { words: "This Cluster is paused already." } }),
+      { name: "changed", words: "This Cluster is paused already.", on: false },
+    ],
+    [
+      "says that nothing is left as it opens, with no other basis shown before",
+      basis({ basis: "b", changed: { words: "This Cluster is paused already." } }, false, {
+        basis: undefined,
+        writes: [{ ...WRITE, shown: 5, live: 5 }],
+      }),
+      { name: "input-refused", words: "This Cluster is paused already.", on: false },
+    ],
+    [
+      "says it too once that basis is the one shown",
+      basis({ changed: { words: "This Cluster is paused already." } }, false, {
+        writes: [{ ...WRITE, shown: 5, live: 5 }],
+      }),
+      { name: "input-refused", words: "This Cluster is paused already.", on: false },
+    ],
+    [
+      "says nothing of a write that would change nothing while something is left",
+      basis({}, false, { writes: [{ ...WRITE, shown: 5, live: 5 }] }),
+      { name: "input-refused", on: false },
+    ],
+    [
+      "is changed with no button after an answer that the store does not have yet",
+      basis({}, true),
+      { name: "changed", words: CHANGED.words, on: false },
+    ],
+    [
+      "says that its object is gone, and not that it changed",
+      basis({ basis: "", gone: "The Cluster is not there any more." }),
+      { name: "gone", words: "The Cluster is not there any more.", on: false },
+    ],
+    [
+      "says that its object could not be read, and not that it changed",
+      basis({ basis: "", problem: "The Cluster could not be read." }),
+      { name: "input-refused", words: "The Cluster could not be read.", on: false },
+    ],
+  ])("%s", (_name, state, expected) => {
+    expect(confirmationOf(state)).toEqual(expected);
+  });
+
+  it("is not changed by a write that nobody could tell the end of and that has arrived", () => {
+    const arrived = basis({ basis: "b" }, false, {
+      standing: UNKNOWN,
+      writes: [{ ...WRITE, request: { ...REQUEST, from: 5 }, shown: 5, live: 5 }],
+    });
+
+    expect(arrivedLate(arrived)).toBe(true);
+    expect(confirmationOf(arrived).name).not.toBe("changed");
+  });
+});

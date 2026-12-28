@@ -9,6 +9,7 @@
 // kubeadm are keyed by their name and their value (cluster-api:api/bootstrap/kubeadm/v1beta2/kubeadm_types.go:242-244,
 // 411-413, 534-536). An extra argument is free text that can carry a credential, as P4 says.
 
+import { parseTime } from "../parsers/time";
 import { fieldsOf, groupOf, listOf, textOf } from "./objects";
 import {
   isKubeadmConfig,
@@ -45,33 +46,73 @@ export function managersOf(object: KubeObjectData): readonly string[] | undefine
   });
 }
 
-// The manager that wrote `spec.replicas` last, when it is neither of the project, nor this host, nor kubectl, which the
-// confirmation of a scaling names (SPEC-0018, G3): the one key of `managedFields` that a name leaves by.
-// It follows the keys to `f:replicas` alone, and no word elsewhere in an entry counts. The last is the last by its time:
-// the API server writes no time for a write of the scale subresource, whose entry counts as older than any with one, and
-// among entries of one time, or of none, the last of the list is taken.
+// The fields whose writers are read, by their keys in `managedFields`: the closed list of the paths by which a name
+// leaves this module (SPEC-0011, P4). The number of a scaling is that of SPEC-0018 (G3), the two forms of a pause those
+// of SPEC-0019 ("The requests").
+const REPLICAS_FIELD = ["f:spec", "f:replicas"] as const;
+
+export const PAUSE_FIELDS = {
+  field: ["f:spec", "f:paused"],
+  annotation: ["f:metadata", "f:annotations", "f:cluster.x-k8s.io/paused"],
+} as const;
+
+// The manager that wrote `spec.replicas` last, when the confirmation of a scaling names it.
 export function lastManagerOfReplicas(object: KubeObjectData): string | undefined {
-  let last: { readonly manager: string; readonly time: number } | undefined;
+  const [last] = managersOfField(object, REPLICAS_FIELD);
 
-  for (const item of listOf(fieldsOf(object.metadata)?.managedFields)) {
-    const entry = fieldsOf(item);
-    const spec = fieldsOf(fieldsOf(entry?.fieldsV1)?.["f:spec"]);
-    const manager = textOf(entry?.manager);
-
-    if (!manager || spec === undefined || !Object.hasOwn(spec, "f:replicas")) continue;
-
-    const parsed = Date.parse(textOf(entry?.time) ?? "");
-    const time = Number.isNaN(parsed) ? Number.NEGATIVE_INFINITY : parsed;
-
-    if (last === undefined || time >= last.time) last = { manager, time };
-  }
-  return last === undefined || isExpectedManager(last.manager) ? undefined : last.manager;
+  return last !== undefined && canWriteAgain(last) ? last : undefined;
 }
 
-// The controllers of the project (`manager`, or a name that starts with `capi-`), this host and kubectl, which the
-// confirmation of a scaling does not name (SPEC-0018, G3).
-function isExpectedManager(manager: string): boolean {
-  return (
-    manager === "manager" || manager === "Freelens" || manager.startsWith("capi-") || manager.startsWith("kubectl")
+export function managersOfPause(object: KubeObjectData, form: keyof typeof PAUSE_FIELDS): readonly string[] {
+  return managersOfField(object, PAUSE_FIELDS[form]);
+}
+
+// The managers of every entry that holds one of those fields, each once, the last that wrote it first. The keys are
+// followed to the field alone, and no word elsewhere in an entry counts. The last is the last by its time; an entry with
+// no time, as that of a write of the scale subresource, counts as older than any with one, and among entries of one time,
+// or of none, the last of the list comes first.
+function managersOfField(object: KubeObjectData, keys: readonly string[]): readonly string[] {
+  const entries = listOf(fieldsOf(object.metadata)?.managedFields).flatMap((item) => {
+    const entry = fieldsOf(item);
+    const manager = textOf(entry?.manager);
+
+    if (!manager || !holdsField(entry?.fieldsV1, keys)) return [];
+
+    const time = parseTime(entry?.time);
+
+    return [{ manager, instant: time.state === "accepted" ? time.instant : Number.NEGATIVE_INFINITY }];
+  });
+  // The sort keeps the order of what is equal, so the last of the list is made the first before it.
+  const last = entries.reverse().sort((one, other) => compareInstants(other.instant, one.instant));
+
+  return [...new Set(last.map(({ manager }) => manager))];
+}
+
+// Two instants, either of which can be infinite, whose difference is then no number.
+function compareInstants(one: number, other: number): number {
+  return one < other ? -1 : one > other ? 1 : 0;
+}
+
+// Whether the fields of an entry hold a field, by its keys from the root of the object.
+function holdsField(fieldsV1: unknown, keys: readonly string[]): boolean {
+  let at = fieldsV1;
+
+  for (const key of keys) {
+    const fields = fieldsOf(at);
+
+    if (fields === undefined || !Object.hasOwn(fields, key)) return false;
+    at = fields[key];
+  }
+  return true;
+}
+
+// Whether the confirmation names a manager as one that can write the field again (SPEC-0018, G3): it is neither of the
+// project, nor this host, nor kubectl.
+export function canWriteAgain(manager: string): boolean {
+  return !(
+    manager === "manager" ||
+    manager === "Freelens" ||
+    manager.startsWith("capi-") ||
+    manager.startsWith("kubectl")
   );
 }

@@ -484,3 +484,91 @@ describe("the words of an outcome of the other verbs", () => {
     expect(quietRefusalOf(creation)).toBe("The Cluster default/demo was refused, and nothing was written.");
   });
 });
+
+// The rows of "The requests" of SPEC-0019 for a Cluster (U1).
+describe("the request of a pause (SPEC-0019, P1)", () => {
+  const ANNOTATION = "/metadata/annotations/cluster.x-k8s.io~1paused";
+  const LABEL = "metadata.annotations[cluster.x-k8s.io/paused]";
+  const cluster: FieldPatch = {
+    verb: "patch",
+    target: inTopology.target,
+    guards: [],
+    path: "/spec/paused",
+    label: "spec.paused",
+    from: null,
+    to: true,
+  };
+  const uid = { op: "test", path: "/metadata/uid", value: "uid-md" };
+  const both: FieldPatch = {
+    ...cluster,
+    from: true,
+    to: null,
+    also: [{ path: ANNOTATION, label: LABEL, from: "", to: null }],
+  };
+
+  it.each<[string, FieldPatch, unknown[]]>([
+    [
+      "Pause, of a field that is not set",
+      cluster,
+      [uid, { op: "test", path: "/spec/paused", value: null }, { op: "add", path: "/spec/paused", value: true }],
+    ],
+    [
+      "Pause, of a field that is there with false",
+      { ...cluster, from: false },
+      [uid, { op: "test", path: "/spec/paused", value: false }, { op: "replace", path: "/spec/paused", value: true }],
+    ],
+    [
+      "Resume, of the field alone",
+      { ...cluster, guards: [{ path: ANNOTATION, value: null }], from: true, to: null },
+      [
+        uid,
+        { op: "test", path: ANNOTATION, value: null },
+        { op: "test", path: "/spec/paused", value: true },
+        { op: "remove", path: "/spec/paused" },
+      ],
+    ],
+    [
+      "Resume, of the annotation alone",
+      {
+        ...cluster,
+        guards: [{ path: "/spec/paused", value: null }],
+        path: ANNOTATION,
+        label: LABEL,
+        from: "true",
+        to: null,
+      },
+      [
+        uid,
+        { op: "test", path: "/spec/paused", value: null },
+        { op: "test", path: ANNOTATION, value: "true" },
+        { op: "remove", path: ANNOTATION },
+      ],
+    ],
+    [
+      "Resume, of both, with every test before every change",
+      both,
+      [
+        uid,
+        { op: "test", path: "/spec/paused", value: true },
+        { op: "test", path: ANNOTATION, value: "" },
+        { op: "remove", path: "/spec/paused" },
+        { op: "remove", path: ANNOTATION },
+      ],
+    ],
+  ])("%s", (_name, patch, operations) => {
+    // Strictly: a `remove` holds no `value`, not even one that is undefined.
+    expect(jsonPatchOf(patch)).toStrictEqual(operations);
+  });
+
+  it("has a line for each field", () => {
+    expect(writeLineOf(both)).toEqual({
+      request: "PATCH Cluster default/md",
+      field: "spec.paused: true -> not set",
+      also: [`${LABEL}: "" -> not set`],
+    });
+    expect(writeLineOf(cluster)).toStrictEqual({
+      request: "PATCH Cluster default/md",
+      field: "spec.paused: not set -> true",
+    });
+  });
+});

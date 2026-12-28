@@ -28,6 +28,8 @@ import { rowDomId } from "../../common/views/tree-keys";
 import { ROW_HEIGHT } from "../../common/views/tree-rows";
 import { ClusterPanel } from "../details/cluster-details-v1beta2";
 import { mountedPageSource } from "../reads/cluster-source";
+import { ActionDialog } from "../writes/action-dialog";
+import { closeAction, openedAction } from "../writes/action-state";
 import styles from "./cluster-tree.module.scss";
 import { ClusterTreePage } from "./cluster-tree-page";
 
@@ -1833,6 +1835,123 @@ describe("the details of a node (P15, P17)", () => {
     expect(screen.getByTestId("capi-tree-details-absent").textContent).toBe(
       `No such object is in the tree of the Cluster freelens-capi-healthy/freelens-capi-healthy any longer: Machine ${HEALTHY}-md-0-m9x7h-m5gtb-5pzv9 was there, and is gone.`,
     );
+  });
+});
+
+describe("Pause and Resume at the root of the tree (SPEC-0019, P2, P6)", () => {
+  const PAUSED = "freelens-capi-paused";
+
+  // The tree of the state `paused`, or of `healthy`, with the details of a node open.
+  async function openedOn(name: string, details: string) {
+    const built = host.builtStores.length;
+
+    serveTree(objectsOfStates([name === PAUSED ? "paused" : "healthy"]));
+    render(
+      <>
+        {pageOf(paramsOf(`${name}/${name}`, details))}
+        <ActionDialog />
+      </>,
+    );
+    await settle();
+    return ownStore("Cluster", built);
+  }
+
+  const icons = () =>
+    ["capi-pause", "capi-resume"].filter(
+      (testId) => within(screen.getByTestId("capi-tree-details")).queryByTestId(testId) !== null,
+    );
+
+  afterEach(() => act(() => closeAction()));
+
+  it("are in the toolbar of the root, as the Cluster has them", async () => {
+    await openedOn(HEALTHY, ROOT);
+    expect(icons()).toEqual(["capi-pause"]);
+    cleanup();
+
+    await openedOn(PAUSED, `cluster.x-k8s.io/Cluster/${PAUSED}`);
+    expect(icons()).toEqual(["capi-resume"]);
+  });
+
+  it.each([
+    ["another object", MACHINE],
+    ["a Cluster that is not the root", "cluster.x-k8s.io/Cluster/another"],
+  ])("are not in that of %s", async (_name, details) => {
+    await openedOn(HEALTHY, details);
+
+    expect(screen.getByTestId("capi-tree-details")).toBeDefined();
+    expect(icons()).toEqual([]);
+  });
+
+  it("count every object that the tree read, and send nobody to it", async () => {
+    await openedOn(PAUSED, `cluster.x-k8s.io/Cluster/${PAUSED}`);
+
+    const row = screen.getByTestId("capi-details-paused-objects").textContent;
+
+    expect(row).toMatch(/^Paused objects12 of 12 say that they are paused/);
+    expect(row).not.toContain("The tree counts");
+  });
+
+  it("follow the store in an open confirmation, which reads the tree again and not that of the render that opened it", async () => {
+    const clusters = await openedOn(HEALTHY, ROOT);
+
+    host.answer.mockImplementation(() => ({ status: 200, body: { status: { allowed: true } } }));
+    await act(async () => void fireEvent.click(screen.getByTestId("capi-pause")));
+    expect(screen.getByTestId("capi-action-state").dataset.state).toBe("ready");
+
+    await act(async () =>
+      runInAction(() =>
+        clusters.items.replace(
+          clusters.items.map((item) => {
+            const copy = structuredClone(JSON.parse(JSON.stringify(item))) as Writable;
+
+            copy.metadata.resourceVersion = "999999";
+            copy.spec = { ...copy.spec, paused: true };
+            return hostObject(copy);
+          }),
+        ),
+      ),
+    );
+
+    expect(screen.getByTestId("capi-action-state").textContent).toBe("This Cluster is paused already.");
+    expect(icons()).toEqual(["capi-resume"]);
+  });
+
+  it.each([
+    ["the answer of the API server", true],
+    ["the change of the Cluster in the store", false],
+  ])("give the focus to Resume once the pause was accepted, when %s comes first", async (_name, answerFirst) => {
+    const clusters = await openedOn(HEALTHY, ROOT);
+    const [cluster] = clusters.items;
+    const paused = structuredClone(JSON.parse(JSON.stringify(cluster))) as Writable;
+    let answer = () => undefined as unknown;
+
+    paused.metadata.resourceVersion = "999999";
+    paused.spec = { ...paused.spec, paused: true };
+    host.answer.mockImplementation(({ method }) =>
+      method === "PATCH"
+        ? new Promise((resolve) => {
+            answer = () => resolve({ status: 200, body: structuredClone(paused) });
+          })
+        : { status: 200, body: { status: { allowed: true } } },
+    );
+
+    act(() => screen.getByTestId("capi-pause").focus());
+    await act(async () => void fireEvent.click(screen.getByTestId("capi-pause")));
+
+    const confirm = screen.getByTestId("capi-action-confirm");
+
+    act(() => confirm.focus());
+    await act(async () => void fireEvent.click(confirm));
+
+    const steps = [
+      () => act(async () => void answer()),
+      () => act(async () => runInAction(() => clusters.items.replace([hostObject(paused)]))),
+    ];
+
+    for (const step of answerFirst ? steps : steps.reverse()) await step();
+    expect(openedAction()).toBeUndefined();
+    expect(icons()).toEqual(["capi-resume"]);
+    expect(document.activeElement).toBe(screen.getByTestId("capi-resume"));
   });
 });
 

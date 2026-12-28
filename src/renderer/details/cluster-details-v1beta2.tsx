@@ -43,7 +43,7 @@
 
 import { Common, Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { annotationsOf } from "../../common/views/annotations";
 import { countIn } from "../../common/views/cluster-cells";
 import {
@@ -61,6 +61,7 @@ import { detailsAddressOf, objectAddressOf } from "../../common/views/details-ad
 import { MANAGED_FIELDS_NOT_SHOWN, managersOf } from "../../common/views/managed-fields";
 import { nameOf, namespaceOf, versionOf } from "../../common/views/objects";
 import { ownerAddressOf } from "../../common/views/owner-address";
+import { pauseInputOf } from "../../common/views/pause-reads";
 import { providersLines } from "../../common/views/providers";
 import { TIME } from "../../common/views/read-state";
 import { TENANT_KIND, tenantWords } from "../../common/views/tenant";
@@ -72,6 +73,7 @@ import { mountedPageSource, readsNamespace } from "../reads/cluster-source";
 import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
 import { ObjectEvents } from "./events-section";
+import { PausedObjectsRow, ResumeButton } from "./pause-button";
 import { TableBox } from "./table-box";
 
 import type { ComponentProps, ReactElement, ReactNode } from "react";
@@ -114,11 +116,13 @@ import type { ClusterViewState } from "../../common/views/cluster-view";
 import type { ClusterParts } from "../../common/views/context";
 import type { KindPage } from "../../common/views/kind-pages";
 import type { OwnerAddress } from "../../common/views/owner-address";
+import type { PauseSource } from "../../common/views/pause";
 import type { ProvidersLine } from "../../common/views/providers";
 import type { Holds } from "../../common/views/read-state";
 import type { TenantRow } from "../../common/views/tenant";
 import type { Cluster } from "../api/cluster/cluster-v1beta2";
 import type { ClusterSource } from "../reads/cluster-source";
+import type { PauseProps } from "./pause-button";
 
 const {
   Component: {
@@ -697,9 +701,10 @@ export function ReadFailureLines({ view }: { view: ReadFailureView }) {
 }
 
 const PAUSE_WORDS = {
-  "spec.paused": "Paused by spec.paused, which reaches the Cluster and every object of it",
-  annotation: "Paused by the annotation cluster.x-k8s.io/paused, which reaches the Cluster alone",
-  both: "Paused by spec.paused, which reaches the Cluster and every object of it, and by the annotation cluster.x-k8s.io/paused",
+  "spec.paused": "Paused by spec.paused, which reaches the Cluster and every object of it whose controller honours it",
+  annotation:
+    "Paused by the annotation cluster.x-k8s.io/paused, which reaches the Cluster, its topology and its claims of IP addresses, not its machines",
+  both: "Paused by spec.paused, which reaches the Cluster and every object of it whose controller honours it, and by the annotation cluster.x-k8s.io/paused",
 } as const;
 
 export function ToneRow({ status }: { status: { readonly toneSource: ToneSource | undefined } }) {
@@ -846,10 +851,12 @@ function StatusView({
   details,
   links,
   providers,
+  pause,
 }: {
   details: ClusterDetails;
   links: MessageLinks;
   providers: readonly ProvidersLine[];
+  pause: PauseProps;
 }) {
   const status = details.status;
   const { health, summary } = status;
@@ -896,7 +903,9 @@ function StatusView({
                   <span>{` from ${view.source.kind ?? ""} ${view.source.name ?? ""}`}</span>
                 )}
                 {view.pause === undefined ? null : (
-                  <div data-testid="capi-details-pause">{PAUSE_WORDS[view.pause]}</div>
+                  <div>
+                    <span data-testid="capi-details-pause">{PAUSE_WORDS[view.pause]}</span> <ResumeButton {...pause} />
+                  </div>
                 )}
                 {view.stage === undefined ? null : (
                   <div data-testid="capi-details-stage">
@@ -917,6 +926,7 @@ function StatusView({
           </div>
         )}
       </DrawerItem>
+      <PausedObjectsRow source={pause.source} />
       {details.pending || (health.stale.length === 0 && status.reads.length === 0) ? null : (
         <DrawerItem name="Freshness" data-testid="capi-details-freshness">
           <StaleCauses cell={health} testId="capi-details-stale" openProvider={links.openProvider} />
@@ -2161,6 +2171,10 @@ export interface ClusterViewProps {
   // The details of the root of the tree of the Cluster, which leave out the row Tree, since the tree is under them
   // (SPEC-0005, P3, P17).
   readonly inTree?: boolean;
+  // What the tree read for the pause of its Cluster; a view with none takes it from its own source (SPEC-0019, P6).
+  readonly pause?: PauseSource;
+  // Hands the toolbar of the drawer what the view reads for the pause, and nothing once the view goes (SPEC-0019, P2).
+  readonly onPause?: (source: PauseSource | undefined) => void;
 }
 
 // What a view showed of its Cluster, kept for one that is not there any more.
@@ -2230,7 +2244,7 @@ function TreeRowView({ namespace, name, host }: { namespace: string; name: strin
 
 // The sections of the details of a Cluster that the view found, each inside an error boundary of its own.
 const ClusterContent = observer((props: ContentProps) => {
-  const { source, namespace, name, cluster, host, metadata, inTree, kept, gone } = props;
+  const { source, namespace, name, cluster, host, metadata, inTree, kept, gone, pause, onPause } = props;
   const [memo] = useState(() => new StatusMemo());
   const [, setTick] = useState(0);
   const now = Date.now();
@@ -2241,6 +2255,18 @@ const ClusterContent = observer((props: ContentProps) => {
   if (gone === undefined) kept.current = shownOf(source, namespace, name, cluster, now, memo);
 
   const { parts, details, topology } = gone ?? (kept.current as Shown);
+
+  // What the pause of the Cluster rests on, read again at each call: an open confirmation follows it (SPEC-0019).
+  const pauseSource = useMemo<PauseSource>(
+    () => pause ?? (() => pauseInputOf(source, namespace, name, metadata ? "list" : "host", Date.now(), memo)),
+    [pause, source, namespace, name, metadata, memo],
+  );
+
+  useEffect(() => {
+    onPause?.(pauseSource);
+    return () => onPause?.(undefined);
+  }, [onPause, pauseSource]);
+
   // A node of the tree of this Cluster, with its details (SPEC-0005, P5).
   const openNode = (node: string) => host.openTree(namespace, name, node);
   // A Machine on the page of its kind, and the doors to the pages of the Machines, of the MachineDeployments and of the
@@ -2292,7 +2318,12 @@ const ClusterContent = observer((props: ContentProps) => {
         </Section>
       )}
       <Section resetKey={resetKey}>
-        <StatusView details={details} links={links} providers={providersLines(providersObjects())} />
+        <StatusView
+          details={details}
+          links={links}
+          providers={providersLines(providersObjects())}
+          pause={{ cluster: { namespace, name }, source: pauseSource }}
+        />
       </Section>
       {details.controlPlane === undefined ? null : (
         <Section resetKey={resetKey}>

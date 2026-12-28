@@ -1974,6 +1974,8 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
     for (const place of ["cluster-details", "host-details", "node-details"] as const) {
       expect(controlsOf(place), place).toEqual([
         '[data-testid="capi-details-control-plane-machines"]',
+        // The button at the line of the pause, which is there while the Cluster is paused (SPEC-0019, P2).
+        '[data-testid="capi-details-resume"]',
         '[data-testid="capi-details-topology-parts"]',
         '[data-testid="capi-details-workers"]',
         ...EVENTS,

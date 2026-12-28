@@ -9,6 +9,7 @@ import {
   bodyProblemOf,
   causesOf,
   changesNothing,
+  changesOf,
   deleteOptionsOf,
   holdsEveryValue,
   jsonPatchOf,
@@ -36,13 +37,17 @@ import type {
 } from "../../common/views/write-requests";
 
 export type AllowedWrite =
-  /** `checkOnly`: sent as a dry run alone, so that `sendWrite` throws on it (SPEC-0025, "The requests"). */
+  /**
+   * `checkOnly`: sent as a dry run alone, so that `sendWrite` throws on it (SPEC-0025, "The requests"). `to`: the values
+   * that the field may take, null for one that is taken away; any value when there is no list.
+   */
   | {
       readonly verb: "patch";
       readonly group: string;
       readonly resource: string;
       readonly path: string;
       readonly checkOnly?: true;
+      readonly to?: readonly FieldPatch["to"][];
     }
   | { readonly verb: "annotate"; readonly group: string; readonly resource: string; readonly key: string }
   | { readonly verb: "delete" | "create"; readonly group: string; readonly resource: string };
@@ -52,6 +57,15 @@ export const ALLOWED_WRITES: readonly AllowedWrite[] = [
   { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/replicas" },
   { verb: "patch", group: "cluster.x-k8s.io", resource: "machinesets", path: "/spec/replicas" },
   { verb: "patch", group: "cluster.x-k8s.io", resource: "machinepools", path: "/spec/replicas" },
+  // The pause of a Cluster (SPEC-0019, P1): the annotation is only ever taken away.
+  { verb: "patch", group: "cluster.x-k8s.io", resource: "clusters", path: "/spec/paused", to: [true, null] },
+  {
+    verb: "patch",
+    group: "cluster.x-k8s.io",
+    resource: "clusters",
+    path: "/metadata/annotations/cluster.x-k8s.io~1paused",
+    to: [null],
+  },
 ];
 
 // The client of the host has no limit of time of its own (H4).
@@ -65,7 +79,7 @@ const ACCESS_REVIEWS = "/apis/authorization.k8s.io/v1/selfsubjectaccessreviews";
  * that the list has as a check alone, on a new object whose body is not that of its target, and on a write with no uid.
  */
 export function sendWrite(request: WriteRequest): Promise<WriteOutcome> {
-  if (assertAllowed(request).every((line) => line.verb === "patch" && line.checkOnly === true)) {
+  if (assertAllowed(request).some((lines) => lines.every((line) => line.verb === "patch" && line.checkOnly === true))) {
     throw new Error(`Only a check in ALLOWED_WRITES: ${wordsOf(request)}`);
   }
   assertSound(request);
@@ -139,17 +153,26 @@ export function mayDo(question: AccessQuestion, signal: AbortSignal): Promise<Wr
   return permissionOf(question, signal);
 }
 
-// The lines of the list that have the write.
-function assertAllowed(request: WriteRequest): readonly AllowedWrite[] {
+// The lines of the list that have the write, for each field that it changes.
+function assertAllowed(request: WriteRequest): readonly (readonly AllowedWrite[])[] {
   const { verb, target } = request;
-  const place = placeOf(request);
-  const lines = ALLOWED_WRITES.filter(
-    (line) =>
-      line.verb === verb && line.group === target.group && line.resource === target.resource && placeOf(line) === place,
-  );
+  const changes = request.verb === "patch" ? changesOf(request) : [{ path: placeOf(request), to: undefined }];
 
-  if (lines.length === 0) throw new Error(`Not in ALLOWED_WRITES: ${wordsOf(request)}`);
-  return lines;
+  return changes.map(({ path, to }) => {
+    const lines = ALLOWED_WRITES.filter(
+      (line) =>
+        line.verb === verb &&
+        line.group === target.group &&
+        line.resource === target.resource &&
+        placeOf(line) === path &&
+        (line.verb !== "patch" || line.to === undefined || (to !== undefined && line.to.includes(to))),
+    );
+
+    if (lines.length === 0) {
+      throw new Error(`Not in ALLOWED_WRITES: ${verb} ${target.resource}.${target.group} ${path}`.trimEnd());
+    }
+    return lines;
+  });
 }
 
 // A body off its target, or with more than `ObjectBody` has, is a defect of the code, as a write off the list is (G9).
@@ -184,8 +207,8 @@ async function outcomeOf(request: FieldPatch): Promise<WriteOutcome> {
 
   if (read === "gone") return { state: "gone" };
   if (read !== "not-read") {
-    if (read.value === request.to) return { state: "accepted", late: true };
-    if (read.value !== request.from) return { state: "changed", now: read.value };
+    if (isWritten(request, read.object)) return { state: "accepted", late: true };
+    if (!isAsBefore(request, read.object)) return { state: "changed", now: valueAt(read.object, request.path) };
   }
   return isRefusal(failure)
     ? { state: "refused", ...failure }
@@ -444,21 +467,48 @@ async function readObject(target: NewTarget, stop?: AbortSignal): Promise<Fields
   }
 }
 
-// The field of a write in the object of now. No path of `ALLOWED_WRITES` goes through a list
-// yet: the line that brings one brings the search of its item by its name.
-async function readAgain({ target, path }: FieldPatch): Promise<"gone" | "not-read" | { readonly value: unknown }> {
+// The object of a patch as it is now. No path of `ALLOWED_WRITES` goes through a list yet: the line that brings one
+// brings the search of its item by its name.
+async function readAgain({ target }: FieldPatch): Promise<"gone" | "not-read" | { readonly object: Fields }> {
   const object = await readObject(target);
 
   if (object === "not-read") return "not-read";
-  if (object === "none" || uidOf(object) !== target.uid) return "gone";
+  return object === "none" || uidOf(object) !== target.uid ? "gone" : { object };
+}
 
-  const value = path
+// The value of a field by its JSON pointer, null for one that is not set, as in a request.
+function valueAt(object: unknown, path: string): unknown {
+  const keys = path
     .split("/")
     .slice(1)
-    .reduce<unknown>((parent, key) => fieldsOf(parent)?.[key], object);
+    .map((key) => key.replaceAll("~1", "/").replaceAll("~0", "~"));
 
-  // A field that is not set is null in a request.
-  return { value: value ?? null };
+  return keys.reduce<unknown>((parent, key) => fieldsOf(parent)?.[key], object) ?? null;
+}
+
+// The guards of a field beside the one written; one with a text is the name of an item of a list.
+function fieldGuardsOf({ guards }: FieldPatch) {
+  return guards.filter(({ value }) => typeof value !== "string");
+}
+
+// Whether every field has the value that was asked and every guard still holds: a `false` counts as a field that was
+// taken away (SPEC-0019, "The requests").
+function isWritten(request: FieldPatch, object: unknown): boolean {
+  const orNull = (value: unknown) => (value === false ? null : value);
+  const has = (path: string, value: unknown) => orNull(valueAt(object, path)) === orNull(value);
+
+  return (
+    changesOf(request).every(({ path, to }) => has(path, to)) &&
+    fieldGuardsOf(request).every(({ path, value }) => has(path, value))
+  );
+}
+
+// Whether every field and every guard is what the request tested: the write was refused, or did not arrive.
+function isAsBefore(request: FieldPatch, object: unknown): boolean {
+  return (
+    changesOf(request).every(({ path, from }) => valueAt(object, path) === from) &&
+    fieldGuardsOf(request).every(({ path, value }) => valueAt(object, path) === value)
+  );
 }
 
 // The client of the cluster of the frame, and of no other (G9); it shows no refusal by itself (H1, H2, H10).
