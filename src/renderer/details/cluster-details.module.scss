@@ -56,6 +56,32 @@
   outline-offset: -2px;
 }
 
+// The button of an action, at the end of the row that it writes (SPEC-0018, G11). Its frame tells it from the text buttons
+// beside it, which only open something. The margins take back the two pixels of the frame, so that the row keeps its
+// height. Off, it keeps its place and its stop of Tab, with a frame that is not whole.
+.actionButton {
+  margin: -1px 0 -1px 0.5em;
+  padding: 0 0.5em;
+  border: 1px solid currentColor;
+  border-radius: var(--border-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+  }
+
+  &[aria-disabled="true"] {
+    border-style: dashed;
+    color: var(--textColorSecondary);
+    cursor: not-allowed;
+  }
+}
+
 // An instant stays on one line, since a browser breaks a date after its hyphens, and the words around it wrap: with the
 // whole on one line, "since" and its instant stuck out of the row Components of a control plane in the narrowest drawer,
 // which then scrolled sideways.

@@ -496,10 +496,10 @@ that draws the row Desired in its three places, and in Parts, where who sizes a
 Cluster sees its parts side by side. An entry of Parts with no object, a passing
 state, has no title, no name to type and nothing to check (P4).
 
-The button is a `TextButton` as those beside it, "Scale", with "Scale
-MachineDeployment md-md-0-x7k2p" as its accessible name. When off it keeps its
-place and its stop of Tab, with `aria-disabled`, and its tooltip is its
-description (H8).
+The button is "Scale", with "Scale MachineDeployment md-md-0-x7k2p" as its
+accessible name, in a frame, which tells it from the text buttons beside it that
+only open something. When off it keeps its place and its stop of Tab, with
+`aria-disabled` and a dashed frame, and its tooltip is its description (H8).
 
 ### Who owns the number
 
@@ -967,6 +967,10 @@ by the maintainer:
   starts at the number of now, and the confirming button is off from the start.
 - **The walk of SPEC-0007** presses Scale and Escape and nothing else, and allows
   the POST of the access review in its own check alone, where it counts it.
+- **The button has a frame**, and is no text button as those beside it. Seen in
+  Freelens on 2026-12-28: a text button with no underline, as it was built first
+  for one that is off, read as one more word of the row, "set by its
+  MachineDeployment Scale", and one that is on as a link to somewhere.
 - **D5 is in the restricted session**, which has the identity that reads alone,
   and not in the session `actions`.
 - **The reason of a button that is off** is shown on focus by the

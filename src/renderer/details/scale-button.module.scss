@@ -1,17 +1,5 @@
-// The button Scale and the form of its confirmation (SPEC-0018, "Where the button is", "What the form refuses"). Every
-// color is a token of the theme.
-
-// After the words of the row Desired, as what stands beside a name: it is never broken in two lines.
-.opener {
-  margin-left: 0.25em;
-  white-space: nowrap;
-
-  &[aria-disabled="true"] {
-    color: var(--textColorSecondary);
-    text-decoration: none;
-    cursor: default;
-  }
-}
+// The form of the confirmation of the button Scale (SPEC-0018, "What the form refuses"). Every color is a token of the
+// theme.
 
 .number {
   display: flex;

@@ -3238,14 +3238,15 @@ and a MachinePool.
 - **The button of an action**, as "Scale" is (SPEC-0018, P2, P4), ends the row of
   the field that it writes, after its value and who sets it: for "Scale" the row
   Desired of the section Replicas, in the drawer of the page, in the panel of the
-  details of Freelens and in the node of the tree. It is a text button as those
-  beside it, and its accessible name says the kind and the object, "Scale
-  MachineDeployment md-md-0-x7k2p". It has three states:
+  details of Freelens and in the node of the tree. It has a frame, which tells it
+  from the text buttons beside it that only open something, and its accessible
+  name says the kind and the object, "Scale MachineDeployment md-md-0-x7k2p". It
+  has three states:
   - **on**, when the object is what is written;
   - **off**, when nothing can be written from there now, as while the object is
     being deleted or its Cluster was not read: it keeps its place and its stop of
-    Tab, with `aria-disabled`, and its reason is its tooltip, on hover
-    and on focus, and its description for a screen reader, as "Its
+    Tab, with `aria-disabled`, its frame is dashed, and its reason is its tooltip,
+    on hover and on focus, and its description for a screen reader, as "Its
     MachineDeployment sets this number back. Scale the MachineDeployment.";
   - **not there**, when the topology of the Cluster sets the number: the row says
     so already, and its link opens the Cluster.
