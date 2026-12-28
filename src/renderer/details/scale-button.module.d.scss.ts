@@ -1,5 +1,5 @@
 declare const classNames: {
-  readonly scale: "scale";
+  readonly opener: "opener";
   readonly number: "number";
   readonly field: "field";
   readonly problem: "problem";

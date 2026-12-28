@@ -250,8 +250,10 @@ each part shows is in [DESIGN.md](DESIGN.md).
 
 ## Walk through the tree of a Cluster
 
-The tree of a Cluster ([SPEC-0005](../specs/SPEC-0005-cluster-tree.md)) reads
-and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
+The tree of a Cluster ([SPEC-0005](../specs/SPEC-0005-cluster-tree.md)) reads,
+and writes nothing but what the button Scale of the details of its workers
+writes once you confirm it, as on their pages; what each part shows is in
+[DESIGN.md](DESIGN.md).
 
 <!-- pre-review: cluster-tree demo-md -->
 <!-- pre-review: cluster-tree demo-mp -->
@@ -422,10 +424,13 @@ SPEC-0008, "Manual verification", and records their result there.
 ## Walk through the MachineDeployments and the MachineSets
 
 The two pages
-([SPEC-0009](../specs/SPEC-0009-machine-deployments-and-machine-sets.md)) read
-and write nothing; what each part shows is in [DESIGN.md](DESIGN.md). Steps 6 to
-8 write to the demo cluster with the tools of the project, so that the pages
-have something to follow.
+([SPEC-0009](../specs/SPEC-0009-machine-deployments-and-machine-sets.md)) read,
+and write nothing but the number that the button Scale of the details writes once
+you confirm it ([SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md)); the
+MachineDeployment of the demo has no such button, since the topology of its
+Cluster sets the number. What each part shows is in [DESIGN.md](DESIGN.md).
+Steps 6 to 8 write to the demo cluster with the tools of the project, so that the
+pages have something to follow.
 
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: machine-deployments demo -->
@@ -468,7 +473,8 @@ have something to follow.
    that controls it, a link to its details, and its revision with the word
    Current. Its details, "MachineSet: `<name>`", have the sections of those of
    the MachineDeployment but the Rollout, with its owner and its revision in the
-   place, "set by its MachineDeployment" beside the number asked, and under the
+   place, "set by its MachineDeployment" beside the number asked, then the button
+   Scale, off, whose tooltip sends you to the MachineDeployment, and under the
    template who writes it.
 <!-- pre-review: none, the pages under a chip, which the walk opens on the cluster of the definitions -->
 4. **Those of a Cluster, and the Machines of each.** In the details of
@@ -573,7 +579,11 @@ have something to follow.
 ## Walk through the MachinePools
 
 The page of the MachinePools ([SPEC-0010](../specs/SPEC-0010-machine-pools.md))
-reads and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
+reads, and writes nothing but the number that the button Scale of the details
+writes once you confirm it
+([SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md)); the MachinePool of
+the demo has no such button, since the topology of its Cluster sets the number.
+What each part shows is in [DESIGN.md](DESIGN.md).
 
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: machine-pools demo -->

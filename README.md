@@ -308,18 +308,19 @@ without it every view works as before. The button "Scale" is in the section
 Replicas of the details of the object. It is not there when the topology of the
 Cluster sets the number, and it is off, with the reason, when a MachineDeployment
 sets the number of a MachineSet, when the object or its Cluster is being deleted,
-or when it is not known whether the topology of the Cluster sets the number. Its confirmation
-says what is written, with the number before and after, what happens then and who
-else writes the number; going to 0 asks for the name of the object too. The
-change is refused, and nothing is written, when the number is no longer the one
-that the confirmation showed. The `scale` subresource is never requested.
+when the object is gone, when the topology of its Cluster has no entry for it, or
+when that Cluster was not read. Its confirmation says what is written, with the
+number before and after, what happens then and who else writes the number; going
+down to 0 asks for the name of the object too. The change is refused, and nothing
+is written, when the number is no longer the one that the confirmation showed.
+The `scale` subresource is never requested.
 
 Two more requests go with a confirmation, and change nothing. As it opens, it
 asks the API server whether the user may do this: a `create` of a
 `selfsubjectaccessreviews` of `authorization.k8s.io`, which the default roles of
 Kubernetes let every user send, and which is not stored. After an answer that
-does not say whether the change was written, it reads the object once, with
-`get`.
+does not say whether the change was written, or a 422, which does not say whether
+the number had changed, it reads the object once, with `get`.
 
 These are the requests that the page of the Clusters and the overview send, in
 the namespaces that the namespace filter selects, or over the whole cluster when

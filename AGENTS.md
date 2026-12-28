@@ -199,8 +199,8 @@ Rules that hold on top of the process:
   "Write" of the README; its steps in the session `actions`, each with every
   request that is no GET; its dialog in the walk of SPEC-0007, which opens it and
   closes it without confirming, and its button in `keyboardControlsOf` of that
-  walk. Every session but `actions`, `actions-real`, the restricted one and the
-  walk still allows no request but GET.
+  walk. In every session but `actions`, `actions-real`, the restricted one and the
+  walk the frame still sends no request but GET and `POST /api/metrics`.
 - Development and tests write only to a disposable kind cluster created by
   the scripts of this repository. Never use a shared, remote or real cluster
   as a test target, and never the first or the current context.

@@ -88,7 +88,7 @@ export function ScaleButton({ scaling }: ScaleButtonProps): ReactElement | null 
       <button
         type="button"
         id={id}
-        className={`${styles.textButton} ${scaleStyles.scale}`}
+        className={`${styles.textButton} ${scaleStyles.opener}`}
         data-testid={SCALE_BUTTON}
         aria-label={title}
         // Off, it keeps its stop of Tab, where its reason is read, so it is never `disabled` (P4, H8).

@@ -924,11 +924,14 @@ by the maintainer:
 
 - **An object whose topology sets the number has no button**, not one that is
   off: the row says who sets it, and its link opens the Cluster. One that its
-  topology leaves unset has the button.
+  topology leaves unset has the button. This is asked before all the rest, so
+  that an object with no button gains none by being deleted or gone.
 - **Words that this spec does not give**, for a button that is off: "The
   <kind> is being deleted.", "Its Cluster is being deleted.", "Its Cluster is
   still loading." and, for an object that the details still show after it went,
-  "The <kind> is not there any more."
+  "The <kind> is not there any more." And, in a confirmation that was open when
+  the topology began to set the number, "The topology of the Cluster sets this
+  number now."
 - **The control plane that holds new Machines back** ("What the confirmation
   says") is named in the tree alone, the one of the three places that reads it. No
   read is added for the page and the panel.
@@ -942,8 +945,13 @@ by the maintainer:
   reads them.
 - **`replicas-managed-by` with an empty value** reads "It is marked as set outside
   Cluster API, and what sets it can write it again."
-- **An entry of `managedFields` with no time** counts as older than any that has
-  one; among several with none, the last of the list counts.
+- **An entry of `managedFields` with no time**, or with one that does not parse,
+  counts as older than any that has one; among several with none, or with the same
+  time, the last of the list counts. When the last writer is one that G3 leaves
+  out, no writer before it is named.
+- **A number that is not set** counts from 0 in "What happens then", and going
+  from it to 0 takes nothing away: no Machine is said deleted, nothing is said not
+  undone, and no name is typed.
 - **The open confirmation follows the object** through its button, which hands it
   the object of each render. When the view goes away the last value stays, and the
   `test` of the uid and of the value decides.
@@ -953,3 +961,17 @@ by the maintainer:
   the POST of the access review in its own check alone, where it counts it.
 - **D5 is in the restricted session**, which has the identity that reads alone,
   and not in the session `actions`.
+- **The reason of a button that is off** is shown on focus by the
+  extension, since the `Tooltip` of the host follows the pointer alone.
+- **A request held on its way** ("Tried before the code") is held by the Fetch
+  domain of the DevTools protocol, on one path, and not by a route of Playwright,
+  which holds a request before it leaves and no later, while a 500 after a write
+  that was applied needs the answer. It was not tried by hand: the first run of
+  the session tells.
+- **The session `actions`** runs after that of the health checks, with a limit of
+  600 seconds set before any run measured it, so the job of the full scope goes
+  from 265 to 275 minutes. The limit of the sessions of the real tier goes from 85
+  to 95 minutes, and its job from 135 to 145, for the 12 minutes that R2 takes at
+  worst (TESTING.md, "The workflows").
+- **R2** gives each of its two objects a selector of its own, so that neither
+  counts a Machine of the other, and deletes both at its end.

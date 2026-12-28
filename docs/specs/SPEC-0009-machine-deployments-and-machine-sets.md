@@ -3676,7 +3676,8 @@ views only read stays true of what this spec specifies. The row Desired of the
 section Replicas, in the page, in the panel and in the tree, ends with the button
 Scale (SPEC-0018, P2, P4). It is on for a MachineDeployment whose number no
 topology sets and for a MachineSet that no MachineDeployment controls; it is off,
-with its reason, for a MachineSet that one controls; it is not there for a
+with its reason, for a MachineSet that one controls, and for either kind in the
+other cases of SPEC-0018, as a deletion; it is not there for a
 MachineDeployment whose number the topology of its Cluster sets. The words of the
 row do not change. The scale subresource of the two kinds is still never
 requested.

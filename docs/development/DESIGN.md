@@ -3241,17 +3241,20 @@ and a MachinePool.
   beside it, and its accessible name says the kind and the object, "Scale
   MachineDeployment md-md-0-x7k2p". It has three states:
   - **on**, when the object is what is written;
-  - **off**, when the user can do something else or wait: it keeps its place and
-    its stop of Tab, with `aria-disabled`, and its reason is its tooltip, on hover
+  - **off**, when nothing can be written from there now, as while the object is
+    being deleted or its Cluster was not read: it keeps its place and its stop of
+    Tab, with `aria-disabled`, and its reason is its tooltip, on hover
     and on focus, and its description for a screen reader, as "Its
     MachineDeployment sets this number back. Scale the MachineDeployment.";
   - **not there**, when the topology of the Cluster sets the number: the row says
     so already, and its link opens the Cluster.
 - **The form of a number** (SPEC-0018, P5) is one field, focused and selected as
-  it opens, which starts at the number of now, with "3 now" beside it, or "not
-  set now". What it refuses is said under the field, tied to it, from the first
-  change on: "Write a whole number, 0 or more.", "It is the number of now." The
-  confirming button is off from the start, since nothing would change yet.
+  it opens, which starts at the number of now, with "3 now" beside it, or empty,
+  with "not set now". What it refuses is said under the field, tied to it, from
+  the first change on: "Write a whole number, 0 or more.", "It is the number of
+  now." The confirming button is off from the start, since nothing would change
+  yet. When the button of the action goes off while its confirmation is open, its
+  reason is said there at once.
 
 One line over the buttons says the state, in a live region. When several hold,
 the first of the table is said, and the button is off while one of them turns it

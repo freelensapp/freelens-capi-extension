@@ -4,9 +4,9 @@
  */
 
 // The session of the actions (SPEC-0018, "Tests", "In Freelens, on the definitions"), on the cluster of the definitions,
-// in the full scope alone: the one session whose frame writes. It makes through the scripts, in a namespace of its own,
-// the objects of `actions-objects.ts`. No controller and no webhook of the project runs there, so each case proves the
-// request and what the views say of it, and that nothing else was sent. It checks:
+// in the full scope alone: the one session there whose frame changes objects. It makes through the scripts, in a
+// namespace of its own, the objects of `actions-objects.ts`. No controller and no webhook of the project runs there, so
+// each case proves the request and what the views say of it, and that nothing else was sent. It checks:
 //
 // 1. a MachineDeployment from its page, first by the keyboard alone, a MachineSet that nothing controls from the details
 //    of the host, and a MachinePool from its node in the tree, each with one PATCH, one notification, its number read
@@ -485,7 +485,8 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
 
       console.log(`the managers of spec.replicas after two writes of the frame: ${managers.join(", ")}`);
       // The name that the confirmation leaves out (G3): with another it would name the extension itself as another writer.
-      expect(managers).toEqual(["Freelens"]);
+      // The scripts applied the object, and the API server can keep the entry of who applied it beside the new one.
+      expect(managers.filter((manager) => manager !== "freelens-capi-environment")).toEqual(["Freelens"]);
     },
     stepTimeout,
   );
