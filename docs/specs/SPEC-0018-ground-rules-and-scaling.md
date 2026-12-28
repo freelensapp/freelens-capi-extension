@@ -1,0 +1,749 @@
+# SPEC-0018: Ground rules of the actions, and scaling
+
+- **Status:** Draft
+- **Milestone:** `M3` (see [ROADMAP.md](../development/ROADMAP.md))
+- **Reviewed project:** Cluster API `v1.15.1`, commit
+  `b56eefae9e83115018d55dcd0e449a9322545f92`, and `v1.14.4`, commit
+  `4356c154f4a76b8939748ef7ebc2d0793ffe47e8`, for what differs
+- **Freelens:** 2.2.0, tag `v2.2.0`, commit `29ebe74`
+- **Dependencies:** [SPEC-0001](SPEC-0001-reconnaissance.md) (A1, A3, A7, A11
+  to A14), [SPEC-0003](SPEC-0003-status-model.md),
+  [SPEC-0004](SPEC-0004-clusters.md), [SPEC-0005](SPEC-0005-cluster-tree.md),
+  [SPEC-0009](SPEC-0009-machine-deployments-and-machine-sets.md) to
+  [SPEC-0012](SPEC-0012-cluster-classes.md),
+  [SPEC-0028](SPEC-0028-other-control-plane.md)
+- **Approval:** Pending
+
+This feature writes to the cluster. A completed draft is not approval to
+implement. The rules G1 to G12 bind every action of M3: SPEC-0019 to SPEC-0026
+cite them by their letter and say only what they add.
+
+## Goal
+
+Who reads "3 Machines" in the details of a worker pool can ask for 5 in ten
+seconds, in the place where the number is written that lasts, and knows before
+the click what is written, what happens then, and who may change it again.
+
+## Upstream reference
+
+A functional reference only: no code, style or text is copied. `clusterctl` has
+no command to scale. The book scales a MachineDeployment and a
+KubeadmControlPlane with `kubectl scale`, and a managed topology with a JSON
+patch of the Cluster by index
+(`docs/book/src/user/guide/lifecycle/scaling.md:33,58,94-99`;
+`docs/book/src/user/guide/configuration/cluster-class/operate-cluster.md:81,156`).
+The same field is written here, with the guards of G2.
+
+## Scope
+
+Included:
+
+- the ground rules, the one module that sends the writes, the shared
+  confirmation, and what the README, AGENTS.md and the check of Safety gain;
+- scaling one KubeadmControlPlane, MachineDeployment, MachineSet, MachinePool,
+  or control plane of another provider that has the replicas of the contract,
+  through the topology when it sets the number.
+
+Excluded, and where it goes:
+
+- every other action: SPEC-0019 to SPEC-0026; choosing which Machine goes
+  first: SPEC-0021;
+- several objects in one action, and an action on a row of a list (G11);
+- the bounds of an autoscaler, and turning a number that the topology leaves
+  unset into one that it sets, or back: an edit of the topology, which clearing
+  makes dangerous (F9);
+- the Machines of a TenantControlPlane, and anything in a workload cluster.
+
+## The host and the project, as read
+
+Each fact was read in the sources, and none was tried on a cluster unless it
+says so. Paths of the project are at `v1.15.1`; `freelens:` is the host at
+2.2.0, with `core/` for `packages/core/src/` and `utility/` for
+`packages/utility-features/`. "Inference" marks what no line says.
+
+### The host
+
+- **H1.** `Renderer.K8sApi.KubeJsonApi.forCluster(<id>)` gives a client of any
+  path, with a query and headers of the caller; `create`, `update` and `patch`
+  of a `KubeApi` send no query, so no dry run
+  (`freelens:utility/kube-api/src/kube-api.ts:785-829,865-901`;
+  `freelens:utility/json-api/src/json-api.ts:332-389`).
+- **H2.** The default client of the frame shows every 403 by itself; a client of
+  `forCluster` shows nothing
+  (`freelens:core/renderer/k8s/api-kube.injectable.ts:31-38`;
+  `freelens:core/common/k8s-api/create-kube-json-api-for-cluster.injectable.ts:22-31`).
+- **H3.** A refused write rejects with an object that is no `Error`: its
+  `toString()` has the message of the API server and `K8sApi.getStatusCode()`
+  its code, `undefined` with no answer
+  (`freelens:utility/json-api/src/json-api.ts:227-302,464-492`).
+- **H4.** The proxy of the host sends nothing twice, ends a request that is idle
+  for 30 seconds, and answers 500 when it loses the API server: after no answer,
+  a 5xx or a 2xx whose body does not parse, the write may have been applied
+  (`freelens:core/main/freelens-proxy/freelens-proxy.ts:427-431,654-665`).
+- **H5.** `ConfirmDialog` closes when its `ok` settles, on a failure too, and
+  shows the refusal of an API as "Unknown error"
+  (`freelens:core/renderer/components/confirm-dialog/confirm-dialog.tsx:72-93`).
+- **H6.** `Dialog` closes on Escape, on a click outside and on any change of the
+  address of the frame; it has no role, no trap and no return of the focus
+  (`freelens:core/renderer/components/dialog/dialog.tsx:85-160`).
+- **H7.** `clusterFrameComponents` of an extension are mounted once in the frame
+  of a cluster, outside its pages
+  (`freelens:core/extensions/lens-renderer-extension.ts:64`).
+- **H8.** A `Button` that is `waiting` still answers the keyboard, and a
+  `disabled` one has no focus and no tooltip by default
+  (`freelens:packages/ui-components/button/src/button.tsx:30-66`).
+- **H9.** The host gives an extension no question "may I?": it is a POST of a
+  `SelfSubjectAccessReview`. The API server knows the user of the kubeconfig,
+  whose name the host gives to nobody, and records a write of the frame under
+  the field manager `Freelens`
+  (`freelens:core/main/freelens-proxy/user-agent.ts:8-29`).
+- **H10.** `Renderer.Catalog.getActiveCluster()` gives the id and the name of
+  the cluster of the frame
+  (`freelens:core/extensions/renderer-api/catalog.ts:130-146`).
+
+### The API server
+
+- **K1.** A JSON patch whose `test` fails answers 422 with a generic sentence,
+  the code of a refusal by a webhook too, which can also be a 403; an index past
+  the end of a list answers 422 as well. A `test` with null passes on an absent
+  field (Kubernetes v1.35.0,
+  `staging/src/k8s.io/apiserver/pkg/endpoints/handlers/patch.go:393-415`; the
+  422 was measured by two other extensions of the organization).
+- **K2.** A stale `metadata.resourceVersion` answers 409. It changes at every
+  write of a status, and the controllers of Cluster API write the status of
+  these objects often.
+- **K3.** A merge patch replaces a list whole: one item of
+  `machineDeployments` sent alone deletes the others
+  (`docs/book/src/reference/versions.md:132-133`).
+- **K4.** A definition with a scale takes only a whole number from 0 to
+  2147483647 in its replicas
+  (`staging/src/k8s.io/apiextensions-apiserver/pkg/registry/customresource/validator.go:131-147`).
+
+### The project
+
+- **F1.** A PATCH of `spec.replicas` on the object and one on its `scale` do not
+  meet the same webhooks. On `scale` the KubeadmControlPlane alone has one, and
+  it skips the rule on `maxSurge` (F3); the other kinds have none
+  (`core/webhooks/admission/machinedeployment.go:58-59`, `machineset.go:60-61`,
+  `machinepool.go:52-53`;
+  `controlplane/kubeadm/webhooks/admission/kubeadmcontrolplane.go:59-60`,
+  `kubeadmcontrolplane_scale.go:44-79`).
+- **F2.** A KubeadmControlPlane refuses 0, and an even number unless its etcd is
+  external (`kubeadmcontrolplane.go:263-287`). This extension never reads the
+  field that tells the etcd (SPEC-0011; `read-only.test.ts`).
+- **F3.** It refuses fewer than 3 while its `maxSurge` is 0
+  (`kubeadmcontrolplane.go:356-367`).
+- **F4.** The webhook of the Cluster reads no `topology.controlPlane.replicas`:
+  a number that the KubeadmControlPlane refuses is accepted there. The
+  controller of the topology then fails, `TopologyReconciled` turns False with
+  `ReconcileFailed`, and the workers, which come after, are not reconciled
+  either (`core/webhooks/admission/cluster.go:1616-1671`;
+  `core/reconcilers/topology/cluster/reconcile_state.go:88-116`).
+- **F5.** A dry run of the Cluster runs its two webhooks and gives back the
+  defaulted Cluster, and nothing of what the topology would then change
+  (`core/webhooks/admission/cluster.go:71-72`;
+  `core/reconcilers/topology/cluster/cluster_controller.go:401-410`).
+- **F6.** Inference: a dry run of `spec.replicas` on the control plane itself
+  meets the webhook that would refuse the topology later (F4); its webhooks have
+  `sideEffects=None`.
+- **F7.** The Cluster refuses the replicas of a MachineDeployment that carries
+  an autoscaler annotation, in the topology or in its class; of a MachinePool it
+  does not (`core/webhooks/admission/cluster.go:1627-1669`).
+- **F8.** The topology puts back a number that it sets, at once, and leaves
+  alone one that it does not set
+  (`exp/topology/desiredstate/desired_state.go:440-447,1094,1443`;
+  `docs/book/src/user/guide/lifecycle/scaling.md:94-96`). It holds a new number
+  while the object waits for an upgrade, one that is deferred included, which
+  waits until somebody lets it go on
+  (`reconcile_state.go:333-338,731-740,1023-1028`;
+  `desired_state.go:1139-1143,1476-1480`).
+- **F9.** Removing `replicas` from a MachineDeployment, a MachineSet or a
+  MachinePool sets 1, unless both autoscaler annotations are there
+  (`core/webhooks/admission/machinedeployment.go:361-431`).
+- **F10.** A MachineDeployment brings a MachineSet that it controls back to its
+  own number
+  (`core/reconcilers/machinedeployment/machinedeployment_rollout_rollingupdate.go:316-363`).
+- **F11.** The control plane adds or removes one Machine at a time, while the
+  others are healthy and after a rollout has ended, which takes the new number;
+  it takes a Machine marked to go first, else the oldest in the failure domain
+  that has most
+  (`controlplane/kubeadm/reconcilers/kubeadmcontrolplane/kubeadmcontrolplane_controller.go:512-610`,
+  `preflight.go:62-207`, `scale.go:225-243`).
+- **F12.** A MachineSet creates or deletes all the missing or exceeding Machines
+  together, and a MachineDeployment that scales down does not look at
+  `maxUnavailable`; a rollout goes on with the new number
+  (`core/reconcilers/machineset/machineset_controller.go:1076-1200`;
+  `machinedeployment_rollout_rollingupdate.go:294-365`). The order: marked to go
+  first, unhealthy, then `spec.deletion.order`
+  (`machineset_deletion_order.go:47-191`). While the control plane is
+  provisioning or upgrading, or the versions do not match, a MachineSet creates
+  none, tries again, and says why in its own `ScalingUp` alone
+  (`machineset_controller.go:1052-1075`, `machineset_preflight.go:48-235`).
+- **F13.** `spec.paused` of a MachineDeployment stops its rollout and not its
+  scaling (`machinedeployment_sync.go:114-225`). `spec.paused` of the Cluster, or
+  the annotation `cluster.x-k8s.io/paused` on the object, stops both: the write
+  is accepted, and waits. That annotation on the Cluster stops its topology
+  alone, not the objects (`util/paused/paused.go:94-115`;
+  `core/reconcilers/topology/cluster/cluster_controller.go:315`).
+- **F14.** The Node of a Machine that goes is drained first, with no limit of
+  time unless `spec.deletion.nodeDrainTimeoutSeconds` sets one
+  (`api/core/v1beta2/machine_types.go:534-545`).
+- **F15.** The infrastructure provider resizes a MachinePool, and nothing in the
+  core says which instance goes; `replicas-managed-by` marks one that is scaled
+  from outside, and refuses no write
+  (`core/reconcilers/machinepool/machinepool_controller_phases.go:86-106,416-423`).
+- **F16.** A control plane of another provider need not have replicas; one that
+  has them has `spec.replicas` and the scale subresource
+  (`docs/book/src/developer/providers/contracts/control-plane.md:64,298-359`).
+  Its refusals are its own, and its API group can be any (`:92-105`).
+
+## User scenarios
+
+1. **A worker pool of a topology.** Given a MachineDeployment whose topology
+   sets 3, when the user presses Scale in its row Desired, types 5 and presses
+   Enter, then one PATCH of the Cluster sets 5 in the entry of that
+   MachineDeployment, the confirmation closes, a notification says that 5 were
+   asked, and the row Desired says "the topology asks for 5" until the
+   MachineDeployment has the number.
+2. **A pool that nobody else scales.** Given a MachineDeployment with no
+   topology and 5 replicas, when the user types 3, then the confirmation says
+   that 2 Machines are deleted together, each after its Node is drained, and
+   that they do not come back; one PATCH of the MachineDeployment follows.
+3. **A control plane of a topology, with a number that the project refuses.**
+   Given 3 control plane Machines with their own etcd, when the user types 4,
+   then the confirmation shows the words of the KubeadmControlPlane, its button
+   stays off, and the Cluster is not written.
+4. **A refusal.** Given a policy of the cluster that refuses 7, when the user
+   confirms 7, then the confirmation stays open with 7 in its field and the
+   words of the API server, and the object still has its number.
+5. **No permission.** Given a user who may only read, when they press Scale,
+   then the confirmation says which permission is missing, its button is off,
+   and nothing is written.
+6. **The number changed meanwhile.** Given a confirmation open on 3, when
+   somebody else sets 4, then the button turns off and the confirmation says
+   that the number is now 4; after "Use 4" the user can confirm 4 to 5. The same
+   when the change comes while the request travels.
+7. **A paused Cluster.** Given a Cluster with `spec.paused`, when the user opens
+   Scale, then the confirmation says that the number is written and nothing
+   moves until the pause ends.
+8. **A MachineSet of a MachineDeployment.** Given one, when the user reaches its
+   Scale, then it is off and says that its MachineDeployment sets the number
+   back, and the row links to that MachineDeployment.
+
+## Requirements
+
+### The ground rules of every action
+
+The words below are final. The checks are in "Tests".
+
+| Rule                            | Contract                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Why                                                                                    | Check               |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------- |
+| **G1, one request**             | An action sends the writes that its confirmation lists, in that order, and no other: one PATCH, DELETE or POST wherever it can be one. Nothing is sent again by itself. A write that would change nothing is not offered                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | One request leaves the object as it was or changed; two can stop between them          | U1, D1              |
+| **G2, never over what changed** | A PATCH of a value that the confirmation shows is a JSON patch whose first operations are a `test` of `metadata.uid`, of what places the field (the name of an item of a list) and of the value shown, null for one that is not set. After a 422 the module reads the object once and tells a change from a refusal. A change of the value while the confirmation is open turns its button off until the user takes the new value. A DELETE carries `preconditions.uid`. An action whose proof is another says it in its spec                                                                                                                                                                | A number that somebody set a moment ago is not lost                                    | U1, U2, U4, D3, D4  |
+| **G3, the owner of the field**  | What a managed topology sets is written in `Cluster.spec.topology` (SPEC-0001, A11). The confirmation names who else writes the field and can change it again: the topology, a controller, an autoscaler, and the last manager of the field in `managedFields` when it is neither of the project (`manager`, or a name that starts with `capi-`), nor `Freelens`, nor one whose name starts with `kubectl`                                                                                                                                                                                                                                                                                   | A number that is put back a minute later looks like a defect                           | U3, D2              |
+| **G4, the confirmation**        | It names the kind, the object, its namespace, its Cluster and the management cluster; lists each write as its verb, its object, its field and the value before and after; says what the controllers then do in words that need no knowledge of the project; and says what is not undone. Before it is confirmed nothing is written. The name of the object is typed for what takes away a workload cluster, a Machine that the user picked, the last instances of a part, or a member of a control plane                                                                                                                                                                                     | Who confirms knows what they confirm                                                   | U4, D1, D6          |
+| **G5, no switch**               | There is no write mode to turn on. A write goes out with the rights of the user, as those of the host do                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | The host offers Edit on the same objects with no switch, and the API server decides    | D5                  |
+| **G6, the permission**          | As a confirmation opens, the API server is asked whether the user may do that verb on that resource, in that namespace and on that name. A denial turns the confirming button off and says which permission is missing. No answer in 5 seconds, or a question that is itself refused, leaves it on, and the refusal of the write is shown                                                                                                                                                                                                                                                                                                                                                    | Asked as details open, it would be a POST for every object that somebody only reads    | U1, U4, D5          |
+| **G7, after the write**         | No view changes by itself: it shows what the cluster says. A write that was accepted closes the confirmation and gives one notification of the host, in words of asking and not of having done. Any other outcome stays in the confirmation, with what was typed and the message of the API server as it came, and gives no notification; when the user closed the confirmation meanwhile, it is the notification. "Nothing was written" is said only of a refusal (4xx): after any other end that is no success the module reads the object once and says what it found                                                                                                                     | The outcome is told once, and never better than it is                                  | U1, U2, U4, D1, D3  |
+| **G8, one module**              | Every write, dry run and question of G6 goes through `src/renderer/writes/cluster-writes.ts`, which sends only what its closed list holds, by verb, resource and field. The check of Safety, `src/renderer/read-only.test.ts`, allows writes there alone, compares the list with one written by hand in the test, and is seen failing                                                                                                                                                                                                                                                                                                                                                        | A write that nobody listed fails a test before it reaches a cluster                    | U1, U5              |
+| **G9, never**                   | A `status`, a finalizer, an annotation that turns off a check of a webhook or a preflight check, a request to a workload cluster, a Secret but in SPEC-0022, a `force`, a merge patch that holds a list                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | SPEC-0001, A3; K3                                                                      | U5                  |
+| **G10, the dry run**            | A request is first sent with `dryRun=All` when the API server would accept a write that the project refuses or changes later, or when its answer holds what the confirmation must show. It goes to the object whose admission decides, which can be another than the one that is written, and the confirmation says that it is a check. G6 is asked for it too: denied, it is not sent. A 400, a 422, or a 403 to who has the permission is a refusal and turns the button off, with its words; everything else that is no success, no answer in 5 seconds included, reads "Not checked", with why, and leaves it on. An action whose real request would be refused as harmlessly sends none | A refused write writes nothing, so its dry run tells nothing more                      | U1, U4, D7, R3      |
+| **G11, where an action is**     | At the field that it writes, in the details of the object, as a button of the extension; an action on the object as a whole is in the toolbar of the drawer, which `DetailsDrawer` and the three drawers of their own take as a property. No action is in a cell of a list or of the tree, in the overview, or on many objects. An object that is being deleted offers none                                                                                                                                                                                                                                                                                                                  | The menu of the host stays away (A7); the number and what changes it are read together | U3, D1              |
+| **G12, its tests**              | Each action has: its request, alone, in a unit case; its write, a refusal and a missing permission in Freelens on the cluster of the definitions, read back; the action and what the project then does on the real project, read back                                                                                                                                                                                                                                                                                                                                                                                                                                                        | ROADMAP.md, M3                                                                         | The tables of tests |
+
+**G5 departs from a recommendation of the kit**, a write mode enforced in the
+main process (`docs/safety.md`, "Write mode, recommended"). It protects writes
+that the API server does not see or that the main process sends: here there are
+none (A1). DESIGN.md, "Departures from the kit", records it.
+
+### Scaling
+
+| ID      | Contract                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Check          |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| **P1**  | The kinds: KubeadmControlPlane, MachineDeployment, MachineSet, MachinePool, and a control plane of another provider that holds a number in `spec.replicas`, or whose definition, already read for its reference, gives its version a scale on `.spec.replicas` (F16). One with neither shows no button beside its N/A                                                                                                                                                                                             | U3, D1, D2     |
+| **P2**  | The button "Scale" ends the row Desired of the section Replicas, which the drawer of the page, the panel in the details of the host and the node of the tree share; and the cell Replicas of each row of the table Parts, in the section Topology of a Cluster. Nowhere else                                                                                                                                                                                                                                      | U3, D1, D6     |
+| **P3**  | What is written, by who owns the number: the table "Who owns the number". It is always the field of the object or of the topology, never the scale subresource (F1)                                                                                                                                                                                                                                                                                                                                               | U3, D1, D2, R1 |
+| **P4**  | The button is off, and says why on hover, on focus and to a screen reader, when: a MachineDeployment controls the MachineSet; the object or its Cluster is being deleted; its Cluster is still loading or was not read while the object carries the label of a topology; the topology has no entry for it; the row of Parts has no object, or one that was not read                                                                                                                                               | U3, D2         |
+| **P5**  | The form is one number, focused and selected as it opens, with the present one beside it. What it refuses before the request, with its words: the table "What the form refuses"                                                                                                                                                                                                                                                                                                                                   | U3, U4, D1     |
+| **P6**  | For a control plane whose topology sets the number, the dry run of G10 is a PATCH of `spec.replicas` on the control plane object that the Cluster names, 500 ms after the last change of a number that the form accepts. It tests the uid alone: the object can still hold an earlier number. An answer about an earlier input is dropped (F4, F6)                                                                                                                                                                | U3, U4, D7, R3 |
+| **P7**  | What happens then, who else writes, what holds it and what is not undone: the table "What the confirmation says", each line only while its case holds                                                                                                                                                                                                                                                                                                                                                             | U3, D1, D2     |
+| **P8**  | The name of the object is typed when a part goes to 0 from more, or a control plane goes to fewer; blanks around it are forgiven, its case is not. When the Cluster is what is written, it is still the name of the object that shrinks                                                                                                                                                                                                                                                                           | U3, U4, D6     |
+| **P9**  | After it: the notification of G7; then the counters, the activity "Scaling up" or "Scaling down" and its message, as the status model gives them today. While the entry of a topology and the object hold different numbers, the row Desired says "set by the topology of its Cluster, which asks for 5", and its tooltip that the topology has not given the number to the object yet. Why a scale up waits is in the Rollout section of the MachineDeployment, from its current MachineSet (F12; SPEC-0009, P9) | U3, D1, R1     |
+| **P10** | A webhook that refuses is shown as G7 says: no word of the project is parsed or written again. The refusals known are in "The refusals"                                                                                                                                                                                                                                                                                                                                                                           | U2, D3, R3     |
+| **P11** | The permissions: `patch` on the resource that is written, in its group and namespace: `clusters`, `machinedeployments`, `machinesets`, `machinepools` of `cluster.x-k8s.io`, `kubeadmcontrolplanes` of `controlplane.cluster.x-k8s.io`, the resource of another provider. The dry run of P6 needs `patch` on the control plane too                                                                                                                                                                                | D5, D7         |
+
+## Design
+
+### The modules
+
+| Module                                  | What it holds                                                                                                                                      |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/common/views/write-requests.ts`    | The types below; `jsonPatchOf`, `writeLineOf` (the line of G4), the sentences of the outcomes; pure                                                |
+| `src/renderer/writes/cluster-writes.ts` | The one that sends (G8), with `ALLOWED_WRITES`                                                                                                     |
+| `src/renderer/writes/action-state.ts`   | The one open action of the frame: `openAction(action, opener)`, `closeAction()`                                                                    |
+| `src/renderer/writes/action-dialog.tsx` | The shared confirmation, with its stylesheet; registered in `clusterFrameComponents` (H7), so that the outcome depends on no page that may be gone |
+| `src/common/views/scaling.ts`           | `scalingOf(object, row, cluster)`: offered, off with why, or not there; `scalePlanOf(scaling, typed)`: an `ActionPlan`; pure                       |
+| `src/renderer/details/scale-button.tsx` | The button and its form                                                                                                                            |
+
+```typescript
+export interface WriteTarget {
+  readonly group: string;
+  readonly version: string;
+  readonly resource: string; // the plural
+  readonly kind: string;
+  readonly namespace: string;
+  readonly name: string;
+  readonly uid: string;
+}
+
+export interface FieldPatch {
+  readonly verb: "patch";
+  readonly target: WriteTarget;
+  // What places the field, tested after the uid: the name of an item of a list.
+  readonly guards: readonly { readonly path: string; readonly value: string }[];
+  readonly path: string; // a JSON pointer
+  readonly label: string; // spec.topology.workers.machineDeployments[md-0].replicas
+  readonly from: string | number | boolean | null; // null: not set
+  readonly to: string | number | boolean;
+}
+
+// A later spec adds its verb here, and its line to ALLOWED_WRITES.
+export type WriteRequest = FieldPatch;
+
+export type WriteOutcome =
+  | { readonly state: "accepted"; readonly late: boolean } // late: found by the read
+  | { readonly state: "refused"; readonly code: number; readonly message: string }
+  | { readonly state: "changed"; readonly now: unknown }
+  | { readonly state: "moved" } // the same value, at another index of its list
+  | { readonly state: "gone" } // a 404, another uid, or no item of that name
+  | { readonly state: "unknown"; readonly message: string; readonly read: boolean }; // read: it found `from`
+
+export function sendWrite(request: WriteRequest): Promise<WriteOutcome>;
+export function checkWrite(request: WriteRequest, signal: AbortSignal): Promise<WriteOutcome>;
+export function mayWrite(request: WriteRequest, signal: AbortSignal): Promise<"allowed" | "denied" | "not-known">;
+```
+
+- `sendWrite` throws at once on a request that is not in `ALLOWED_WRITES`, a
+  defect of the code that a test finds; its promise never rejects. It sends to
+  the cluster of the frame alone, by the id of H10, with a limit of 30 seconds
+  (H4) and `content-type: application/json-patch+json` in lower case. The
+  operations: `test` of `/metadata/uid`, of each guard, of `path` with `from`;
+  then `replace`, or `add` when `from` is null.
+- A 2xx is `accepted`, a 404 `gone`, any other 4xx but 422 `refused`. After a
+  422, a 5xx, a 2xx whose body does not parse, and no answer, it reads the object
+  once, with a GET of its own and never from a store, and looks for the item of a
+  list by its name:
+
+| The read finds                           | After a 422      | After the others |
+| ---------------------------------------- | ---------------- | ---------------- |
+| No object, another uid, or no such item  | `gone`           | `gone`           |
+| The value of `to`                        | `accepted`, late | `accepted`, late |
+| Another value, neither `from` nor `to`   | `changed`        | `changed`        |
+| `from`, at another index                 | `moved`          | `unknown`        |
+| `from`, in its place, or the read failed | `refused`        | `unknown`        |
+
+- `checkWrite` sends, with `dryRun=All`, the `test` of the uid and an `add` of
+  the value, which also replaces one that is there. It reads nothing after, and
+  its answer goes to no store.
+- Beside the writes the module sends that GET and the POST of the access review
+  (H9), and nothing else. `ALLOWED_WRITES` at the end of this spec, all PATCH,
+  with the pull request that adds each line:
+
+| Group                           | Resource                      | Path                                                     | In                         |
+| ------------------------------- | ----------------------------- | -------------------------------------------------------- | -------------------------- |
+| `cluster.x-k8s.io`              | `machinedeployments`          | `/spec/replicas`                                         | 1, for U1; its button in 2 |
+| `cluster.x-k8s.io`              | `machinesets`, `machinepools` | `/spec/replicas`                                         | 2                          |
+| `cluster.x-k8s.io`              | `clusters`                    | `/spec/topology/workers/machineDeployments/<n>/replicas` | 3                          |
+| `cluster.x-k8s.io`              | `clusters`                    | `/spec/topology/workers/machinePools/<n>/replicas`       | 3                          |
+| `cluster.x-k8s.io`              | `clusters`                    | `/spec/topology/controlPlane/replicas`                   | 4                          |
+| `controlplane.cluster.x-k8s.io` | `kubeadmcontrolplanes`        | `/spec/replicas`                                         | 4                          |
+| Of another control plane        | Its resource                  | `/spec/replicas`                                         | 4                          |
+
+That the target of the last line is a control plane is held by `scalingOf`,
+which takes it from the reference of the Cluster alone (U3). The module refuses
+there a group with no dot, `cluster.x-k8s.io`, `bootstrap.cluster.x-k8s.io`, and
+one that ends in `.k8s.io` but not in `.cluster.x-k8s.io`.
+
+### The confirmation
+
+One dialog for the frame, the `Dialog` of the host with a form of our own in it:
+no `ConfirmDialog` (H5), and no `Wizard`, which submits on Enter while its button
+is off. The form is its own confirmation: what is written follows what is typed,
+so there is no second dialog. A spec gives it:
+
+```typescript
+export interface Action<Input> {
+  readonly title: string; // "Scale MachineDeployment md-md-0-x7k2p"
+  readonly object: { kind: string; namespace: string; name: string; cluster: string | undefined };
+  readonly initial: Input;
+  readonly Form?: ComponentType<{ input: Input; change: (input: Input) => void; problem?: string; hint?: string }>;
+  // Called while the dialog renders, so that the plan follows the stores that it reads.
+  readonly plan: (input: Input) => ActionPlan;
+}
+
+export interface ActionPlan {
+  readonly problem?: string; // why the form refuses the input: no write is listed
+  readonly hint?: string; // what the form says of an input that it takes
+  readonly writes: readonly WriteRequest[];
+  readonly check?: WriteRequest; // the dry run of G10
+  readonly then: readonly string[]; // what happens then
+  readonly others: readonly string[]; // who else writes, and what holds it
+  readonly notUndone: readonly string[];
+  readonly typedName?: string;
+  readonly confirm: string; // the label of the button: "Scale to 5"
+  readonly accepted: string; // the words of the notification
+}
+```
+
+```text
+ Scale MachineDeployment md-md-0-x7k2p
+ Namespace   default
+ Cluster     md
+ Written in  management                      <- the name in the catalog
+
+ Replicas    [ 5 ]  3 now
+
+ What is written
+   PATCH Cluster default/md
+   spec.topology.workers.machineDeployments[md-0].replicas: 3 -> 5
+ What happens then
+   2 more Machines are created, all together.
+ Who else writes this number
+   The topology of the Cluster sets it, so it is written there, and the
+   topology gives it to the MachineDeployment.
+
+                                            [ Cancel ]  [ Scale to 5 ]
+```
+
+It is 560 px wide, in the tokens of the theme and the rows of the details
+(`DrawerItem`, `DrawerTitle`); the middle scrolls, and the buttons stay in view.
+A part with no line is not drawn. The confirming button is the primary one, with
+no red and no icon: the words carry the weight (DESIGN.md, "Tones and their
+tokens").
+
+One line over the buttons says the state, in a live region:
+
+| State              | When                                                               | Its words                                                                                                                                                                        | Confirming button |
+| ------------------ | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| Sending            | The write is in flight                                             | "Sent, waiting for the answer." The fields are off, and Cancel reads "Close"                                                                                                     | Off               |
+| Gone               | An outcome `gone`, or the object left the store                    | "The MachineDeployment is not there any more.", or the Cluster, or its entry in the topology                                                                                     | Off               |
+| Not allowed        | Denied                                                             | "Your account may not patch machinedeployments in the namespace default."                                                                                                        | Off               |
+| Changed            | The live value differs from the one shown, or an outcome `changed` | "This number changed while you were here: it was 3 and is now 4." and the button "Use 4"                                                                                         | Off               |
+| Input refused      | `problem` is there                                                 | Under the field, those of the form                                                                                                                                               | Off               |
+| Asking             | The question of G6 is in flight, 5 seconds at most                 | "Asking the cluster whether you may do this."                                                                                                                                    | Off               |
+| Checking           | From the change of the input to the end of the check               | "Checking the number with the control plane. Nothing is written."                                                                                                                | Off               |
+| Refused by a check | The refusals of G10                                                | "The control plane would refuse this. Nothing was written." and the message                                                                                                      | Off               |
+| Name to type       | `typedName`, not matched yet                                       | "Type md-md-0-x7k2p to confirm."                                                                                                                                                 | Off               |
+| Refused            | An outcome `refused`                                               | "The API server refused this. Nothing was written." and the message as it came                                                                                                   | On                |
+| Moved              | An outcome `moved`                                                 | "The list in the topology changed meanwhile, and nothing was written. Send it again."                                                                                            | On                |
+| Not known          | An outcome `unknown`                                               | "The cluster did not say whether it was written, and the object still has 3. The request may still arrive: look at the object before you send it again." and the message, if any | On                |
+| Not checked        | G10                                                                | "Not checked with the control plane:" and why. "If it refuses the number, the topology of the Cluster stops, its workers included."                                              | On                |
+| Hint               | `hint` is there, beside any other state                            | Under the field, those of the form                                                                                                                                               | On                |
+| Ready              | None of the others                                                 | None                                                                                                                                                                             | On                |
+
+When several hold, the first of the table is said, and the button is off while
+one of them turns it off. "Refused", "Moved" and "Not known" go away at the next
+change of the input. While "Not known" stands, a live value equal to `to` is
+`accepted`, late, and not "Changed"; a second send cannot write twice, since its
+`test` fails if the first arrived. When the read failed too, the words leave out
+what the object has. "Use 4" takes the live value as the one shown, and keeps
+what was typed.
+
+**Keyboard and focus.** The first field has the focus, else Cancel. Tab stays in
+the dialog. Enter is ignored, and not kept, while the button is off. In a field
+it submits through the button of the form, of type `submit`, which a browser
+does not press while it is `disabled`; the handler looks at the state again
+before it sends, since `waiting` stops no key (H8). Escape and a click outside
+close the dialog and leave the drawer open, in flight too: the request goes on,
+and its outcome is a notification (G7). The dialog has `role="dialog"`,
+`aria-modal` and its title as its name; as it closes, the button that opened it
+has the focus again, or the one of the same test id when the view drew it anew.
+Opening an action changes no address (H6). A Reload of the frame loses the
+dialog and its notification: the object says what happened.
+
+### Where the button is
+
+P2 puts it where the owner of the number is said already, in the one component
+that draws the row Desired in its three places, and in Parts, where who sizes a
+Cluster sees its parts side by side. An entry of Parts with no object, a passing
+state, has no title, no name to type and nothing to check (P4).
+
+The button is a `TextButton` as those beside it, "Scale", with "Scale
+MachineDeployment md-md-0-x7k2p" as its accessible name. When off it keeps its
+place and its stop of Tab, with `aria-disabled`, and its tooltip is its
+description (H8).
+
+### Who owns the number
+
+`scalingOf` reads the answers that the views have already (`topologyAnswer`,
+`replicasSetByOwner`, `replicasSetBy`), so that the row and the action never
+disagree.
+
+| Case                                                         | What is written                                       | Where the button is on | What the confirmation says of it                                                                                                        |
+| ------------------------------------------------------------ | ----------------------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| The topology sets it                                         | The Cluster: the entry of the part, found by its name | Yes                    | "The topology of the Cluster sets it, so it is written there, and the topology gives it to the <kind>."                                 |
+| The topology leaves it unset                                 | The object                                            | Yes                    | "The topology of the Cluster leaves this number unset, and does not put it back."                                                       |
+| The annotations of an autoscaler                             | As the case that holds beside it                      | Yes                    | "Autoscaler bounds: 1 to 5. An autoscaler that runs can change it again." and, past them, "7 is outside its bounds."                    |
+| A MachinePool scaled from outside (`replicas-managed-by`)    | As the case that holds beside it                      | Yes                    | "It is marked as set outside Cluster API: <value>, which can write it again."                                                           |
+| A MachineDeployment controls the MachineSet                  | Nothing                                               | No                     | On the button: "Its MachineDeployment sets this number back. Scale the MachineDeployment."                                              |
+| Another manager wrote the field last (G3)                    | As the case that holds beside it                      | Yes                    | "<manager> wrote this number last, and can write it again."                                                                             |
+| Nobody                                                       | The object                                            | Yes                    | None                                                                                                                                    |
+| The Cluster of an owned object not read, or no entry for it  | Nothing                                               | No                     | On the button: "Its Cluster was not read, so who sets this number is not known.", or "The topology of its Cluster has no entry for it." |
+| An entry of Parts whose object is not there, or was not read | Nothing                                               | No                     | On the button: "There is no object to scale yet.", or "Its object was not read."                                                        |
+
+The manager of the field is read by one function of `managed-fields.ts`, which
+follows the keys to `f:replicas` alone, by its time, and gives the name of the
+manager: no other key of `managedFields` leaves it (SPEC-0011, P4). A
+MachineDeployment of a topology that sets the number cannot have an autoscaler
+(F7); its button writes the entry, and the refusal of the Cluster is shown.
+
+### What the form refuses
+
+The field is the `Input` of the host, a number from 0 in steps of 1, with a
+check of our own, since that of the host takes an empty field for 0 and lets
+2.5 through.
+
+| Typed                                                 | Its words                                                                     | Refused           |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------- |
+| Nothing, or no whole number from 0 to 2147483647 (K4) | "Write a whole number, 0 or more."                                            | Yes               |
+| The number of now                                     | "It is the number of now."                                                    | Yes               |
+| 0, a KubeadmControlPlane                              | "A kubeadm control plane has at least one Machine."                           | Yes               |
+| An even number, a KubeadmControlPlane                 | "An even number is refused, unless this control plane uses an external etcd." | No, a `hint` (F2) |
+
+`replicas` not set reads "not set now". The project has no maximum, and the first
+line of "What happens then" says how many Machines are made.
+
+### What the confirmation says
+
+"n" is the difference of the two numbers asked, in the word of what the object
+counts (SPEC-0010, P4; SPEC-0028, P10), written "Machines" here; one is said
+in the singular.
+
+| Case                                                                              | Words                                                                                                                                                                         |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| KubeadmControlPlane, up                                                           | "n more Machines are created, one at a time, each once the others are healthy."                                                                                               |
+| KubeadmControlPlane, down                                                         | "n members of the control plane are deleted, one at a time, while the others are healthy: first one marked to go first, else the oldest of the failure domain that has most." |
+| The same, to 1                                                                    | "On the way it has 2 members, and with an etcd of its own the loss of either stops the control plane. Then one is left, and the control plane does not survive its loss."     |
+| MachineDeployment, MachineSet, up                                                 | "n more Machines are created, all together."                                                                                                                                  |
+| MachineDeployment, MachineSet, down                                               | "n Machines are deleted, all together: first those marked to go first, then the unhealthy ones, then by the order <spec.deletion.order, or its default, Random>."             |
+| The control plane is Provisioning or Upgrading; MachineDeployment, MachineSet, up | "The control plane is <upgrading>: new Machines can wait until it is done." (F12)                                                                                             |
+| A rollout is on; MachineDeployment, down                                          | "This can leave fewer Machines available than maxUnavailable allows."                                                                                                         |
+| Any of the above, down                                                            | "The Node of each is drained first, for 10 minutes at most.", or "with no limit of time.", by the limit that the section Template shows                                       |
+| MachinePool                                                                       | "The infrastructure provider adds n Machines.", or "removes n Machines, and chooses which."                                                                                   |
+| Another control plane                                                             | "Its provider brings it to 5 replicas, in its own way."; down, first: "n members of the control plane go away."                                                               |
+| The same, to 0                                                                    | "No member of the control plane is left: the workload cluster cannot be managed until the number goes up again."                                                              |
+| To 0                                                                              | "Nothing is left of this <kind>: its workloads have no Node of it to run on.", for the kinds of workers                                                                       |
+| Down, not undone                                                                  | "A higher number later makes new Machines: one that is being deleted does not come back."                                                                                     |
+| The object is paused, by itself or by `spec.paused` of its Cluster                | "The <kind> is paused, by itself or with its Cluster: the number is written, and nothing moves until the pause ends."                                                         |
+| The topology sets it, and the Cluster alone is paused, by its annotation          | "The topology of the Cluster is paused: the <kind> gets the number when the pause ends." (F13)                                                                                |
+| A rollout is on                                                                   | "A rollout is on, and goes on with the new number."                                                                                                                           |
+| The rollout of a MachineDeployment is paused                                      | "Its rollout is paused. Its scaling is not."                                                                                                                                  |
+| The topology sets it, and the Cluster is upgrading                                | "The Cluster is upgrading: the topology can hold the number until the turn of this <kind>."                                                                                   |
+| The same, and that Upgrading is Blocked by a deferred reason                      | "An upgrade of the Cluster is deferred: a <kind> that waits for it gets the number only when somebody lets it go on." (F8)                                                    |
+| The topology sets it, and `TopologyReconciled` is False with `ReconcileFailed`    | "The topology of the Cluster is failing, so the number may wait: see its condition TopologyReconciled."                                                                       |
+| A KubeadmControlPlane that is not Healthy                                         | "The control plane is <health>: a step starts only when its Machines are healthy."                                                                                            |
+
+Paused, the rollout, the upgrade and the health come from the status model
+(SPEC-0003), never from a field read here: the pause of the object, which counts
+`spec.paused` of its Cluster, is asked before that of the Cluster. A condition
+that the model already gives is never read by its message. A MachinePool and
+another control plane say nothing of a drain, which the core does not decide for
+them.
+
+The notification: "Asked for 5 Machines for MachineDeployment md-md-0-x7k2p. Its
+details show how far it is."; late: "The cluster has the number: 5 Machines are
+asked for MachineDeployment md-md-0-x7k2p." The first is `ok`, which hides after
+5 seconds. After a close in flight a refusal is `error` and every other outcome,
+an accepted one that is late included, `info`: both stay until they are closed.
+
+### The refusals
+
+None is parsed (P10); each is shown whole. Known at `v1.15.1`, and the same at
+`v1.14.4` where the row does not say otherwise:
+
+| Written                                   | Refused when                                                                             | Where it shows                              | Fact                                                                                        |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| KubeadmControlPlane                       | 0; even with its own etcd; fewer than 3 with `maxSurge` 0; any other error of the object | Refused; for a topology, Refused by a check | F2, F3                                                                                      |
+| Cluster                                   | A MachineDeployment with an autoscaler annotation, there or in its class                 | Refused                                     | F7                                                                                          |
+| Cluster                                   | Its ClusterClass is not there, or a variable set earlier is not valid any more           | Refused                                     | `core/webhooks/admission/cluster.go:136-141,325-335`                                        |
+| Cluster with a topology                   | The gate ClusterTopology is off, as by default at `v1.14.4` and not at `v1.15.1`         | Refused                                     | `cluster.go:246-253`; `pkg/features/features.go:115`; at `v1.14.4` `feature/feature.go:107` |
+| Cluster with MachinePools in its topology | The gate MachinePool is off, whatever the number changed; `v1.15.1` alone                | Refused                                     | `cluster.go:273`, `machinepool.go:183-190`                                                  |
+| MachinePool                               | The gate MachinePool is off                                                              | Refused                                     | `core/webhooks/admission/machinepool.go:126-131`                                            |
+| Any                                       | A policy of the cluster                                                                  | Refused                                     | G7                                                                                          |
+| Any                                       | A webhook that does not answer                                                           | Not known, with its message                 | Inference: a 500                                                                            |
+
+### Permissions
+
+P11. The README gains, in "Permissions", a table "Write": the action, the group,
+the resource, the verb, and when it is sent; the line that a confirmation asks
+the API server what the user may do, a request that every user may send by the
+default roles and that stores nothing; and the line that a dry run needs the
+right of the write. "It reads, and writes nothing" and "The extension writes
+nothing" (README.md, "Overview", "Permissions") become: it changes an object only
+when the user confirms an action, and lists each.
+
+### Safety
+
+- `read-only.test.ts` leaves `cluster-writes.ts` out of its three patterns by its
+  path, as it does for its other single modules, and holds that module to rules
+  of its own: `ALLOWED_WRITES` equals the list written in the test; one call
+  each of `.patch(`, `.get(` and `.post(`, the last with the path of the review;
+  no path with `/status` or `finalizers`, no `fetch`, no `force`, no annotation
+  of A3. No other module calls `KubeJsonApi.forCluster`. Every other module
+  keeps the check of today, `action-dialog.tsx` and `scale-button.tsx` included.
+- AGENTS.md gains, in "Safety rules" and in "Architecture": a write is a line of
+  `ALLOWED_WRITES` with its spec, sent by `sendWrite` from an `Action`; no
+  `ConfirmDialog`; the rules of this spec by their letters.
+- The sessions of today keep "no request but GET": none of them opens a
+  confirmation. The walk of SPEC-0007 opens one, types nothing and closes it, so
+  its check gains one exception, the POST of the access review, by its path.
+
+### Standard or ad hoc, themes, processes
+
+No new page. The dialog, the inputs, the buttons and the notifications are those
+of the host; the layout of the confirmation is ours, because none of the host
+stays open on a failure or lists a write. Everything runs in the renderer (A1).
+The dialog is checked in a dark and in a light theme. The words above go to
+DESIGN.md, in a new section "Actions", with the states of the confirmation.
+
+## Tests
+
+### Tried before the code
+
+By hand, on the real project, in the pull request that first needs it, and
+written here as facts: the 422 of a failed `test` and of an index past the end;
+a `test` with null on `replicas` not set; the dry run on a KubeadmControlPlane
+of a topology with an even number (F6); one Escape over a drawer, and a click in
+the dialog, leave the drawer open; a request of the frame held on its way by the
+session, and one answered 500 after it was applied, which D4 and D5 need and no
+session does today.
+
+### Unit
+
+| Check | File                                                                                   | Rules                           | Cases                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ----- | -------------------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| U1    | `src/renderer/writes/cluster-writes.test.ts`                                           | G1, G2, G6, G7, G8, G10         | The path, the query, the header and the body of each request, whole; `add` for a value not set; the dry run; each outcome, from 200, 400, 403, 404, 409; 422, 500, 503, 504, an unparsable 200 and a timeout with each row of the table of the read; the check with its two operations; one send for each call; a request off the list throws and sends nothing; the review allowed, denied, refused, late                                                       |
+| U2    | `src/common/views/write-requests.test.ts`                                              | G2, G4, G7, P10                 | The operations and their order; the line of a write; the words of each outcome                                                                                                                                                                                                                                                                                                                                                                                   |
+| U3    | `src/common/views/scaling.test.ts`, `managed-fields.test.ts`, the tests of the details | G3, G11, P1 to P9               | Each row of the four tables above, with each kind it names; `scalingOf` on the objects of every set of the fixtures; the target of another control plane from the reference of the Cluster alone; a Cluster paused by its field and by its annotation; the entry found by its name when the indexes moved; the manager of `f:replicas` in an item of a list; the button in the three places and in Parts; "which asks for 5"                                     |
+| U4    | `src/renderer/writes/action-dialog.test.tsx`                                           | G2, G4, G6, G7, G10, P5, P6, P8 | Each state of its table, its words and the button; the order when several hold; Enter while off, while sending, twice; the live value that changes, "Use 4"; after "Not known" the live value of `to`; a check answered 403 with the permission, without, and with no answer about it, and 409, 429, 500; closed in flight, then each outcome in one notification of its kind; an earlier check dropped; the typed name; Tab, Escape and the return of the focus |
+| U5    | `src/renderer/read-only.test.ts`                                                       | G8, G9                          | The rules of "Safety", each with a planted line that fails it: a `.patch(` in another module, a line more in the list, a `/status`, a second `.post(`                                                                                                                                                                                                                                                                                                            |
+
+### In Freelens, on the definitions
+
+No controller and no webhook answers there, so each case proves the request and
+what the views say of it. A session of its own, `actions`, in the full scope,
+with `vitest.integration-actions.config.ts` and a step of its own: in the
+namespace `freelens-capi-actions` it applies, from their files, the objects of
+`healthy`, `without-topology`, `machine-pools`, `rollout-states` and
+`kamaji-healthy` that it needs, and at its end, also after a failure, deletes
+the namespace, and the policy of D3 with its binding. SPEC-0019 to SPEC-0026 add
+their steps to it. At the end of each step the requests of the frame that are no
+GET are exactly those that the step names, by method, path, query and body, and
+`kubectl` reads the object back. The writes go to TESTING.md, "Safety".
+
+| Check | Rules                           | Scenario and evidence                                                                                                                                                                                                                                                                                                                                          |
+| ----- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1    | G1, G4, G7, G11, P2, P3, P5, P9 | Scenario 1 from the row Desired of the page, of the node of the tree and from Parts, by the keyboard alone once; scenario 2 on a MachineDeployment, a MachinePool, a MachineSet with no owner; one PATCH each, the field at its number, every other field of the spec as it was; one notification; "which asks for 5", which stays, since no controller runs   |
+| D2    | G3, P1, P3, P4, P7              | The words of each owner: an autoscaler, a MachineSet of a MachineDeployment, a topology that leaves the number unset, a number written with `kubectl --field-manager=another-tool`; a KamajiControlPlane scaled to 0 with its name typed                                                                                                                       |
+| D3    | G2, G7, P10                     | Scenario 4: a `ValidatingAdmissionPolicy` of the session, bound to its namespace, refuses 7 with a sentence of its own; the sentence in the dialog, the number read back unchanged, no notification; then 6 is accepted from the same dialog                                                                                                                   |
+| D4    | G2, G7                          | Scenario 6 both ways: `kubectl` changes the number while the dialog is open, and while its PATCH is held on its way; the entry of the topology moved to another index meanwhile, which reads "Moved" and is written by the next click; a 500 of the proxy after the PATCH was applied, told as accepted, late; the object deleted and made again with its name |
+| D5    | G5, G6, P11                     | Scenario 5, in the restricted session, whose identity reads alone: the words, no PATCH sent; then the review itself held past 5 seconds, the PATCH refused with 403 and shown once                                                                                                                                                                             |
+| D6    | G4, P2, P8                      | A MachineDeployment to 0 and a KubeadmControlPlane to fewer: one wrong letter keeps the button off, read back unchanged; then the name                                                                                                                                                                                                                         |
+| D7    | G10, P6, P11                    | A topology control plane: the policy refuses the dry run, once with the reason Invalid and once with Forbidden, the Cluster is not written; an identity with `patch` on `clusters` alone reads "Not checked", and may confirm                                                                                                                                  |
+
+`expected-refusals.ts` takes an expectation by method, path and status for one
+step, since it leaves out only refused GETs today. `TEST_PLANT_WRITE` gains a
+case in this session: a second PATCH from the frame turns its count red.
+
+### With the real project
+
+A session of the real tier, `actions-real`, last among the sessions, with the
+status read back with `kubectl` until it holds, and a limit for each step. It
+puts every number back.
+
+| Check | Rules        | Scenario and evidence                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1    | G12, P3, P9  | `freelens-capi-md`: its MachineDeployment from 2 to 3 through the topology. The Cluster, then the MachineDeployment, have 3; a third Machine is Running; the row Desired drops "which asks for 3"; Scaling up comes and goes. Back to 2: one Machine fewer. The MachinePool of `freelens-capi-mp` from 1 to 2 and back, by `status.replicas`                                                                  |
+| R2    | G12, P3      | A MachineDeployment with no topology entry, made by the session in the same Cluster with 0 replicas and the templates of the other, from 0 to 1 and back to 0, and no controller puts it back. A MachineSet of the same shape likewise                                                                                                                                                                        |
+| R3    | G10, P6, P10 | The control plane of `freelens-capi-md`: 2 is refused by the check with the words of the KubeadmControlPlane, and the Cluster keeps its `metadata.generation` and its number, the requests that are no GET being the dry run and the reviews alone. Then from 1 to 3 and back to 1, one Machine at a time, `Available` at its end; `spec.replicas` written on the KubeadmControlPlane itself is seen put back |
+
+A KubeadmControlPlane with no topology has its request in D6 and its webhook in
+R3: a third workload cluster for its effect alone is not worth the machines.
+
+## Pull requests
+
+Each can be merged alone, with its documents, its checks seen failing, and the
+suites that it touches started by hand on its branch.
+
+1. **The way to write.** `write-requests.ts`, `src/renderer/writes/`, the dialog
+   registered in the frame, the check of Safety, AGENTS.md, DESIGN.md, the
+   departure from the kit; U1, U2, U4, U5. No action opens it, so no user can
+   reach a write; the README says so. The registration keeps knip green. The
+   cases of U1 on an item of a list come with 3.
+2. **The workers that no topology sizes.** `scaling.ts`, the button in the row
+   Desired of the MachineDeployments, the MachineSets and the MachinePools; an
+   object whose topology sets the number has no button yet. The session
+   `actions` with D1 to D6 for these kinds, R2, the walk with one dialog, the
+   README's table.
+3. **The workers of a topology.** The PATCH of the Cluster, the table Parts, P9;
+   D1, D2 and D4 for them, R1.
+4. **The control planes.** The KubeadmControlPlane, the control planes of other
+   providers, the dry run; D2, D6, D7, R3. The roadmap row becomes Done.
+
+## Success criteria
+
+- From open details of a MachineDeployment: one click, a number and Enter; the
+  request leaves within a second of the Enter that the button takes.
+- The last number that somebody else wrote is never overwritten unseen: D4.
+- No session of today changes what it counts, but the walk by its one exception.
+- It fails if a write reaches the cluster that the confirmation did not list, if
+  "Nothing was written" is said of one that was, if a refusal is told twice or
+  not at all, or if a number that the project refuses reaches a topology while
+  the user may check it.
+
+## Changes to the approved specs
+
+- **SPEC-0004** ("Goal", "Scope", P15), **SPEC-0005** ("Goal", the drawer),
+  **SPEC-0008** to **SPEC-0011** ("Goal"): "The view only reads" stays true of
+  what they specify; a note points here for the actions that their details now
+  hold, for SPEC-0008 from SPEC-0021 on. SPEC-0004 and SPEC-0005: the toolbar is
+  filled by the specs of G11, not by this one.
+- **SPEC-0009, SPEC-0010, SPEC-0011**: the button of P2 in the section Replicas,
+  and the words of P9 beside "set by the topology of its Cluster". The scale
+  subresource stays never requested.
+- **SPEC-0011**, P4: one function more reads `managedFields` (G3).
+- **SPEC-0012**, P11: the button in the cell Replicas of Parts.
+- **SPEC-0028**, "Scope": the scaling of a KamajiControlPlane is here.
+- **SPEC-0007**: the dialog in the catalog, and the exception of "Safety".
+- **SPEC-0001**: R4.42 and R4.47, the two requests do not meet the same webhooks
+  (F1); R4.45, `Random` takes Machines of equal priority by their name; R4.48,
+  the oldest of the chosen failure domain; R7.24, a write goes through the client
+  of H1. A correction in its "Notes and deviations", with no rule changed.
+- **ROADMAP.md**: the row of SPEC-0018 alone.
+
+## Assumptions and decisions
+
+Decided while drafting:
+
+- The `test` of the uid and of the value, over a `resourceVersion`, which fails
+  at every write of a status (K2); it does not say why it failed (K1), so the
+  reason comes from the read after it.
+- A dialog of our own in `clusterFrameComponents`: it stays open on a failure
+  (H5), and outlives the page. The form and the confirmation are one, by the rule
+  of the kit for creation forms (`docs/design.md`, "Writes").
+- The field manager stays `Freelens`: another name would make the extension and
+  the editor of the host two owners of the same field.
+
+For the maintainer, each with the proposal that this draft follows:
+
+1. G5, no write mode, against the recommendation of the kit.
+2. G6, the permission asked as the confirmation opens, so that a user who may
+   not write sees an active "Scale" and learns it one click later: 23 sessions
+   count the requests that are no GET, and who opens details mostly reads.
+3. G4 and P8, the typed name for the last instances and for a control plane that
+   shrinks, and one click for a worker pool that shrinks, the everyday case,
+   which names no Machine.
+
+## Notes and deviations
+
+Filled during implementation.

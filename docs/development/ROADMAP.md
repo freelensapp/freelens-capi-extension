@@ -91,17 +91,17 @@ stay proposals for later, none of them blocking.
 
 ### M3 - Actions (behind explicit confirmation)
 
-| Feature                                                                                                                                                                              | Spec      | Status  |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- | ------- |
-| Ground rules of the write actions, and the first action: scaling a control plane, a MachineDeployment, a MachineSet or a MachinePool, through the topology when it owns the replicas | SPEC-0018 | Planned |
-| Pausing and resuming a Cluster, saying what each form reaches                                                                                                                        | SPEC-0019 | Planned |
-| Restarting the rollout of a control plane or of a MachineDeployment                                                                                                                  | SPEC-0020 | Planned |
-| Machines: deleting one, marking one to go first, forcing or skipping a remediation                                                                                                   | SPEC-0021 | Planned |
-| The kubeconfig of a workload cluster: adding the cluster to Freelens, and downloading the file                                                                                       | SPEC-0022 | Planned |
-| From a Machine to its Node in the workload cluster, and back, once that cluster is in Freelens                                                                                       | SPEC-0023 | Planned |
-| Creating a Cluster from a ClusterClass, with a form built from its variables                                                                                                         | SPEC-0024 | Planned |
-| Upgrading the Kubernetes version of a managed topology, with its plan and a preview                                                                                                  | SPEC-0025 | Planned |
-| Deleting a Cluster, saying what goes with it                                                                                                                                         | SPEC-0026 | Planned |
+| Feature                                                                                                                                                                              | Spec                                                        | Status  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- | ------- |
+| Ground rules of the write actions, and the first action: scaling a control plane, a MachineDeployment, a MachineSet or a MachinePool, through the topology when it owns the replicas | [SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md) | Draft   |
+| Pausing and resuming a Cluster, saying what each form reaches                                                                                                                        | SPEC-0019                                                   | Planned |
+| Restarting the rollout of a control plane or of a MachineDeployment                                                                                                                  | SPEC-0020                                                   | Planned |
+| Machines: deleting one, marking one to go first, forcing or skipping a remediation                                                                                                   | SPEC-0021                                                   | Planned |
+| The kubeconfig of a workload cluster: adding the cluster to Freelens, and downloading the file                                                                                       | SPEC-0022                                                   | Planned |
+| From a Machine to its Node in the workload cluster, and back, once that cluster is in Freelens                                                                                       | SPEC-0023                                                   | Planned |
+| Creating a Cluster from a ClusterClass, with a form built from its variables                                                                                                         | SPEC-0024                                                   | Planned |
+| Upgrading the Kubernetes version of a managed topology, with its plan and a preview                                                                                                  | SPEC-0025                                                   | Planned |
+| Deleting a Cluster, saying what goes with it                                                                                                                                         | SPEC-0026                                                   | Planned |
 
 The first write spec sets the ground rules of every action of the milestone.
 Nothing in it ships without a test that reads the result back from the
