@@ -443,7 +443,8 @@ export interface ActionPlan {
 ```
 
 It is 560 px wide, in the tokens of the theme and the rows of the details
-(`DrawerItem`, `DrawerTitle`); the middle scrolls, and the buttons stay in view.
+(`DrawerItem`, `DrawerTitle`); the middle scrolls, and the line of the state, the
+field of the name to type and the buttons stay in view.
 A part with no line is not drawn. The confirming button is the primary one, with
 no red and no icon: the words carry the weight (DESIGN.md, "Tones and their
 tokens").
@@ -791,4 +792,107 @@ directly and the others under the delegation for M3:
 
 ## Notes and deviations
 
-Filled during implementation.
+Measured on 2026-12-28, for the first pull request, on the real project at
+`v1.15.1`, with the API server of Kubernetes v1.37.0, by hand and not from
+Freelens:
+
+- **The 422 of a failed `test`** (K1) has the reason `Invalid`, empty `details`
+  and "the server rejected our request due to an error in our request", the same
+  bytes whichever operation failed: a wrong value, a wrong uid, a wrong name of
+  an item, an index past the end, an absent parent. A refusal of the schema or of
+  a webhook on the object is a 422 with `details.name` and `details.causes`, and
+  a webhook also answered a 400 with no `reason`. So the read after a 422 decides,
+  as "The modules" says.
+- **A `test` with null** passes on an absent `spec.paused` and on an absent
+  annotation among others, and fails when the parent of the field is absent or
+  the field has a value. That it passes on an absent `replicas` was not tried:
+  the webhook sets that number on a MachineDeployment (F9), and the case is that
+  of a topology, for the third pull request.
+- **The dry run on a KubeadmControlPlane** (F6): with an etcd of its own an even
+  number is a 422 with its cause, `cannot be an even number when etcd is
+  stacked`, while the same number in the topology of its Cluster is accepted.
+- **The media type** is `application/json-patch+json`; `application/json` answers
+  415.
+
+Decided while implementing the first pull request, under the delegation and not
+by the maintainer:
+
+- **The check of Safety** finds more than "Safety" asks. Three spellings of a
+  write escaped its patterns, an optional call, a call through `call` or `apply`
+  and a name in brackets, and two more were found beside them: a call with its
+  types, `api.patch<T>(...)`, and a method taken out of its object, which writes
+  still when the object is a store, since the host binds the methods of its
+  stores (`freelens:core/common/k8s-api/kube-object.store.ts:174`). So the check
+  finds a method that writes as a member, called or not, and any call through
+  `call` or `apply`, whatever the method. It fails too on what the
+  host offers that writes without one: its `KubeObjectMenu`, the `sendCommand` of
+  its terminal, its functions of `K8s`, which write to any cluster of the catalog
+  (`freelens:core/extensions/common-api/k8s-functions.ts:141-225`), and
+  `createResourceStack`. It looks for a write in the whole of `src/`, the model
+  and `src/main/` included.
+- **What the review of that check added.** Among the methods that write are those
+  that the host has on the APIs of its own kinds: `scale`, `restart`, `evict`,
+  `suspend`, `resume`, `setAsDefault`, `forceDelete` and `deleteWithFinalizers`
+  (`freelens:packages/utility-features/kube-api/src/endpoints/`). No method is
+  called by a computed name, `api[request.verb](...)`, and `sendBeacon`, which is
+  a POST, is a request of the extension's own. No module imports a package but
+  the four that the extension runs with, and `src/main/`, which has Node, is its
+  three lines. `cluster-writes.ts` exports what the test lists and nothing else,
+  each of its three functions asks the closed list first, and `action-dialog.tsx`
+  alone imports it, so that no view sends what nobody confirmed (G4). That module
+  exports the confirmation and nothing else, and names the three functions in
+  their import and in their calls alone, so that it hands none of them on. A
+  method that a computed name takes out of its object, to be called later, is not
+  found, nor one whose name is computed through more than two pairs of brackets,
+  `api[a[b[c[d]]]](...)`.
+- **The module of the writes** may not name a merge patch or an apply either, nor
+  `forRemoteCluster`, the client of the host for another cluster (G9). Of the
+  annotations it may not name the two that turn off a check of the webhook of a
+  topology and the one that turns off the preflight checks of a MachineSet: a
+  later spec may have to write another.
+- **An `ActionPlan` has two members more** than "The confirmation" gives it:
+  `acceptedLate`, the words of the notification of a write that the read after it
+  found, which differ from those of `accepted`, and `gone`, the sentence of the
+  state "Gone" when it is the Cluster or its entry that is not there.
+- **A check of G10** starts 500 ms after the last change of the input whatever the
+  action, as P6 asks for its own, and the state is "Checking" from the change on.
+  A 404 of the check is a refusal with its code, and not "gone", so that "Not
+  checked" has its why; with no message, the why is "it gave no answer."
+- **A plan gives its writes beside a `problem` too**, as long as the object is
+  there. The confirmation lists none of them then, but asks for the permission by
+  them as it opens, and follows by them the live value, which is how it sees that
+  a write of the state "Not known" has arrived.
+- **An input that would change nothing** (G1) turns the button off with no words,
+  in the state "Input refused": the form can give its own, as a `problem`.
+- **An action of several writes** (G1) stops at the first that is not accepted.
+  The confirmation lists the ones before it under "Written already", a
+  notification after "Written before it:", and only what is left is sent again.
+- **The notification** of a late acceptance is `info` with the confirmation open
+  too. That of a write that was not accepted, after a close in flight, begins
+  with the title of the action.
+- **Words that this spec does not give**: the title "What is not undone" of the
+  last part, and "Use not set" for a live value that is not set.
+- **The field of the name to type** is between the line that asks for it and the
+  buttons, and its text and that of the parts has the color of the values of the
+  details. Seen in Freelens on 2026-12-28, at 1280 and at 1024 px: at the end of
+  the middle, as it was built first, the field was under the fold while the line
+  asked for it, and the color of the dialogs of the host is 3.2 to 1 on its light
+  background.
+- **The focus while a write is in flight** is on the dialog itself, so that a
+  second Enter does not press "Close", and goes back after it to what had it. An
+  Enter that is held is ignored.
+- **The read after a write** has the 30 seconds of the write. A 2xx whose body
+  does not hold the object, by its uid, counts as one that does not parse. When
+  the field was not set and still is not, "Not known" says "and the field is
+  still not set" in the place of "and the object still has 3".
+- **A frame with no cluster** sends nothing: the outcome is `unknown`, and the
+  permission `not-known`. It has no words of its own, since the host mounts the
+  dialog in the frame of a cluster alone. A review of access that says no is a denial, also when
+  it carries an error of its evaluation.
+- **The walk of SPEC-0007** knows the field `clusterFrameComponents` of the
+  registrations as one with nothing to open: the dialog enters its catalog with
+  the first action.
+- **The rule on the group of another control plane** ("The modules") comes with
+  its line of `ALLOWED_WRITES`, in the fourth pull request, and the lookup of an
+  item of a list by its name with its own, in the third, with the outcome `moved`
+  and the words for an entry of the topology that is gone.

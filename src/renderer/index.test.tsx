@@ -51,6 +51,7 @@ import { OVERVIEW_TITLE } from "./pages/overview-page";
 import { SIDEBAR_ENTRIES } from "./pages/page-ids";
 import { PAGE_TITLE as PROVIDERS_TITLE } from "./pages/providers-page";
 import { viewDoors } from "./pages/view-doors";
+import { ActionDialog } from "./writes/action-dialog";
 
 import type { Renderer, Common as Sdk } from "@freelensapp/extensions";
 
@@ -1726,6 +1727,15 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
         "welcomeMenus",
       ].sort(),
     );
+  });
+
+  it("mount the one confirmation of the actions in the frame of a cluster, outside its pages, always (SPEC-0018, H7)", () => {
+    const { clusterFrameComponents } = extension();
+
+    expect(clusterFrameComponents.map(({ id, Component }) => ({ id, Component }))).toEqual([
+      { id: "capi-action-dialog", Component: ActionDialog },
+    ]);
+    expect(clusterFrameComponents[0].shouldRender.get()).toBe(true);
   });
 
   it("find no problem with the registrations as they are, the entry of the sidebar clusters under cluster-api told from the page clusters", () => {

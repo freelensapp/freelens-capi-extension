@@ -91,6 +91,8 @@ export type ViewField = (typeof VIEW_FIELDS)[number];
 export const SILENT_FIELDS: Readonly<Record<string, string>> = {
   customResources:
     "It lists the models whose kinds the host leaves out of its tree of custom resources, and draws nothing (R7)",
+  clusterFrameComponents:
+    "The confirmation of the actions draws nothing until an action opens it, and no view opens one yet (SPEC-0018)",
 };
 
 // The registration that an entry belongs to, by its field and what a registration of that field holds (P5).

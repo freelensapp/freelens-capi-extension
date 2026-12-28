@@ -65,6 +65,28 @@ hash of a password and a command, and expect none of them in what the functions
 of the view return, nor in what the details draw, their tooltips included. No
 case takes a snapshot of a template (SPEC-0011, P15, "Safety", "Tests").
 
+The same check of Safety holds the writes (SPEC-0018, G8, G9, "Safety"). In the
+whole of `src/`, the tests left out, it fails on a method that writes, called or
+taken out of its object, by its name or by its name in brackets, on any method
+called by a computed name, on a call through `call` or `apply`, on a request
+other than a GET, on a request of the extension's own, and on what the host
+offers that writes: its menu of an object, a command for its terminal, its
+functions on any cluster and its stack of files. It fails too on the import of a
+package outside the list of the test, and on a change of the three lines of
+`src/main/index.ts`, which has Node. One module is left out of that by its path,
+`src/renderer/writes/cluster-writes.ts`, and is held to rules of its own: what
+it may write is compared with a list written by hand in the test; it has one
+call each of `patch`, `get` and `post`, the last to the review of access, and
+one client; it exports nothing but what the test lists, and each of its
+functions asks the closed list first; and it names no `status`, no finalizer, no
+`force`, no annotation that turns off a check and no patch but a JSON patch. No
+other module asks the host for that client, and `action-dialog.tsx` alone
+imports the module. Each pattern and each rule is seen failing on a line planted
+for it. The folders of the model, `src/common/status/` and
+`src/common/parsers/`, have a check of their own,
+`src/common/status/purity.test.ts`: they import nothing from outside the two and
+send no request.
+
 `pnpm test:integration` runs the integration tests, described in `AGENTS.md`,
 "Workflows", and in "What each session checks", below: the session of the
 template, which installs the extension, the session of the fixtures, the

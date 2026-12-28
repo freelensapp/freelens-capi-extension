@@ -288,8 +288,11 @@ definitions holds the objects of every state that the views tell apart
 
 The extension writes nothing: it sends no request that creates, changes or
 deletes an object, and offers none of the actions of Freelens that would, such
-as the removal of the selected rows. It reads through the connection of
-Freelens, with the permissions of the user of the cluster, and asks for none.
+as the removal of the selected rows. Its code holds a confirmation, and one
+module that can send a change of the replicas of a MachineDeployment alone;
+nothing in the interface opens that confirmation, so neither sends a request. It
+reads through the connection of Freelens, with the permissions of the user of
+the cluster, and asks for none.
 
 These are the requests that the page of the Clusters and the overview send, in
 the namespaces that the namespace filter selects, or over the whole cluster when

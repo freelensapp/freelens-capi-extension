@@ -4,6 +4,7 @@
  */
 
 import { Renderer } from "@freelensapp/extensions";
+import { computed } from "mobx";
 import { OBJECT_FILTERS } from "../common/views/object-filter";
 import { Cluster } from "./api/cluster/cluster-v1beta2";
 import { ClusterClass } from "./api/cluster-class/cluster-class-v1beta2";
@@ -66,6 +67,7 @@ import {
 import { ProvidersPage } from "./pages/providers-page";
 import { RuntimeExtensionsPage } from "./pages/runtime-extensions-page-v1beta2";
 import { viewDoors } from "./pages/view-doors";
+import { ActionDialog } from "./writes/action-dialog";
 
 import type { Common } from "@freelensapp/extensions";
 
@@ -399,4 +401,10 @@ export default class CapiRenderer extends Renderer.LensExtension {
   ];
 
   kubeObjectMenuItems: Renderer.LensExtension["kubeObjectMenuItems"] = [];
+
+  // The one confirmation of the actions, mounted once for the frame and outside its pages, so that the outcome of a
+  // write depends on no page that may be gone (SPEC-0018, H7). It draws nothing until an action opens it.
+  clusterFrameComponents: Renderer.LensExtension["clusterFrameComponents"] = [
+    { id: "capi-action-dialog", Component: ActionDialog, shouldRender: computed(() => true) },
+  ];
 }
