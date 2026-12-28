@@ -780,9 +780,12 @@ Decided while implementing the second pull request, under the delegation for M2:
   of "Not available", from the Condition and from the Status, and the sum is the
   same; what each column has now is worked out from that measure, and was not
   measured again. "Provisioning", the activity of a provider that the operator
-  is installing, is still cut there, whole in its tooltip. The numbers stand in
-  one place, `src/renderer/pages/providers-page.module.scss`, and change there
-  alone.
+  is installing, was still cut there, whole in its tooltip. Amended on
+  2026-12-28: it is whole, the Activity with 119 px in the place of 97, as
+  measured in Freelens 2.2.0, its room from the Namespace first, then from the
+  Version, whose values are still whole, from the Condition and from the Status
+  (SPEC-0004, "Notes and deviations"). The numbers stand in one place,
+  `src/renderer/pages/providers-page.module.scss`, and change there alone.
 
 Looked at by hand in the second pull request, in Freelens 2.2.0, in windows of
 those three widths, in a dark theme and in a light one: the list and the Summary

@@ -258,7 +258,7 @@ describe("the rules of the kit that a page shows (P10)", () => {
     ).toEqual([]);
   });
 
-  it("fail on a page wider than its window at any size, and measure the list of the tree at 1024, which scrolls by design (F16)", () => {
+  it("fail on a page wider than its window at any size, and measure the list of the tree at 1024, whose overflow is no problem there (F16)", () => {
     expect(overflowProblems(WHERE, 1280, { window: 1205, document: 1205 })).toEqual({ problems: [], measured: [] });
     expect(overflowProblems(WHERE, 1920, { window: 1845, document: 1900 }).problems).toEqual([
       `${WHERE}: at 1920 px the document is 55 px wider than its window`,

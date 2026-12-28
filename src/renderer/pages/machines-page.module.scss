@@ -34,10 +34,17 @@
   //
   // The list has ten columns. With columns of state that never shrink, as those of the page of the Clusters, their
   // minimums take 826 px, and the list scrolls sideways in any window narrower than about 1215 px, the Status and the
-  // Age out of view. So every column but the Age shrinks here. The bases add up to 64.5em, about what a row has at
-  // 1280 px, where each column is within 5 px of its basis; the minimums add up to 44.5em, 623 px, 7 px less than a
-  // row has at 1024 px, where nothing scrolls sideways. Under about 1010 px the minimums no longer fit, and the list
+  // Age out of view. So every column but the Age shrinks here. The bases add up to 63.25em, what a row has at
+  // 1280 px, where each column is at its basis; the minimums add up to 44.5em, 623 px, 7 px less than a row has at
+  // 1024 px, where nothing scrolls sideways. Under about 1010 px the minimums no longer fit, and the list
   // scrolls sideways, as any list of the host does when its columns cannot shrink.
+  //
+  // The widths were measured while the Activity had 7.25em, 100 px, which cut "Provisioning" at 1280 px: it took the
+  // room of that word from the Namespace, from the Node, which repeats the name, and from the Name. By the rules of a
+  // flex line, which give the measured widths to the pixel, the columns now have, in their order, 105, 49, 137, 63, 119,
+  // 70, 119, 102, 60 and 63 px at 1280 px, and 70, 38, 68, 49, 56, 66, 74, 89, 56 and 63 px at 1024 px. Measured in
+  // Freelens 2.2.0 with 11 rows, which leave the list no scrollbar, they are 108, 50, 139, 64, 121, 71, 120, 103, 63 and
+  // 63 px, and 70, 39, 76, 49, 56, 67, 80, 91, 56 and 63 px.
   //
   // The columns of state shrink less than those of the domain, down to a minimum that keeps the first word of their
   // first mark, so that the state of every row stays in view (SPEC-0004, P7). Those of the domain give their room in
@@ -48,25 +55,25 @@
     white-space: nowrap;
     overflow: hidden;
 
-    // 7.75em, 106 px at 1280 px, holds the first 13 characters of a name; a name of a Machine, such as
+    // 7.5em, 105 px at 1280 px, holds the first 13 characters of a name; a name of a Machine, such as
     // `freelens-capi-healthy-d2lgq-zqlcx`, is longer, and is cut, whole in its tooltip. At its minimum, 5em, 70 px at
     // 1024 px, it shows 7. It takes three parts of the room of a wide window, 237 px at 1920 px.
     &.name {
-      flex: 3 1 7.75em;
+      flex: 3 1 7.5em;
       min-width: 5em;
     }
 
-    // 4.5em, 61 px, holds 6 to 7 characters of a namespace. It gives its room first, twice as fast as the name, down
+    // 3.5em, 49 px, holds 4 to 5 characters of a namespace. It gives its room first, twice as fast as the name, down
     // to 2.75em, 39 px, 3 characters: the namespace filter of the host says which namespaces the list reads.
     &.namespace {
-      flex: 1 2 4.5em;
+      flex: 1 2 3.5em;
       min-width: 2.75em;
     }
 
-    // 10em, 137 px, holds 17 to 18 characters of the name of a Cluster, such as `freelens-capi-healthy`, nearly whole;
+    // 9.75em, 137 px, holds 17 to 18 characters of the name of a Cluster, such as `freelens-capi-healthy`, nearly whole;
     // at its minimum, 4.75em, 67 px, it shows 7, its link cut with an ellipsis.
     &.cluster {
-      flex: 2 1 10em;
+      flex: 2 1 9.75em;
       min-width: 4.75em;
     }
 
@@ -78,12 +85,12 @@
       min-width: 3.5em;
     }
 
-    // 9.5em, 128 px, holds 16 to 17 characters of the name of a Node, which the project names as its Machine, 40
+    // 8.5em, 119 px, holds 14 to 15 characters of the name of a Node, which the project names as its Machine, 40
     // characters or more, such as `freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg`; it is cut, whole in its tooltip. It
     // gives its room after the namespace, one and a half times as fast as the name, which it repeats, down to 4em,
     // 56 px: 5 characters, or N/A, or the mark Gone, which stands before the name.
     &.node {
-      flex: 2 1.5 9.5em;
+      flex: 2 1.5 8.5em;
       min-width: 4em;
     }
 
@@ -95,11 +102,12 @@
       min-width: 4.75em;
     }
 
-    // 7.25em, 100 px, holds the first mark of the cell with the start of its duration; the other marks are cut, and
-    // the tooltip carries them all. It shrinks half as fast as the name, down to 5.25em, 76 px at 1024 px, the start of
-    // the first word.
+    // 8.5em, 119 px, holds "Provisioning", the widest word of the closed set, whole at 1280 px: 108 px with its badge and
+    // the padding of the cell, and about 9 for the ellipsis of the duration that follows it (SPEC-0015, "Notes and
+    // deviations", the widths of the two lists). What is cut the tooltip carries. It shrinks three quarters as fast as
+    // the name, down to 5.25em, 74 px at 1024 px, the start of the first word.
     &.activity {
-      flex: 1 0.5 7.25em;
+      flex: 1 0.75 8.5em;
       min-width: 5.25em;
     }
 

@@ -3175,6 +3175,10 @@ that spec. Decided while implementing, each where the spec is silent:
   `machine:<namespace>/<name>` and `machines:<namespace>/<name>`, which its
   "Notes and deviations" record with how the walk judges them; P10 lists the
   four of this spec, for the review of M2.
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: P10 stays as it is, and the list of all the words is the one of
+  the judge of the walk, `e2e/scripts/pre-review-checks.mts`, which the spec of
+  each view extends.
 - The sessions of SPEC-0008 bring the views of the Machines into the walk, as
   its "Changes to the approved specs" say: two places, the page of the Machines
   and the details of a Machine, with their entries on both clusters, the panel
@@ -5328,6 +5332,13 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   walk with its two laps, the restricted session and that of the two extensions took 2767 seconds on the slowest
   machine, where the estimates gave 1876. In the workflow the step of such a walk has 75 minutes, no longer 55, and its
   job 145, no longer 125; the step of the first form has 200, no longer 160, and its job 240, no longer 200.
+- Found on 2026-12-28, for F16 and P10, while implementing under the delegation for M2 and not by the maintainer: by the
+  widths computed for the tree of a Cluster, its list no longer scrolls sideways at 1024 px. The smallest widths of its
+  columns add up to 654.5 px, for the 717 px of a row there, since the column Events is not drawn in a narrow table
+  (SPEC-0017, "Notes and deviations"). Three trees looked at in Freelens 2.2.0 on the same day, a healthy Cluster, one
+  that remediates and one that rolls out, scroll sideways at no width from 1280 to 1024 px. The walk still takes an
+  overflow of that list at 1024 px as a measure and no problem, until it has measured the trees of every state: once a
+  walk gives no such measure, `overflowProblems` takes the rule of 1280 px there too.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

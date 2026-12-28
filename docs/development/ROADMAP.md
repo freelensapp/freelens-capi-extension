@@ -76,6 +76,19 @@ Exit of M2: every kind that a management cluster holds has a view, every
 list filters by Cluster and by state, and every feature of the inventory
 that only reads is in.
 
+Review of M2: the maintainer approved the milestone on 2026-12-28, by their word
+and with no session in the application. The specs of the milestone stand as they
+were approved, SPEC-0008 to SPEC-0012 under the delegation for M2 and SPEC-0013
+to SPEC-0017 by the maintainer directly, with the decisions that their "Notes
+and deviations" list. The minor choices still open that day were left to the
+recommendation of who implements, and each spec says the answer where it had the
+question. Three points stay open: the pause of a MachineDeployment or of a
+MachineSet (SPEC-0009) and two changes of a topology (SPEC-0012), which are of
+the scope of M3 and for the maintainer, and the read of the MachineDeployments
+by a view of a Machine, which feeds no section of its details (SPEC-0008). The
+checks by hand that the specs leave to the review were not walked together, and
+stay proposals for later, none of them blocking.
+
 ### M3 - Actions (behind explicit confirmation)
 
 | Feature                                                                                                                                                                              | Spec      | Status  |

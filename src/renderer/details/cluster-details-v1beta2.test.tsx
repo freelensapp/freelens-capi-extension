@@ -62,7 +62,8 @@ import type { ViewHost } from "./cluster-details-v1beta2";
 // the host (P32), the states of the reads (P25), and the panel in the details of the host (P16, P31). A value that the
 // fixtures do not hold, such as a failure field or a pending hook, is written into a copy of a fixture, at this layer
 // only. And the cases of SPEC-0008 for these details (P2, "Changes to the approved specs"): the link "n Machines" of
-// the control plane and of the workers, which opens the page of the Machines with the filter by the Cluster, the row
+// the control plane and of the workers, which opens the page of the Machines with the filter by the control plane or by
+// the Cluster, the row
 // and the name in a message of a Machine, which open its details on that page, each beside or in the place of the
 // links to the tree as the spec says, and the tree, which keeps its nodes. And those of SPEC-0009 (P5, P10) and of
 // SPEC-0010 for them ("The page and its sidebar entry", P14): the doors of the workers to the pages of the
@@ -145,6 +146,14 @@ function item(name: string, root: ParentNode = document): HTMLElement {
 // The value of a row of the details, without its name.
 function valueOf(element: HTMLElement): string {
   return element.textContent?.slice(element.querySelector("[data-drawer-item-name]")?.textContent?.length ?? 0) ?? "";
+}
+
+// The value of a row List, without the tooltip of the link to the Machines, which the stub renders hidden next to it.
+function doorsOf(section: string): string {
+  const row = item("List", screen.getByTestId(`capi-details-section-${section}`)).cloneNode(true) as HTMLElement;
+
+  for (const tooltip of row.querySelectorAll("[hidden]")) tooltip.remove();
+  return valueOf(row);
 }
 
 // The tooltip of a component of the host, which the stub renders hidden next to it.
@@ -955,9 +964,9 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
     expect(host.showDetails).not.toHaveBeenCalled();
   });
 
-  it("show the link n Machines of the control plane and of the workers, after their counters, each a button that opens the page of the Machines with the filter by the Cluster, beside the links to the tree that stay (SPEC-0008, P2)", () => {
+  it("show the link n Machines of the control plane and of the workers, after their counters, each a button that opens the page of the Machines, with the filter by the control plane and with that by the Cluster, as its tooltip and its label say, beside the links to the tree that stay (SPEC-0008, P2; SPEC-0011, P11)", () => {
     const doors = viewHostOfMocks();
-    const { openTree, openMachine, openList } = doors;
+    const { openTree, openMachine, openList, openOwnedMachines } = doors;
     const cluster = "freelens-capi-healthy";
     const objects = objectsOfStates(["healthy"]);
 
@@ -969,9 +978,30 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
     // One control plane Machine and two workers, as the fixtures of healthy hold them.
     expect(controlPlane.textContent).toBe("1 Machine");
     expect(workers.textContent).toBe("2 Machines");
-    for (const [link, section] of [
-      [controlPlane, "capi-details-section-control-plane"],
-      [workers, "capi-details-section-workers"],
+    for (const [link, section, opens, words, open, given] of [
+      [
+        controlPlane,
+        "capi-details-section-control-plane",
+        "owner:controlplane.cluster.x-k8s.io/KubeadmControlPlane/freelens-capi-healthy/freelens-capi-healthy-d2lgq",
+        "Open the Machines of KubeadmControlPlane freelens-capi-healthy-d2lgq",
+        openOwnedMachines,
+        [
+          {
+            group: "controlplane.cluster.x-k8s.io",
+            kind: "KubeadmControlPlane",
+            namespace: cluster,
+            name: "freelens-capi-healthy-d2lgq",
+          },
+        ],
+      ],
+      [
+        workers,
+        "capi-details-section-workers",
+        `machines:${cluster}/${cluster}`,
+        `Open the Machines of Cluster ${cluster}, those of its control plane included`,
+        openList,
+        [MACHINES_PAGE, cluster, cluster],
+      ],
     ] as const) {
       const names = [...screen.getByTestId(section).querySelectorAll("[data-drawer-item-name]")].map(
         (name) => name.textContent,
@@ -979,14 +1009,19 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
 
       expect(link.tagName).toBe("BUTTON");
       expect(link.closest("a")).toBeNull();
-      expect(link.getAttribute("data-capi-opens")).toBe(`machines:${cluster}/${cluster}`);
+      expect(link.getAttribute("data-capi-opens")).toBe(opens);
+      // The name holds the words that the button shows, its count among them.
+      expect(link.getAttribute("aria-label")).toBe(`${link.textContent}: ${words}`);
+      expect(tooltipOf(link.parentElement as HTMLElement)).toBe(words);
       expect(screen.getByTestId(section).contains(link)).toBe(true);
       // Its row, List, stands after the counters of the section, the row Machines.
       expect(names.indexOf("List")).toBe(names.indexOf("Machines") + 1);
       expect(names.indexOf("Machines")).toBeGreaterThan(-1);
       openList.mockClear();
+      openOwnedMachines.mockClear();
       fireEvent.click(link);
-      expect(openList.mock.calls).toEqual([[MACHINES_PAGE, cluster, cluster]]);
+      expect(open.mock.calls).toEqual([given]);
+      expect(openList.mock.calls.length + openOwnedMachines.mock.calls.length).toBe(1);
     }
     expect(openMachine).not.toHaveBeenCalled();
     expect(openTree).not.toHaveBeenCalled();
@@ -1006,6 +1041,25 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
     );
   });
 
+  it("open the Machines of the whole Cluster from the link of a control plane that is not there, and say that they hold those of the workers (SPEC-0008, P2)", () => {
+    const doors = viewHostOfMocks();
+    const cluster = "freelens-capi-healthy";
+    const objects = objectsOfStates(["healthy"]).filter((object) => object.kind !== "KubeadmControlPlane");
+
+    viewOf(sourceOf(objects), clusterOf(objects), { doors });
+
+    const link = screen.getByTestId("capi-details-control-plane-machines-link");
+    const words = `Open the Machines of Cluster ${cluster}, those of its workers included`;
+
+    expect(link.textContent).toBe("1 Machine");
+    expect(link.getAttribute("aria-label")).toBe(`1 Machine: ${words}`);
+    expect(tooltipOf(link.parentElement as HTMLElement)).toBe(words);
+    expect(link.getAttribute("data-capi-opens")).toBe(`machines:${cluster}/${cluster}`);
+    fireEvent.click(link);
+    expect(doors.openList.mock.calls).toEqual([[MACHINES_PAGE, cluster, cluster]]);
+    expect(doors.openOwnedMachines).not.toHaveBeenCalled();
+  });
+
   it("show the link as Machines, with no count, while the Machines of the namespace load and when the view did not read them (SPEC-0008, P2)", () => {
     const objects = objectsOfStates(["healthy"]);
 
@@ -1016,11 +1070,15 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
       const doors = viewHostOfMocks();
       const { unmount } = viewOf(sourceOf(objects, options), clusterOf(objects), { doors });
 
-      for (const testId of ["capi-details-control-plane-machines-link", "capi-details-workers-machines-link"]) {
+      for (const [testId, opens] of [
+        [
+          "capi-details-control-plane-machines-link",
+          "owner:controlplane.cluster.x-k8s.io/KubeadmControlPlane/freelens-capi-healthy/freelens-capi-healthy-d2lgq",
+        ],
+        ["capi-details-workers-machines-link", "machines:freelens-capi-healthy/freelens-capi-healthy"],
+      ]) {
         expect(screen.getByTestId(testId).textContent).toBe("Machines");
-        expect(screen.getByTestId(testId).getAttribute("data-capi-opens")).toBe(
-          "machines:freelens-capi-healthy/freelens-capi-healthy",
-        );
+        expect(screen.getByTestId(testId).getAttribute("data-capi-opens")).toBe(opens);
       }
       fireEvent.click(screen.getByTestId("capi-details-workers-machines-link"));
       expect(doors.openList.mock.calls).toEqual([[MACHINES_PAGE, "freelens-capi-healthy", "freelens-capi-healthy"]]);
@@ -1046,10 +1104,10 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
       expect(door.textContent).toBe(words);
       expect(door.getAttribute("aria-label")).toBe(`Open the ${words} of Cluster ${cluster}`);
       expect(door.getAttribute("data-capi-opens")).toBe(`machine-deployments:${cluster}/${cluster}`);
-      expect(valueOf(item("List", screen.getByTestId("capi-details-section-workers")))).toBe(
+      expect(doorsOf("workers")).toBe(
         `2 Machines, ${words}, 1 MachineSet, 2 MachineHealthChecks, MachineDrainRules, IPAddressClaims`,
       );
-      expect(valueOf(item("List", screen.getByTestId("capi-details-section-control-plane")))).toBe("1 Machine");
+      expect(doorsOf("control-plane")).toBe("1 Machine");
       fireEvent.click(door);
       expect(openList.mock.calls).toEqual([[MACHINE_DEPLOYMENTS_PAGE, cluster, cluster]]);
       for (const open of Object.values(others)) expect(open).not.toHaveBeenCalled();
@@ -1088,9 +1146,7 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
       expect(door.textContent).toBe(words);
       expect(door.getAttribute("aria-label")).toBe(`Open the ${words} of Cluster ${cluster}`);
       expect(door.getAttribute("data-capi-opens")).toBe(`machine-sets:${cluster}/${cluster}`);
-      expect(valueOf(item("List", screen.getByTestId("capi-details-section-workers")))).toBe(
-        `${line}, ${words}${after}, MachineDrainRules, IPAddressClaims`,
-      );
+      expect(doorsOf("workers")).toBe(`${line}, ${words}${after}, MachineDrainRules, IPAddressClaims`);
       fireEvent.click(door);
       expect(openList.mock.calls).toEqual([[MACHINE_SETS_PAGE, cluster, cluster]]);
       for (const open of Object.values(others)) expect(open).not.toHaveBeenCalled();
@@ -1109,9 +1165,7 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
 
     expect(screen.queryByTestId("capi-details-workers-machine-deployments-link")).toBeNull();
     expect(screen.queryByTestId("capi-details-workers-machine-sets-link")).toBeNull();
-    expect(valueOf(item("List", screen.getByTestId("capi-details-section-workers")))).toMatch(
-      /^\d+ Machines?, MachineDrainRules, IPAddressClaims$/,
-    );
+    expect(doorsOf("workers")).toMatch(/^\d+ Machines?, MachineDrainRules, IPAddressClaims$/);
   });
 
   it.each([
@@ -1149,7 +1203,7 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
         expect(door.textContent).toBe(noun);
         expect(door.getAttribute("aria-label")).toBe(`Open the ${noun} of Cluster ${cluster}`);
         expect(door.getAttribute("data-capi-opens")).toBe(`${page}:${cluster}/${cluster}`);
-        expect(valueOf(item("List", screen.getByTestId("capi-details-section-workers")))).toBe(line);
+        expect(doorsOf("workers")).toBe(line);
         unmount();
       }
     },
@@ -1568,7 +1622,7 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
       ["healthy with a message that names a Cluster", named] as const,
     ]) {
       const doors = viewHostOfMocks();
-      const { openCluster, openTree, openMachine, openList } = doors;
+      const { openCluster, openTree, openMachine, openList, openOwnedMachines } = doors;
       const opened = Object.values(doors);
       const cluster = clusterOf(objects);
       const { unmount } = viewOf(sourceOf(objects), cluster, { doors });
@@ -1594,6 +1648,10 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
           expect(openTree, `${state}: ${opens}`).toHaveBeenCalledWith(cluster.getNs(), cluster.getName(), target);
         } else if (what === "machine") {
           expect(openMachine, `${state}: ${opens}`).toHaveBeenCalledWith(...target.split("/"));
+        } else if (what === "owner") {
+          const [group, kind, namespace, name] = target.split("/");
+
+          expect(openOwnedMachines, `${state}: ${opens}`).toHaveBeenCalledWith({ group, kind, namespace, name });
         } else if (
           [
             MACHINES_PAGE,
@@ -1619,7 +1677,8 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
       unmount();
     }
     // Each form that the details give a button was read, the name of a Cluster in a message among them, those of the
-    // page of the Machines, the link of a part and a Machine named in a message (SPEC-0008, P2), and the doors to the
+    // page of the Machines, the link of the workers, that of the control plane, by its owner (SPEC-0011, P11), and a
+    // Machine named in a message (SPEC-0008, P2), and the doors to the
     // pages of the MachineDeployments and of the MachineSets (SPEC-0009, P5), of the MachinePools (SPEC-0010, "The pass
     // of SPEC-0007"), of the health checks and of the drain rules (SPEC-0013, P12), of the ClusterResourceSets
     // (SPEC-0014, P3) and of the IP addresses (SPEC-0015, P13).
@@ -1635,6 +1694,7 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
       "machine-sets",
       "machines",
       "node",
+      "owner",
       "tree",
     ]);
   });

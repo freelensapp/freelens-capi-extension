@@ -43,7 +43,7 @@ import { MachineHealthChecksPage } from "./pages/machine-health-checks-page-v1be
 import { MachinePoolsPage } from "./pages/machine-pools-page-v1beta2";
 import { MachineSetsPage } from "./pages/machine-sets-page-v1beta2";
 import { MachinesPage } from "./pages/machines-page-v1beta2";
-import { OVERVIEW_TITLE, OverviewPage } from "./pages/overview-page";
+import { OverviewPage } from "./pages/overview-page";
 import {
   CLUSTER_CLASSES_PAGE,
   CLUSTER_RESOURCE_SETS_PAGE,
@@ -58,14 +58,18 @@ import {
   MACHINES_PAGE,
   OVERVIEW_PAGE,
   PROVIDERS_PAGE,
+  ROOT_MENU,
   RUNTIME_EXTENSIONS_PAGE,
+  SIDEBAR_ENTRIES,
   TREE_PAGE,
 } from "./pages/page-ids";
-import { PAGE_TITLE as PROVIDERS_TITLE, ProvidersPage } from "./pages/providers-page";
+import { ProvidersPage } from "./pages/providers-page";
 import { RuntimeExtensionsPage } from "./pages/runtime-extensions-page-v1beta2";
 import { viewDoors } from "./pages/view-doors";
 
 import type { Common } from "@freelensapp/extensions";
+
+import type { SidebarEntry } from "./pages/page-ids";
 
 // The page of the Clusters, its id in the address of the page and the target of its sidebar entries; the page of the
 // tree of a Cluster (SPEC-0005, P1); the overview of the management cluster (SPEC-0006, P1); the page of the Machines
@@ -75,7 +79,7 @@ import type { Common } from "@freelensapp/extensions";
 // (SPEC-0012, P2); the pages of the health checks and of the drain rules (SPEC-0013, P1); the page of the
 // ClusterResourceSets (SPEC-0014, P1);
 // the page of the IP addresses and that of the runtime extensions (SPEC-0015, "Two pages"); and the page of the
-// providers (SPEC-0016, P12).
+// providers (SPEC-0016, P12); and the root entry of the sidebar (SPEC-0004, P4).
 export {
   CLUSTER_CLASSES_PAGE,
   CLUSTER_RESOURCE_SETS_PAGE,
@@ -90,12 +94,19 @@ export {
   MACHINES_PAGE,
   OVERVIEW_PAGE,
   PROVIDERS_PAGE,
+  ROOT_MENU,
   RUNTIME_EXTENSIONS_PAGE,
   TREE_PAGE,
 };
 
-// The root entry of the sidebar of the extension (SPEC-0004, P4).
-export const ROOT_MENU = "cluster-api";
+// The registration of an entry of the sidebar under another, text only. The target of a group is its first page: a click
+// on its entry of the sidebar expands or collapses it and opens nothing, but the strip of tabs that the host draws over a
+// page has a tab for each entry under the root entry, and a click on the tab of a group goes to its target, or nowhere
+// without one (freelens:packages/core/src/renderer/routes/sibling-tabs.injectable.ts:18-23;
+// freelens:packages/core/src/renderer/components/layout/tab-layout-2.tsx:34-44, at v2.2.0; SPEC-0008, P10).
+function menuOf({ id, title, orderNumber, pages }: SidebarEntry, parentId: string) {
+  return { id, parentId, title, target: { pageId: pages?.[0].id ?? id }, orderNumber, components: {} };
+}
 
 // The host puts an error boundary of its own around every component that an extension registers, from Freelens 2.2 on
 // (freelens:packages/core/src/renderer/extension-loader/guard-extension-components.injectable.tsx, at v2.2.0), so each
@@ -341,20 +352,18 @@ export default class CapiRenderer extends Renderer.LensExtension {
     },
   ];
 
-  // The root entry, "Cluster API", with its icon and the page of the Clusters as its target, on every cluster, so
-  // that the page says why a cluster has none (SPEC-0004, P4); and its children, text only: the overview,
-  // "Management Cluster", with the order 10, the page of the Clusters, "Workload Clusters", with the order 20, the
-  // page of the Machines, "Machines", with the order 30, the page of the MachineDeployments, "Machine Deployments",
-  // with the order 40, the page of the MachineSets, "Machine Sets", with the order 50 (SPEC-0009, "The pages and their
-  // sidebar entries"), the page of the MachinePools, "Machine Pools", with the order 60 (SPEC-0010, P10), the page of
-  // the control planes, "Control Planes", with the order 70 (SPEC-0011, P6), the page of the ClusterClasses, "Cluster
-  // Classes", with the order 80 (SPEC-0012, P3), the page of the health checks, "Machine Health Checks", with the order
-  // 90 (SPEC-0013, P1), the page of the ClusterResourceSets, "Cluster Resource Sets", with the order 110 (SPEC-0014,
-  // P1), the page of the IP addresses, "IP Addresses", with the order 120, the page of the runtime extensions, "Runtime
-  // Extensions", with the order 130 (SPEC-0015, "Two pages"), and the page of the providers, "Providers", with the order
-  // 140, the last (SPEC-0016, P12), the numbers saying the order whatever the order of the registrations, by tens, so
-  // that a page that M2 adds between two renumbers none (SPEC-0006, P1; SPEC-0008, P10; H8).
+  // The root entry, "Cluster API", with its icon and the page of the Clusters as its target, on every cluster, so that
+  // the page says why a cluster has none (SPEC-0004, P4), and under it the entries of `SIDEBAR_ENTRIES`, text only: the
+  // pages that are opened every day and the groups, each group followed by its pages (SPEC-0008, P10; H8). The root
+  // entry comes last, and the sidebar shows no trace of it: the host draws the strip of tabs over a page when the first
+  // entry of this list with that page as its target stands under another, and the page of the Clusters is the target of
+  // the root entry too (freelens:packages/core/src/renderer/routes/extension-route-registrator.injectable.tsx:91-106,
+  // at v2.2.0).
   clusterPageMenus: Renderer.LensExtension["clusterPageMenus"] = [
+    ...SIDEBAR_ENTRIES.flatMap((entry) => [
+      menuOf(entry, ROOT_MENU),
+      ...(entry.pages ?? []).map((page) => menuOf(page, entry.id)),
+    ]),
     {
       id: ROOT_MENU,
       title: "Cluster API",
@@ -362,118 +371,6 @@ export default class CapiRenderer extends Renderer.LensExtension {
       components: {
         Icon: ClusterApiIcon,
       },
-    },
-    {
-      id: OVERVIEW_PAGE,
-      parentId: ROOT_MENU,
-      title: OVERVIEW_TITLE,
-      target: { pageId: OVERVIEW_PAGE },
-      orderNumber: 10,
-      components: {},
-    },
-    {
-      id: CLUSTERS_PAGE,
-      parentId: ROOT_MENU,
-      title: Cluster.crd.title,
-      target: { pageId: CLUSTERS_PAGE },
-      orderNumber: 20,
-      components: {},
-    },
-    {
-      id: MACHINES_PAGE,
-      parentId: ROOT_MENU,
-      title: Machine.crd.title,
-      target: { pageId: MACHINES_PAGE },
-      orderNumber: 30,
-      components: {},
-    },
-    {
-      id: MACHINE_DEPLOYMENTS_PAGE,
-      parentId: ROOT_MENU,
-      title: MachineDeployment.crd.title,
-      target: { pageId: MACHINE_DEPLOYMENTS_PAGE },
-      orderNumber: 40,
-      components: {},
-    },
-    {
-      id: MACHINE_SETS_PAGE,
-      parentId: ROOT_MENU,
-      title: MachineSet.crd.title,
-      target: { pageId: MACHINE_SETS_PAGE },
-      orderNumber: 50,
-      components: {},
-    },
-    {
-      id: MACHINE_POOLS_PAGE,
-      parentId: ROOT_MENU,
-      title: MachinePool.crd.title,
-      target: { pageId: MACHINE_POOLS_PAGE },
-      orderNumber: 60,
-      components: {},
-    },
-    {
-      id: CONTROL_PLANES_PAGE,
-      parentId: ROOT_MENU,
-      title: KubeadmControlPlane.crd.title,
-      target: { pageId: CONTROL_PLANES_PAGE },
-      orderNumber: 70,
-      components: {},
-    },
-    {
-      id: CLUSTER_CLASSES_PAGE,
-      parentId: ROOT_MENU,
-      title: ClusterClass.crd.title,
-      target: { pageId: CLUSTER_CLASSES_PAGE },
-      orderNumber: 80,
-      components: {},
-    },
-    {
-      id: MACHINE_HEALTH_CHECKS_PAGE,
-      parentId: ROOT_MENU,
-      title: MachineHealthCheck.crd.title,
-      target: { pageId: MACHINE_HEALTH_CHECKS_PAGE },
-      orderNumber: 90,
-      components: {},
-    },
-    {
-      id: MACHINE_DRAIN_RULES_PAGE,
-      parentId: ROOT_MENU,
-      title: MachineDrainRule.crd.title,
-      target: { pageId: MACHINE_DRAIN_RULES_PAGE },
-      orderNumber: 100,
-      components: {},
-    },
-    {
-      id: CLUSTER_RESOURCE_SETS_PAGE,
-      parentId: ROOT_MENU,
-      title: ClusterResourceSet.crd.title,
-      target: { pageId: CLUSTER_RESOURCE_SETS_PAGE },
-      orderNumber: 110,
-      components: {},
-    },
-    {
-      id: IP_ADDRESSES_PAGE,
-      parentId: ROOT_MENU,
-      title: IPAddressClaim.crd.title,
-      target: { pageId: IP_ADDRESSES_PAGE },
-      orderNumber: 120,
-      components: {},
-    },
-    {
-      id: RUNTIME_EXTENSIONS_PAGE,
-      parentId: ROOT_MENU,
-      title: ExtensionConfig.crd.title,
-      target: { pageId: RUNTIME_EXTENSIONS_PAGE },
-      orderNumber: 130,
-      components: {},
-    },
-    {
-      id: PROVIDERS_PAGE,
-      parentId: ROOT_MENU,
-      title: PROVIDERS_TITLE,
-      target: { pageId: PROVIDERS_PAGE },
-      orderNumber: 140,
-      components: {},
     },
   ];
 

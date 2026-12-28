@@ -8,8 +8,11 @@ import { ownNamespaceProblem } from "../e2e/scripts/commands.mts";
 import {
   CLUSTER_WORKERS,
   clusterName,
+  countedItems,
   LARGE_CLUSTERS,
   largeManagementCluster,
+  machineNamesOf,
+  nameDifferences,
   OVERVIEW_LARGE_NAMESPACE,
 } from "../integration/__tests__/large-management-cluster";
 import { fixtureSet } from "./fixture-sets";
@@ -33,6 +36,47 @@ function clusterOfObject(object: KubeObject): string | undefined {
 
   return match !== null && NAMED.has(match[1]) ? match[1] : undefined;
 }
+
+describe("what the session expects of the page of the Machines on that set (SPEC-0008)", () => {
+  it("names the 2,200 Machines of the set, each once", () => {
+    const names = machineNamesOf(large);
+
+    expect(names).toHaveLength(2200);
+    expect(new Set(names).size).toBe(2200);
+    expect(new Set(names)).toEqual(new Set(ofKind("Machine").map((object) => object.metadata.name)));
+  });
+
+  it("names the eleven Machines of one Cluster, that of its control plane among them, and none of another", () => {
+    const name = large.clusters[LARGE_CLUSTERS / 2];
+    const names = machineNamesOf(large, name);
+
+    expect(name).toBe("freelens-capi-overview-101");
+    expect(names).toHaveLength(CLUSTER_WORKERS + 1);
+    expect(names.every((machine) => machine.startsWith(`${name}-`))).toBe(true);
+    expect(
+      ofKind("Machine").filter(
+        (object) =>
+          names.includes(object.metadata.name) && "cluster.x-k8s.io/control-plane" in (object.metadata.labels ?? {}),
+      ),
+    ).toHaveLength(1);
+    expect(machineNamesOf(large, "freelens-capi-overview-10")).toEqual([]);
+  });
+
+  it("reads the count that the header of a list says, and none before it says one or while a search is on", () => {
+    expect(countedItems("2200 items")).toBe(2200);
+    expect(countedItems(" 1 item ")).toBe(1);
+    expect(countedItems("0 items")).toBe(0);
+    for (const header of ["", "not counted", "Filtered: 11 / 2200", "Filtered: 11 / 2200 items"]) {
+      expect(countedItems(header), header).toBeUndefined();
+    }
+  });
+
+  it("says which names a list lacks and which it has beyond those expected, whatever their order", () => {
+    expect(nameDifferences(["b", "a"], ["a", "b"])).toEqual({ missing: [], unexpected: [] });
+    expect(nameDifferences(["a", "c"], ["a", "b"])).toEqual({ missing: ["b"], unexpected: ["c"] });
+    expect(nameDifferences([], ["a", "b"])).toEqual({ missing: ["a", "b"], unexpected: [] });
+  });
+});
 
 describe("the large management cluster of the session of the overview (SPEC-0006, P17)", () => {
   it("is 200 Clusters of 18 objects each, 2,200 Machines among them, and the ClusterClass of healthy with its templates once, in a namespace of its own", () => {

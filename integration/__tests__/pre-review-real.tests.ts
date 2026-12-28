@@ -53,13 +53,13 @@ import {
 import {
   checkEntry,
   checkKeyboard,
-  expandRootEntry,
   followReferences,
   openEntry,
   photograph,
   readMarks,
   recordResponses,
   recordsFile,
+  showEntries,
   writeRecord,
 } from "./pre-review-walk";
 import { requestLines } from "./request-checks";
@@ -246,8 +246,9 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
       // The project has no metrics server, and the walk opens the Deployment of a provider in the host, whose details ask
       // for the metrics of its pods.
       session.expectNoMetrics(new URL(frame.url()).host);
-      // The root entry of the sidebar expanded before the first screenshot, so that each shows its active child (P12).
-      await expandRootEntry(frame);
+      // The root entry of the sidebar and its groups expanded before the first screenshot, so that each shows the entry
+      // of its page (P12; SPEC-0008, P10).
+      await showEntries(frame);
     } catch (error) {
       // What keeps the walk from starting is a failure of its environment, which its closing line says (P16).
       environmentFailure = `the start of the walk: ${error instanceof Error ? error.message : String(error)}`;

@@ -681,6 +681,9 @@ delegation for M2, and approved with the spec. Beside them:
   that name.
 - The sidebar past a handful of children, and a door from the overview to this
   page, are left to the review of M2.
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: the root holds groups since that day (SPEC-0008, P10), and the
+  overview has no door to this page, since it counts no ClusterResourceSet.
 - Not checked for this draft: the host at `v2.2.0` beyond the sort of its table
   and what SPEC-0004 and SPEC-0008 read at `v2.1.0`; the definitions (`crd`)
   line by line, the types being read instead. That a binding goes when the last

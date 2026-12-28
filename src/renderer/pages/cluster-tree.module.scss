@@ -14,7 +14,9 @@
   min-height: 0;
 }
 
+// The width of the element of the tree is that of the table, and what decides whether the column Events is drawn (below).
 .tree {
+  container-type: inline-size;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -80,24 +82,30 @@
 // The numbers are in em of the font of the table, 14 px, and the pixels were measured in Freelens 2.2.0 on the trees of
 // every set of the fixtures (SPEC-0017, "Notes and deviations"). A row has for its eight columns the width of the table
 // less 16 px of its own padding and the 16 px of the scrollbar of a long tree: 973 px, 69.5em, in a window 1280 px
-// wide, 717 px, 51.2em, in one 1024 px wide, and 709 px, 50.6em, in one 1016 px wide. The bases add up to 68em, 952 px,
-// so that every column has its basis at 1280 px; the minimums add up to 50.6em, 708.4 px, so that nothing scrolls
-// sideways from 1016 px of window up. A cell has 16 px less than its column, its padding, and a word that something
-// follows needs 9.4 px more, the ellipsis of what is cut after it.
+// wide, 717 px, 51.2em, in one 1024 px wide, and 709 px, 50.6em, in one 1016 px wide. A cell has 16 px less than its
+// column, its padding, and a word that something follows needs 9.4 px more, the ellipsis of what is cut after it.
 //
-// In a narrow window the columns of the domain give their room first, Replicas and Version the most and the name the
-// least. Of the columns of state, Activity and Status never shrink; Events gives its room before Status does, down to
-// the word "Warning" (SPEC-0017, P10), and Condition gives the start of its counts, down to its two marks, so that the
-// state of every row stays in view, as the list of the Clusters does.
+// The bases add up to 68em, 952 px, so that every column has its basis at 1280 px, and the minimums to 52.4em, 733.6 px,
+// for the 793 px that a row has in a window 1100 px wide. In a narrower one the column Events is not drawn (at the end of
+// the rules of the columns), and the minimums of the other seven add up to 46.75em, 654.5 px, so that nothing scrolls
+// sideways down to a window about 960 px wide.
+//
+// In a narrow window the columns of the domain give their room first, Replicas the most and the name before the Version,
+// which is never cut. Of the columns of state, Activity and Status never shrink; Events gives its room before Status
+// does, down to the word "Warning" (SPEC-0017, P10), and Condition gives the start of its counts, down to its two marks,
+// so that the state of every row stays in view, as the list of the Clusters does.
+//
+// Measured in Freelens 2.2.0 on the trees of three Clusters, the seven columns have, in their order, 205, 41, 67, 119,
+// 155, 84 and 63 px at 1024 px, the name 194 beside a scrollbar.
 .table :global(.TableCell) {
   white-space: nowrap;
   overflow: hidden;
 
   // 18em holds the indentation of a few levels, the button that expands and a kind and a name of about 25 characters;
-  // a deeper or longer name is cut, whole in its tooltip. At 1024 px it has what the others leave it, 135 px, a little
-  // more than its minimum, 9em, 126 px: the padding, the button and 16 px for each level leave 35 px of them, two
-  // letters, to a row at the fourth level under the Cluster, such as the Machine of a worker, and 19 px, one letter, to
-  // a deeper one, which its tooltip and its details name.
+  // a deeper or longer name is cut, whole in its tooltip. At 1024 px it has what the others leave it, 194 px beside a
+  // scrollbar, 59 more than while the column Events was drawn there: the padding, the button and 16 px for each level
+  // leave 94 px of them, about 13 letters, to a row at the fourth level under the Cluster, such as the Machine of a
+  // worker, and 78 px to one at the fifth. It is never narrower than 9em, 126 px.
   &.name {
     flex: 3 0.5 18em;
     min-width: 9em;
@@ -110,10 +118,10 @@
     min-width: 2.95em;
   }
 
-  // 5em holds a version such as `v1.37.0`; its minimum, 2.95em, 41.3 px, N/A and the start of a version.
+  // 5em holds a version such as `v1.37.0` whole, and so does its minimum, 4.75em, as in the lists.
   &.version {
-    flex: 0.5 4 5em;
-    min-width: 2.95em;
+    flex: 0.5 0.25 5em;
+    min-width: 4.75em;
   }
 
   // 8.5em holds the first mark of the widest word of the closed set of activities, "Provisioning", as the list does.
@@ -149,6 +157,16 @@
   &.age {
     flex: 0.5 1 4.5em;
     min-width: 4.5em;
+  }
+}
+
+// In a table narrower than the 825 px that a window 1100 px wide gives it, 58.9em, the column Events is not drawn, its
+// head and its cells together, by their one class: it says "None" on nearly every row, and its room makes the version
+// whole and the name longer. The events of a node are in its details, in their section Events (SPEC-0017, "Notes and
+// deviations", for P10). The em is that of the element of the tree, 14 px, the font of the table.
+@container (max-width: 58.9em) {
+  .table :global(.TableCell).events {
+    display: none;
   }
 }
 

@@ -20,7 +20,12 @@
 //    Unhealthy, lists its Cluster among those that need a look, and adds a group of one object to "Why", with no
 //    reload, within a time that the step records; the session undoes it, also when a check failed;
 // 4. the check of "Safety": every request that the frame sends meanwhile to the groups that the overview reads is a
-//    GET, a list or a watch.
+//    GET, a list or a watch;
+// 5. the page of the Machines, before step 4, so that the check of "Safety" reads its requests too (SPEC-0008, "Notes and
+//    deviations"): from the navigation until the header of its list counts the 2,200 Machines and the rows drawn show no
+//    spinner, the same three numbers as step 2; every row that the header counts, read by scrolling the list, against the
+//    Machines of the set; and the three numbers again for the filter by one Cluster (SPEC-0008, P2), applied by its
+//    address to the page as it stands.
 //
 // Its end, also when a step failed, deletes the namespace of the set through the scripts, records how long that takes,
 // and checks that it is gone. It runs in a step of its own of the full scope of the integration workflow, after the
@@ -45,10 +50,15 @@ import {
 import { extensionPageAddress } from "./extension-pages";
 import {
   CLUSTER_WORKERS,
+  countedItems,
   LARGE_CLUSTERS,
   largeManagementCluster,
+  machineNamesOf,
+  nameDifferences,
   OVERVIEW_LARGE_NAMESPACE,
 } from "./large-management-cluster";
+import { rowsOfList } from "./list-page";
+import { MACHINE_LIST, machineRows, machinesAddress } from "./machines-page";
 import { EXPECTED_PANELS, parsedGroup } from "./overview-expectations";
 import { until } from "./tree-page";
 
@@ -140,11 +150,12 @@ describe.skipIf(definitions === undefined)("the overview of a large management c
   }
 
   // The time, the CPU of the renderer and the long tasks of the frame, from a navigation to a page until a condition
-  // holds, through CDP (SPEC-0005, H24).
+  // holds, through CDP (SPEC-0005, H24): on a new mount of the page, or, with `mounted`, on the page that the frame shows.
   async function measure(
     cdp: CDPSession,
     address: string,
     drawn: () => Promise<boolean>,
+    { mounted = false }: { readonly mounted?: boolean } = {},
   ): Promise<{ ms: number; cpuMs: number; longTasks: number; longest: number; longTotal: number }> {
     const { frame } = opened();
 
@@ -168,8 +179,10 @@ describe.skipIf(definitions === undefined)("the overview of a large management c
       return (metrics.find((metric) => metric.name === "TaskDuration")?.value ?? 0) * 1000;
     };
     // From the page of the tree with no Cluster, which holds no read, so that the page measured builds its reads.
-    await navigateCluster(frame, extensionPageAddress("cluster-tree"));
-    await frame.getByTestId("capi-tree-no-cluster").waitFor(viewTimeout);
+    if (!mounted) {
+      await navigateCluster(frame, extensionPageAddress("cluster-tree"));
+      await frame.getByTestId("capi-tree-no-cluster").waitFor(viewTimeout);
+    }
 
     const cpuBefore = await cpu();
     const start = Date.now();
@@ -479,6 +492,65 @@ describe.skipIf(definitions === undefined)("the overview of a large management c
     },
     stepTimeout,
   );
+
+  it(
+    "step 5: records the time, the CPU and the long tasks of the page of the Machines on the same objects and of its filter by one Cluster, and lists the 2,200 Machines that its header counts (SPEC-0008, P2)",
+    async () => {
+      const { session, frame } = opened();
+      const page = frame.getByTestId(`${MACHINE_LIST.pageTestId}-page`);
+      const every = machineNamesOf(large);
+      const name = large.clusters[LARGE_CLUSTERS / 2];
+      const own = machineNamesOf(large, name);
+      // The list holds a number of Machines once its header counts them and no row that it draws shows a spinner.
+      const holds = async (count: number) =>
+        countedItems(await page.locator(".ItemListLayout .header .info-panel").innerText({ timeout: 1000 })) ===
+          count &&
+        (await rowsOfList(page, MACHINE_LIST).count()) > 0 &&
+        (await rowsOfList(page, MACHINE_LIST).locator(".Spinner").count()) === 0;
+      const cdp = await session.window.context().newCDPSession(session.window);
+
+      expect(every).toHaveLength(LARGE_CLUSTERS * (CLUSTER_WORKERS + 1));
+      expect(own).toHaveLength(CLUSTER_WORKERS + 1);
+      await cdp.send("Performance.enable");
+      try {
+        const list = await measure(cdp, machinesAddress(), () => holds(every.length));
+
+        console.log(
+          `the page of the Machines, ${every.length} Machines, measured after the overview, on the stores that it loaded: ${JSON.stringify(list)}`,
+        );
+
+        const reading = Date.now();
+        const shown = (await machineRows(page)).map((row) => row.name);
+
+        console.log(`read ${shown.length} rows of the page of the Machines in ${Date.now() - reading} ms`);
+        expect(nameDifferences(shown, every)).toEqual({ missing: [], unexpected: [] });
+
+        const filtered = await measure(
+          cdp,
+          machinesAddress({ cluster: `${OVERVIEW_LARGE_NAMESPACE}/${name}` }),
+          () => holds(own.length),
+          { mounted: true },
+        );
+
+        console.log(
+          `the page of the Machines with the filter by the Cluster ${name}, ${own.length} Machines: ${JSON.stringify(filtered)}`,
+        );
+        expect(nameDifferences(await namesShown(page), own)).toEqual({ missing: [], unexpected: [] });
+        // The time of a view, as in step 2: the first run in CI gives the numbers for a limit of its own.
+        expect(list.ms).toBeLessThan(viewTimeout.timeout);
+        expect(filtered.ms).toBeLessThan(viewTimeout.timeout);
+      } finally {
+        await cdp.detach();
+      }
+      expect(await session.errors()).toEqual([]);
+    },
+    stepTimeout,
+  );
+
+  // The names in the rows that the list of the Machines draws: every row, when they fit in the window.
+  async function namesShown(page: Locator): Promise<string[]> {
+    return (await page.getByTestId(`${MACHINE_LIST.cellTestId}-name`).allTextContents()).map((text) => text.trim());
+  }
 
   it("step 4: sends no request but a GET, a list or a watch, to the groups that the overview reads (Safety)", () => {
     const groups = /\/api-kube\/apis\/(?:[^/]*cluster\.x-k8s\.io|apiextensions\.k8s\.io|apps)\//;

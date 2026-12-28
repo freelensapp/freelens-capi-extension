@@ -100,3 +100,35 @@ export function largeManagementCluster(
 
   return { objects: [...once, ...copies], namespace, clusters: names, clusterClass: classes[0].metadata.name };
 }
+
+// The names of the Machines of the set, or of those of one of its Clusters, by the Cluster that each names.
+export function machineNamesOf(large: LargeManagementCluster, cluster?: string): string[] {
+  return large.objects
+    .filter((object) => object.kind === "Machine")
+    .filter((object) => cluster === undefined || (object.spec as { clusterName?: string }).clusterName === cluster)
+    .map((object) => object.metadata.name);
+}
+
+// The number of rows that the header of a list says that it holds, "2200 items", and undefined while it says none: before
+// the list is ready, for a read that failed, or with a search, whose words count the rows that it keeps
+// (freelens:packages/core/src/renderer/components/item-object-list/header.tsx:56-70, at v2.2.0).
+export function countedItems(header: string): number | undefined {
+  const match = /^(\d+) items?$/.exec(header.trim());
+
+  return match === null ? undefined : Number(match[1]);
+}
+
+// What the names that a list shows lack of those expected, and what they have beyond them: a comparison of two arrays of
+// 2,200 names would print them all.
+export function nameDifferences(
+  shown: readonly string[],
+  expected: readonly string[],
+): { missing: string[]; unexpected: string[] } {
+  const names = new Set(shown);
+  const wanted = new Set(expected);
+
+  return {
+    missing: expected.filter((name) => !names.has(name)),
+    unexpected: shown.filter((name) => !wanted.has(name)),
+  };
+}

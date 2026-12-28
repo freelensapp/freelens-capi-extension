@@ -194,6 +194,7 @@ import { buildTree, indexTree } from "../src/common/views/cluster-tree";
 import { namesShown } from "../src/common/views/machine-pool-details";
 import { COLUMN_TITLES, TREE_COLUMNS } from "../src/common/views/tree-cells";
 import { MACHINE_POOL_DETAIL_WORDS, MACHINE_WORDS } from "../src/common/views/words";
+import { SIDEBAR_ENTRIES } from "../src/renderer/pages/page-ids";
 import { fixtureSet, fixtureSetWithClass, ofKind } from "./fixture-sets";
 import { treeSourceOf } from "./tree-sources";
 
@@ -1273,12 +1274,12 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
       expect(clustersOf(`kubeObjectDetailItems ${kind} cluster.x-k8s.io/v1beta2`), kind).toEqual(
         new Set(["definitions"]),
       );
-      expect(clustersOf(`clusterPageMenus ${page} under cluster-api`), page).toEqual(new Set(["demo"]));
+      expect(clustersOf(`clusterPageMenus ${page} under workers`), page).toEqual(new Set(["demo"]));
     }
     // The page of the MachinePools on both, its panel on the cluster of the definitions, its entry on the demo (SPEC-0010).
     expect(clustersOf("clusterPages machine-pools")).toEqual(new Set(["definitions", "demo"]));
     expect(clustersOf("kubeObjectDetailItems MachinePool cluster.x-k8s.io/v1beta2")).toEqual(new Set(["definitions"]));
-    expect(clustersOf("clusterPageMenus machine-pools under cluster-api")).toEqual(new Set(["demo"]));
+    expect(clustersOf("clusterPageMenus machine-pools under workers")).toEqual(new Set(["demo"]));
     // The page of the control planes on both, its panel on the cluster of the definitions, its entry on the demo
     // (SPEC-0011).
     expect(clustersOf("clusterPages control-planes")).toEqual(new Set(["definitions", "demo"]));
@@ -1290,16 +1291,16 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
     // (SPEC-0012).
     expect(clustersOf("clusterPages cluster-classes")).toEqual(new Set(["definitions", "demo"]));
     expect(clustersOf("kubeObjectDetailItems ClusterClass cluster.x-k8s.io/v1beta2")).toEqual(new Set(["definitions"]));
-    expect(clustersOf("clusterPageMenus cluster-classes under cluster-api")).toEqual(new Set(["demo"]));
+    expect(clustersOf("clusterPageMenus cluster-classes under platform")).toEqual(new Set(["demo"]));
     // The page of the providers on both, its entry on the demo (SPEC-0016, P12).
     expect(clustersOf("clusterPages providers")).toEqual(new Set(["definitions", "demo"]));
-    expect(clustersOf("clusterPageMenus providers under cluster-api")).toEqual(new Set(["demo"]));
+    expect(clustersOf("clusterPageMenus providers under platform")).toEqual(new Set(["demo"]));
     // The page of the ClusterResourceSets, its panel and its entry the same way (SPEC-0014).
     expect(clustersOf("clusterPages cluster-resource-sets")).toEqual(new Set(["definitions", "demo"]));
     expect(clustersOf("kubeObjectDetailItems ClusterResourceSet addons.cluster.x-k8s.io/v1beta2")).toEqual(
       new Set(["definitions"]),
     );
-    expect(clustersOf("clusterPageMenus cluster-resource-sets under cluster-api")).toEqual(new Set(["demo"]));
+    expect(clustersOf("clusterPageMenus cluster-resource-sets under platform")).toEqual(new Set(["demo"]));
     // Those of the health checks and of the drain rules, the same way (SPEC-0013).
     for (const [page, kind] of [
       ["machine-health-checks", "MachineHealthCheck"],
@@ -1309,13 +1310,13 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
       expect(clustersOf(`kubeObjectDetailItems ${kind} cluster.x-k8s.io/v1beta2`), kind).toEqual(
         new Set(["definitions"]),
       );
-      expect(clustersOf(`clusterPageMenus ${page} under cluster-api`), page).toEqual(new Set(["demo"]));
+      expect(clustersOf(`clusterPageMenus ${page} under machine-rules`), page).toEqual(new Set(["demo"]));
     }
     // The pages of the IP addresses and of the runtime extensions, the panels of their three kinds and their entries the
     // same way (SPEC-0015).
     for (const page of ["ip-addresses", "runtime-extensions"]) {
       expect(clustersOf(`clusterPages ${page}`), page).toEqual(new Set(["definitions", "demo"]));
-      expect(clustersOf(`clusterPageMenus ${page} under cluster-api`), page).toEqual(new Set(["demo"]));
+      expect(clustersOf(`clusterPageMenus ${page} under platform`), page).toEqual(new Set(["demo"]));
     }
     for (const kind of [
       "IPAddressClaim ipam.cluster.x-k8s.io/v1beta2",
@@ -1901,12 +1902,17 @@ describe("the entries of the sidebar of the demo (P7)", () => {
     const sidebar = CATALOG.filter((entry) => entry.place === "sidebar");
     const child = (entry: Entry) => entry.view.field === "clusterPageMenus" && entry.view.parentId !== undefined;
 
-    // The entries of the Clusters, of the overview, of the Machines, of the MachineDeployments, of the MachineSets, of
-    // the MachinePools, of the control planes, of the ClusterClasses, of the providers, of the ClusterResourceSets, of
-    // the health checks, of the drain rules, of the IP addresses and of the runtime extensions under the root entry
-    // (SPEC-0008, P10; SPEC-0009, "The pages and their sidebar entries"; SPEC-0010, P10; SPEC-0011, P6; SPEC-0012, P3;
-    // SPEC-0013, P1; SPEC-0014, P1; SPEC-0015, "Two pages"; SPEC-0016, P12).
-    expect(sidebar.filter(child)).toHaveLength(14);
+    // The entries of the table of the extension, each opened once: those under the root entry, the groups included, and
+    // the pages of the groups (SPEC-0008, P10).
+    const entries = SIDEBAR_ENTRIES.flatMap(({ id, pages = [] }) => [id, ...pages.map((page) => page.id)]);
+
+    expect(entries).toHaveLength(17);
+    expect(
+      sidebar
+        .filter(child)
+        .map((entry) => (entry.view.field === "clusterPageMenus" ? entry.view.id : undefined))
+        .sort(),
+    ).toEqual([...entries].sort());
     for (const entry of sidebar) {
       expect(
         entry.steps.some((step) => "expandParent" in step),

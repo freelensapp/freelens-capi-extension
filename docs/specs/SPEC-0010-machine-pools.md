@@ -171,8 +171,8 @@ Excluded, and where it goes:
   (SPEC-0006, P2, P7). The page of a kind has no filter for what needs a
   look, which the door of a card opens, so moving the cards is one change to
   SPEC-0006, P4 and P7, for every kind at once; no row of the roadmap holds
-  it yet, and it is left to the review of M2 ("Notes and deviations"), since
-  this spec changes nothing on the card.
+  it yet, and it was left to the review of M2, since this spec changes nothing
+  on the card: answered on 2026-12-28, the cards stay ("Notes and deviations").
 - The Secret that `spec.template.spec.bootstrap.dataSecretName` names: never
   read, as no Secret is (SPEC-0001, A3; kit, `docs/safety.md`).
 
@@ -898,7 +898,8 @@ the tree writes it so today (`src/common/views/tree-cells.ts`), they change
 ("Changes to the approved specs"). For a pool with no Machine that is asked
 replicas, the cell of the list and the Status section say the sentence of the
 note below, and the Status cell of the tree keeps the one sentence that it has,
-which is for the review of M2.
+which was left to the review of M2: it stays (answered on 2026-12-28, "Notes
+and deviations").
 
 The note of the model that a pool asked to run replicas has no Machine
 (SPEC-0003, P10) is said, in this view, by the same cases, so that it never
@@ -2358,8 +2359,9 @@ merged, and raise the limit that they find there, never a lower one.
   `src/common/views/cluster-cells.ts:139`;
   `src/common/views/overview-reasons.ts:133-137`), which says of the
   counters of a pool whose provider keeps Machines and has made none what
-  the field denies: whether they take the three sentences too is for the
-  review of M2 ("Notes and deviations"). The counters of the workers of a
+  the field denies: whether they take the three sentences too was left to the
+  review of M2, and they do not (answered on 2026-12-28, "Notes and
+  deviations"). The counters of the workers of a
   Cluster, on the page of the Clusters and in its details, do not change:
   they sum Machines and pools as the project sums them (SPEC-0001, R2.13),
   and keep the note of the pools of unknown health (SPEC-0004, P12).
@@ -2417,8 +2419,9 @@ merged, and raise the limit that they find there, never a lower one.
   of the state columns (P13); the buttons of the overview stay. SPEC-0006,
   "Scope" and P4: not changed. The card "MachinePools" of the overview keeps
   its door to the Clusters that hold a pool that needs a look, though the
-  list that SPEC-0006 waited for now exists ("Scope"), and where the cards
-  go is for the review of M2 ("Notes and deviations"). The numbers of the
+  list that SPEC-0006 waited for now exists ("Scope"); where the cards go was
+  left to the review of M2, and they stay, each with a second door to that list
+  (answered on 2026-12-28, "Notes and deviations"). The numbers of the
   overview and its expectations gain the set of P12.
 - SPEC-0007: the pass gains the entries of "The pass of SPEC-0007", and the
   restricted session walks the view. SPEC-0007, P10: the list of the words
@@ -2529,6 +2532,12 @@ For a later spec or the review of M2:
   which this spec leaves on the Clusters and does not change: whether the
   cards move to the lists of the kinds one by one, with the spec of each
   kind, or together, and with which spec ("Scope").
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: together, and no card moves. Each keeps its door to the Clusters,
+  and gains under it a second one, "Open the list", which opens the page of the
+  kind with no filter; that list can hold pools that the panel does not count,
+  those of no Cluster read (SPEC-0006, "Notes and deviations", "The doors of the
+  cards").
 
 - Answered on 2026-12-26, before the move to `v1.15`: a MachinePool joins the
   kinds of SPEC-0003, P4, so that its `MachinesUpToDate` weighs Activity when
@@ -2537,6 +2546,9 @@ For a later spec or the review of M2:
   remark of the page of the Clusters, the details of a Cluster and the "Why"
   of the overview take the three sentences of P4 for the note of a pool with
   no Machines.
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: they do not, and keep the short sentence. The list and the details
+  of the pool say which of the three cases it is.
 
 SPEC-0009 owns the rules that it proposed first for a view of a kind with
 replicas, the parameter `owner` of the page of the Machines with the grammar
@@ -2655,7 +2667,10 @@ under the delegation for M2, each for the review of the milestone:
   and every cell stays one line, cut with an ellipsis and whole in its
   tooltip. Decided while implementing, under the delegation for M2; no rule of
   this spec changes (`src/renderer/pages/machine-pools-page.module.scss`;
-  DESIGN.md, "The status model in lists and details").
+  DESIGN.md, "The status model in lists and details"). Amended on 2026-12-28, so
+  that "Provisioning" is whole at 1280 px: the Activity is `1 0.75 8.5em`, the
+  namespace `1 2 3.5em` and the Status `3 1 6.5em`, and no minimum and neither sum
+  changes (SPEC-0004, "Notes and deviations").
 - **One module for what the lists of two kinds share.** The four cases before
   the list (SPEC-0004, P20), the head of a column, the chip of the filter by
   Cluster and the words of an empty filter (SPEC-0008, P2; SPEC-0009, P15)
@@ -3049,6 +3064,7 @@ M2, each for the review of the milestone:
   row of the notes, which the lines of the read of the providers end. The cell
   Status of the tree keeps the first of the three sentences for every such
   pool, a question that the notes above leave to the review of M2.
+  It keeps it, as they answer.
 - **The deprecated conditions of P15 with no weight.** Those of the three that
   are `False` show in the section Status, after the notes, each with its
   status, its reason, its message and the label "deprecated". The section

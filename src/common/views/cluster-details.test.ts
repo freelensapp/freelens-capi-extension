@@ -56,6 +56,14 @@ function detailsOf(states: string[], change?: (cluster: Fields) => void, options
   );
 }
 
+// The control plane of the Cluster of `healthy`, as the parameter `owner` of the page of the Machines names it.
+const HEALTHY_CONTROL_PLANE = {
+  group: "controlplane.cluster.x-k8s.io",
+  kind: "KubeadmControlPlane",
+  namespace: "freelens-capi-healthy",
+  name: "freelens-capi-healthy-d2lgq",
+};
+
 // The doors of the workers of the Cluster of `healthy` (SPEC-0009, P5), whose view read the objects of its set, or
 // these.
 function doorsOf(
@@ -452,7 +460,7 @@ describe("the sections of the details", () => {
     const healthy = detailsOf(["healthy"]);
     const link = { namespace: "freelens-capi-healthy", cluster: "freelens-capi-healthy" };
 
-    expect(healthy.controlPlane?.machinesLink).toEqual({ ...link, count: 1 });
+    expect(healthy.controlPlane?.machinesLink).toEqual({ ...link, count: 1, owner: HEALTHY_CONTROL_PLANE });
     expect(healthy.workers?.machinesLink).toEqual({ ...link, count: 2 });
 
     // The Machines of another Cluster of the views, read beside those of healthy, count for neither link.
@@ -481,9 +489,91 @@ describe("the sections of the details", () => {
     const outside = detailsOf(["healthy"], undefined, { loaded: ["freelens-capi-healthy"], filter: [] });
 
     for (const details of [pending, refused, outside]) {
-      expect(details.controlPlane?.machinesLink).toEqual(link);
+      expect(details.controlPlane?.machinesLink).toEqual({ ...link, owner: HEALTHY_CONTROL_PLANE });
       expect(details.workers?.machinesLink).toEqual(link);
     }
+  });
+
+  it("name the control plane whose Machines its link opens, of any provider, while the Machines that the link counts are those that it controls, and none otherwise, so that the link opens the list of the Cluster (SPEC-0008, P2; SPEC-0011, P11)", () => {
+    const linkOf = (change: (objects: KubeObject[]) => KubeObject[], cluster?: (cluster: Fields) => void) => {
+      const objects = hostObjects(change(structuredClone([...fixtureSet("healthy")])));
+      const own = objects.find((object) => object.kind === "Cluster") as unknown as Fields;
+
+      cluster?.(own);
+
+      const index = indexContext(sourceOf(objects).objects());
+
+      return clusterDetailsOf(
+        clusterPartsOf(index, own as unknown as ClusterObject, CAPTURE, new StatusMemo()),
+        index,
+        [],
+      ).controlPlane?.machinesLink;
+    };
+    const isControlPlane = (object: KubeObject) =>
+      object.metadata.labels?.["cluster.x-k8s.io/control-plane"] !== undefined;
+    const machineWith =
+      (change: (machine: Fields) => void, of: (machine: KubeObject) => boolean) => (objects: KubeObject[]) => {
+        const machine = objects.find((object) => object.kind === "Machine" && of(object));
+
+        if (machine === undefined) throw new Error("No such Machine in the fixtures of healthy");
+        change(machine as unknown as Fields);
+        return objects;
+      };
+
+    expect(linkOf((objects) => objects)).toMatchObject({ count: 1, owner: HEALTHY_CONTROL_PLANE });
+
+    // One of another provider that has no Machine: the list of its Machines is empty, and says so, where that of the
+    // Cluster holds the workers.
+    const kamaji = detailsOf(["kamaji-healthy"]).controlPlane;
+
+    expect(kamaji?.machinesLink).toMatchObject({
+      count: 0,
+      owner: {
+        group: "controlplane.cluster.x-k8s.io",
+        kind: "KamajiControlPlane",
+        namespace: "freelens-capi-kamaji-healthy",
+        name: kamaji?.reference?.name,
+      },
+    });
+
+    // An object that is not there: the page of the Machines shows no row of an owner that it knows is missing.
+    expect(linkOf((objects) => objects.filter((object) => object.kind !== "KubeadmControlPlane"))).toMatchObject({
+      count: 1,
+      owner: undefined,
+    });
+    // A Machine of the control plane by its label that no object controls, and a worker that the control plane controls.
+    expect(
+      linkOf(
+        machineWith((machine) => {
+          delete machine.metadata.ownerReferences;
+        }, isControlPlane),
+      ),
+    ).toMatchObject({ count: 1, owner: undefined });
+    expect(
+      linkOf(
+        machineWith((machine) => {
+          delete machine.metadata.labels["cluster.x-k8s.io/control-plane"];
+        }, isControlPlane),
+      ),
+    ).toMatchObject({ count: 0, owner: undefined });
+    // A reference to a kind of the core group, which is of no provider and which that page refuses.
+    expect(
+      linkOf(
+        (objects) => objects.filter((object) => object.kind !== "Machine"),
+        (cluster) => {
+          cluster.spec.controlPlaneRef.apiGroup = "cluster.x-k8s.io";
+        },
+      ),
+    ).toMatchObject({ count: 0, owner: undefined });
+    // No reference: the control plane Machines are the Cluster's own.
+    expect(
+      linkOf(
+        (objects) => objects,
+        (cluster) => {
+          delete cluster.spec.controlPlaneRef;
+        },
+      ),
+    ).toMatchObject({ count: 1, owner: undefined });
   });
 
   // The doors of the Workers to the pages of the kinds (SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry"): the

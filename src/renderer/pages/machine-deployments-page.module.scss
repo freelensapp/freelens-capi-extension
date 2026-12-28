@@ -36,6 +36,11 @@
   // little over theirs. The widths below are those of the cells of a row: the head has no scrollbar, and shares 16 px
   // more among its cells, up to 7 px in one.
   //
+  // The measure had the Activity at 7.25em, 102 px, which cut "Provisioning" at 1280 px: it took the room of that word
+  // from the Namespace, and the rest, a quarter of an em, from the Name. By the rules of a flex line the columns now
+  // have, in their order, 109, 49, 126, 81, 88, 70, 119, 102, 81 and 63 px at 1280 px, as measured in Freelens 2.2.0, and
+  // at 1024 px what they had.
+  //
   // Every column but the Age shrinks, the columns of state less than those of the domain, down to a minimum that keeps
   // the start of what they show (SPEC-0004, P7). The Replicas and the Up to date, whose values are short, have the
   // bases of their titles, and give their room first after the namespace; the room of the title "Up to date" comes from
@@ -49,20 +54,20 @@
     white-space: nowrap;
     overflow: hidden;
 
-    // 8em, 112 px at 1280 px, holds the first 14 characters of a name; a name of a MachineDeployment, such as
+    // 7.75em, 109 px at 1280 px, holds the first 13 characters of a name; a name of a MachineDeployment, such as
     // `freelens-capi-healthy-md-0-m9x7h`, is longer, and is cut, whole in its tooltip. At its minimum, 5em, 70 px at
     // 1024 px, it shows 7. It takes three parts of the room of a wide window: 189 px at 1600 px, 24 to 27 characters,
     // where the names of the 24 rows are still cut.
     &.name {
-      flex: 3 1 8em;
+      flex: 3 1 7.75em;
       min-width: 5em;
     }
 
-    // 4.5em, 63 px, holds 6 characters of a namespace, its title cut, as in the two other lists. It gives its room
+    // 3.5em, 49 px, holds 4 to 5 characters of a namespace, its title cut, as in the two other lists. It gives its room
     // first, twice as fast as the name, down to 2.75em, 39 px at 1024 px, 2 characters: the namespace filter of the
     // host says which namespaces the list reads.
     &.namespace {
-      flex: 1 2 4.5em;
+      flex: 1 2 3.5em;
       min-width: 2.75em;
     }
 
@@ -97,12 +102,13 @@
       min-width: 4.75em;
     }
 
-    // 7.25em, 102 px, holds the first mark of the cell, "Idle" and "Unknown" whole, and about 9 characters of a longer
-    // one, such as "Provisioning", or of one with a duration; the marks after it are cut, and the tooltip carries them
-    // all. It shrinks half as fast as the name: at 1024 px, 76 px, over its minimum, 5.25em, "Idle" is still whole, and
+    // 8.5em, 119 px, holds "Provisioning", the widest word of the closed set, whole at 1280 px: 108 px with its badge and
+    // the padding of the cell, and about 9 for the ellipsis of the duration that follows it (SPEC-0015, "Notes and
+    // deviations", the widths of the two lists); the marks after it are cut, and the tooltip carries them all. It shrinks
+    // three quarters as fast as the name: at 1024 px, 75 px, over its minimum, 5.25em, "Idle" is still whole, and
     // any other first mark shows 4 to 6 characters.
     &.activity {
-      flex: 1 0.5 7.25em;
+      flex: 1 0.75 8.5em;
       min-width: 5.25em;
     }
 

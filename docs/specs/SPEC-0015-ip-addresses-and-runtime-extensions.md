@@ -653,6 +653,9 @@ Decided while drafting, under the delegation for M2:
   make each view of a Cluster read one kind more for one number.
 - The mark Not discovered (P11, 7) is a mark of fact of the view: it follows what the maintainer decides at point 1 of
   the review of M2. The groups of the sidebar stay point 7.
+  Answered on 2026-12-28, after the approval of the milestone, under the delegation: the mark stays, of a fact, and
+  weighs on no health, as those of SPEC-0008 ("Notes and deviations", the tone of the mark Gone). The root holds groups
+  since that day (SPEC-0008, P10).
 - The service of an extension is text, not a link to the details of the host: a link would need a read of Services.
 - Not verified while drafting: the labels of the namespaces in the store of the host under an identity that may not
   list namespaces (P11, 5 names the case).

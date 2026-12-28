@@ -530,6 +530,62 @@ them, the fleet, then its Machines, then what owns them, is the order of the
 roadmap; tens leave room for a page that M2 adds between two without renumbering
 the others.
 
+Amended on 2026-12-28, after the approval of the milestone, under the delegation
+for M2: the entries are in groups. By the order of the roadmap the root entry
+came to fourteen children, one for each page, and the kit asks for a few groups
+past a handful (kit, `docs/design.md`, "Navigation"). The tree of the entries,
+each with its order under its parent, takes the place of the orders 30 to 140
+that P10 and the specs after this one gave (SPEC-0009, "The pages and their
+sidebar entries"; SPEC-0010, P10; SPEC-0011, P6; SPEC-0012, P3; SPEC-0013, P1;
+SPEC-0014, P1; SPEC-0015, "Two pages"; SPEC-0016, P12):
+
+- Management Cluster, 10; Workload Clusters, 20; Machines, 30; Control Planes,
+  40: the pages that an operator opens every day, one click away;
+- Workers, 50, a group: Machine Deployments, 10; Machine Sets, 20; Machine
+  Pools, 30. Cluster API calls workers what is not the control plane
+  (`spec.topology.workers`);
+- Machine Rules, 60, a group: Machine Health Checks, 10; Machine Drain Rules,
+  20. Both are rules on the Machines of any role;
+- Platform, 70, a group: Cluster Classes, 10; Cluster Resource Sets, 20; IP
+  Addresses, 30; Runtime Extensions, 40; Providers, 50. They are what one team
+  keeps for all the Clusters.
+
+The ids of the pages, their titles and so their addresses do not change; a group
+has an id of its own, `workers`, `machine-rules` and `platform`, which is that
+of no page, and no icon, as every entry under the root. What the host does with
+a group, at v2.2.0:
+
+- an entry with children expands and collapses at a click, opens nothing, is
+  collapsed at first, and its state is kept for each cluster
+  (freelens:packages/core/src/renderer/components/layout/sidebar-item.tsx:36-117);
+  it is active while one of its children is
+  (freelens:packages/cluster-sidebar/src/sidebar-items.injectable.ts:78-88);
+- the tabs over a page are the children of the active root entry alone
+  (freelens:packages/core/src/renderer/routes/sibling-tabs.injectable.ts:18-23),
+  so a group is one tab, active while one of its pages is open, and the pages of
+  a group are not among the tabs: they are in the sidebar, under their group;
+- the host draws the tabs over a page when the first entry registered with that
+  page as its target stands under another
+  (freelens:packages/core/src/renderer/routes/extension-route-registrator.injectable.tsx:91-106).
+  The page of the Clusters is the target of two entries, its own and the root
+  one, so the root entry is registered last: before that, the page of the
+  Clusters was the only one with no tabs;
+- a click on a tab opens the target of its entry
+  (freelens:packages/core/src/renderer/components/layout/extension-sidebar-item-registrator.injectable.tsx:80-86),
+  and does nothing when the entry has none. So the target of each group is the
+  page of its first child.
+
+One table makes the entries, `SIDEBAR_ENTRIES` of
+`src/renderer/pages/page-ids.ts`: the registrations come from it, a unit case
+reads the whole tree and fails when a page has no entry, and the sessions read
+the entries against it. The sessions and the walks of SPEC-0007 expand the group
+of an entry before they read it or click it, and the walks expand every group at
+their start, as they did the root entry alone, so that a screenshot shows the
+entry of its page (SPEC-0007, P12): `showEntries` of `pre-review-walk.ts`, in
+the place of the `expandRootEntry` that the notes of SPEC-0007 name. The catalog
+of the walks has an entry more on the demo cluster for each group (SPEC-0007,
+P5).
+
 **P2.** Proposed: the page takes a second parameter, `cluster`,
 `<namespace>/<name>` of a Cluster, and shows the Machines of that Cluster
 alone, as a filter chip in the header of the list that a click, or Enter or
@@ -544,6 +600,9 @@ in trouble; the search of the layout matches the Cluster column too (P3), so
 the chip is the shape of the address, not the only way. A view that opens the
 page passes no parameter with an empty value (SPEC-0006, P2). This is the
 filter by Cluster that the exit of M2 asks of every list (ROADMAP.md, M2).
+Amended on 2026-12-28: the link of the control plane opens the page by the owner
+of its Machines ("Notes and deviations", "The rows of the details of a
+Cluster").
 
 ### The list
 
@@ -1180,6 +1239,10 @@ the milestone:
   nowhere else, until the review of M2 settles whether the marks belong to the
   result of the rule of Machine of SPEC-0003, which the cells would then read
   as they read the health.
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: they do not. They stay marks of a fact, with their tones in
+  DESIGN.md, "Words", and weigh on no health, so the status model has no rule
+  for them.
 - **The marks as search words.** Gone, Updating and Not up to date are words
   of the search, beyond the letter of P3, which names the words of the state
   columns: its rationale, the search as the filter by state of the list, holds
@@ -1361,9 +1424,10 @@ milestone:
   three kinds of that table, the MachineSets, the MachineDeployments and the
   MachinePools, as the page does; no section of a Machine reads a
   MachineDeployment, whose list and watch per namespace is a question for the
-  review of M2. Until then the notice of that kind held back says the
-  permission and names no section, where the notice of a MachineSet or of a
-  MachinePool names the section Place (`src/common/views/read-state.ts`). The
+  review of M2, which left it open (ROADMAP.md, "Review of M2"). Until it is
+  answered the notice of that kind held back says the permission and names no
+  section, where the notice of a MachineSet or of a MachinePool names the
+  section Place (`src/common/views/read-state.ts`). The
   stores of what the Machine and its Cluster name count
   among the first loads of the read, as those of the tree do. When the Machine
   is deleted, the read stops and forgets the stores of the kinds that it named,
@@ -1424,6 +1488,25 @@ milestone:
   than the list that it opens holds. Whether both should count the Machines of
   the Cluster, or the page should take the role with the Cluster, is a
   question for the review of M2.
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: neither. The link of the control plane opens the Machines of the
+  object that the Cluster names, through the parameter `owner` of the page,
+  which takes the control plane of any provider (SPEC-0011, P11), and says
+  `owner:<address>` in `data-capi-opens`; its list then holds the Machines that
+  the link counts. It opens those of the whole Cluster, as before, where that
+  list would hold others: for a Cluster that names no control plane, for one
+  that names an object that is not there, of which the page shows no row, or an
+  object of the group `cluster.x-k8s.io`, which the page takes for no control
+  plane, and while a Machine is of the control plane by its label and not by its
+  controller, or the reverse. For a control plane with no Machine, as one of
+  Kamaji, "0 Machines" opens a list with no row, where it opened the workers.
+  The link of the workers keeps its count and its list, since several objects
+  control the workers. The tooltip of each says what opens: "Open the Machines
+  of <Kind> <name>", or "Open the Machines of Cluster <name>, those of its
+  control plane included", and "those of its workers included" for the link of
+  the control plane that opens the Cluster. The accessible name of each is the
+  words that the link shows and then its tooltip, as "3 Machines: Open the
+  Machines of ...", so that the count is in the name too.
 - **What those buttons say that they open.** The attribute `data-capi-opens`
   of a button of the details (SPEC-0007, P10) gains two words beside
   `cluster`, `node`, `tree` and `page`, which SPEC-0007 lists and "Changes to
@@ -1438,6 +1521,8 @@ milestone:
   `integration/__tests__/pre-review-walk.ts`). The sentences of SPEC-0007 that
   list the words are left as they are, for the review of M2, and its "Notes
   and deviations" point here.
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: they stay so (SPEC-0007, "Notes and deviations").
 - **The ways to the page from every view.** A view of one Cluster is given
   the two ways, to the details of a Machine and to the Machines of a Cluster,
   wherever it opens: the page of the Machines sets its own parameters, and the
@@ -1472,7 +1557,13 @@ milestone:
   cut with an ellipsis and whole in its tooltip. A departure from SPEC-0004,
   P7 as applied to this list, for the review of M2
   (`src/renderer/pages/machines-page.module.scss`; DESIGN.md, "The status model
-  in lists and details").
+  in lists and details"). Amended on 2026-12-28: the Activity is wider, so that
+  "Provisioning" is whole at 1280 px, its room from the Namespace, from the Node
+  and from the Name, and it shrinks three quarters as fast as the name
+  (SPEC-0004, "Notes and deviations").
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: it stays, and the list of the Clusters departs from that order too
+  since that day, the namespace first and the version never cut (SPEC-0004, P7).
 - **The close of the three drawers.** The drawers of the Clusters, of the tree
   and of the Machines share one module for how they close and when they give
   the focus back, which the first pull request left to this one, since it
@@ -1561,6 +1652,9 @@ milestone:
   or could not read the control plane: the answer and the permission are in
   the section Place of the same details and in the notice over the list. For
   the review of M2.
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: it stays, since the section Place and the notice say the rest
+  once.
 - **The clock of the details.** The view of one Machine renders again at the
   time that the result of the model names, at the instant at which a stage in
   progress reaches its limit, when it reads skipped, and on a tick of its own,
@@ -1711,6 +1805,9 @@ the review of the milestone:
   session, and the expectations say so; on a real cluster such a Machine is
   older than its threshold when its Node goes. The mark Gone of its Node does
   not depend on it.
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: it stays, for the reason that SPEC-0003, "Notes and deviations"
+  gives for a Machine that was available once.
 - **The stories of the set, after the review of the set against the
   controllers.** Decided while implementing, under the delegation for M2. The
   worker with the older kubelet tells no update in place, which its `Ready`,
@@ -1734,6 +1831,10 @@ the review of the milestone:
   dates, or
   blocking the scale up on the unhealthy etcd member, would change what P9 and
   the views show of the set; either is left to the review of M2.
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: neither is done. The set exists to show each state within its
+  threshold at one time, and its README says what a real project would not hold
+  together.
 - **The first line of the message of `UpToDate`.** Seen while implementing: the
   controllers write each reason of `UpToDate` as an item of a list, so that the
   tooltip of the Version column, which shows the first line as written (P4),
@@ -1817,6 +1918,8 @@ the review of the milestone:
   Cluster API writes no KubeadmConfig there, and a view given no kind for such
   a reference would wait for it without end, so it stays a question for the
   review of the milestone.
+  Answered on 2026-12-27 by SPEC-0004, "Notes and deviations": no reference of a
+  Cluster to such a kind is followed, and the view keeps its name.
   DESIGN.md, "Navigation" and "Links to the objects of providers", README.md,
   "Permissions", ARCHITECTURE.md, "What it reads", and the sentences of this
   spec that said that the KubeadmConfig of a Machine is read or linked to the
@@ -2009,7 +2112,10 @@ the review of the milestone:
   unit cases of `test/restricted-access.test.ts` prove it on the model, with
   the Machines of `healthy` and those kinds not read. A Condition Unknown there
   would be a change of the status model, which SPEC-0003 owns, and of the
-  view, outside this pull request: it is for the review of M2 to ask. The read of
+  view, outside this pull request: it is for the review of M2 to ask. Answered
+  on 2026-12-28, after the approval of the milestone, under the delegation: it
+  does not ask it, since the conditions of the Machine tell its Condition and the
+  views say apart what they did not read. The read of
   the providers refused leaves the rows with no mark and the list with no
   notice, as it leaves the page of the Clusters (SPEC-0006, P20), and the
   details say the refusal once, with the note that the availability of the
@@ -2184,6 +2290,11 @@ the review of the milestone:
   defect of the page of the Machines. Left to the review of M2: whether the
   session of the large management cluster (SPEC-0006, P17) should measure the
   page of the Machines as it measures the page of the Clusters.
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: it does, in a step of its own, the 2,200 Machines of its set and
+  then those of one Cluster by the filter of P2, with the limit that it has for
+  the page of the Clusters until its first run in CI gives another (TESTING.md,
+  "The large management cluster of the session of the overview").
 - **The planted runs, and two that fail more cases than they plant for.** The
   four planted runs of the check of Safety of the session of the Machines,
   `TEST_PLANT_WRITE`, `TEST_PLANT_SECRET_READ`, `TEST_PLANT_V1BETA1_READ` and

@@ -356,7 +356,7 @@ import {
   scrollerOf,
 } from "./machines-page";
 import { EXPECTED_PANELS, parsedGroup } from "./overview-expectations";
-import { expandRootEntry, readHeader } from "./pre-review-walk";
+import { readHeader, showEntries } from "./pre-review-walk";
 import { clustersServedBy, DEFINITIONS_PROVIDER_TYPES, DEFINITIONS_PROVIDERS } from "./provider-expectations";
 import { notRecordedProblems } from "./providers-checks";
 import {
@@ -1228,9 +1228,10 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
   async function shot(name: string) {
     if (screenshotsFolder() === undefined) return;
     makeScreenshotsFolder();
-    // "Cluster API" expanded, as the walks expand it, so that the screenshot shows the entry of the page that is open:
-    // the storage of the sidebar is one for each cluster, and the cluster of the identity has its own (SPEC-0007, P12).
-    await expandRootEntry(opened().frame);
+    // "Cluster API" and its groups expanded, as the walks expand them, so that the screenshot shows the entry of the
+    // page that is open: the storage of the sidebar is one for each cluster, and the cluster of the identity has its
+    // own (SPEC-0007, P12).
+    await showEntries(opened().frame);
 
     // The element that tells the state of the name, away from the top of the page, scrolled into view: to the top of the
     // window, or as little as it needs (SPEC-0007, P12).

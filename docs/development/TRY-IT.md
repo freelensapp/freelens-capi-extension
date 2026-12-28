@@ -222,11 +222,12 @@ each part shows is in [DESIGN.md](DESIGN.md).
    Clusters that hold an object of its kind that needs a look, and moves the
    focus to the button of the filter that it pressed; the count of the Clusters
    of a row of "Why" or of a provider shows those of its group or of its
-   provider; Back gives the list of before. A click on a row of the list, or on
-   a name, opens the details of the Cluster over the page, and Escape closes
-   them. A click on a row of "Providers", or on the name of the provider, opens
-   its details on the page of the providers, and the title "Providers" opens
-   that page.
+   provider; Back gives the list of before. "Open the list", under each card or
+   ring, opens the page of its kind. A click on a row of the list, or on a name,
+   opens the details of the Cluster over the page, and Escape closes them. A
+   click on a row of "Providers", or on the name of the provider, opens its
+   details on the page of the providers, and the title "Providers" opens that
+   page.
 <!-- pre-review: overview every-state -->
 3. **Every state.** On the cluster of the definitions, as in step 5 of the walk
    of the Clusters, with the namespaces of the states selected: the groups of
@@ -374,10 +375,13 @@ and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
    close icon, or a click outside closes them, with the focus back on the name.
 <!-- pre-review: machines demo-md -->
 3. **The Machines of a Cluster.** In the details of `freelens-capi-md`, on the
-   page of the Clusters, the row List of the control plane and that of the
-   workers open the page of the Machines with the Machines of that Cluster
-   alone, and the chip "Cluster freelens-capi-md" in its header. A click on
-   the chip, or Enter or Space on it, removes the filter; Back brings it back.
+   page of the Clusters, the row List of the workers opens the page of the
+   Machines with the Machines of that Cluster alone, those of its control plane
+   included, and the chip "Cluster freelens-capi-md" in its header; that of the
+   control plane opens it with the Machines of the KubeadmControlPlane alone,
+   under the chip "KubeadmControlPlane `<name>`". The tooltip of each button
+   says which. A click on a chip, or Enter or Space on it, removes the filter;
+   Back brings it back.
 <!-- pre-review: host-details demo-md -->
 4. **The details of Freelens.** Freelens keeps its own list and details of the
    Machines, which open from the definition `machines.cluster.x-k8s.io`, under
@@ -426,9 +430,11 @@ have something to follow.
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: machine-deployments demo -->
 1. **The page of the MachineDeployments.** In the sidebar of the cluster,
-   "Cluster API", then "Machine Deployments", the entry after "Machines". Select
-   `default` in the namespace filter: the page lists the one MachineDeployment
-   of the demo, that of `freelens-capi-md`.
+   "Cluster API", then "Workers", a group that a click expands, then "Machine
+   Deployments", its first entry. Select `default` in the namespace filter: the
+   page lists the one MachineDeployment of the demo, that of `freelens-capi-md`.
+   Over the page, the group is one tab, "Workers", which opens this page from
+   any other.
    Look at:
    - the Cluster, a link to its details on the page of the Clusters;
    - the Replicas, the available of the desired, `2/2` once both workers are up:
@@ -457,7 +463,7 @@ have something to follow.
    focus back on the name.
 <!-- pre-review: machine-sets demo -->
 <!-- pre-review: machine-set-details demo-md -->
-3. **The MachineSets.** "Machine Sets", the next entry of the sidebar, lists the
+3. **The MachineSets.** "Machine Sets", the next entry of "Workers", lists the
    MachineSet of that MachineDeployment, with the name of the MachineDeployment
    that controls it, a link to its details, and its revision with the word
    Current. Its details, "MachineSet: `<name>`", have the sections of those of
@@ -571,10 +577,9 @@ reads and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
 
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: machine-pools demo -->
-1. **The page.** In the sidebar of the cluster, "Cluster API", then "Machine
-   Pools", the entry before "Control Planes". Select `default` in the namespace
-   filter: the page lists the one MachinePool of the demo, that of
-   `freelens-capi-mp`.
+1. **The page.** In the sidebar of the cluster, "Cluster API", then
+   "Workers", then "Machine Pools". Select `default` in the namespace filter:
+   the page lists the one MachinePool of the demo, that of `freelens-capi-mp`.
    Look at:
    - the Replicas, `0/1`, the available of the desired: its tooltip gives every
      counter, in Machines, since the development provider keeps a Machine for
@@ -749,8 +754,8 @@ of the details of a Cluster read and write nothing; what each part shows is in
 
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: cluster-classes demo -->
-1. **The page.** In the sidebar of the cluster, "Cluster API", then "Cluster
-   Classes". Select `default` in the namespace filter:
+1. **The page.** In the sidebar of the cluster, "Cluster API", then
+   "Platform", then "Cluster Classes". Select `default` in the namespace filter:
    the page lists the one ClusterClass of the demo, `quick-start`. Look at:
    - the Clusters, 2, a button: a click opens the page of the Clusters with
      those of this class alone, under the chip "ClusterClass quick-start",
@@ -852,9 +857,10 @@ each part shows is in [DESIGN.md](DESIGN.md).
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: machine-health-checks demo -->
 1. **The page of the health checks.** In the sidebar of the cluster, "Cluster
-   API", then "Machine Health Checks". Select `default` in the namespace filter:
-   the page lists the checks that the topologies of the demo made, one for the
-   control plane of each Cluster and one for the workers of `freelens-capi-md`.
+   API", then "Machine Rules", then "Machine Health Checks". Select `default` in
+   the namespace filter: the page lists the checks that the topologies of the
+   demo made, one for the control plane of each Cluster and one for the workers
+   of `freelens-capi-md`.
    Look at:
    - the Targets, `2 of 2 healthy` for the workers of `freelens-capi-md`, and
      the Unhealthy, whose tooltip names the Machines: the check of the control
@@ -877,7 +883,7 @@ each part shows is in [DESIGN.md](DESIGN.md).
    long; the conditions; and last the events. Escape, the close icon, or a click
    outside closes the details, with the focus back on the name.
 <!-- pre-review: machine-drain-rules demo -->
-3. **The page of the drain rules.** "Cluster API", then "Machine Drain Rules":
+3. **The page of the drain rules.** "Machine Rules", then "Machine Drain Rules":
    the demo has none, and the page says so, with what a drain does without one:
    every Pod that it evicts has the order 0.
 <!-- pre-review: none, kubectl -->
@@ -920,11 +926,12 @@ part shows is in [DESIGN.md](DESIGN.md).
 
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: providers demo -->
-1. **The page.** In the sidebar of the cluster, "Cluster API", then "Providers".
-   Select `default` in the namespace filter: the page lists the six providers
-   that `clusterctl init` installed, `cluster-api`, `bootstrap-kubeadm`,
-   `control-plane-kubeadm`, `infrastructure-docker`, `ipam-in-cluster` and
-   `runtime-extension-test-extension`, whatever the filter selects. Look at:
+1. **The page.** In the sidebar of the cluster, "Cluster API", then
+   "Platform", then "Providers". Select `default` in the namespace filter: the
+   page lists the six providers that `clusterctl init` installed, `cluster-api`,
+   `bootstrap-kubeadm`, `control-plane-kubeadm`, `infrastructure-docker`,
+   `ipam-in-cluster` and `runtime-extension-test-extension`, whatever the filter
+   selects. Look at:
    - the version and the namespace of each, those of its entry in the inventory
      of `clusterctl`, and Recorded by, "clusterctl";
    - the Clusters that each serves in the namespaces selected, 2, with their
@@ -956,10 +963,10 @@ and no ConfigMap; what each part shows is in [DESIGN.md](DESIGN.md).
 
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: cluster-resource-sets demo -->
-1. **The page.** In the sidebar of the cluster, "Cluster API", then "Cluster
-   Resource Sets". Select `default` in the namespace filter: the page lists the
-   one ClusterResourceSet of the demo, `cni-kindnet`, which applies the network
-   add-on. Look at:
+1. **The page.** In the sidebar of the cluster, "Cluster API", then
+   "Platform", then "Cluster Resource Sets". Select `default` in the namespace
+   filter: the page lists the one ClusterResourceSet of the demo, `cni-kindnet`,
+   which applies the network add-on. Look at:
    - the Clusters, `1 of 1`: it reaches `freelens-capi-md` alone, the Cluster
      with the label `cni: kindnet`, and its one resource is applied there;
    - the Resources, 1, whose tooltip names the ConfigMap, and the Strategy,
@@ -1024,8 +1031,8 @@ there makes a claim until you do, in step 4; what each part shows is in
 [DESIGN.md](DESIGN.md).
 
 <!-- pre-review: sidebar demo -->
-1. **The entry.** In the sidebar of the cluster, "Cluster API", then "IP
-   Addresses", after the ClusterResourceSets.
+1. **The entry.** In the sidebar of the cluster, "Cluster API", then
+   "Platform", then "IP Addresses", after the ClusterResourceSets.
 <!-- pre-review: ip-addresses demo -->
 2. **The page.** Select `default` in the namespace filter: the page says "No
    IPAddressClaims in the selected namespaces", and no notice stands over it.
@@ -1102,8 +1109,8 @@ such a server too, the test extension of Cluster API. Nothing registers it until
 you do, in step 4.
 
 <!-- pre-review: sidebar demo -->
-1. **The entry.** In the sidebar of the cluster, "Cluster API", then "Runtime
-   Extensions", after the IP addresses.
+1. **The entry.** In the sidebar of the cluster, "Cluster API", then
+   "Platform", then "Runtime Extensions", after the IP addresses.
 <!-- pre-review: runtime-extensions demo -->
 2. **The page.** It says "No ExtensionConfigs in this cluster", whatever the
    namespace filter selects, since the kind has no namespace.

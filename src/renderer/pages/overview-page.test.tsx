@@ -69,7 +69,8 @@ vi.mock("../../common/views/overview-changes", async (importOriginal) => {
 // of the evaluation of the Machines ends; the panels as charts and as cards, by the choice of the user; the props of
 // each card and the datasets of each ring, in the colors of the active theme; the list layout with its id, its stores,
 // no selection and no menu, sorted at first by Condition, its header with no namespace filter; the buttons of the
-// filter and the address that each door writes; "Why", "What is changing" and the providers; the details over the
+// filter and the address that each door writes; the door of each panel to the list of its kind; "Why", "What is
+// changing" and the providers; the details over the
 // page, with their door to the MachinePools of the Cluster (SPEC-0010, "The page and its sidebar entry"); and an error
 // held in its part. The slices of the evaluation are queued through the function that the case gives in the place of a
 // frame of the browser.
@@ -667,6 +668,88 @@ describe("the panels of the numbers (P4, P16; H2, H3, H5, H6)", () => {
   });
 });
 
+describe("the doors of the panels to the lists of their kinds (P4, Notes and deviations, the doors of the cards)", () => {
+  // Each panel in its order, the page that its door opens, and the plural that its accessible name says.
+  const DOORS = [
+    ["Cluster", "clusters", "Clusters"],
+    ["ControlPlane", "control-planes", "control planes"],
+    ["MachineDeployment", "machine-deployments", "MachineDeployments"],
+    ["MachinePool", "machine-pools", "MachinePools"],
+    ["Machine", "machines", "Machines"],
+    ["ClusterClass", "cluster-classes", "ClusterClasses"],
+  ] as const;
+
+  it.each(["charts", "cards"] as const)(
+    "stand under each panel as %s, a count of 0 included, each a button beside the door of the panel that opens the page of the kind with no parameter and leaves the overview as it is",
+    async (style) => {
+      const { show, details } = await opened(["healthy", "rolling-out"]);
+
+      await runSlices();
+      act(() => host.setOverviewStyle(style));
+
+      const panels = screen.getByTestId("capi-overview-panels");
+
+      expect([...panels.querySelectorAll<HTMLElement>("[data-capi-opens]")].map((door) => door.dataset.testid)).toEqual(
+        DOORS.map(([kind]) => `capi-overview-panel-${kind}-list`),
+      );
+      // Neither state has a MachinePool: the page of the kind is there to be opened all the same.
+      expect(screen.getByTestId("capi-overview-panel-MachinePool").textContent).toContain("None in these namespaces");
+
+      for (const [kind, page, plural] of DOORS) {
+        const door = screen.getByTestId(`capi-overview-panel-${kind}-list`);
+        const panel = screen.getByTestId(
+          style === "cards" ? `capi-overview-panel-${kind}` : `capi-overview-panel-${kind}-chart`,
+        );
+
+        expect(door.tagName, kind).toBe("BUTTON");
+        expect(door.textContent, kind).toBe("Open the list");
+        expect(door.getAttribute("aria-label"), kind).toBe(`Open the list of the ${plural}`);
+        expect(door.dataset.capiOpens, kind).toBe(`page:${page}`);
+        // After the card or the ring, in the same cell of the grid, and inside no other button.
+        expect(panel.compareDocumentPosition(door) & Node.DOCUMENT_POSITION_FOLLOWING, kind).toBeGreaterThan(0);
+        expect(door.parentElement?.contains(panel), kind).toBe(true);
+        expect(door.parentElement?.parentElement, kind).toBe(panels);
+        expect(door.parentElement?.closest("button"), kind).toBeNull();
+        host.navigateExtension.mockClear();
+        fireEvent.click(door);
+        expect(host.navigateExtension.mock.calls, kind).toEqual([[page, undefined]]);
+      }
+      for (const { set, clear } of [show, details]) {
+        expect(set).not.toHaveBeenCalled();
+        expect(clear).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  it("are not there while a kind waits for its count, is not served or could not be read, the others kept", async () => {
+    const names = (Object.keys(APIS) as ApiName[]).filter((name) => name !== "machinePools");
+    const stores = serve(names, [...DEFINITIONS, DEV_CLUSTERS]);
+    const doors = () =>
+      DOORS.map(([kind]) => kind).filter((kind) => screen.queryByTestId(`capi-overview-panel-${kind}-list`) !== null);
+
+    hold(stores, ["healthy"]);
+    select(["freelens-capi-healthy"]);
+    if (stores.machineDeployments !== undefined) {
+      stores.machineDeployments.failures = [
+        new Error("Failed to load", { cause: { kind: "Status", code: 403, message: "forbidden" } }),
+      ];
+    }
+    render(pageOf());
+    await loadEvery(["freelens-capi-healthy"]);
+    await loadEvery(["freelens-capi-healthy"], ["DevCluster"]);
+
+    // The Machines wait for the first pass of their evaluation (P12).
+    expect(screen.getByTestId("capi-overview-panel-Machine-spinner")).toBeDefined();
+    expect(doors()).toEqual(["Cluster", "ControlPlane", "ClusterClass"]);
+    await runSlices();
+    expect(screen.getByTestId("capi-overview-panel-MachinePool-state").textContent).toBe(
+      "This cluster serves no such kind at cluster.x-k8s.io/v1beta2.",
+    );
+    expect(screen.getByTestId("capi-overview-panel-MachineDeployment-state").textContent).toMatch(/^Not counted: /);
+    expect(doors()).toEqual(["Cluster", "ControlPlane", "Machine", "ClusterClass"]);
+  });
+});
+
 describe("the panel of the control planes with a kind that has no store (P4)", () => {
   const KAMAJI = "kamajicontrolplanes.controlplane.cluster.x-k8s.io";
   const refused = new Error("Failed to get", {
@@ -909,6 +992,31 @@ describe("the doors of the details over the overview (P11; SPEC-0010, The page a
       expect(set).not.toHaveBeenCalled();
       expect(clear).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe("the cells of the tables of the parts (P8, P9, P10)", () => {
+  it("draw words that can be cut in the badge of the host, which ends them with an ellipsis and shows them whole in its tooltip: the kind in Why, the start in What is changing, and the type, the version, the namespace, the kinds and the contract of a provider", async () => {
+    await opened(["remediation", "rolling-out"], param("all"));
+    await runSlices();
+
+    const cellsOf = (row: string, cells: readonly string[]) => {
+      for (const each of screen.getAllByTestId(row)) {
+        // The badge shows its own words in its tooltip where it is given none
+        // (freelens:packages/core/src/renderer/components/with-tooltip/with-tooltip.tsx:22-30, at v2.2.0).
+        for (const cell of cells) expect(within(each).getByTestId(cell).textContent, cell).not.toBe("");
+      }
+    };
+
+    cellsOf("capi-overview-why-row", ["capi-overview-why-kind"]);
+    cellsOf("capi-overview-change", ["capi-overview-change-since"]);
+    cellsOf("capi-overview-provider", [
+      "capi-overview-provider-type",
+      "capi-overview-provider-version",
+      "capi-overview-provider-namespace",
+      "capi-overview-provider-kinds",
+      "capi-overview-provider-contract",
+    ]);
   });
 });
 

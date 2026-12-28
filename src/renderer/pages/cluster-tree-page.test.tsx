@@ -2415,6 +2415,19 @@ describe("the column Events of the tree (SPEC-0017, P8 to P13)", () => {
       ...[...row.children].filter((cell) => !cell.classList.contains(styles.events)).map((cell) => cell.innerHTML),
     ]);
 
+  it("has its class on its head as on its cells, so that a narrow table draws neither", async () => {
+    await openedWith(SOME());
+
+    const classed = [...screen.getByTestId("capi-tree").querySelectorAll(`.${styles.events}`)];
+    const place = TREE_COLUMNS.indexOf("events");
+
+    expect(classed.map((cell) => cell.getAttribute("role"))).toEqual([
+      "columnheader",
+      ...rowIds().map(() => "gridcell"),
+    ]);
+    for (const cell of classed) expect([...(cell.parentElement?.children ?? [])].indexOf(cell)).toBe(place);
+  });
+
   it("stands between Status and Age, and reads one list and one watch once the tree is shown, which never waits for them, the spinner alone in the cells of the objects meanwhile", async () => {
     const release = host.deferLoadsOf(EVENTS);
     const { built, store } = await openedWith(SOME());

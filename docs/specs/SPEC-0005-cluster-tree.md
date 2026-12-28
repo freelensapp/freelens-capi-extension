@@ -1269,7 +1269,8 @@ The columns, after the grammar of the list of SPEC-0004 (SPEC-0004, P7):
   they showed; on a virtual node it expands or collapses it, and so do Enter and
   Space (P18).
 - **A narrow window.** The columns of the domain give their room first,
-  Replicas and Version before the name, and the columns of state keep their
+  Replicas before the name, and the Version is never cut (amended on 2026-12-28,
+  "Notes and deviations"), and the columns of state keep their
   minimum width and do not shrink, through the classes of their cells, as the
   list does (SPEC-0004, P7; DESIGN.md, "The status model in lists and
   details"), so that the state of every row stays in view (kit,
@@ -4308,3 +4309,13 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
   Machine reports a version." where there are none, and "Not written yet." while
   the Cluster does not hold their count, or holds one past 0 and no versions.
   Decided while implementing, under the delegation for M2.
+- Amended on 2026-12-28, after the approval of milestone 2, under the delegation
+  and not by the maintainer, for P9, "A narrow window": in a table narrower than
+  what a window 1100 px wide gives it, the column Events is not drawn, its head
+  and its cells together, and the tree has seven columns there. Its room goes to
+  the name, which has 205 px at 1024 px, 194 beside a scrollbar, in the place of
+  135, and to the version, which is whole at every width: its minimum is 4.75em,
+  that of the lists, and it shrinks the least of the columns that shrink, where
+  it shrank the most with Replicas (SPEC-0017, "Notes and deviations", the widths
+  of the tree). Measured in Freelens 2.2.0; step 1 of the session reads the
+  version and the seven columns at 1024 px.
