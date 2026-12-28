@@ -120,12 +120,19 @@ const WRITES: readonly (readonly [string, RegExp])[] = [
   ...OTHER_WAYS,
 ];
 
-// The key of an annotation of a Machine that `cluster-deletion.ts` looks for, whose text holds a name of those methods: it
-// is left out as it is written there, in its quotes, where nothing is called (SPEC-0026, P6).
-const HOOK_KEY = '"pre-terminate.delete.hook.machine.cluster.x-k8s.io"';
+// The keys of the annotations that hold the deletion of a Machine, which the status model names and whose text holds a
+// name of those methods: each is left out as it is written there, whole and in its quotes, where nothing is called
+// (SPEC-0026, P6; SPEC-0021, F8).
+const HOOK_KEYS = [
+  '"pre-drain.delete.hook.machine.cluster.x-k8s.io"',
+  '"pre-terminate.delete.hook.machine.cluster.x-k8s.io"',
+  '"pre-terminate.delete.hook.machine.cluster.x-k8s.io/kcp-cleanup"',
+];
 
 function writesIn(source: string): string[] {
-  return WRITES.filter(([, pattern]) => pattern.test(source.replaceAll(HOOK_KEY, '""'))).map(([name]) => name);
+  const read = HOOK_KEYS.reduce((code, key) => code.replaceAll(key, '""'), source);
+
+  return WRITES.filter(([, pattern]) => pattern.test(read)).map(([name]) => name);
 }
 
 // The one line of the model that a pattern takes for a write: the third number of a version of Kubernetes.
@@ -187,6 +194,8 @@ const LISTED_WRITES = [
   },
   // SPEC-0026, P3: a Cluster, with what the project deletes after it.
   { verb: "delete", group: "cluster.x-k8s.io", resource: "clusters" },
+  // SPEC-0021, P3: a Machine, by its uid.
+  { verb: "delete", group: "cluster.x-k8s.io", resource: "machines" },
 ];
 // The list, which no other module names, so that none adds a line to it while the extension runs.
 const LIST = /\bALLOWED_WRITES\b/;
@@ -1255,9 +1264,9 @@ describe("the view only reads (SPEC-0004, Safety)", () => {
     expect(main.map((module) => codeOf(module.source).trim())).toEqual([MAIN_ENTRY]);
   });
 
-  it("leaves out the key of the hook of a Machine alone, and no call beside it (SPEC-0026, P6)", () => {
-    expect(writesIn(`const HOOK = ${HOOK_KEY};`)).toEqual([]);
-    expect(writesIn(`store.delete(${HOOK_KEY});`)).toEqual(["a method that writes"]);
+  it.each(HOOK_KEYS)("leaves out the key %s of a hook of a Machine alone, and no call beside it", (key) => {
+    expect(writesIn(`const HOOK = ${key};`)).toEqual([]);
+    expect(writesIn(`store.delete(${key});`)).toEqual(["a method that writes"]);
     expect(writesIn("const HOOK = pre-terminate.delete.hook;")).toEqual(["a method that writes"]);
   });
 

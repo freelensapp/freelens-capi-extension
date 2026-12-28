@@ -46,6 +46,9 @@
 //    owner, the Machines of the MachineSet of `healthy` and the words of its MachineSets held back for its
 //    MachineDeployment (SPEC-0009, P10), the Cluster as text once the Clusters are refused, and the sections Place and
 //    Status of the details saying what they could not read;
+// 67. after them, nothing refused: the icon Delete of a worker of `without-topology`, for who reads and may not delete
+//    (SPEC-0021, "Tests", D5): the confirmation names the permission and stays off, and the frame sends the question
+//    about it and nothing else that is no GET;
 // 20. to 22. the page of the MachinePools (SPEC-0010, "Tests", the restricted identity): the MachinePools refused in the
 //    namespace of `machine-pools`, said once; the Machines refused, each pool Unknown with the note, its counters in the
 //    word that its infrastructure pool gives them; the Clusters refused, the Cluster and the KubeadmConfig as text and
@@ -170,7 +173,7 @@
 // case 3, case 3 in a frame loaded again once its access refuses the list of the definitions, which the host makes as
 // the frame starts and keeps, cases 9, 18, 23, 28, 43, 37 and 11 after it, in that frame, which cases 18 and 37 load
 // again with the same refusal, and case 14 last. A new case of a page that refuses no definition goes before case 10,
-// as 16, 17, 20 to 22, 25 to 27, 30 to 36, 39 to 42, 48 to 55 and 58 to 66 do, or after case 15, as 19, 24, 29 and 38 do; one
+// as 16, 17, 20 to 22, 25 to 27, 30 to 36, 39 to 42, 48 to 55 and 58 to 67 do, or after case 15, as 19, 24, 29 and 38 do; one
 // that needs a frame that may not list the definitions, among cases 9 to 11. One that needs the access that another
 // case leaves goes after it, with no load of the frame of its own, as 44, 45, 46 and 56 do after cases 1, 2, 10 and 6,
 // and so does one that grants what the case before it refused and refuses what that frame never read, as 62 after 61.
@@ -349,6 +352,8 @@ import {
 } from "./ip-addresses-page";
 import { rowBySearch, rowsOfList, searchList } from "./list-page";
 import { LIST_HEAD, writeSearch } from "./list-search";
+import { STEP_MACHINES } from "./machine-deletion-checks";
+import { restrictedMachineCase } from "./machine-deletion-steps";
 import { MACHINE_DEPLOYMENT_ROWS, MACHINE_SET_ROWS } from "./machine-deployment-expectations";
 import { machinesOfOwner } from "./machine-deployments-checks";
 import {
@@ -2781,6 +2786,12 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     },
     stepTimeout,
   );
+
+  restrictedMachineCase({
+    ...{ opened, kubectl: cluster.kubectl, settled: settleMachines },
+    ...{ namespace: statesOf(["without-topology"])[0].namespace, name: STEP_MACHINES.worker },
+    ready: () => startStep(grantedWhole(MACHINES_ACCESSES.machinesRefused), { reload: true }),
+  });
 
   // The cases of the page of the MachinePools (SPEC-0010, "Tests", the restricted identity), with the accesses of
   // `MACHINE_POOLS_ACCESSES`, as those of the page of the Machines: each leaves out the refusals of what that page reads

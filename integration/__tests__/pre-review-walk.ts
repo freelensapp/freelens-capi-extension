@@ -130,6 +130,7 @@ import {
   ipAddressesAddress,
 } from "./ip-addresses-page";
 import { writeSearch } from "./list-search";
+import { MACHINE_DELETE } from "./machine-deletion-checks";
 import {
   MACHINE_DEPLOYMENT_DRAWER,
   MACHINE_DEPLOYMENT_LIST,
@@ -152,7 +153,7 @@ import {
   openMachinePoolsPage,
 } from "./machine-pools-page";
 import { MACHINES_PAGE, machineRows, machinesAddress, openMachinesPage } from "./machines-page";
-import { RESUME_TEXT } from "./pause-checks";
+import { PAUSE_ICON, RESUME_ICON, RESUME_TEXT } from "./pause-checks";
 import {
   PROVIDER_DRAWER,
   PROVIDERS_LIST,
@@ -2379,6 +2380,12 @@ const RESTART_CONTROL = '[data-testid="capi-restart-rollout"]';
 const DELETE_CLUSTER = "capi-delete-cluster";
 const DELETE_CONTROL = `[data-testid="${DELETE_CLUSTER}"]`;
 
+// The icons Pause and Resume in the same toolbar, each while the state of the Cluster offers it (SPEC-0019, P2).
+const PAUSE_CONTROLS = `[data-testid="${PAUSE_ICON}"], [data-testid="${RESUME_ICON}"]`;
+
+// The icon Delete of a Machine in the title of its drawer, a stop of Tab on or off (SPEC-0021, P1).
+const MACHINE_DELETE_CONTROL = `[data-testid="${MACHINE_DELETE}"]`;
+
 // The controls of the extension that the keyboard path reads in a place, each where its view draws its focus (P11): the
 // button of the name of each row of the page of the Clusters and that of its ClusterClass (SPEC-0012, P9), the
 // `TextButton` of the details, the panel and the details of a node, the buttons that say what they open, with the boxes
@@ -2416,24 +2423,25 @@ const DELETE_CONTROL = `[data-testid="${DELETE_CLUSTER}"]`;
 // of its events, each a button of the extension; in those of a MachineDeployment, of a MachineSet and of a MachinePool, on
 // their pages, in the panel and at a node of the tree, the button Scale (SPEC-0018, P2); in those of a
 // MachineDeployment and of a KubeadmControlPlane, in the same places, the button Restart rollout (SPEC-0020, P1), each a
-// stop also while it is off (P4 of both); and in the details of a Cluster, on its page and at the root of its tree, the
-// bin of the toolbar, a stop on or off, which neither the panel nor any other node has (SPEC-0026, P1, P2).
+// stop also while it is off (P4 of both); and in the details of a Cluster, on its page and at the root of its tree, and
+// of a Machine, on its page and at its node, the bin of the toolbar, a stop on or off, and in those of a Cluster its
+// icons Pause and Resume, none of which the panel has (SPEC-0026, P1, P2; SPEC-0021, P1; SPEC-0019, P2).
 export function keyboardControlsOf(entry: Entry): string {
   switch (entry.place) {
     case "clusters":
       return '[data-testid="capi-cluster-name"] button, [data-testid="capi-cluster-class"] button';
     case "cluster-details":
-      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${DELETE_CONTROL}, ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${DELETE_CONTROL}, ${PAUSE_CONTROLS}, ${EVENTS_BUTTONS}`;
     case "host-details":
       return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${EVENTS_BUTTONS}`;
     case "node-details":
-      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${DELETE_CONTROL}, ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${DELETE_CONTROL}, ${PAUSE_CONTROLS}, ${MACHINE_DELETE_CONTROL}, ${EVENTS_BUTTONS}`;
     case "cluster-tree":
       return '[data-testid="capi-tree"]';
     case "machines":
       return '[data-testid="capi-machine-name"] button, [data-testid="capi-machine-cluster-link"], [data-testid="capi-machines-cluster-chip"], [data-testid="capi-machines-owner-chip"], [data-testid="capi-machines-health-check-chip"], [data-testid="capi-machines-drain-rule-chip"]';
     case "machine-details":
-      return `button[data-capi-opens], [data-testid="capi-machine-more"], [data-testid="capi-machine-copy-provider-id"], ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="capi-machine-more"], [data-testid="capi-machine-copy-provider-id"], ${MACHINE_DELETE_CONTROL}, ${EVENTS_BUTTONS}`;
     case "machine-deployments":
       return '[data-testid="capi-machine-deployment-name"] button, [data-testid="capi-machine-deployment-cluster-link"], [data-testid="capi-machine-deployments-cluster-chip"]';
     case "machine-deployment-details":

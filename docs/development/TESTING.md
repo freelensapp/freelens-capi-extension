@@ -4053,6 +4053,67 @@ the root of the tree.
 What no session tries: the deletion of the management cluster itself, after a
 `clusterctl move`, which D3 stands for with the marks that such a move leaves.
 
+### The steps of the deletion of a Machine
+
+The deletion of a Machine (SPEC-0021, "Tests") is tried by steps in modules of
+their own, which three sessions call: `machine-deletion-steps.ts` holds those of
+the session of the actions on the definitions and that of the restricted
+session, `machine-deletion-real-steps.ts` those of the session of the actions on
+the real project. What they read and decide with no cluster, their objects, the
+policy, the two requests of a deletion and the conditions that a step writes, is
+in `machine-deletion-checks.ts`, which `test/machine-deletion-checks.test.ts`
+tests against the files of the fixtures.
+
+On the definitions the steps make, in the namespace `freelens-capi-machines`,
+the objects of `healthy`, `without-topology`, `machine-pools`,
+`control-plane-single`, `control-plane-remediating`, `health-check-states` and
+`kamaji-healthy`, from their files; an object that two of them name comes from
+the first. No controller of the project runs there, so a deleted Machine keeps
+its finalizer, and its `deletionTimestamp` is the proof:
+
+- **A worker goes** (D1): from its page by the keyboard alone, and from its node
+  in the tree by the mouse. With one letter of the name wrong the button stays
+  off; then the question about the permission and one DELETE leave, whole; one
+  notification comes, the details stay open and say Deleting, and the icon is
+  off. The words for the instance of a MachinePool, for a Machine that nothing
+  owns and for a worker under a control plane of Kamaji are read in confirmations
+  that are cancelled.
+- **A control plane keeps what it needs** (D2): the icon is off on the only
+  member of a Cluster, and Enter on it opens nothing; with three members, one of
+  them with its etcd `False`, it is off on a healthy one, whose reason names that
+  member, and on on that member. While the confirmation of that one is open,
+  `kubectl` writes the etcd of another `False`, then `Unknown`: the button goes
+  off, then on with a warning. Once that member is deleted, `kubectl` writes its
+  `Deleting` as at the last hook, and the page, the tree and the details of the
+  host say that its control plane holds it.
+- **Refused, or another one** (D5): a ValidatingAdmissionPolicy that refuses the
+  deletion of one Machine of that namespace, whose sentence the confirmation
+  shows with the name still typed; and the Machine made again under its name,
+  once while the confirmation is open, when no DELETE leaves, and once while the
+  DELETE is on its way, when the API server answers 409 and the new one stays.
+
+Case 67 of the restricted session, after its case 17, opens the confirmation as an identity that
+reads the Machines and may not delete them: it names the permission, its button
+stays off, and the frame sends the question about it and no other request that is
+no GET.
+
+On the real project (R1, R4) a worker of `freelens-capi-md` is deleted from the
+tree, where one view shows it and its MachineSet: the steps wait until its uid is
+gone and the new Machine is Running, never see two new ones at a time, and read
+Replacing on the MachineSet and "It is already being deleted." on the icon in the
+seconds between. The Machine of the pool of `freelens-capi-mp` is deleted from
+the page, and what its provider then does goes to the log as a fact, with
+nothing asserted of it. The icon is off on the only control plane Machine of
+`freelens-capi-md`; then `kubectl` takes the topology to three, one member is
+deleted, held by a pre-drain hook of the step while the icon of the two others is
+read, off with its name, and the hook comes off. The case ends when three members
+run and `EtcdClusterHealthy` is `True`, and takes the control plane back to one,
+also after a failure.
+
+The keyboard path of the walk of the pass expects the icon Delete as a stop of
+Tab in the details of a Machine, on its page and at its node in the tree, on or
+off.
+
 ### The code that the sessions share
 
 The code the sessions share is in `integration/__tests__/extension-helpers.ts`:
@@ -4936,10 +4997,10 @@ the 5100 that it had, before the session of the actions.
   the control planes and the details of a control plane and of a template
   (SPEC-0011, "Tests"), in its cases 51 to 55, the pages of the health checks
   and of the drain rules and the details of a check, of a rule and of a Machine
-  (SPEC-0013, "Tests"), in its cases 63 to 66, for who may not do them,
-  the scaling, the pause, the restart of a rollout and the deletion of a Cluster,
-  each with its confirmation (SPEC-0018, SPEC-0019, SPEC-0020 and SPEC-0026,
-  "Tests"), and, in its cases 44 to 46, with steps of its cases 10, 11 and 14, the
+  (SPEC-0013, "Tests"), in its cases 63 to 67, for who may not do them,
+  the scaling, the pause, the restart of a rollout and the deletion of a Cluster
+  and of a Machine, each with its confirmation (SPEC-0018, SPEC-0019, SPEC-0020,
+  SPEC-0026 and SPEC-0021, "Tests"), and, in its cases 44 to 46, with steps of its cases 10, 11 and 14, the
   page of the providers (SPEC-0016, "Tests"), and deletes it at its end
   ("Safety"). The session of the controllers,
   `integration/__tests__/controllers.tests.ts`, makes through the scripts, in a
@@ -6243,6 +6304,29 @@ that the Cluster kept its version.
 
 `kubectl` makes the changes that stand for somebody else, on the cluster of the
 run and never on the current context.
+
+### The writes of the steps of the deletion of a Machine
+
+The frame of these steps deletes Machines, and nothing else (SPEC-0021,
+"Safety"):
+
+- **One DELETE for each deletion.** Each step compares every request of the frame
+  that is no GET with those that it names, whole. A DELETE has an empty query, and
+  its policy and the uid of its Machine in its body: with a body the API server
+  ignores the query, a `dryRun` there too, and deletes.
+- **No dry run from the frame.** The step that waits for its policy asks with
+  `kubectl delete --dry-run=server`, which sends the dry run in the body.
+- **On the cluster of the definitions**, the steps write in
+  `freelens-capi-machines` alone, but for the policy
+  `freelens-capi-machines-deletion` and its binding, which are of the whole
+  cluster and act on that namespace. The end deletes the policy, then every
+  finalizer, then the namespace, also when a case failed, and fails when
+  something is left; the start deletes first what a run that was killed left.
+- **On the cluster of the real project**, the frame deletes one worker, one
+  instance of a MachinePool and one of three control plane Machines, and the
+  steps wait for what takes their place. With `kubectl` they write the number of
+  the control plane in the topology of `freelens-capi-md`, 3 and then 1 again,
+  and a hook on the member that goes.
 
 ### The second identity of the restricted session
 

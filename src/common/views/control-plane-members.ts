@@ -12,13 +12,13 @@
 // of `conditionsOf` (SPEC-0003, H3, D4). A Machine is a member by its owner references, never by a label.
 
 import { parseTime } from "../parsers/time";
+import { managesEtcd } from "../status/index";
 import { activityCell } from "./cluster-cells";
 import { conditionViews, subjectKindsOf } from "./cluster-details";
 import { controlledMachinesOf, inputStateOf, machineRowOf } from "./context";
 import { conditionCell, machineVersionCell } from "./machine-cells";
 import { countedMachines, unreadMachines } from "./machine-counts";
 import { fieldsOf, metadataOf, nameOf, namespaceOf, textOf, versionOf } from "./objects";
-import { gatesOf } from "./replica-sections";
 import { addressOf } from "./tree-address";
 
 import type { ConditionsResult, KubeObjectData, MachineObject, ObjectStatus } from "../status/index";
@@ -158,20 +158,6 @@ export function memberStatusesOf(members: MemberRows<MemberResult>): readonly Ob
   return members.state === "read" ? members.rows.map(({ result }) => result.status) : [];
 }
 
-function namesEtcd(readinessGates: unknown): boolean {
-  return gatesOf(readinessGates).some(({ type }) => ETCD_CONDITIONS.some((each) => each === type));
-}
-
-// Whether the Machines tell that the control plane does not manage etcd (P10, fact 7): it has one at least and none
-// carries a gate of etcd. A template that names such a gate itself puts it on every Machine whoever manages etcd, so
-// nothing is concluded then, nor from Machines that are not read, of which there is none here.
-function etcdNotManaged(controlPlane: KubeObjectData, members: readonly MemberResult[]): boolean {
-  const template = fieldsOf(fieldsOf(fieldsOf(controlPlane.spec)?.machineTemplate)?.spec);
-
-  if (namesEtcd(template?.readinessGates)) return false;
-  return members.length > 0 && !members.some(({ machine }) => namesEtcd(fieldsOf(machine.spec)?.readinessGates));
-}
-
 function viewOf(views: readonly ConditionView[] | undefined, type: string): ConditionView | undefined {
   return views?.find(({ condition }) => condition.type === type);
 }
@@ -202,7 +188,11 @@ function memberOf(
 
 export function controlPlaneMembersOf(row: ControlPlaneRow, members: MemberRows<MemberResult>): ControlPlaneMembers {
   const read = members.state === "read" ? members.rows : [];
-  const notManaged = etcdNotManaged(row.object, read);
+  // The rule of the status model (SPEC-0003), which the deletion of a member reads too (SPEC-0021).
+  const notManaged = !managesEtcd(
+    row.object,
+    read.map(({ machine }) => machine),
+  );
   const columns = MEMBER_CONDITIONS.filter((type) => !notManaged || !ETCD_CONDITIONS.includes(type));
   // Those of the control plane itself, which stay when its Machines are not read (P10).
   const views = conditionViews(row.conditions);

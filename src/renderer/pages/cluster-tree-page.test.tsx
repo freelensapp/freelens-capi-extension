@@ -273,8 +273,9 @@ function rowElements(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>('.VirtualList > .list > [role="row"]')];
 }
 
-function drawerTitle(): string | null {
-  return within(screen.getByTestId("capi-tree-details")).getByTestId("host-drawer-title").textContent;
+// Without the toolbar, which stands after the title.
+function drawerTitle(): string | null | undefined {
+  return within(screen.getByTestId("capi-tree-details")).getByTestId("host-drawer-title").firstChild?.textContent;
 }
 
 function search(): HTMLInputElement {
@@ -1531,6 +1532,47 @@ describe("the details of a node (P15, P17)", () => {
     expect(params.details.get()).toBe(`cluster.x-k8s.io/Machine/${HEALTHY}-d2lgq-zqlcx`);
     expect(drawerTitle()).toBe(`Machine: ${HEALTHY}-d2lgq-zqlcx`);
     expect(host.navigate).not.toHaveBeenCalled();
+  });
+
+  it("of a Machine have the actions on it over the read of the tree, which tells the last of a control plane, and no other node has them (SPEC-0021, P1, P4)", async () => {
+    await opened(`cluster.x-k8s.io/Machine/${HEALTHY}-d2lgq-zqlcx`);
+
+    const icon = screen.getByRole("button", { name: `Delete Machine ${HEALTHY}-d2lgq-zqlcx` });
+
+    expect(document.getElementById(icon.getAttribute("aria-describedby") ?? "")?.textContent).toMatch(
+      /^It is the last control plane Machine:/,
+    );
+    fireEvent.click(rowOf(CONTROL_PLANE));
+    expect(screen.queryByTestId("capi-machine-delete")).toBeNull();
+  });
+
+  it("of a Machine that its control plane holds say so on the stage of its deletion, as on the page of the Machines (SPEC-0021, P7)", async () => {
+    const name = `${HEALTHY}-d2lgq-zqlcx`;
+    const conditionOf = (machine: Writable, type: string) =>
+      machine.status.conditions.find((each: Writable) => each.type === type);
+    const going = changed("Machine", name, (machine) => {
+      machine.metadata.deletionTimestamp = new Date(CAPTURE - 60_000).toISOString();
+      machine.status.conditions = [
+        ...machine.status.conditions.filter((each: Writable) => each.type !== "Deleting"),
+        { type: "Deleting", status: "True", reason: "WaitingForPreTerminateHook", message: "" },
+      ];
+    });
+    const other = changed("Machine", name, (machine) => {
+      machine.metadata.name = "the-other";
+      conditionOf(machine, "EtcdMemberHealthy").status = "False";
+    });
+
+    serveTree([
+      ...objectsOfStates(["healthy"]).filter((object) => object.getName() !== name || object.kind !== "Machine"),
+      going,
+      other,
+    ]);
+    render(pageOf(paramsOf(ADDRESS, `cluster.x-k8s.io/Machine/${name}`)));
+    await settle();
+
+    expect(screen.getByTestId("capi-machine-stage-held").textContent).toBe(
+      "Its control plane holds it: etcd, its database, has 0 healthy of the 1 member that stays, and needs 1. Not healthy: the-other.",
+    );
   });
 
   it("of a ClusterClass show the sections of its own page after those of its node, its Cluster counted alone and as text, and no fact of their own (SPEC-0012, P7)", async () => {

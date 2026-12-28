@@ -1692,6 +1692,13 @@ variable (SPEC-0006, P4, P16).
   object holds no start of the Node stage, the tooltip of its limit says what
   each release of Cluster API counts it from, and the words beside the limit do
   not (SPEC-0008, P6).
+  While Pre-terminate hooks is in progress and the hook of the kubeadm control
+  plane is the only one left, a line under the stage says why that control plane
+  holds the deletion, which the project writes in its log alone: "Its control
+  plane holds it: etcd, its database, has 1 healthy of the 2 members that stay,
+  and needs 2. Not healthy: demo-cp-3.", or "Its control plane holds it: no
+  other of its Machines is healthy: demo-cp-2 and demo-cp-3." The activity
+  Deleting keeps its state and its tone (SPEC-0021, P7).
 - The Topology section of the details of a Cluster shows, in this order:
   "Class", with the health of the class after its name, "Not found in
   <namespace>, which the view read", or "Not read." with why; "Reconciled", Yes,
@@ -3369,7 +3376,8 @@ scaling (SPEC-0018, F13).
   (SPEC-0018, G11; SPEC-0026, P1, P2), is an icon of the host inside a button of
   the extension, `ToolbarIcon` of `src/renderer/details/toolbar-icon.tsx`, with
   the size and the color of the other icons there. Its accessible name is its
-  tooltip, "Delete this Cluster" for the icon `delete`, which is the leftmost.
+  tooltip, "Delete this Cluster" for the icon `delete`, which is the leftmost;
+  that of a Machine says more than its tooltip (below, "Deleting a Machine").
   Its focus is the outline of the other buttons, with the ring of the icons of
   the host around it, which shows on the title where the outline does not.
   Off, it keeps its place and its stop of Tab, with `aria-disabled`, and its
@@ -3508,7 +3516,7 @@ and the numbers below are those of an example.
   icon that had the focus goes and the other takes its place, the other takes
   the focus: an interactive icon of the host did not keep it there. Neither is
   there while the Cluster is loading or was not read. The drawer of another
-  kind, or of another node of the tree, has an empty toolbar.
+  kind, or of another node of the tree, has neither.
 - **At the line that says how the Cluster is paused**, the text button "Resume",
   also in the panel in the details of the host. That panel has no Pause: its
   toolbar is of the host.
@@ -3588,6 +3596,83 @@ under the annotation of the Cluster alone.
 
 While the field is there and a kind that it counts is loading, the row shows that
 it loads.
+
+### Deleting a Machine
+
+The rules are P1 and P3 to P7 of
+[SPEC-0021](../specs/SPEC-0021-actions-on-machines.md). Every word is in
+`MACHINE_ACTION_WORDS` of `src/common/views/words.ts`; the names and the numbers
+below are those of an example.
+
+- **In the toolbar** of the drawer of a Machine, from its list and from its node
+  in the tree: the icon `delete`, a sign that needs no word beside it, with
+  "Delete" as its tooltip and "Delete Machine demo-cp-1" as its accessible name.
+  It has three states:
+  - **on**, for a worker that is not being deleted, whatever else the view did
+    not read, and for a Machine of a control plane that can do without it;
+  - **off**, with `aria-disabled`: it keeps its place and its stop of Tab, and
+    its reason is its tooltip and its description, one of the table below;
+  - **not there**, until the view has read the Machine, in the tree for a
+    Machine of another Cluster, and in the panel in the details of the host,
+    whose toolbar is of the host.
+- **After the Machine left**, the icon stays, off, until the details close, so
+  that the focus that comes back from the confirmation has a place.
+- **The first reason that holds** is said, in the order of the table. All but
+  the first and the last two are of a Machine of a control plane alone, and the
+  three before those two are of a kubeadm control plane alone. The last two take
+  the place of any other once the view no longer holds the Machine. While the
+  confirmation is open the same words are its state, with the button off, and
+  the field of the name is not drawn: the plan is computed again at each render
+  and at the click.
+- **Proven, or a warning.** A refusal takes conditions that prove it. One that
+  is Unknown or missing, or a member that is still joining, leaves the icon on
+  when the answer depends on it, and is a line of "What can hold it".
+- **What the confirmation says**: under "What happens then", first what becomes
+  of its Pods, of its Node and of its machine, then whether a new Machine takes
+  its place and who makes it, as "Its Pods are moved to other Nodes. Then its
+  Node and its machine go away." and "Once it is gone, its MachineSet makes a
+  new one."; "What can hold it", in the place of the title on the managers, with
+  the lines of the second table that hold; and "A deletion cannot be stopped
+  once it has begun." What was not read is said as not known for its Pods and
+  its Node and for the new Machine. "What can hold it" has only what was read: a
+  pause or an upgrade of an object that the view did not read has no line there.
+  Its lines on a paused MachineSet and on a busy control plane are there only
+  when a MachineSet makes a new one. A kubeadm control plane that has more
+  Machines than it wants makes none, but for one that is Rolling out or
+  Upgrading: "Its control plane is replacing its Machines, and can still make a
+  new one."
+- **The name is typed**, always (G4). The notification says "Asked to delete
+  Machine demo-cp-1. Its details show how far it is.", or, for an answer that
+  came late, "Machine demo-cp-1 is being deleted, or is gone already."
+
+Why the icon is off:
+
+| When                                                            | Its words                                                                                                                                                                        |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Being deleted                                                   | "It is already being deleted."                                                                                                                                                   |
+| What this rests on is loading                                   | "Still loading what this rests on."                                                                                                                                              |
+| What this rests on was not read                                 | "What would be left of its control plane is not known: it was not read."                                                                                                         |
+| The Cluster does not say whether its control plane started      | "What would be left of its control plane is not known: its Cluster does not say whether it ever started."                                                                        |
+| The last one                                                    | "It is the last control plane Machine: the workload cluster would be lost with it. To remove the cluster, delete the Cluster."                                                   |
+| Another of the same control plane is going                      | "demo-cp-2, of the same control plane, is being deleted. Wait until it is replaced: one at a time."                                                                              |
+| No other member is healthy for certain                          | "The deletion would stop halfway, with its Pods already moved: no other Machine of the control plane is healthy: demo-cp-2 and demo-cp-3."                                       |
+| etcd would lose its quorum for certain                          | "The deletion would stop halfway, with its Pods already moved: etcd, the database of the control plane, would have 1 healthy of 2 members, and needs 2. Not healthy: demo-cp-3." |
+| The Machine went while its details or its confirmation are open | "The Machine is not there any more."                                                                                                                                             |
+| It cannot be read again meanwhile                               | "The Machine could not be read again, so what this rests on is not known."                                                                                                       |
+
+What can hold it:
+
+| When                                                                     | Its words                                                                                                                           |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| It is drained, with no limit                                             | "Moving the Pods has no limit of time: one that may not be moved holds it."                                                         |
+| It is drained, with a limit                                              | "After 10m it stops waiting for the Pods, and goes on."                                                                             |
+| It is drained, and its Cluster has "Workload cluster unreachable"        | "The workload cluster does not answer: the deletion can wait for as long as that lasts."                                            |
+| It has hooks that its control plane does not take off                    | "It waits until somebody takes off:" and the whole keys                                                                             |
+| It, or its Cluster, is paused                                            | "It is paused, by itself or with its Cluster: nothing moves until the pause ends."                                                  |
+| Its KubeadmControlPlane alone is paused                                  | "Its control plane is paused: the deletion stops halfway, with the Pods already moved, until the pause ends."                       |
+| Its MachineSet alone is paused                                           | "Its MachineSet is paused: no new one is made until the pause ends."                                                                |
+| A MachineSet owns it, and the control plane is Provisioning or Upgrading | "The control plane is upgrading: the new one can wait until it is done."                                                            |
+| Its control plane may refuse, by conditions that are not known           | "Its control plane may refuse to let it go, with its Pods already moved: whether demo-cp-2 and demo-cp-3 are healthy is not known." |
 
 ## What the details never show
 

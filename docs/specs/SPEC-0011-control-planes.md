@@ -4291,3 +4291,9 @@ that the view only reads stays true of what this spec specifies.
 - P4: that list holds one field more, `spec.rollout.after`, for the name of its
   last manager, which the confirmation says, and for whether the topology holds
   it.
+
+Amended by SPEC-0021, in its first pull request, for P10: whether a control
+plane manages its etcd is told by `managesEtcd` of the status model,
+`src/common/status/control-plane.ts`, with the same rule, since what a control
+plane loses with a member rests on it too. The Members show what they showed. P4
+does not change: a deletion reads no `managedFields`.

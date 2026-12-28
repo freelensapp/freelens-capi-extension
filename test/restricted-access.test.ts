@@ -221,13 +221,13 @@ describe("the screenshots of the restricted session that keep an element in view
 
 describe("the cases of the restricted session", () => {
   it("have each a number of its own, from 1 on, in whatever order they run, but the second part of case 14, which has that of the first, and none left out but 47 and 57, which no case has taken, each told in the head of the session", () => {
-    const session = readFileSync(
-      join(import.meta.dirname, "..", "integration", "__tests__", "clusters-restricted.tests.ts"),
-      "utf8",
+    const folder = join(import.meta.dirname, "..", "integration", "__tests__");
+    const session = readFileSync(join(folder, "clusters-restricted.tests.ts"), "utf8");
+    // The case of an action is in the module of the steps of that action, which the session imports.
+    const steps = [...session.matchAll(/ from "\.\/([\w-]+-steps)";$/gm)].map(([, name]) =>
+      readFileSync(join(folder, `${name}.ts`), "utf8"),
     );
-    // The case of the pause is one of `pause-steps.ts`, which the session registers with the others.
-    const steps = readFileSync(join(import.meta.dirname, "..", "integration", "__tests__", "pause-steps.ts"), "utf8");
-    const cases = [...`${session}\n${steps}`.matchAll(/^ +"case (\d+)(, second part)?: /gm)];
+    const cases = [...[session, ...steps].join("\n").matchAll(/^ +"case (\d+)(, second part)?: /gm)];
     const numbered = (second: boolean) =>
       cases
         .filter(([, , part]) => (part !== undefined) === second)

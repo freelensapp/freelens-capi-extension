@@ -2557,3 +2557,15 @@ in a light theme; the others ran after it ("The planted runs", above).
   model, in the list, in the details and in the search (P12). For "Safety",
   check 2 gains the names of SPEC-0014, "Safety", 2, and one module alone,
   `src/common/views/kubeadm-config-summary.ts`, may name them.
+- Amended by SPEC-0021, in its first pull request, for "Safety", P1 and P6:
+  - the words "It writes nothing" stay true of what this spec specifies. The
+    drawer of a Machine has now the icon Delete in its toolbar, which asks for a
+    confirmation and sends one DELETE, and the check of "Safety" allows it in
+    `src/renderer/writes/cluster-writes.ts` alone (SPEC-0021, P1, P3). The panel
+    in the details of the host has no icon;
+  - the stage Pre-terminate hooks says, while it is in progress and the hook of
+    the kubeadm control plane is the only one left, why that control plane holds
+    the deletion, in the drawer, in the panel and in the tree (SPEC-0021, P7);
+  - the rule on whether the controller may delete the Node (fact 9) is one
+    function, `nodeCauseOf`, for the stages and for the confirmation of a
+    deletion, which asks it with the Machine itself counted as deleting.

@@ -1104,3 +1104,14 @@ G11:
 - **An action on the whole object** has its icon in the toolbar of the drawer,
   `ToolbarIcon`, which is off as the button of a field is: `aria-disabled`, with
   its stop of Tab and its reason.
+
+Amended by SPEC-0021, in its first pull request, under the delegation for
+milestone 3 and not by the maintainer:
+
+- **The DELETE of a Machine** is one line more of `ALLOWED_WRITES`, with the verb
+  `delete` and no field, and the same line in the check of Safety (G8). Its
+  confirmation lists it as "DELETE Machine default/md-0-abc".
+- **Its icon in the toolbar** (G11) has "Delete" as its tooltip, and an accessible
+  name that says the kind and the name.
+- **"What can hold it"** is the title that this action gives to the part on who
+  else writes, since nobody else writes a deletion.

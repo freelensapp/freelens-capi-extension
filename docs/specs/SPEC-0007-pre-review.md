@@ -5361,7 +5361,12 @@ control plane in both trees, the same in two runs and in two themes; and the pla
 - Amended by the same, for P10: a field to fill in, as that of the name in the dialog, has no text. The value of its row
   is its name for a screen reader, and a field without one is an empty row.
 - Amended by the same, for P11: that icon, on or off, is a stop of Tab that the extension gives, so `keyboardControlsOf`
-  names it for the details of a Cluster and for the root of its tree.
+  names it for the details of a Cluster and for the root of its tree. The icons Pause and Resume beside it are drawn as
+  it is since then, and are named there too.
+- Amended by SPEC-0021, in its first pull request, for P11: the icon Delete in the toolbar of the details of a Machine,
+  on or off, is a stop of Tab that the extension gives, so `keyboardControlsOf` names it for the details of a Machine
+  from its page and for those of its node in the tree. For P2, the catalog has no entry more: the places of those
+  details show the icon already, and the entry of the confirmation is that of SPEC-0018. The walk never presses Delete.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

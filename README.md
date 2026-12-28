@@ -17,8 +17,8 @@ It is in development and has no release yet. It changes an object only when the
 user confirms an action. Its actions are scaling a MachineDeployment, a
 MachineSet or a MachinePool whose number of replicas no topology sets,
 restarting the rollout of a MachineDeployment or of a KubeadmControlPlane whose
-date of rollout no topology sets, pausing and resuming a Cluster, and deleting
-one ([Permissions](#permissions)).
+date of rollout no topology sets, pausing and resuming a Cluster, and deleting a
+Cluster or one Machine ([Permissions](#permissions)).
 
 In the sidebar of a cluster, the entry "Cluster API" holds the pages: first
 "Management Cluster", "Workload Clusters", "Machines" and "Control Planes",
@@ -298,17 +298,17 @@ definitions holds the objects of every state that the views tell apart
 ## Permissions
 
 The extension changes an object of the cluster only when the user confirms an
-action, and only as the table "Write" says. The one deletion that it sends is
-that of a Cluster, after which Cluster API deletes everything that belongs to
-it. Cluster API deletes Machines too, or the infrastructure provider removes
-them, when the number that it writes is lower; after a restart it replaces
-Machines with new ones, and deletes the old ones, which under the strategy
-`OnDelete` it leaves until somebody deletes them; and a resume starts again what
-the pause held, the deletions included. The pages of the extension offer none of
-the actions of Freelens that would write, such as the removal of the selected
-rows. It reads and writes through the connection of Freelens, with the
-permissions of the user of the
-cluster, and grants none.
+action, and only as the table "Write" says. It deletes two kinds of object, one
+object at a time and after its name was typed: a Machine, and a Cluster, after
+which Cluster API deletes everything that belongs to it. Cluster API deletes
+Machines too, or the infrastructure provider removes them, when the number that
+the extension writes is lower; after a restart it replaces Machines with new
+ones, and deletes the old ones, which under the strategy `OnDelete` it leaves
+until somebody deletes them; and a resume starts again what the pause held, the
+deletions included. The pages of the extension offer none of the actions of
+Freelens that would write, such as the removal of the selected rows. It reads
+and writes through the connection of Freelens, with the permissions of the user
+of the cluster, and grants none.
 
 | Write                                        | Group                           | Resource               | Verb     | Field                                                                                        | When it is sent                                             |
 | -------------------------------------------- | ------------------------------- | ---------------------- | -------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
@@ -320,6 +320,7 @@ cluster, and grants none.
 | Pause a Cluster                              | `cluster.x-k8s.io`              | `clusters`             | `patch`  | `spec.paused`, set to `true`                                                                 | At the click, or the Enter, that confirms "Pause"           |
 | Resume a Cluster                             | `cluster.x-k8s.io`              | `clusters`             | `patch`  | `spec.paused` and the annotation `cluster.x-k8s.io/paused`, each taken away when it is there | At the click, or the Enter, that confirms "Resume"          |
 | Delete a Cluster                             | `cluster.x-k8s.io`              | `clusters`             | `delete` | The whole object, with what Cluster API deletes after it                                     | At the click, or the Enter, that confirms "Delete Cluster"  |
+| Delete a Machine                             | `cluster.x-k8s.io`              | `machines`             | `delete` | The object                                                                                   | At the click, or the Enter, that confirms "Delete"          |
 
 Each is needed in the namespace of the object, and by who does it alone:
 without it every view works as before. The button "Scale" is in the section
@@ -391,12 +392,35 @@ and a provider ID agree, the deletion is refused; when one does, the
 confirmation warns. Without that permission, or with no answer in 5 seconds, it
 says that this was not checked, and the deletion can still be confirmed.
 
+"Delete" is an icon in the toolbar of the details of a Machine, on the page of
+the Machines and in the tree of a Cluster, and not in the details that Freelens
+opens, whose own Delete knows nothing of what follows. Its confirmation says
+what becomes of the Pods and of the Node, whether a new Machine takes its place
+and what can hold the deletion, and asks for the name of the Machine. The
+request carries the `uid` of the Machine that the confirmation showed, so
+another one that took its name meanwhile is not deleted. The icon is off, with
+the reason, when the Machine is being deleted already and, for a Machine of a
+control plane:
+
+- when it is the last one, since the workload cluster would be lost with it,
+  unless the Cluster or the control plane is being deleted, or the control plane
+  never started;
+- while another Machine of the same kubeadm control plane is being deleted;
+- when the conditions of the others prove that the kubeadm control plane would
+  not let it go: etcd would lose its quorum, or no other member is healthy;
+- when what would be left is not known, or is still loading.
+
+A condition that is not known, of a member that stays, is a warning in the
+confirmation and leaves the icon on. A deletion cannot be stopped once it has
+begun.
+
 Two more requests go with a confirmation, and change nothing. As it opens, it
 asks the API server whether the user may do this: a `create` of a
 `selfsubjectaccessreviews` of `authorization.k8s.io`, which the default roles of
 Kubernetes let every user send, and which is not stored. After an answer that
-does not say whether the change was written, or a 422, which does not say whether
-what the confirmation showed had changed, it reads the object once, with `get`.
+does not say whether the change was written, a 422, which does not say whether
+what the confirmation showed had changed, or a conflict of a deletion, it reads
+the object once, with `get`.
 
 These are the requests that the page of the Clusters and the overview send, in
 the namespaces that the namespace filter selects, or over the whole cluster when
@@ -1298,8 +1322,9 @@ tree writes to the cluster of the definitions through the scripts of the test
 environment: an annotation, a Machine and a condition of the objects of
 `healthy`, which it undoes, and a Cluster of 300 Machines in a namespace of its
 own, which it deletes. The session of the actions, `pnpm
-test:integration:actions`, scales objects of its own, and pauses, resumes and
-deletes Clusters of its own, in namespaces that it deletes at its end.
+test:integration:actions`, scales objects of its own, pauses, resumes and
+deletes Clusters of its own, and deletes Machines of its own, in namespaces that
+it deletes at its end.
 
 Optional variables:
 

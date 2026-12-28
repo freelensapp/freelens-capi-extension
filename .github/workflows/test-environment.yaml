@@ -62,6 +62,9 @@ on:
       - integration/__tests__/large-cluster.ts
       - integration/__tests__/list-page.ts
       - integration/__tests__/list-search.ts
+      - integration/__tests__/machine-deletion-checks.ts
+      - integration/__tests__/machine-deletion-real-steps.ts
+      - integration/__tests__/machine-deletion-steps.ts
       - integration/__tests__/machine-deployment-expectations.ts
       - integration/__tests__/machine-deployments-page.ts
       - integration/__tests__/machine-deployments-real.tests.ts

@@ -215,10 +215,11 @@ Rules that hold on top of the process:
   (`src/renderer/writes/server-clock.ts`; SPEC-0020, P3). A sentence that holds the
   date of an object goes through `DatedText` of
   `src/renderer/components/marks.tsx`, and the message of the API server never does.
-- An action on a whole object has its icon in the toolbar of its drawer,
-  `ToolbarIcon` of `src/renderer/details/toolbar-icon.tsx`, off with its reason
-  as `ScaleButton` is, and takes a function that reads the stores again, as
-  `DeletionSource`, never the value of an old render (SPEC-0026).
+- An action on a whole object has its icon in the toolbar of its drawer, always
+  `ToolbarIcon` of `src/renderer/details/toolbar-icon.tsx` and never the `Icon`
+  of the host alone, off with its reason as `ScaleButton` is, and takes a
+  function that reads the stores again, as `DeletionSource`, never the value of
+  an old render (SPEC-0026).
 - Development and tests write only to a disposable kind cluster created by
   the scripts of this repository. Never use a shared, remote or real cluster
   as a test target, and never the first or the current context.
@@ -401,7 +402,9 @@ src/
                                  #   P14), with the Place that the two share (control-plane-place.tsx); the expiry of the
                                  #   certificates
                                  #   of a Machine, which its own details and those of its control plane share
-                                 #   (certificates.tsx; SPEC-0008, P5); the frame of the drawers of the kinds
+                                 #   (certificates.tsx; SPEC-0008, P5); the actions on a Machine, in the toolbar of its
+                                 #   drawer and of that of its node (machine-toolbar.tsx; SPEC-0021, P1);
+                                 #   the frame of the drawers of the kinds
                                  #   (details-drawer.tsx), and on it the shell for a kind whose whole details are not
                                  #   there yet, which no page takes now (SPEC-0014),
                                  #   from the row of their list (kind-details-drawer.tsx), the drawer of a control plane
@@ -461,9 +464,10 @@ src/
                                  #   rules of each family of kinds, the reason of a deprecated condition
                                  #   (deprecated-reason.ts; SPEC-0014, P6), freshness, activity and tone, each with its
                                  #   unit test; whether a new Cluster would be checked against a ClusterClass
-                                 #   (`acceptsClusters` of cluster-class.ts; SPEC-0003, P8); and the one function that
-                                 #   keeps back, or cuts, a message that a view never shows whole
-                                 #   (shown-message.ts; SPEC-0014, P12)
+                                 #   (`acceptsClusters` of cluster-class.ts; SPEC-0003, P8); what a control plane loses
+                                 #   with one of its Machines, and why it holds the deletion of one
+                                 #   (control-plane.ts; SPEC-0021, P5, P7); and the one function that keeps back, or
+                                 #   cuts, a message that a view never shows whole (shown-message.ts; SPEC-0014, P12)
   common/views/                  # The pure functions of the views: the context of the model, the state of the reads,
                                  #   the references, the availability of a kind, the objects of the Cluster of a filter
                                  #   and the Clusters of the ClusterClass of one (cluster-filter.ts; SPEC-0009, P5;
@@ -504,7 +508,10 @@ src/
                                  #   the Machines is filtered (owner-address.ts; SPEC-0010, P3), the other objects by
                                  #   which it is (object-filter.ts; SPEC-0013, P8), the state and the
                                  #   sections of the details, those of a Machine in machine-details.ts (SPEC-0008, P1,
-                                 #   P5, P6), those of a MachinePool in machine-pool-details.ts (SPEC-0010, P1), those
+                                 #   P5, P6), whether a Machine may be deleted, what that writes and what its confirmation
+                                 #   says in machine-actions.ts, over what the view read of its control plane in
+                                 #   member-removal.ts (SPEC-0021, P3 to P6),
+                                 #   those of a MachinePool in machine-pool-details.ts (SPEC-0010, P1), those
                                  #   of a MachineDeployment in machine-deployment-details.ts and of a MachineSet in
                                  #   machine-set-details.ts, with what the two share in replica-details.ts (SPEC-0009,
                                  #   P7), those of a control plane of another provider in other-control-plane-details.ts
@@ -1722,9 +1729,9 @@ address.
   `src/renderer/details/cluster-class-details-drawer.tsx`), in one frame, `DetailsDrawer` of
   `src/renderer/details/details-drawer.tsx`: the title, the kind and the name, such as "MachineSet: <name>", the error
   boundary keyed by the address, the words of a value that names no object, the focus given back, and the property
-  `toolbar`, for the actions on the whole object (SPEC-0018, G11), which only the drawers of a Cluster fill, with the bin
-  first (below), then `PauseToolbar` of `src/renderer/details/pause-button.tsx`, each inside an error boundary of its own
-  (SPEC-0019, P2).
+  `toolbar`, for the actions on the whole object (SPEC-0018, G11), which only the drawers of a Cluster and of a Machine
+  fill, each part inside an error boundary of its own: the first with the bin (below), then `PauseToolbar` of
+  `src/renderer/details/pause-button.tsx` (SPEC-0019, P2), the second with `MachineToolbar` (below).
   The drawers of the
   MachineDeployments, of the MachineSets, of the MachineHealthChecks, of the MachineDrainRules and of the
   ClusterResourceSets are one, `ReplicaDetailsDrawer` of `src/renderer/details/replica-details-drawer.tsx`, which takes
@@ -1772,6 +1779,15 @@ address.
   those of the node (SPEC-0008, P1). Its Status section is the one of a node of the tree,
   `src/renderer/details/node-status.tsx`, from the row of the Machine. The view of one Machine keeps the sections that
   it last computed, and shows them for a Machine that is deleted while its details are open.
+- The actions on a Machine as a whole are icons in the `toolbar` of its two drawers, `MachineToolbar` of
+  `src/renderer/details/machine-toolbar.tsx`, over the pure functions of `src/common/views/machine-actions.ts`: the
+  drawer over the tree has the source of its reads already, to whose index it adds the Clusters, and that of the page
+  takes it from the view through `onSource`, which the panel in the details of the host does not give. The plan of an
+  open confirmation reads that source again at each call, never the actions of an old render, and the DELETE carries the
+  uid of the click that opened it. What a control plane loses with a Machine is `memberRemovalOf` of the status model:
+  count no members, no quorum and no Pod condition in a view. It refuses what the conditions prove, and a view warns of
+  what rests on one that is Unknown. Never offer the deletion of the last control plane Machine but where that function
+  answers `free`: the workload cluster is lost with it, and nothing in the project refuses it (SPEC-0021, P1, P3 to P5).
 - The sections of a MachinePool follow the same shape (SPEC-0010, P1): `MachinePoolSections` of
   `src/renderer/details/machine-pool-details.tsx`, over the pure functions of
   `src/common/views/machine-pool-details.ts`, for the drawer of its page and for the panel in the details of the host,

@@ -69,6 +69,14 @@ import type { KubeObjectData, StatusContext } from "./types";
 export { appliedToClustersOf } from "./add-ons";
 export { acceptsClusters } from "./cluster-class";
 export { readContractReady, readyFieldsOf } from "./contract";
+export {
+  heldByControlPlane,
+  KCP_CLEANUP_HOOK,
+  managesEtcd,
+  memberRemovalOf,
+  PRE_DRAIN_HOOK,
+  PRE_TERMINATE_HOOK,
+} from "./control-plane";
 export { deprecatedConditionsOf } from "./health";
 export { checksOf, triggerOf } from "./health-checks";
 export { CLUSTER_NAME_LABEL, claimAddress, claimClusterName } from "./ip-address-claim";
@@ -78,6 +86,7 @@ export type { Activities, Activity, ActivityName, ActivityState, ActivityTone, T
 export type { ClassAcceptance } from "./cluster-class";
 export type { ConditionsResult, Polarity, Weight, WeightedCondition } from "./conditions";
 export type { ContractReady } from "./contract";
+export type { MemberInput, MemberRemoval, MemberShortage } from "./control-plane";
 export type { DeprecatedReason, DeprecatedReasonType } from "./deprecated-reason";
 export type { FreshnessCause, FreshnessMark, PauseWord } from "./freshness";
 export type {

@@ -1,0 +1,620 @@
+import { describe, expect, it } from "vitest";
+import { CAPTURE, fixtureSet, STATES } from "../../../test/fixture-sets";
+import { at, withCondition, withMetadata, withoutCondition, withSpec, withStatus } from "../../../test/status-objects";
+import { hostObjects, sourceOf } from "../../../test/view-sources";
+import { StatusMemo } from "./context";
+import {
+  actionsWithout,
+  deletionHoldsOf,
+  deletionPlanOf,
+  deletionThenOf,
+  machineActionsOf,
+  machineIn,
+} from "./machine-actions";
+
+import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
+import type { SourceOptions } from "../../../test/view-sources";
+import type { ContextIndex } from "./context";
+import type { MachineActions, MachineFacts } from "./machine-actions";
+
+// What Delete offers and says on a Machine (SPEC-0021, U3: P3, P4, P6; "When an action is off", "What the confirmations
+// say"), from the Machines of the fixtures of SPEC-0002, each case with what it changes in them. The words are written
+// here as the spec has them.
+
+const PLANE = "freelens-capi-control-plane-remediating-r8m2q";
+const REMEDIATING = "control-plane-remediating";
+const WORKER = "freelens-capi-without-topology-md-0-rpwxk-hghvs";
+const REFUSED = { refused: true, message: "it is forbidden" };
+const DRAIN_NO_LIMIT = "Moving the Pods has no limit of time: one that may not be moved holds it.";
+const DRAINED = "Its Pods are moved to other Nodes. Then its Node and its machine go away.";
+const NEW_FROM_SET = "Once it is gone, its MachineSet makes a new one.";
+const ETCD_REFUSED = `The deletion would stop halfway, with its Pods already moved: etcd, the database of the control plane, would have 1 healthy of 2 members, and needs 2. Not healthy: ${PLANE}-v5j8k.`;
+
+type Change = (object: KubeObject) => KubeObject;
+
+interface Setup extends SourceOptions {
+  readonly changes?: readonly Change[];
+  readonly without?: (object: KubeObject) => boolean;
+}
+
+// A duration as the case reads it back: the milliseconds that it was given.
+const duration = (milliseconds: number) => `<${milliseconds}>`;
+
+function indexOf(state: string, { changes = [], without, ...options }: Setup = {}): ContextIndex {
+  const objects = fixtureSet(state)
+    .filter((object) => !without?.(object))
+    // A uid that the case knows, which the fixtures leave out.
+    .map((object) => withMetadata(object, { uid: `${object.kind}/${object.metadata.name}` }))
+    .map((object) => changes.reduce((changed, change) => change(changed), object));
+
+  return sourceOf(hostObjects(objects), options).index();
+}
+
+function actionsIn(state: string, name: string, setup: Setup = {}): MachineActions {
+  const index = indexOf(state, setup);
+  const found = machineIn(index, index.objects.machines.items[0].metadata.namespace ?? "", name);
+
+  if (found.state !== "found") throw new Error(`${name} is ${found.state} in ${state}`);
+  return machineActionsOf(index, found.machine, CAPTURE, new StatusMemo());
+}
+
+const planIn = (state: string, name: string, setup: Setup = {}) => {
+  const actions = actionsIn(state, name, setup);
+
+  return deletionPlanOf(actions, actions.target, duration);
+};
+const thenIn = (state: string, name: string, setup: Setup = {}) => deletionThenOf(actionsIn(state, name, setup).facts);
+const holdsIn = (state: string, name: string, setup: Setup = {}) =>
+  deletionHoldsOf(actionsIn(state, name, setup).facts, duration);
+const whyIn = (state: string, name: string, setup: Setup = {}) => {
+  const { deletion } = actionsIn(state, name, setup);
+
+  return deletion.state === "off" ? deletion.why : deletion.state;
+};
+
+const on =
+  (kind: string, change: Change, name?: string): Change =>
+  (object) =>
+    object.kind === kind && (name === undefined || object.metadata.name === name) ? change(object) : object;
+const going: Change = (object) => withMetadata(object, { deletionTimestamp: at(-60) });
+const annotated =
+  (...keys: readonly string[]): Change =>
+  (object) =>
+    withMetadata(object, {
+      annotations: { ...object.metadata.annotations, ...Object.fromEntries(keys.map((key) => [key, "true"])) },
+    });
+const pausedAlone: Change = (object) =>
+  withCondition(annotated("cluster.x-k8s.io/paused")(object), "Paused", { status: "True", reason: "Paused" });
+const controlledBy =
+  (apiVersion: string, kind: string): Change =>
+  (object) =>
+    withMetadata(object, { ownerReferences: [{ apiVersion, kind, name: "owner", controller: true }] });
+const member = (suffix: string, type: string, status: string): Change =>
+  on("Machine", (machine) => withCondition(machine, type, { status }), `${PLANE}-${suffix}`);
+
+describe("the Machine of a drawer", () => {
+  const NAMESPACE = "freelens-capi-without-topology";
+  const found = (setup: Setup = {}, name = WORKER, namespace = NAMESPACE) =>
+    machineIn(indexOf("without-topology", setup), namespace, name).state;
+
+  it("is found, or gone from a namespace that was read", () => {
+    expect(found()).toBe("found");
+    expect(found({}, "another")).toBe("gone");
+    expect(found({ without: ({ metadata }) => metadata.name === WORKER })).toBe("gone");
+  });
+
+  it("is not read while its namespace loads, or is outside of the filter", () => {
+    expect(found({ pending: ["machines"] })).toBe("not-read");
+    expect(found({}, WORKER, "elsewhere")).toBe("not-read");
+  });
+
+  it("is found as it was last read after a refresh that failed, and not read when the store has none", () => {
+    expect(found({ refreshes: { machines: REFUSED } })).toBe("found");
+    expect(found({ refreshes: { machines: REFUSED } }, "another")).toBe("not-read");
+  });
+});
+
+describe("whole plans", () => {
+  it("of a worker of a MachineSet", () => {
+    const target = {
+      group: "cluster.x-k8s.io",
+      version: "v1beta2",
+      resource: "machines",
+      kind: "Machine",
+      namespace: "freelens-capi-without-topology",
+      name: WORKER,
+      uid: `Machine/${WORKER}`,
+    };
+    const actions = actionsIn("without-topology", WORKER);
+
+    expect(actions.object).toEqual({
+      kind: "Machine",
+      namespace: "freelens-capi-without-topology",
+      name: WORKER,
+      cluster: "freelens-capi-without-topology",
+      uid: `Machine/${WORKER}`,
+    });
+    expect(actions.target).toEqual(target);
+    expect(deletionPlanOf(actions, actions.target, duration)).toEqual({
+      writes: [{ verb: "delete", target }],
+      then: [DRAINED, NEW_FROM_SET],
+      othersTitle: "What can hold it",
+      others: [DRAIN_NO_LIMIT],
+      notUndone: ["A deletion cannot be stopped once it has begun."],
+      typedName: WORKER,
+      confirm: "Delete",
+      accepted: `Asked to delete Machine ${WORKER}. Its details show how far it is.`,
+      acceptedLate: `Machine ${WORKER} is being deleted, or is gone already.`,
+    });
+  });
+
+  it.each([
+    [
+      "machine-pools",
+      "worker-bpnyd0",
+      [DRAINED, "Its infrastructure provider decides whether a new one is made. The MachinePool still asks for 1."],
+    ],
+    [
+      "health-check-states",
+      "freelens-capi-health-check-states-alone",
+      [DRAINED, "No new one is made: nothing owns this Machine."],
+    ],
+    ["kamaji-healthy", "freelens-capi-kamaji-healthy-md-0-7gpjd-h8wss", [DRAINED, NEW_FROM_SET]],
+    [
+      REMEDIATING,
+      `${PLANE}-v5j8k`,
+      [
+        DRAINED,
+        "Its etcd member is removed.",
+        "Once it is gone, its control plane makes a new one. Until then it has one member less.",
+      ],
+    ],
+  ])("of %s, %s", (state, name, then) => {
+    const plan = planIn(state, name);
+
+    expect(plan).toMatchObject({ then, others: [DRAIN_NO_LIMIT], typedName: name });
+    expect(plan.problem).toBeUndefined();
+    expect(plan.gone).toBeUndefined();
+  });
+
+  // Read once, before the cases, since every set is read.
+  const everyMachine = STATES.flatMap((state) => {
+    const index = indexOf(state);
+
+    return index.objects.machines.items.map((machine) => machineActionsOf(index, machine, CAPTURE, new StatusMemo()));
+  });
+
+  it("has one DELETE and no more on every Machine of the fixtures, offered or not", () => {
+    const offered = everyMachine.filter(({ deletion }) => deletion.state === "offered");
+
+    expect([everyMachine.length, offered.length]).toEqual([103, 74]);
+    for (const actions of everyMachine) {
+      const plan = deletionPlanOf(actions, actions.target, duration);
+
+      expect(plan.writes).toEqual([{ verb: "delete", target: actions.target }]);
+      expect(plan.problem === undefined).toBe(actions.deletion.state === "offered");
+      expect(plan.then.length > 0).toBe(actions.deletion.state === "offered");
+    }
+  });
+});
+
+describe("when Delete is off (P4)", () => {
+  it("is off on a Machine that is being deleted, before all else", () => {
+    const deleting = [on("Machine", going)];
+
+    expect(whyIn("without-topology", WORKER, { changes: deleting })).toBe("It is already being deleted.");
+    // The last member of a control plane, whose inputs load.
+    expect(
+      whyIn("healthy", "freelens-capi-healthy-d2lgq-zqlcx", { changes: deleting, pending: ["kubeadmControlPlanes"] }),
+    ).toBe("It is already being deleted.");
+    expect(planIn("without-topology", WORKER, { changes: deleting })).toMatchObject({
+      problem: "It is already being deleted.",
+      deleting: true,
+      then: [],
+      others: [],
+      notUndone: [],
+    });
+  });
+
+  it("waits for what a member rests on, and says what is not known", () => {
+    expect(whyIn(REMEDIATING, `${PLANE}-v5j8k`, { pending: ["kubeadmControlPlanes"] })).toBe(
+      "Still loading what this rests on.",
+    );
+    expect(whyIn(REMEDIATING, `${PLANE}-v5j8k`, { refreshes: { machines: REFUSED } })).toBe(
+      "What would be left of its control plane is not known: it was not read.",
+    );
+    expect(
+      whyIn(REMEDIATING, `${PLANE}-v5j8k`, {
+        changes: [on("Cluster", (cluster) => withoutCondition(cluster, "ControlPlaneInitialized"))],
+      }),
+    ).toBe("What would be left of its control plane is not known: its Cluster does not say whether it ever started.");
+  });
+
+  it("is off on the last member", () => {
+    expect(whyIn("control-plane-single", "freelens-capi-control-plane-single-k4n7w-p9r2t")).toBe(
+      "It is the last control plane Machine: the workload cluster would be lost with it. To remove the cluster, delete the Cluster.",
+    );
+  });
+
+  it("is off while another member goes, by its name", () => {
+    expect(whyIn(REMEDIATING, `${PLANE}-c4w7d`, { changes: [on("Machine", going, `${PLANE}-v5j8k`)] })).toBe(
+      `${PLANE}-v5j8k, of the same control plane, is being deleted. Wait until it is replaced: one at a time.`,
+    );
+  });
+
+  it("is off where the deletion would stop halfway: etcd, or the Pods", () => {
+    expect(whyIn(REMEDIATING, `${PLANE}-c4w7d`)).toBe(ETCD_REFUSED);
+    expect(
+      whyIn(REMEDIATING, `${PLANE}-v5j8k`, {
+        changes: [member("c4w7d", "SchedulerPodHealthy", "False"), member("f2n9s", "EtcdPodHealthy", "False")],
+      }),
+    ).toBe(
+      `The deletion would stop halfway, with its Pods already moved: no other Machine of the control plane is healthy: ${PLANE}-c4w7d and ${PLANE}-f2n9s.`,
+    );
+  });
+
+  it("says the number of the members that would stay, with one member too", () => {
+    const lost = [member("c4w7d", "EtcdMemberHealthy", "False")];
+    const without = ({ kind, metadata }: KubeObject) => kind === "Machine" && metadata.name === `${PLANE}-f2n9s`;
+
+    expect(whyIn(REMEDIATING, `${PLANE}-v5j8k`, { changes: lost, without })).toBe(
+      `The deletion would stop halfway, with its Pods already moved: etcd, the database of the control plane, would have 0 healthy of 1 member, and needs 1. Not healthy: ${PLANE}-c4w7d.`,
+    );
+  });
+
+  it("is never off on a worker for what is not read, which the confirmation says", () => {
+    const every = ["clusters", "machineSets", "kubeadmControlPlanes"] as const;
+
+    for (const kind of every) {
+      expect(whyIn("without-topology", WORKER, { pending: [kind] })).toBe("offered");
+      expect(whyIn("without-topology", WORKER, { failures: { [kind]: [REFUSED] } })).toBe("offered");
+    }
+    expect(whyIn("without-topology", WORKER, { refreshes: { machines: REFUSED } })).toBe("offered");
+  });
+
+  it("turns off under an open confirmation as another member fails, and warns of one that is not known", () => {
+    const { target } = actionsIn(REMEDIATING, `${PLANE}-v5j8k`);
+    const planWith = (...changes: readonly Change[]) =>
+      deletionPlanOf(actionsIn(REMEDIATING, `${PLANE}-v5j8k`, { changes }), target, duration);
+
+    expect(planWith().problem).toBeUndefined();
+
+    const refused = planWith(member("f2n9s", "EtcdMemberHealthy", "False"));
+
+    expect(refused).toMatchObject({ problem: ETCD_REFUSED.replace("v5j8k", "f2n9s"), then: [], others: [] });
+    expect(refused.deleting).toBeUndefined();
+
+    const warned = planWith(member("f2n9s", "EtcdMemberHealthy", "Unknown"));
+
+    expect(warned.problem).toBeUndefined();
+    expect(warned.others).toEqual([
+      DRAIN_NO_LIMIT,
+      `Its control plane may refuse to let it go, with its Pods already moved: whether ${PLANE}-f2n9s is healthy is not known.`,
+    ]);
+  });
+});
+
+describe("a Machine that is not there any more", () => {
+  it("made again under its name is gone, and the DELETE keeps the uid of the click (P3)", () => {
+    const { target } = actionsIn("without-topology", WORKER);
+    const again = actionsIn("without-topology", WORKER, {
+      changes: [on("Machine", (machine) => withMetadata(machine, { uid: "another" }), WORKER)],
+    });
+    const plan = deletionPlanOf(again, target, duration);
+
+    expect(again.target.uid).toBe("another");
+    expect(plan).toMatchObject({
+      gone: "The Machine is not there any more.",
+      writes: [{ verb: "delete", target: { uid: `Machine/${WORKER}` } }],
+      then: [],
+      others: [],
+      notUndone: [],
+    });
+    expect(plan.problem).toBeUndefined();
+  });
+
+  it("is off with what the toolbar showed last, gone or not read again", () => {
+    const shown = actionsIn("without-topology", WORKER);
+    const gone = actionsWithout(shown, "gone");
+    const unread = actionsWithout(shown, "not-read");
+
+    expect(gone).toEqual({
+      ...shown,
+      deletion: { state: "off", why: "The Machine is not there any more.", gone: true },
+    });
+    expect(deletionPlanOf(gone, shown.target, duration)).toMatchObject({ gone: "The Machine is not there any more." });
+    expect(deletionPlanOf(gone, shown.target, duration).problem).toBeUndefined();
+    expect(unread.deletion).toEqual({
+      state: "off",
+      why: "The Machine could not be read again, so what this rests on is not known.",
+    });
+    expect(deletionPlanOf(unread, shown.target, duration)).toMatchObject({
+      problem: "The Machine could not be read again, so what this rests on is not known.",
+    });
+  });
+});
+
+describe("what happens then, to its Node", () => {
+  const nodeLineOf = (setup: Setup, state = "without-topology", name = WORKER) => thenIn(state, name, setup)[0];
+  const noNode = on("Machine", (machine) => withStatus(machine, { nodeRef: undefined }), WORKER);
+  const excluded = on("Machine", annotated("machine.cluster.x-k8s.io/exclude-node-draining"), WORKER);
+  const cluster = on("Cluster", going);
+  const plane = on("KubeadmControlPlane", going);
+  const members = on("Machine", going, "freelens-capi-without-topology-control-plane-jxdks");
+  const LOST =
+    "Its machine goes away. Its Pods are not moved first and its Node is not removed: the Cluster has no other control plane Machine.";
+  const goingOf = (kind: string) =>
+    `Its machine goes away, and its Pods are not moved first: its ${kind} is being deleted.`;
+
+  it("takes the first line that holds, in the order of the table", () => {
+    const all = [noNode, cluster, plane, members, excluded];
+
+    expect(nodeLineOf({ changes: all })).toBe("Its machine goes away.");
+    expect(nodeLineOf({ changes: all.slice(1) })).toBe(goingOf("Cluster"));
+    expect(nodeLineOf({ changes: all.slice(2) })).toBe(goingOf("KubeadmControlPlane"));
+    expect(nodeLineOf({ changes: all.slice(3) })).toBe(LOST);
+    expect(nodeLineOf({ changes: all.slice(4) })).toBe(
+      "Its Pods are not moved first: it is marked not to be drained. Its Node and its machine go away.",
+    );
+    expect(nodeLineOf({})).toBe(DRAINED);
+  });
+
+  it("counts the Machine itself as leaving, and an externally managed control plane as staying", () => {
+    expect(nodeLineOf({}, "healthy", "freelens-capi-healthy-d2lgq-zqlcx")).toBe(LOST);
+    // The Cluster of Kamaji has no control plane Machine at all.
+    expect(nodeLineOf({}, "kamaji-healthy", "freelens-capi-kamaji-healthy-md-0-7gpjd-h8wss")).toBe(DRAINED);
+  });
+
+  it.each([
+    ["clusters", "its Cluster"],
+    ["kubeadmControlPlanes", "its control plane"],
+  ] as const)("says that the %s were not read, or are still loading", (kind, what) => {
+    const start = "Its machine goes away. Whether its Pods are moved first is not known:";
+
+    // Before the mark not to be drained.
+    expect(nodeLineOf({ failures: { [kind]: [REFUSED] }, changes: [excluded] })).toBe(`${start} ${what} was not read.`);
+    expect(nodeLineOf({ pending: [kind] })).toBe(`${start} ${what} is still loading.`);
+    expect(nodeLineOf({ pending: [kind], changes: [noNode] })).toBe("Its machine goes away.");
+  });
+
+  it("says that the list of the Machines was not read", () => {
+    expect(nodeLineOf({ refreshes: { machines: REFUSED } })).toBe(
+      "Its machine goes away. Whether its Pods are moved first is not known: the list of its Machines was not read.",
+    );
+  });
+});
+
+describe("what happens then, in its place", () => {
+  const rollingOut =
+    (status: "True" | "False"): Change =>
+    (plane) =>
+      withCondition(plane, "RollingOut", { status, reason: status === "True" ? "RollingOut" : "NotRollingOut" });
+  const successorIn = (state: string, name: string, setup: Setup = {}) => thenIn(state, name, setup).slice(1);
+  const ON_DELETE = "freelens-capi-rollout-states-on-delete-wrd8d-44cgs";
+  const replicas =
+    (count: number | undefined): Change =>
+    (object) =>
+      withSpec(object, { replicas: count });
+
+  it("is a new one of its MachineSet, of its MachineDeployment under OnDelete, or none past the number (F5)", () => {
+    const surplus = ["No new one is made: its MachineSet has more Machines than it wants."];
+
+    expect(successorIn("without-topology", WORKER)).toEqual([NEW_FROM_SET]);
+    expect(successorIn("rollout-states", ON_DELETE)).toEqual([
+      "Once it is gone, a new one is made from the new template of its MachineDeployment.",
+    ]);
+    expect(successorIn("without-topology", WORKER, { changes: [on("MachineSet", replicas(1))] })).toEqual(surplus);
+    expect(successorIn("rollout-states", ON_DELETE, { changes: [on("MachineSet", replicas(0))] })).toEqual(surplus);
+    // One that is going is one that the MachineSet still counts.
+    expect(
+      successorIn("without-topology", WORKER, {
+        changes: [on("MachineSet", replicas(1)), on("Machine", going, `${WORKER.slice(0, -5)}mts4f`)],
+      }),
+    ).toEqual(surplus);
+  });
+
+  it("is not known while its MachineSet, its number or its Machines are not read", () => {
+    const unread = ["Its MachineSet was not read, so whether a new one is made is not known."];
+
+    expect(successorIn("without-topology", WORKER, { failures: { machineSets: [REFUSED] } })).toEqual(unread);
+    expect(successorIn("without-topology", WORKER, { without: ({ kind }) => kind === "MachineSet" })).toEqual(unread);
+    expect(successorIn("without-topology", WORKER, { refreshes: { machines: REFUSED } })).toEqual(unread);
+    expect(successorIn("without-topology", WORKER, { changes: [on("MachineSet", replicas(undefined))] })).toEqual(
+      unread,
+    );
+  });
+
+  it("is none of an owner that is being deleted", () => {
+    const none = ["No new one is made."];
+
+    expect(successorIn("without-topology", WORKER, { changes: [on("MachineSet", going)] })).toEqual(none);
+    expect(successorIn("machine-pools", "worker-bpnyd0", { changes: [on("MachinePool", going)] })).toEqual(none);
+    // Its etcd member goes with it, and nobody removes it.
+    expect(successorIn(REMEDIATING, `${PLANE}-v5j8k`, { changes: [on("KubeadmControlPlane", going)] })).toEqual(none);
+  });
+
+  it("is of the provider for a Machine of a MachinePool, with the number when that was read (F7)", () => {
+    expect(successorIn("machine-pools", "worker-bpnyd0", { failures: { machinePools: [REFUSED] } })).toEqual([
+      "Its infrastructure provider decides whether a new one is made.",
+    ]);
+  });
+
+  it("is a new one of its KubeadmControlPlane, or none past the number, and says what etcd loses", () => {
+    const REMOVED = "Its etcd member is removed.";
+    const NEW = "Once it is gone, its control plane makes a new one. Until then it has one member less.";
+    const external = on("Machine", (machine) => withSpec(machine, { readinessGates: [] }));
+    const settled = on("KubeadmControlPlane", rollingOut("False"));
+
+    expect(successorIn(REMEDIATING, `${PLANE}-v5j8k`)).toEqual([REMOVED, NEW]);
+    expect(successorIn(REMEDIATING, `${PLANE}-v5j8k`, { changes: [external] })).toEqual([NEW]);
+    expect(
+      successorIn(REMEDIATING, `${PLANE}-v5j8k`, { changes: [on("KubeadmControlPlane", replicas(1)), settled] }),
+    ).toEqual([REMOVED, "No new one is made: its KubeadmControlPlane has more Machines than it wants."]);
+    expect(successorIn(REMEDIATING, `${PLANE}-v5j8k`, { failures: { kubeadmControlPlanes: [REFUSED] } })).toEqual([
+      "Its KubeadmControlPlane was not read, so whether a new one is made is not known.",
+    ]);
+  });
+
+  it("can still be a new one of a KubeadmControlPlane past its number that is replacing its Machines", () => {
+    const REPLACING = "Its control plane is replacing its Machines, and can still make a new one.";
+    const past = on("KubeadmControlPlane", replicas(1));
+    const rolling = on("KubeadmControlPlane", rollingOut("True"));
+    const settled = on("KubeadmControlPlane", rollingOut("False"));
+    const upgrading = on("KubeadmControlPlane", (plane) => withSpec(plane, { version: "v1.99.0" }));
+    const lineWith = (...changes: readonly Change[]) => successorIn(REMEDIATING, `${PLANE}-v5j8k`, { changes }).at(-1);
+
+    expect(lineWith(past, rolling)).toBe(REPLACING);
+    expect(lineWith(past, settled, upgrading)).toBe(REPLACING);
+    // At its number it makes one for certain.
+    expect(lineWith(rolling)).toBe(
+      "Once it is gone, its control plane makes a new one. Until then it has one member less.",
+    );
+  });
+
+  it("has no line on the etcd member of a Machine with no Node, nor of the only one of its control plane", () => {
+    const REMOVED = "Its etcd member is removed.";
+    const noNode = on("Machine", (machine) => withStatus(machine, { nodeRef: undefined }), `${PLANE}-v5j8k`);
+    const alone = (object: KubeObject) =>
+      object.kind === "Machine" && [`${PLANE}-c4w7d`, `${PLANE}-f2n9s`].includes(object.metadata.name);
+
+    expect(successorIn(REMEDIATING, `${PLANE}-v5j8k`)).toContain(REMOVED);
+    expect(successorIn(REMEDIATING, `${PLANE}-v5j8k`, { changes: [noNode] })).not.toContain(REMOVED);
+    expect(successorIn(REMEDIATING, `${PLANE}-v5j8k`, { without: alone })).not.toContain(REMOVED);
+  });
+
+  it("is of another control plane, by its kind", () => {
+    const change = on(
+      "Machine",
+      controlledBy("controlplane.cluster.x-k8s.io/v1alpha1", "OtherControlPlane"),
+      `${PLANE}-v5j8k`,
+    );
+
+    expect(successorIn(REMEDIATING, `${PLANE}-v5j8k`, { changes: [change] })).toEqual([
+      "Its OtherControlPlane decides whether a new one is made.",
+    ]);
+  });
+});
+
+describe("what can hold it", () => {
+  const PAUSED = "It is paused, by itself or with its Cluster: nothing moves until the pause ends.";
+  const PRE_DRAIN = "pre-drain.delete.hook.machine.cluster.x-k8s.io";
+  const PRE_TERMINATE = "pre-terminate.delete.hook.machine.cluster.x-k8s.io";
+  const drainLimit = (seconds: number) =>
+    on("Machine", (machine) => withSpec(machine, { deletion: { nodeDrainTimeoutSeconds: seconds } }), WORKER);
+  const noNode = on("Machine", (machine) => withStatus(machine, { nodeRef: undefined }), WORKER);
+  const probeFails = on("Cluster", (cluster) => withCondition(cluster, "RemoteConnectionProbe", { status: "False" }));
+  const UNREACHABLE = "The workload cluster does not answer: the deletion can wait for as long as that lasts.";
+
+  it("is the drain, with its limit or none, 0 being none, and not of a Machine that is not drained", () => {
+    expect(holdsIn("without-topology", WORKER, { changes: [drainLimit(600)] })).toEqual([
+      "After <600000> it stops waiting for the Pods, and goes on.",
+    ]);
+    expect(holdsIn("without-topology", WORKER, { changes: [drainLimit(0)] })).toEqual([DRAIN_NO_LIMIT]);
+    expect(holdsIn("without-topology", WORKER, { changes: [drainLimit(600), noNode] })).toEqual([]);
+  });
+
+  it("is a workload cluster that does not answer, while it is drained", () => {
+    expect(holdsIn("without-topology", WORKER, { changes: [probeFails] })).toEqual([DRAIN_NO_LIMIT, UNREACHABLE]);
+    expect(holdsIn("without-topology", WORKER, { changes: [probeFails, noNode] })).toEqual([]);
+  });
+
+  it("is each hook but that of its control plane, in their order", () => {
+    const hooks = annotated(`${PRE_TERMINATE}/b`, `${PRE_DRAIN}/c`, `${PRE_TERMINATE}/kcp-cleanup`, "example.com/a");
+    const both = `It waits until somebody takes off: ${PRE_DRAIN}/c and ${PRE_TERMINATE}/b.`;
+
+    expect(holdsIn(REMEDIATING, `${PLANE}-v5j8k`, { changes: [on("Machine", hooks)] })).toEqual([DRAIN_NO_LIMIT, both]);
+    // On a Machine of no KubeadmControlPlane nobody takes that one off.
+    expect(holdsIn("without-topology", WORKER, { changes: [on("Machine", hooks)] })).toEqual([
+      DRAIN_NO_LIMIT,
+      `It waits until somebody takes off: ${PRE_DRAIN}/c, ${PRE_TERMINATE}/b and ${PRE_TERMINATE}/kcp-cleanup.`,
+    ]);
+  });
+
+  it("is a pause: of the Machine, or else of the one that owns it", () => {
+    const machine = on("Machine", pausedAlone);
+    const set = on("MachineSet", pausedAlone);
+    const plane = on("KubeadmControlPlane", pausedAlone);
+
+    expect(holdsIn("without-topology", WORKER, { changes: [machine, set] })).toEqual([DRAIN_NO_LIMIT, PAUSED]);
+    expect(holdsIn("without-topology", WORKER, { changes: [set] })).toEqual([
+      DRAIN_NO_LIMIT,
+      "Its MachineSet is paused: no new one is made until the pause ends.",
+    ]);
+    expect(holdsIn(REMEDIATING, `${PLANE}-v5j8k`, { changes: [machine, plane] })).toEqual([DRAIN_NO_LIMIT, PAUSED]);
+    expect(holdsIn(REMEDIATING, `${PLANE}-v5j8k`, { changes: [plane] })).toEqual([
+      DRAIN_NO_LIMIT,
+      "Its control plane is paused: the deletion stops halfway, with the Pods already moved, until the pause ends.",
+    ]);
+    // Not of a worker, which its control plane does not delete.
+    expect(holdsIn("without-topology", WORKER, { changes: [plane] })).toEqual([DRAIN_NO_LIMIT]);
+    expect(holdsIn("paused", "freelens-capi-paused-md-0-vzf8f-62l5g-w9zwm")).toContain(PAUSED);
+  });
+
+  it("is a control plane that is busy, for a Machine of a MachineSet alone", () => {
+    const words = (activity: string) => `The control plane is ${activity}: the new one can wait until it is done.`;
+
+    expect(holdsIn("kamaji-upgrading", "freelens-capi-kamaji-upgrading-md-0-s75j7-bv944")).toEqual([
+      DRAIN_NO_LIMIT,
+      words("upgrading"),
+    ]);
+    expect(holdsIn("provisioning", "freelens-capi-provisioning-md-0-5cs96-hbvpm-c26hp")).toEqual([
+      words("provisioning"),
+    ]);
+    expect(
+      holdsIn("kamaji-upgrading", "freelens-capi-kamaji-upgrading-md-0-s75j7-bv944", {
+        changes: [on("Machine", (machine) => withMetadata(machine, { ownerReferences: [] }))],
+      }),
+    ).toEqual([DRAIN_NO_LIMIT]);
+  });
+
+  it("has nothing on the new one of a MachineSet that makes none, or of which it is not known", () => {
+    const upgrading = "freelens-capi-kamaji-upgrading-md-0-s75j7-bv944";
+    const surplus = on("MachineSet", (set) => withSpec(set, { replicas: 0 }));
+    const none = [
+      { changes: [on("MachineSet", pausedAlone), surplus] },
+      { changes: [on("MachineSet", pausedAlone), on("MachineSet", going)] },
+      { changes: [on("MachineSet", pausedAlone)], refreshes: { machines: REFUSED } },
+    ];
+
+    expect(holdsIn("kamaji-upgrading", upgrading, { changes: none[0].changes.slice(0, 1) })).toEqual([
+      DRAIN_NO_LIMIT,
+      "Its MachineSet is paused: no new one is made until the pause ends.",
+      "The control plane is upgrading: the new one can wait until it is done.",
+    ]);
+    for (const setup of none) {
+      const holds = holdsIn("kamaji-upgrading", upgrading, setup);
+
+      expect(holds.filter((line) => line.includes("new one"))).toEqual([]);
+    }
+  });
+
+  it("says each that holds in the order of the table", () => {
+    const facts: MachineFacts = {
+      node: { state: "drained", limitSeconds: undefined },
+      successor: { state: "machine-set" },
+      etcdMember: false,
+      unreachable: true,
+      hooks: ["a"],
+      paused: "machine-set",
+      controlPlane: "upgrading",
+      removal: { answer: "components", proven: false, notHealthy: ["b", "c"], notKnown: ["c"] },
+    };
+
+    expect(deletionHoldsOf(facts, duration)).toEqual([
+      DRAIN_NO_LIMIT,
+      UNREACHABLE,
+      "It waits until somebody takes off: a.",
+      "Its MachineSet is paused: no new one is made until the pause ends.",
+      "The control plane is upgrading: the new one can wait until it is done.",
+      "Its control plane may refuse to let it go, with its Pods already moved: whether c is healthy is not known.",
+    ]);
+    expect(
+      deletionHoldsOf(
+        { ...facts, removal: { answer: "components", proven: false, notHealthy: ["b", "c"], notKnown: ["b", "c"] } },
+        duration,
+      ),
+    ).toContain(
+      "Its control plane may refuse to let it go, with its Pods already moved: whether b and c are healthy is not known.",
+    );
+  });
+});
