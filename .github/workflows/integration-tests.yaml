@@ -682,7 +682,8 @@ jobs:
       # SPEC-0010, cases 20 to 24; SPEC-0012, cases 25 to 29; SPEC-0017, case
       # 30; SPEC-0014, cases 31 to 33, 48 to 50 and 56; SPEC-0009, cases 34 to
       # 38; SPEC-0011, cases 39 to 43; SPEC-0016, cases 44 to 46; SPEC-0013,
-      # cases 51 to 55; SPEC-0015, cases 58 to 62), in the full scope alone, in a step
+      # cases 51 to 55; SPEC-0015, cases 58 to 62; SPEC-0024, case 68), in the
+      # full scope alone, in a step
       # of its own after the session of the ClusterClasses, also when a step
       # before it failed, as long as the run goes on, through
       # the configuration of the step of the tests, which that step leaves it
@@ -695,7 +696,7 @@ jobs:
       # 62 those of ip-addresses, with the ExtensionConfigs, and of no-status, of
       # which it reads no mark of time, and makes and deletes
       # its identity, its namespace and its kubeconfig file. The step took 739
-      # to 1341 s in the full runs of 2026-12-28, with its 61 cases, most of
+      # to 1341 s in the full runs of 2026-12-28, with 61 cases, most of
       # which load the frame again, and 638 in the full run of the evening of
       # 2026-12-27, with 50: its limit, 2040 s, is one and a half times the
       # slowest. It had 1380, at which another run of 2026-12-28 was cut.

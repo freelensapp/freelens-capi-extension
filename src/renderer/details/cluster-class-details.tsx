@@ -807,6 +807,9 @@ export interface ClusterClassViewProps {
   // The metadata of the host, which the details of the extension show and the panel leaves to the host; and with them
   // the events of the class, for the same reason (SPEC-0017, P7).
   readonly metadata: boolean;
+  // Told the class that the view shows, of its reads, and undefined for none, one that is not there any more among them:
+  // the drawer offers its action on it with no read of its own (SPEC-0024, P1).
+  readonly onShown?: (clusterClass: KubeObjectData | undefined) => void;
 }
 
 // A template as the page and the panel show it (P8): one of a provider that the view read links to the details of the
@@ -903,100 +906,107 @@ interface Shown {
 // Cluster, by the same rule and in the same words (`clusterViewOf`; SPEC-0004, P25). A class that was shown and that
 // its namespace, which was read, no longer holds keeps what it showed, with a line that says that it is not there any
 // more ("The states that are not the happy one").
-export const ClusterClassView = observer(({ source, namespace, name, host, metadata }: ClusterClassViewProps) => {
-  const [memo] = useState(() => new StatusMemo());
-  const kept = useRef<Shown | undefined>(undefined);
-  const key = detailsAddressOf(namespace, name);
-  const view = clusterViewOf(source.reads, source.clusterClasses(), namespace, name);
-  const clusterClass = view.state === "found" ? view.cluster : undefined;
-  const now = Date.now();
-  // The read of the providers of the frame, which the Status says after its notes (SPEC-0006, P20).
-  const providers = providersObjects();
+export const ClusterClassView = observer(
+  ({ source, namespace, name, host, metadata, onShown }: ClusterClassViewProps) => {
+    const [memo] = useState(() => new StatusMemo());
+    const kept = useRef<Shown | undefined>(undefined);
+    const key = detailsAddressOf(namespace, name);
+    const view = clusterViewOf(source.reads, source.clusterClasses(), namespace, name);
+    const clusterClass = view.state === "found" ? view.cluster : undefined;
+    const now = Date.now();
+    // The read of the providers of the frame, which the Status says after its notes (SPEC-0006, P20).
+    const providers = providersObjects();
 
-  memo.sweep();
+    memo.sweep();
 
-  if (clusterClass !== undefined) {
-    const clustersRead = countReadOf(source.reads, source.objects().clusters?.key);
+    useEffect(() => {
+      onShown?.(clusterClass);
+      return () => onShown?.(undefined);
+    }, [clusterClass, onShown]);
 
-    kept.current = {
-      key,
-      row: clusterClassRowOf(source.index(), clusterClass as ClusterClassObject, now, memo, clustersRead),
-      now,
-    };
-  } else if (kept.current?.key !== key) {
-    kept.current = undefined;
-  }
+    if (clusterClass !== undefined) {
+      const clustersRead = countReadOf(source.reads, source.objects().clusters?.key);
 
-  // Only a namespace that was read tells that its class is gone: one that could not be read says so instead.
-  const shown = clusterClass !== undefined || view.state === "not-found" ? kept.current : undefined;
+      kept.current = {
+        key,
+        row: clusterClassRowOf(source.index(), clusterClass as ClusterClassObject, now, memo, clustersRead),
+        now,
+      };
+    } else if (kept.current?.key !== key) {
+      kept.current = undefined;
+    }
 
-  // The model is evaluated again when the class or one of its Clusters says something else; a class that is not there
-  // any more changes no more.
-  useClock(
-    clusterClass === undefined || shown === undefined
-      ? undefined
-      : nextChangeOf([shown.row.status, ...shown.row.clusters.map(({ status }) => status)], now),
-    clusterClass !== undefined,
-  );
+    // Only a namespace that was read tells that its class is gone: one that could not be read says so instead.
+    const shown = clusterClass !== undefined || view.state === "not-found" ? kept.current : undefined;
 
-  if (shown === undefined) {
-    return view.state === "found" ? null : (
-      <ViewState namespace={namespace} name={name} view={view} of={CLUSTER_CLASS_VIEW} />
+    // The model is evaluated again when the class or one of its Clusters says something else; a class that is not there
+    // any more changes no more.
+    useClock(
+      clusterClass === undefined || shown === undefined
+        ? undefined
+        : nextChangeOf([shown.row.status, ...shown.row.clusters.map(({ status }) => status)], now),
+      clusterClass !== undefined,
     );
-  }
 
-  const { row } = shown;
-  const resetKey = versionOf(row.clusterClass);
-  // The ClusterClasses alone: the reads of the Clusters and of the templates are said in the rows that need them.
-  const classesKey = source.clusterClasses().key;
-  const classes = source.kinds().filter((kind) => kind.key === classesKey);
-  const links: ClusterClassLinks = {
-    // A name in a message of a class opens nothing: its templates open from their rows.
-    messages: { ...NO_LINKS, openProvider: host.openProvider, openExtensionConfig: host.openExtensionConfig },
-    renderTemplate: (template) => (
-      <HostTemplate
-        template={template}
-        source={source}
-        namespace={namespace}
-        gone={clusterClass === undefined}
-        openControlPlane={host.openControlPlane}
-      />
-    ),
-    openCluster: host.openCluster,
-    openClustersOfClass: () => host.openClustersOfClass(namespace, name),
-  };
+    if (shown === undefined) {
+      return view.state === "found" ? null : (
+        <ViewState namespace={namespace} name={name} view={view} of={CLUSTER_CLASS_VIEW} />
+      );
+    }
 
-  const sections = (
-    <>
-      {clusterClass === undefined ? (
-        <div className={styles.state} role="status" data-testid="capi-details-gone">
-          This ClusterClass is not there any more: what it showed is kept until the details close.
-        </div>
-      ) : null}
-      {metadata ? (
-        <Section resetKey={resetKey}>
-          <MetadataView object={row.clusterClass as unknown as ClusterClass} />
-        </Section>
-      ) : null}
-      <ClusterClassSections
-        row={row}
-        countedIn="reads"
-        now={shown.now}
-        links={links}
-        providers={{ lines: providersLines(providers), readOnce: readOnceAt(providers) }}
-        reads={readFailuresOf(source.reads, classes, namespace)}
-      />
-    </>
-  );
+    const { row } = shown;
+    const resetKey = versionOf(row.clusterClass);
+    // The ClusterClasses alone: the reads of the Clusters and of the templates are said in the rows that need them.
+    const classesKey = source.clusterClasses().key;
+    const classes = source.kinds().filter((kind) => kind.key === classesKey);
+    const links: ClusterClassLinks = {
+      // A name in a message of a class opens nothing: its templates open from their rows.
+      messages: { ...NO_LINKS, openProvider: host.openProvider, openExtensionConfig: host.openExtensionConfig },
+      renderTemplate: (template) => (
+        <HostTemplate
+          template={template}
+          source={source}
+          namespace={namespace}
+          gone={clusterClass === undefined}
+          openControlPlane={host.openControlPlane}
+        />
+      ),
+      openCluster: host.openCluster,
+      openClustersOfClass: () => host.openClustersOfClass(namespace, name),
+    };
 
-  return (
-    <div className={styles.details} data-testid="capi-cluster-class-details-view">
-      <ErrorBoundary resetKey={resetKey}>
-        {metadata ? <ObjectEvents object={row.clusterClass}>{sections}</ObjectEvents> : sections}
-      </ErrorBoundary>
-    </div>
-  );
-});
+    const sections = (
+      <>
+        {clusterClass === undefined ? (
+          <div className={styles.state} role="status" data-testid="capi-details-gone">
+            This ClusterClass is not there any more: what it showed is kept until the details close.
+          </div>
+        ) : null}
+        {metadata ? (
+          <Section resetKey={resetKey}>
+            <MetadataView object={row.clusterClass as unknown as ClusterClass} />
+          </Section>
+        ) : null}
+        <ClusterClassSections
+          row={row}
+          countedIn="reads"
+          now={shown.now}
+          links={links}
+          providers={{ lines: providersLines(providers), readOnce: readOnceAt(providers) }}
+          reads={readFailuresOf(source.reads, classes, namespace)}
+        />
+      </>
+    );
+
+    return (
+      <div className={styles.details} data-testid="capi-cluster-class-details-view">
+        <ErrorBoundary resetKey={resetKey}>
+          {metadata ? <ObjectEvents object={row.clusterClass}>{sections}</ObjectEvents> : sections}
+        </ErrorBoundary>
+      </div>
+    );
+  },
+);
 
 // The view with stores of its own (P14), in the namespace of the class alone, which its mount and its unmount bound.
 const OwnClusterClassView = observer((props: Omit<ClusterClassViewProps, "source">) => {

@@ -132,7 +132,7 @@ export interface ActionPlan {
   readonly checkWords?: CheckWords;
   /**
    * Of a create: whether an answer says that the project did not look at it whole. The check is then a refusal, with
-   * these words, and an acceptance has a notification of its own (SPEC-0024, P10).
+   * these words, which end with no mark of their own, and an acceptance has a notification of its own (SPEC-0024, P10).
    */
   readonly unchecked?: {
     readonly is: (answer: { readonly spec: unknown }) => boolean;
@@ -164,6 +164,11 @@ export interface ActionPlan {
   readonly writes: readonly WriteRequest[];
   /** The dry run of G10. */
   readonly check?: CheckRequest;
+  /**
+   * What the answer of the check depends on beside its request, as the class of a new Cluster (SPEC-0024, P4): with
+   * another text the check goes again, and the answer of before counts no more.
+   */
+  readonly checkOf?: string;
   /** The values that the plan rests on, as text: another text than the one first shown is "Changed" (SPEC-0019). */
   readonly basis?: string;
   /** What "Changed" says of a plan with a `basis`, and the button that takes the plan of now; none, nothing is left. */
@@ -662,7 +667,9 @@ function answeredStateOf({ answer, warnings = [] }: AcceptedOutcome, plan: Actio
   const lines = warnings.length === 0 ? {} : { lines: warnings };
 
   if (answer !== undefined && plan.unchecked?.is(answer) === true) {
-    return { name: "unchecked", words: plan.unchecked.words, ...lines, on: false };
+    const mark = warnings.length === 0 ? "." : ":";
+
+    return { name: "unchecked", words: `${plan.unchecked.words}${mark}`, ...lines, on: false };
   }
   return warnings.length === 0 ? undefined : { name: "warned", words: STATE_WORDS.warned, ...lines, on: true };
 }

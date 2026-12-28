@@ -116,6 +116,8 @@ export const ALLOWED_WRITES: readonly AllowedWrite[] = [
   },
   // The control plane of another provider, under the limits of `isOnLine`: for its check alone.
   { verb: "patch", group: "*", resource: "*", path: "/spec/version", checkOnly: true },
+  // A new Cluster, whole, with its dry run (SPEC-0024, P2).
+  { verb: "create", group: "cluster.x-k8s.io", resource: "clusters" },
 ];
 
 // The client of the host has no limit of time of its own (H4).

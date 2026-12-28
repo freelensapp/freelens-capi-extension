@@ -40,6 +40,10 @@ on:
       - integration/__tests__/clusters-sveltos.tests.ts
       - integration/__tests__/control-planes-page.ts
       - integration/__tests__/control-planes-real.tests.ts
+      - integration/__tests__/creation-checks.ts
+      - integration/__tests__/creation-objects.ts
+      - integration/__tests__/creation-page.ts
+      - integration/__tests__/creation-steps.ts
       - integration/__tests__/definition-fields.ts
       - integration/__tests__/deletion-objects.ts
       - integration/__tests__/deletion-real-steps.ts

@@ -135,6 +135,7 @@ import {
   KUBEADM_CONTROL_PLANE_SECTIONS,
   OTHER_CONTROL_PLANE_SECTIONS,
 } from "../integration/__tests__/control-planes-page";
+import { CREATION_IDS } from "../integration/__tests__/creation-page";
 import { CLUSTER_SIDEBAR } from "../integration/__tests__/extension-pages";
 import {
   DRAIN_RULE_COLUMNS,
@@ -1603,7 +1604,7 @@ describe("the MachineDeployments and the MachineSets in the walk (SPEC-0009, Pul
   });
 });
 
-describe("the confirmation of an action in the walk (SPEC-0018, The confirmation; SPEC-0007, P17)", () => {
+describe("the confirmation of an action in the walk (SPEC-0018, The confirmation; SPEC-0024, P1; SPEC-0007, P17)", () => {
   const actions = CATALOG.filter((entry) => entry.place === "action");
   const walk = readFileSync(join(repository, "integration/__tests__/pre-review-walk.ts"), "utf8");
   const session = readFileSync(join(repository, "integration/__tests__/pre-review.tests.ts"), "utf8");
@@ -1611,16 +1612,18 @@ describe("the confirmation of an action in the walk (SPEC-0018, The confirmation
   const cluster = "freelens-capi-without-topology/freelens-capi-without-topology";
   const upgraded = "freelens-capi-healthy/freelens-capi-healthy";
 
-  it("is one of the MachineDeployment and one of the Cluster of without-topology, and one of the Cluster of healthy, each opened from its details on the page of its kind, in the second lap", () => {
+  it("is one of the MachineDeployment and one of the Cluster of without-topology, and one of the Cluster of healthy, each opened from its details on the page of its kind, and that of the form that creates a Cluster, from the page of the Clusters on healthy, in the second lap", () => {
     expect(actions.map(entryName)).toEqual([
       "action without-topology scale",
       "action without-topology deletion",
       "action healthy upgrade",
+      "action healthy create",
     ]);
     expect(actions.map(({ cluster, way }) => ({ cluster, way }))).toEqual([
       { cluster: "definitions", way: { page: "machine-deployments", details: address } },
       { cluster: "definitions", way: { page: "clusters", details: cluster } },
       { cluster: "definitions", way: { page: "clusters", details: upgraded } },
+      { cluster: "definitions", way: { page: "clusters" } },
     ]);
 
     const second = lapsOf(CATALOG.filter((entry) => entry.cluster === "definitions"))[1];
@@ -1630,16 +1633,22 @@ describe("the confirmation of an action in the walk (SPEC-0018, The confirmation
       "action-without-topology-scale.png",
       "action-without-topology-deletion.png",
       "action-healthy-upgrade.png",
+      "action-healthy-create.png",
     ]);
   });
 
-  it("is opened by the button Scale, by the bin or by the button Upgrade alone, and nothing is typed or confirmed there", () => {
-    expect(actions.map((entry) => entry.steps)).toEqual([[{ scale: true }], [{ deletion: true }], [{ upgrade: true }]]);
+  it("is opened by the button Scale, by the bin, by the button Upgrade or by the round button of the page alone, and nothing is typed or confirmed there", () => {
+    expect(actions.map((entry) => entry.steps)).toEqual([
+      [{ scale: true }],
+      [{ deletion: true }],
+      [{ upgrade: true }],
+      [{ create: true }],
+    ]);
     expect(
       CATALOG.filter((entry) =>
-        entry.steps.some((step) => ["scale", "deletion", "upgrade"].some((key) => key in step)),
+        entry.steps.some((step) => ["scale", "deletion", "upgrade", "create"].some((key) => key in step)),
       ).map((entry) => entry.place),
-    ).toEqual(["action", "action", "action"]);
+    ).toEqual(["action", "action", "action", "action"]);
   });
 
   it("holds the title of the action, the field with the number of now, and the two buttons, by the test ids of the view", () => {
@@ -1677,28 +1686,44 @@ describe("the confirmation of an action in the walk (SPEC-0018, The confirmation
     ]);
   });
 
+  it("holds the form, the object that it makes and the two buttons, by the test ids of the view, on a state whose namespace has the one ClusterClass that the form fills", () => {
+    expect(actions[3]?.parts).toEqual([
+      { testId: CREATION_IDS.form },
+      { testId: CREATION_IDS.object },
+      { testId: CREATION_IDS.yaml },
+      { testId: ACTION_CANCEL },
+      { testId: ACTION_CONFIRM },
+    ]);
+
+    const classes = fixtureSetWithClass("healthy").filter((object) => object.kind === "ClusterClass");
+
+    expect(classes.map((object) => object.metadata.namespace)).toEqual([clusterAddressOf("healthy").split("/")[0]]);
+  });
+
   it("presses the button of the step in the drawer of the kind of its object", () => {
     expect(walk).toContain('} else if ("scale" in step || "upgrade" in step) {');
     expect(walk).toContain("frame.getByTestId(MACHINE_DEPLOYMENT_DRAWER).getByTestId(SCALE_BUTTON)");
     expect(walk).toContain("frame.getByTestId(CLUSTER_DRAWER).getByTestId(UPGRADE_BUTTON)");
   });
 
-  it("is left with Escape, the details under it open, and its one question is counted by the number of times that it opened", () => {
+  it("is left with Escape, the view under it open, and its one question is counted by the number of times that it opened", () => {
     const bodyOf = (name: string) =>
       walk.slice(walk.indexOf(`function ${name}(`), walk.indexOf("\n}\n", walk.indexOf(`function ${name}(`)));
 
     expect(bodyOf("leaveEntry")).toContain('if (entry.place === "action") return leaveAction(target.frame, entry);');
     expect(bodyOf("leaveAction")).toContain('await root.press("Escape");');
     expect(bodyOf("leaveAction")).toContain("(await root.count()) === 0");
-    expect(bodyOf("leaveAction")).toContain("LIST_DRAWERS[entry.way.page]");
-    expect(bodyOf("leaveAction")).toContain("(await frame.getByTestId(drawer).count()) !== 1");
+    expect(bodyOf("leaveAction")).toContain("LIST_DRAWERS[page]");
+    expect(bodyOf("leaveAction")).toContain('page === "clusters"');
+    expect(bodyOf("leaveAction")).toContain("(await frame.getByTestId(under).count()) !== 1");
 
-    // Each press is counted, and counted first: that of Scale or of Upgrade, then that of the bin.
-    const [, scale, deletion, ...others] = walk.split("confirmations += 1;\n");
+    // Each press is counted, and counted first: that of Scale or of Upgrade, that of the bin, then that of the round button.
+    const [, scale, deletion, create, ...others] = walk.split("confirmations += 1;\n");
 
     expect(others).toEqual([]);
     expect(scale?.trimStart().startsWith("await button.click();")).toBe(true);
     expect(deletion?.trimStart().startsWith("await bin.click();")).toBe(true);
+    expect(create?.trimStart().startsWith("await button.click();")).toBe(true);
     expect(session).toContain("writesOfTheWalk(requests, confirmationsOpened())");
     expect(session).not.toContain("writesOfAnyGroup");
   });
@@ -1836,6 +1861,8 @@ describe("the ClusterClasses in the walk (SPEC-0012, The pass of SPEC-0007)", ()
     expect(idsOf(page)).toEqual(["capi-class-name", "capi-class-clusters-link"]);
     expect(details.startsWith("button[data-capi-opens], ")).toBe(true);
     expect(idsOf(details)).toEqual([
+      // The button that creates a Cluster from the class, a stop of Tab on or off (SPEC-0024, P1).
+      CREATION_IDS.classButton,
       // The box of each table, which scrolls sideways and takes the focus for it (SPEC-0012, P16).
       "capi-class-details-table-box",
       // Those of its events, which `events-section.tsx` writes, as in the details of every object (SPEC-0017, P4).

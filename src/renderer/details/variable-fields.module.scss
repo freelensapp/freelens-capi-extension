@@ -1,0 +1,84 @@
+// The fields of the variables of a ClusterClass (SPEC-0024, "The variables"), in the rows of `creation-field.tsx`. Every
+// color is a token of the theme.
+
+.whole,
+.others,
+.members {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.others[hidden] {
+  display: none;
+}
+
+.inClear {
+  margin: 0;
+}
+
+// The members of an object, under it: one step in, by a line and not by a frame.
+.members {
+  min-width: 0;
+  margin: 0 0 0 12px;
+  padding: 0 0 0 12px;
+  border: 0;
+  border-left: 1px solid var(--borderColor);
+}
+
+// The control, and "as JSON" at the end of its line.
+.line {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+
+.grows {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.textButton {
+  flex: none;
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+
+  // The reset of the host takes the outline away from every element.
+  &:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}
+
+.line > .textButton {
+  align-self: baseline;
+}
+
+.json {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--borderColor);
+  border-radius: var(--border-radius);
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-monospace);
+  resize: vertical;
+
+  &:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+  }
+}
+
+.description {
+  white-space: pre-line;
+}

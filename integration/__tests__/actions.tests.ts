@@ -92,6 +92,7 @@ import {
   untilState,
 } from "./actions-page";
 import { restartSteps } from "./actions-restart";
+import { creationSteps } from "./creation-steps";
 import { deletionCases } from "./deletion-steps";
 import {
   appReady,
@@ -912,6 +913,14 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
     kubectl: (args, options) => cluster.kubectl(args, options),
     namespace: ACTIONS_NAMESPACE,
     named: (writes) => named.push(...writes),
+  });
+
+  creationSteps({
+    session: () => opened().session,
+    frame: () => opened().frame,
+    recorder: () => opened().recorder,
+    cluster: () => cluster,
+    named: (requests) => void named.push(...requests),
   });
 
   it("sends no request that is no GET but those that the steps name, reads no Secret, and asks for nothing at v1beta1 and for no subresource scale (Safety)", async () => {

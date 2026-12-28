@@ -3818,3 +3818,11 @@ view still reads a ClusterClass only in the namespaces that P2 and P31 give. The
 confirmation of an upgrade alone reads one that they leave out, or that could not
 be read: by its name, with one GET as it opens and no watch (SPEC-0025, "The
 class"). The row Class of the section keeps saying that the view did not read it.
+
+Amended by SPEC-0024, P1, on 2026-12-28, as its "Changes to the approved specs"
+says: the page has the round button of the host, with the tooltip "Create
+Cluster", which opens the form that creates a Cluster from a ClusterClass. The
+page gives the host `onAdd` and `addTooltip` beside its own key `onRemove`, which
+still holds `undefined`, so that no button that removes shows. The namespace that
+the page shows goes to the form when it is one. The list, its rows and its reads
+do not change: the form reads through stores of its own while it is open.

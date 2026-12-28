@@ -3259,7 +3259,9 @@ it writes. The rules are G1 to G12 of
 of every later spec. The first are "Scale", for a MachineDeployment, a
 MachineSet and a MachinePool, "Restart rollout", for a MachineDeployment and a
 KubeadmControlPlane ([SPEC-0020](../specs/SPEC-0020-restarting-a-rollout.md)), and
-"Pause" and "Resume", for a Cluster. What follows is what the confirmation takes,
+"Pause" and "Resume", for a Cluster. "Create Cluster"
+([SPEC-0024](../specs/SPEC-0024-creating-a-cluster.md)) has a form with rules of its
+own, at the end of this section. What follows is what the confirmation takes,
 and a part, a state or a box that an action does not give is not there.
 
 - **Where an action is** (G11): at the field that it writes, in the details of
@@ -3906,6 +3908,61 @@ first", in their order (SPEC-0025, P8):
 | An annotation can hold the start                                       | "The annotation <key> can hold the start until somebody removes it."                                                                                                                                                                                                                                  |
 | An annotation turns off the checks on the version                      | "The annotation <key> turns off the checks of Cluster API on this version."                                                                                                                                                                                                                           |
 
+"Create Cluster" is the form of two panes: the fields at the left, the exact
+object at the right. What it adds to the rules above (SPEC-0024, "The form"):
+
+- **Where it is** (P1). An action that makes an object is on the page of its kind
+  and in the details of what it starts from. On the page of the Clusters it is
+  the round button of the host, with the tooltip "Create Cluster", which is
+  always there, since the host gives it no state off: the form says what is
+  missing. In the drawer of a ClusterClass, over the list of the classes, it is a
+  button of the toolbar, which fills the class; the node of a class in the tree
+  and the panel in the details of the host have none.
+- **The button of a class that is off** says why, as that of any other action:
+  "This ClusterClass is not ready: <message>.", "This ClusterClass is being
+  deleted.", or that Cluster API has not read the last change of the class yet. It
+  is an `ActionButton`, which on the title of a drawer keeps the color of the
+  title also while it is off.
+- **A row** has, from the top, its label, its control, what stands beside it, then
+  the words of the form, then those of the project as they came. All of them are
+  tied to the control for a screen reader. A field that must be filled has an
+  asterisk, and "required" for a screen reader.
+- **What the form fills** (P3) is what the user did not type: it is filled again
+  when the class or the namespace changes, and what was typed stays while it has
+  a place. What an empty field means is said beside it, "Left empty: 1.", but not
+  beside one that must be filled.
+- **A missing value and a wrong one** (P7). A missing one is said under its field
+  once the user left it, "Required." or "The class requires it.", and until then
+  by the line over the buttons alone, "Still to fill in: region, zones.", each
+  name a button that goes to its field. A wrong one is said at once, in the words
+  of what is right: "Write the whole version, such as v1.36.1.", "From 10 to
+  250." A hint, such as that of an even number of control plane Machines, leaves
+  the button on. The mark of a problem has the tone of an error, and its words
+  keep the color of the text.
+- **A refusal of the project** (P9) stands under its field, whole and as it came.
+  One with no field is in the list over the buttons, which says how many are at
+  the fields: "2 values are refused, at region and zones." The next change takes
+  both away.
+- **What is closed.** The variables that the class does not require, or that have
+  a default, are under "4 more variables, not set", and the network under its
+  title. A problem or a refusal in a closed part opens it, once for each such
+  field and for each answer, and the user can close it again, but not over a
+  field that is still to fill in.
+- **A variable** (P5, P6) has the control of its schema, by a closed list: a
+  text, a number, a choice, a box with a field for each member; any other schema
+  takes JSON, and says why. "as JSON" turns any of them into that text, and back
+  only when the value can be kept. "Not set", an empty text and the default are
+  three things, each with its words, and only what was set is sent.
+- **The object** (P2) is YAML in a box that takes the focus and scrolls, read
+  only, with the Copy of the host; a part with nothing in it is not there. Under
+  it, "The cluster adds" lists the variables that the check answered with and the
+  form did not send, with their values; with none it is not drawn.
+- **Its words are of asking.** "What happens then" says how many Machines Cluster
+  API makes, that it takes minutes and can cost money, and that only the details
+  of the Cluster show whether it can. When the create was accepted with the form
+  still open, those details open by themselves; no view says that the Cluster is
+  made because a condition says so.
+
 ## What the details never show
 
 The details of a KubeadmConfig, a KubeadmConfigTemplate, a KubeadmControlPlane,
@@ -3961,12 +4018,26 @@ maintainer decided on 2026-12-08: whether a variable is required, its type, who
 defines it and whether its definitions conflict; whether a patch is inline or
 external, whether it has a condition, and what its selectors match. A default,
 an example, a description, any other text of a schema, a JSON patch, the text of
-an `enabledIf` and a setting of an external patch are never read. One module of
-`src/common/views/`, `variable-names.ts`, reads the variables, the overrides and
-the patches, and no other module of a view reads them; the check of Safety
-asserts both, the second by the words, and the first by a closed list of the
-members that the code of that module may name, so that any other member fails it
-without being listed (SPEC-0012, P1).
+an `enabledIf` and a setting of an external patch are never read there. One
+module of `src/common/views/`, `variable-names.ts`, reads the variables, the
+overrides and the patches for the details, and no other module of a view reads
+them but the one of the form below; the check of Safety asserts both, the second
+by the words, and the first by a closed list of the members that the code of that
+module may name, so that any other member fails it without being listed
+(SPEC-0012, P1).
+
+There is one exception, in the form that creates a Cluster from a ClusterClass
+and nowhere else (SPEC-0024, P13). It shows, of each variable of the class, the
+default, the example, the entries of its enum, the description, the limits and
+the messages of its rules, since without them it would be a list of names; and
+what the user writes, in clear, a value whose format is `password` included,
+since the object beside it shows it and the Cluster keeps it so, which the form
+says. It never shows what a Cluster that exists sets, nor anything of a patch.
+None of this goes to a notification, a log, an address or the storage of the
+host, and it is gone when the form closes: a notification about a create that was
+refused says so with none of the words of the cluster, which can repeat a value.
+One module, `variable-schemas.ts`, reads those schemas, under a closed list of
+members of its own.
 
 The details of a MachineHealthCheck, and those of a ClusterClass for the health
 check of a part, show what a user wrote there only when its form says that it is

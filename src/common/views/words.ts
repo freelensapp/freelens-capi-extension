@@ -1809,3 +1809,115 @@ export const DELETION_WORDS = {
   notUndone:
     "A deletion cannot be taken back once it is asked: a pause only holds what is left. The state of the cluster, and what is stored only on its machines, are lost.",
 } as const;
+
+// The words of the form that creates a Cluster (SPEC-0024). A colon never follows the word of the check of Safety on the
+// names of a class: such a text is joined.
+export const CREATION_WORDS = {
+  create: "Create Cluster",
+  copy: "Copy",
+  written: "What is created",
+  adds: "The cluster adds",
+  noClass:
+    "No ClusterClass was found. A Cluster is created here from a class, which your infrastructure provider or your team gives.",
+  // The accessible name of the button on the title of a ClusterClass.
+  fromClass: (name: string) => `Create Cluster from the ClusterClass ${name}`,
+  classNotReady: (message: string) => `This ClusterClass is not ready: ${message}.`,
+  classDeleting: "This ClusterClass is being deleted.",
+  labels: {
+    name: "Name",
+    namespace: "Namespace",
+    clusterClass: "ClusterClass",
+    version: "Kubernetes",
+    controlPlane: "Control plane",
+    workers: "Workers",
+    needed: "Variables that the class requires",
+    addOns: "Add-ons and labels",
+    network: "Network",
+    pods: "Pods",
+    services: "Services",
+    serviceDomain: "Service domain",
+  },
+  notReadyMark: "not ready",
+  notSet: "Not set",
+  // What the form refuses.
+  required: "Required.",
+  name: "Small letters, digits, - and . alone, 63 at most, with a letter or a digit at both ends.",
+  nameTaken: (namespace: string) => `A Cluster with this name exists already in ${namespace}.`,
+  wholeVersion: "Write the whole version, such as v1.36.1.",
+  wholeNumber: "Write a whole number, 0 or more.",
+  oneMachine: "A kubeadm control plane has at least one Machine.",
+  workerName: "Each one needs a name of its own.",
+  range: "Write a range, such as 192.168.0.0/16.",
+  labelKey: "Not a valid key.",
+  labelValue: "Not a valid value.",
+  labelTwice: "Another label has this key.",
+  serviceDomain: "Small letters, digits, - and . alone, 253 at most, a letter or a digit at both ends.",
+  classRequires: "The class requires it.",
+  tooLarge: "Too large to be written exactly here.",
+  notJson: "This is not JSON. A text goes between double quotes.",
+  refusedByForm: "Some values are refused by the form.",
+  // What stands beside a field.
+  newestVersion: "The newest that a Cluster of this class has.",
+  suchVersion: "Such as v1.36.1. The images of the class must exist for it.",
+  oneReplica: "With 1, the loss of that Machine stops the workload cluster.",
+  evenReplicas:
+    "An even number is refused after the Cluster is created, unless this class uses an external etcd: the Cluster would stay with no control plane.",
+  emptyKubeadm: "Left empty: 1.",
+  emptyProvider: "Left empty: its provider decides.",
+  autoscaler: "An autoscaler sets it.",
+  addWorkers: "Add workers",
+  noWorkers: "No workers.",
+  inClear: "The Cluster keeps these values in clear, for whoever may read it.",
+  moreNotSet: (count: number) => `${count} more ${count === 1 ? "variable" : "variables"}, not set`,
+  moreSet: (count: number, set: number) => `${count} more ${count === 1 ? "variable" : "variables"}, ${set} set`,
+  fromPatch: (name: string) => `from patch ${name}`,
+  suchAs: (example: string) => `Such as ${example}`,
+  asJson: "as JSON",
+  asFields: "as fields",
+  setObject: (name: string) => `Set ${name}`,
+  leftEmpty: (value: string) => `Left empty: ${value}`,
+  emptyText: "an empty text",
+  notSetValue: "not set",
+  setsApply: "Each ClusterResourceSet applies its objects, often the network add-on, to the Clusters with its labels.",
+  noSetTakes: "No ClusterResourceSet takes this Cluster. Without a network add-on its Nodes do not become Ready.",
+  networkEmpty: "Left empty: the kubeadm defaults, or those of the provider.",
+  // What a restricted identity sees.
+  everyNamespace: "every namespace",
+  classesNotRead: (namespaces: string) => `The ClusterClasses of ${namespaces} could not be read.`,
+  setsNotRead: (namespace: string) =>
+    `The ClusterResourceSets of ${namespace} could not be read: write the labels that your add-ons look for.`,
+  // The confirmation.
+  notReady: (message: string) =>
+    `This ClusterClass is not ready: ${message}. A Cluster created now would have variables that nobody checked.`,
+  olderStatus: "This ClusterClass changed, and Cluster API has not read the change yet.",
+  // `afterDenial` of the plan, after the words of the dialog on the permission.
+  copyIt: "You can copy the object.",
+  check: {
+    checking: "Checking with the cluster. Nothing is written.",
+    refused: "The cluster would refuse this. Nothing was written.",
+    notChecked: { before: "Not checked with the cluster:", after: "It is checked when you create it." },
+  },
+  // The part of a row, in "Still to fill in" and in the count of the refusals; `name` is empty while the row has none.
+  partOfWorker: (part: string, name: string) => `${part} of ${name === "" ? "a worker" : name}`,
+  partOfLabel: (part: string, key: string) => `${part} of ${key === "" ? "a label" : `the label ${key}`}`,
+  andLast: (others: string, last: string) => `${others} and ${last}`,
+  valuesRefused: (count: number, names: string) =>
+    count === 1 ? `1 value is refused, at ${names}.` : `${count} values are refused, at ${names}.`,
+  unchecked: "The cluster would create it without checking its variables",
+  classChanged: "The ClusterClass changed while you were here: look at its variables again.",
+  makes: (controlPlane: string, workers: string) =>
+    `Cluster API makes ${controlPlane} and ${workers} through its infrastructure provider, which takes minutes and can cost money.`,
+  controlPlaneMachines: (count: number) =>
+    `${count === 0 ? "no" : count} control plane ${count === 1 ? "Machine" : "Machines"}`,
+  workerMachines: (count: number) => `${count === 0 ? "no" : count} worker ${count === 1 ? "Machine" : "Machines"}`,
+  itsControlPlane: "its control plane",
+  someWorkers: "workers",
+  checked: "The cluster checked the name, the version, the workers and the variables.",
+  onlyAfterwards:
+    "Whether the control plane and the provider can make them shows only afterwards, in the details of the Cluster.",
+  notUndone: "To take it back, delete the Cluster: its Machines go with it.",
+  // The notifications of an acceptance. The dialog has those of every other outcome.
+  asked: (address: string) => `Asked for the Cluster ${address}. Its details show how far it is.`,
+  notChecked: (address: string) =>
+    `The Cluster ${address} was created, but its ClusterClass was not ready at that moment: its variables were not checked, and no default was added. Cluster API checks them once the class is ready: see its details.`,
+} as const;

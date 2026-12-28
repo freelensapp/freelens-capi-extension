@@ -131,7 +131,7 @@ describe("the request of a write", () => {
 });
 
 describe("the closed list", () => {
-  it("holds the replicas of the workers that no topology sizes, the two forms of the pause of a Cluster, the date of a restart, the version of a topology with the check of that of a control plane, the deletions of a Cluster and of a Machine, and the four acts on a kubeconfig, alone", () => {
+  it("holds the replicas of the workers that no topology sizes, the two forms of the pause of a Cluster, the date of a restart, the version of a topology with the check of that of a control plane, the deletions of a Cluster and of a Machine, the four acts on a kubeconfig, and the creation of a Cluster, alone", () => {
     expect(ALLOWED_WRITES).toEqual([
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/replicas" },
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinesets", path: "/spec/replicas" },
@@ -166,6 +166,7 @@ describe("the closed list", () => {
         checkOnly: true,
       },
       { verb: "patch", group: "*", resource: "*", path: "/spec/version", checkOnly: true },
+      { verb: "create", group: "cluster.x-k8s.io", resource: "clusters" },
     ]);
   });
 

@@ -4168,3 +4168,13 @@ healthy and rolling out, or unhealthy and provisioning.
   `upgradePlan`, and a refusal of the webhook comes as in a real request. So such
   a dry run says that the change is admitted, and shows none of its effects. The
   gate ClusterTopology is on by default at `v1.15.1`, and off at `v1.14.4`.
+- Corrected by SPEC-0024 on 2026-12-28, for R4.119: it holds with the gate off,
+  which is the default at `v1.14.4` and no longer the default. From `v1.15` the
+  gate ClusterTopology is beta and on by default, in the code and in the manifest
+  of the release (cluster-api-v1.15.1:pkg/features/features.go:115;
+  cluster-api-v1.15.1:core/config/manager/manager.yaml:26), as R1.29 read it in
+  the prerelease. So the inference of R4.119, that a test environment needs the
+  gate on, is met by the default there. With the gate off the webhook of Cluster
+  refuses `spec.topology` too
+  (cluster-api-v1.15.1:core/webhooks/admission/cluster.go:245-254): the form that
+  creates a Cluster shows that refusal as any other.

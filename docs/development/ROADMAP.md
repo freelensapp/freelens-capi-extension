@@ -99,7 +99,7 @@ stay proposals for later, none of them blocking.
 | Machines: deleting one, marking one to go first, forcing or skipping a remediation                                                                                                   | [SPEC-0021](../specs/SPEC-0021-actions-on-machines.md)      | In PR, the first of two   |
 | The kubeconfig of a workload cluster: adding the cluster to Freelens, and downloading the file                                                                                       | [SPEC-0022](../specs/SPEC-0022-workload-kubeconfig.md)      | Done                      |
 | From a Machine to its Node in the workload cluster, and back, once that cluster is in Freelens                                                                                       | [SPEC-0023](../specs/SPEC-0023-machine-and-node.md)         | Done                      |
-| Creating a Cluster from a ClusterClass, with a form built from its variables                                                                                                         | [SPEC-0024](../specs/SPEC-0024-creating-a-cluster.md)       | Approved                  |
+| Creating a Cluster from a ClusterClass, with a form built from its variables                                                                                                         | [SPEC-0024](../specs/SPEC-0024-creating-a-cluster.md)       | Done                      |
 | Upgrading the Kubernetes version of a managed topology, with its plan and a preview                                                                                                  | [SPEC-0025](../specs/SPEC-0025-upgrading-a-cluster.md)      | Done                      |
 | Deleting a Cluster, saying what goes with it                                                                                                                                         | [SPEC-0026](../specs/SPEC-0026-deleting-a-cluster.md)       | Done                      |
 
@@ -175,7 +175,8 @@ official package and tried there.
   can hold a credential, as a patch of the fixtures writes the content of a
   file, and the view cannot tell a harmless one. What SPEC-0024, the form
   that creates a Cluster from a class, needs of the schemas stays the rule
-  of that spec. Decided by the maintainer.
+  of that spec, which shows them in that form alone (SPEC-0024, P13). Decided
+  by the maintainer.
 - 2026-12-25: added to M2, where SPEC-0003 left it to the start of a
   milestone: the move to the next minor of Cluster API. The test environment
   and the extension move to the latest `v1.15.x` after the last pull request

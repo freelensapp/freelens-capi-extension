@@ -42,6 +42,9 @@
 // kinds of a list written here by hand; no module connects a cluster; the messages between the frames and main are those
 // of a table written here, each with the module that sends it; and what this feature adds writes no log and keeps nothing
 // on disk. The messages, in src/common/visits/ and src/common/kubeconfig/, are read with the views.
+// And the "Safety" of SPEC-0024, on the form that creates a Cluster: a second module names the variables,
+// `variable-schemas.ts`, whose code names no member outside a closed list of its own; one module of the views writes YAML,
+// and none reads it; and no module of the form names the console, the storage of the browser or a parameter of an address.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -167,7 +170,7 @@ function importsOf(source: string): string[] {
 }
 
 // The packages that the extension runs with: another one could hold a client of the cluster of its own.
-const PACKAGES = ["@freelensapp/extensions", "mobx", "mobx-react", "react"];
+const PACKAGES = ["@freelensapp/extensions", "js-yaml", "mobx", "mobx-react", "react"];
 
 function packagesOf({ source }: Module): string[] {
   return [...new Set(importsOf(source))].filter((name) => !/^\.\.?\//.test(name)).sort();
@@ -220,6 +223,8 @@ const LISTED_WRITES = [
   },
   // The same check on the control plane of another provider.
   { verb: "patch", group: "*", resource: "*", path: "/spec/version", checkOnly: true },
+  // SPEC-0024, P2: the creation of a Cluster, whole.
+  { verb: "create", group: "cluster.x-k8s.io", resource: "clusters" },
 ];
 // The list, which no other module names, so that none adds a line to it while the extension runs.
 const LIST = /\bALLOWED_WRITES\b/;
@@ -614,6 +619,67 @@ const READ_MEMBERS: ReadonlySet<string> = new Set([
 const LANGUAGE_MEMBERS: ReadonlySet<string> = new Set([
   ...["find", "flatMap", "get", "has", "keys", "length", "map", "set"],
 ]);
+
+// The second module that names the variables, of a ClusterClass and of what the form that creates a Cluster sends and
+// gets, `variable-schemas.ts` (SPEC-0024, P13, "Safety"), and the closed list of the members that its code names: those
+// on the way to a schema and to the variables of an answer, the keywords of a schema that a field can show, and the
+// members of its own types and of the language. The keywords that no field shows are texts there, never members.
+const SCHEMAS_MODULE = join("common", "views", "variable-schemas.ts");
+const SCHEMA_MEMBERS: ReadonlySet<string> = new Set([
+  ...["spec", "status", "topology", "variables", "name", "value", "definitions", "from", "required", "schema"],
+  ...["openAPIV3Schema", "type", "description", "example", "default", "enum", "minLength", "maxLength", "minimum"],
+  ...["maximum", "exclusiveMinimum", "exclusiveMaximum", "pattern", "format", "x-kubernetes-validations"],
+  ...["properties", "message", "rule"],
+]);
+const SCHEMA_WORDS: ReadonlySet<string> = new Set([
+  ...["asJson", "text", "isSet", "members", "form", "choices", "json", "needed", "refuses", "isRequired", "words"],
+  ...["holds", "isAbove", "isBelow", "unitOf", "reason"],
+  // Of `CREATION_WORDS`.
+  ...["leftEmpty", "notSetValue", "emptyText", "tooLarge", "notJson", "classRequires"],
+]);
+const SCHEMA_LANGUAGE: ReadonlySet<string> = new Set([
+  ...["at", "entries", "every", "filter", "find", "flatMap", "fromEntries", "get", "has", "includes", "isArray"],
+  ...["isFinite", "isInteger", "isSafeInteger", "join", "keys", "length", "map", "parse", "push", "set", "some"],
+  ...["stringify", "test", "trim"],
+]);
+
+// The members that a code reads, those among them whose name is no word of the language, as `x-kubernetes-validations`,
+// which `membersOf` leaves out as a text.
+function schemaMembersOf(source: string): string[] {
+  const indexes = codeOf(source).matchAll(/[\w)\]?.]\[\s*["'`]([^"'`]*-[^"'`]*)["'`]\s*\]/g);
+
+  return [...membersOf(source), ...[...indexes].map((match) => match[1])];
+}
+
+// The members outside that closed list that a code reads.
+function straySchemasOf(source: string): string[] {
+  return schemaMembersOf(source).filter(
+    (name) => !SCHEMA_MEMBERS.has(name) && !SCHEMA_WORDS.has(name) && !SCHEMA_LANGUAGE.has(name),
+  );
+}
+
+// The library of YAML (SPEC-0024, "Safety"): one module takes from it the one function that writes, by this line, and
+// nothing names the library in any other way, so that nothing reads YAML.
+const YAML_MODULE = join("common", "views", "yaml-text.ts");
+const YAML_LINE = 'import { dump } from "js-yaml";';
+const namesYaml = (code: string) => /["'`]js-yaml\b/.test(code);
+
+// The modules of the form that creates a Cluster, which hold what is typed and the words of the cluster about it: none
+// names a way to keep or to show them outside the form (SPEC-0024, P13, "Safety").
+const CREATION_MODULES: readonly string[] = [
+  ...["variable-schemas.ts", "cluster-creation.ts", "yaml-text.ts"].map((file) => join("common", "views", file)),
+  join("renderer", "reads", "creation-reads.ts"),
+  ...["create-cluster-form.tsx", "creation-field.tsx", "variable-fields.tsx", "action-button.tsx"].map((file) =>
+    join("renderer", "details", file),
+  ),
+];
+const KEPT_OR_SHOWN = new RegExp(
+  [
+    "\\bconsole\\b",
+    "\\b(?:localStorage|sessionStorage|indexedDB|cookie|createStorage)\\b",
+    "\\b(?:params|createPageParam|URLSearchParams)\\b|\\bnavigate\\s*(?:\\?\\.\\s*)?\\(",
+  ].join("|"),
+);
 
 // The index of the bracket that closes the one that opens at `open`, or the end of the code.
 function closeOf(code: string, open: number): number {
@@ -1935,13 +2001,10 @@ describe("the read of another cluster and the visits to it (SPEC-0023, Safety)",
 describe("the variables and the patches, read for their names alone (SPEC-0005, P20, and its note on their names)", () => {
   const modules = FOLDERS.flatMap(modulesOf);
 
-  it("are named by variable-names.ts alone, which reads them, and declared by no model", () => {
-    expect(modules.map((module) => module.name)).toContain(NAMES_MODULE);
+  it("are named by variable-names.ts and, for the form that creates, by variable-schemas.ts alone, and declared by no model (SPEC-0024, Safety)", () => {
     expect(
-      modules
-        .filter((module) => module.name !== NAMES_MODULE && VARIABLE_FIELD.test(withoutPatchCount(module)))
-        .map((module) => module.name),
-    ).toEqual([]);
+      modules.filter((module) => VARIABLE_FIELD.test(withoutPatchCount(module))).map((module) => module.name),
+    ).toEqual([NAMES_MODULE, SCHEMAS_MODULE]);
   });
 
   it("are read there by the members of the closed list alone (SPEC-0012, P1)", () => {
@@ -1955,6 +2018,73 @@ describe("the variables and the patches, read for their names alone (SPEC-0005, 
     const called = membersOf(modules.find((each) => each.name === NAMES_MODULE)?.source ?? "");
 
     expect([...LANGUAGE_MEMBERS].filter((name) => !called.includes(name))).toEqual([]);
+  });
+});
+
+describe("the schemas of the variables, read for the form that creates a Cluster (SPEC-0024, P13, Safety)", () => {
+  const modules = modulesOf(SOURCES);
+  const codeIn = (name: string) => codeOf(modules.find((module) => module.name === name)?.source ?? "");
+
+  it("are read by the members of the closed list alone, each of which the module names", () => {
+    const named = schemaMembersOf(codeIn(SCHEMAS_MODULE));
+
+    expect(straySchemasOf(codeIn(SCHEMAS_MODULE))).toEqual([]);
+    expect(
+      [...SCHEMA_MEMBERS, ...SCHEMA_WORDS, ...SCHEMA_LANGUAGE].filter((member) => !named.includes(member)),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["const steps = definition.jsonPatches;", "jsonPatches"],
+    ["const names = fieldsOf(topology.controlPlane)?.variables;", "controlPlane"],
+    ["const { overrides } = part;", "overrides"],
+    ["const list = fieldsOf(clusterClass.spec)?.patches;", "patches"],
+    ["const other = schema.items;", "items"],
+    ['const other = schema["x-kubernetes-int-or-string"];', "x-kubernetes-int-or-string"],
+    ["const other = schema[keyword];", "[keyword]"],
+    ["const all = Object.values(schema);", "values"],
+  ])("are read by no other: %s", (line, member) => {
+    expect(straySchemasOf(line)).toContain(member);
+  });
+
+  it("are written as YAML by one module of the views, which takes from the library the function that writes alone", () => {
+    // Main reads the YAML of a kubeconfig in a module of its own (SPEC-0022), which `MAIN_PACKAGES` holds.
+    const views = modules.filter(({ name }) => !name.startsWith(join("main", "")));
+
+    expect(views.filter(({ source }) => namesYaml(codeOf(source))).map(({ name }) => name)).toEqual([YAML_MODULE]);
+    expect(codeIn(YAML_MODULE).split(YAML_LINE)).toHaveLength(2);
+    expect(namesYaml(codeIn(YAML_MODULE).replace(YAML_LINE, ""))).toBe(false);
+  });
+
+  it.each([
+    ['import { load } from "js-yaml";'],
+    ['import { dump, load } from "js-yaml";'],
+    ['import * as yaml from "js-yaml";'],
+    ["const { load } = await import('js-yaml');"],
+    ['import { load } from "js-yaml/dist/js-yaml.mjs";'],
+  ])("have no other way to that library: %s", (line) => {
+    expect(namesYaml(codeOf(`${YAML_LINE}\n${line}`).replace(YAML_LINE, ""))).toBe(true);
+  });
+
+  it("leave no trace out of the form, with what is typed for them: no log, no storage, no parameter of an address", () => {
+    expect(modules.map(({ name }) => name)).toEqual(expect.arrayContaining([...CREATION_MODULES]));
+    expect(CREATION_MODULES.filter((name) => KEPT_OR_SHOWN.test(codeIn(name)))).toEqual([]);
+  });
+
+  it.each([
+    ["console.log(input);"],
+    ['localStorage.setItem("creation", text);'],
+    ["window.sessionStorage.clear();"],
+    ["const base = indexedDB.open(name);"],
+    ["document.cookie = text;"],
+    ["const kept = Renderer.Util.createStorage(key, input);"],
+    ["const { region } = props.params;"],
+    ["const region = Renderer.Navigation.createPageParam({ name });"],
+    ["const query = new URLSearchParams({ region });"],
+    ["Renderer.Navigation.navigate(`/creation?region=${region}`);"],
+    ["extension.navigate(page, { region });"],
+  ])("would leave one by %s", (line) => {
+    expect(codeOf(line)).toMatch(KEPT_OR_SHOWN);
   });
 });
 

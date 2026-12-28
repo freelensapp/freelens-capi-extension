@@ -27,6 +27,7 @@ import { clusterViewOf } from "../../common/views/cluster-view";
 import { indexContext } from "../../common/views/context";
 import { pauseVerbsOf } from "../../common/views/pause";
 import markStyles from "../components/marks.module.scss";
+import * as CreateForm from "../details/create-cluster-form";
 import { DELETE_CLUSTER } from "../details/delete-cluster-button";
 import { heldProvidersRead } from "../reads/providers-read";
 import { ActionDialog } from "../writes/action-dialog";
@@ -87,7 +88,7 @@ type LayoutProps = {
   hasDetailsView?: boolean;
   onDetails?: (cluster: HostObject) => void;
   renderItemMenu: unknown;
-  addRemoveButtons: { onRemove?: unknown };
+  addRemoveButtons: { onRemove?: unknown; onAdd?: () => void; addTooltip?: unknown };
   subscribeStores?: boolean;
   tableId: string;
   renderHeaderTitle: string;
@@ -289,6 +290,39 @@ describe("the list layout of the page (P5, P19; SPEC-0001, A7)", () => {
 
     expect(Object.hasOwn(props.addRemoveButtons, "onRemove")).toBe(true);
     expect(props.addRemoveButtons.onRemove).toBeUndefined();
+  });
+
+  it("creates a Cluster by the round button of the host, alone there, from the one namespace that the page shows", () => {
+    // The action has cases of its own, and reads of its own that no case here needs.
+    const action = { title: "the form" } as unknown as ReturnType<typeof CreateForm.createClusterAction>;
+    const start = vi.spyOn(CreateForm, "createClusterAction").mockReturnValue(action);
+    const param = detailsParam();
+
+    onTestFinished(() => start.mockRestore());
+    serve();
+    select(["team-a"]);
+    render(pageOf(param));
+
+    const button = screen.getByTestId("host-add");
+
+    expect(button.textContent).toContain("Create Cluster");
+    expect(screen.queryByTestId("host-remove")).toBeNull();
+    button.focus();
+    fireEvent.click(button);
+    expect(openedAction()?.action).toBe(action);
+    expect(openedAction()?.opener).toBe(button);
+    expect(start.mock.calls[0][0].namespace).toBe("team-a");
+    act(() => closeAction());
+    // Of two, the user chooses.
+    select(["team-a", "default"]);
+    fireEvent.click(button);
+    act(() => closeAction());
+    expect(start.mock.calls[1][0].namespace).toBeUndefined();
+    // The new Cluster opens in the page itself.
+    expect(param.set).not.toHaveBeenCalled();
+    start.mock.calls[1][0].openCluster("default", "demo");
+    expect(param.set.mock.calls).toEqual([["default/demo"]]);
+    expect(host.navigateExtension).not.toHaveBeenCalled();
   });
 
   it("gets as its stores the adapters of the Clusters and of the context, no kind of the operator among them, subscribed (SPEC-0006, P20)", () => {

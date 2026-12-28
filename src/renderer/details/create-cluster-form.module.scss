@@ -1,0 +1,168 @@
+// The form that creates a Cluster (SPEC-0024, "The form"): its rows, the pane of the object, and the button of an action
+// on the title of the details. The two panes, and what scrolls, are of the confirmation (`action-dialog.module.scss`).
+// Every color is a token of the theme.
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  // The outline of a field at the edge is not cut by the pane, which scrolls.
+  padding: 2px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 9em minmax(0, 1fr);
+  gap: 4px 12px;
+  align-items: start;
+}
+
+.label {
+  padding-top: 4px;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+// For a screen reader alone.
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.value {
+  min-width: 0;
+}
+
+.control {
+  position: relative;
+
+  // The words of the check of the host stand under its field: those of the form say it.
+  :global(.input-info) {
+    display: none;
+  }
+
+  // The host gives the words of a label a color for its own ground.
+  label {
+    color: inherit;
+  }
+
+  // A field of text is by itself as wide as twenty characters, and the box of the host lets it be no narrower: in the
+  // column of a row of workers it would cover the next one, and the pane would scroll sideways.
+  input {
+    min-width: 0;
+  }
+}
+
+// The host gives the input of its box `display: none`, so that neither Tab nor a screen reader reaches it (SPEC-0025, the
+// note on the box): it is there again, unseen under the mark that the host draws, which has its focus. The class twice
+// makes it win over the sheet of the host, whatever their order.
+.control.control input[type="checkbox"] {
+  display: block;
+  position: absolute;
+  opacity: 0;
+
+  &:focus-visible ~ :global(.check-icon) {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}
+
+.hints {
+  margin-top: 4px;
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+// The mark of an error beside its words, which keep the color of the text.
+.refused {
+  margin-top: 4px;
+  padding-left: 0.75em;
+  border-left: 3px solid var(--colorError);
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+// A row of the workers or of the labels: its fields side by side, each with its label over it, as far as they fit.
+.item {
+  display: flex;
+  // A `fieldset` is by itself no narrower than what it holds.
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+
+  > .row {
+    flex: 1 1 8em;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  // The choice of the host is no narrower than this.
+  > .row.row:has(:global(.Select)) {
+    flex: 2 1 220px;
+  }
+}
+
+.rowButton {
+  align-self: center;
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+
+  > :first-child {
+    flex: 1 1 auto;
+  }
+}
+
+.yaml {
+  margin: 0;
+  padding: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--borderColor);
+  border-radius: var(--border-radius);
+  font-family: var(--font-monospace);
+  white-space: pre;
+
+  &:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+  }
+}
+
+.added {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-monospace);
+  overflow-wrap: anywhere;
+}
+
+.onTitle {
+  flex: none;
+  margin-right: 12px;
+
+  // On the ground of the title, whose text it keeps also while it is off: no other token is read on it in every theme.
+  button[aria-disabled="true"] {
+    color: inherit;
+  }
+}

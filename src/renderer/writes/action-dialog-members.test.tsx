@@ -638,7 +638,7 @@ describe("after an acceptance", () => {
   const WARNED: WriteOutcome = { ...CREATED, warnings: ["unknown field"] } as WriteOutcome;
   const UNCHECKED = {
     is: (answer: { spec: unknown }) => answer.spec === "bare",
-    words: "Not whole:",
+    words: "Not whole",
     accepted: "Bare.",
   };
 

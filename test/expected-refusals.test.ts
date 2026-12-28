@@ -570,6 +570,18 @@ describe("the answer to a write that is no success, which a step expects (SPEC-0
     expect(isExpectedWriteAnswer(WRITES, unwritten(change))).toBe(false);
   });
 
+  it("of a dry run is told from that of its create by the query alone (SPEC-0024, P8)", () => {
+    const created = { frameHost: FRAME, method: "POST", path: WRITTEN, status: "409" } as const;
+    const checked = { ...created, query: "?dryRun=All" };
+    const url = `https://${FRAME}/api-kube${WRITTEN}`;
+    const answer = { status: "409", methods: ["POST"] };
+
+    expect(isExpectedWriteAnswer([checked], unwritten({ ...answer, url: `${url}?dryRun=All` }))).toBe(true);
+    expect(isExpectedWriteAnswer([checked], unwritten({ ...answer, url }))).toBe(false);
+    expect(isExpectedWriteAnswer([created], unwritten({ ...answer, url }))).toBe(true);
+    expect(isExpectedWriteAnswer([created], unwritten({ ...answer, url: `${url}?dryRun=All` }))).toBe(false);
+  });
+
   it("is left out while its step runs alone, in a list apart from that of the refusals", () => {
     const answers = new ExpectedAnswers();
     const response = unwritten();

@@ -150,13 +150,15 @@ export interface ExpectedWriteAnswer {
   readonly method: "PATCH" | "POST" | "DELETE";
   /** The path of the request in the API of the cluster. */
   readonly path: string;
+  /** Its query, such as that of a dry run, whose create goes to the same path; none when it is left out. */
+  readonly query?: string;
   /** The status of the answer, such as `422`. */
   readonly status: string;
 }
 
 /**
- * Whether a failed response is the answer to a write that one of the expectations names: its status, at its path with no
- * query, from its frame, where the frame sent that method and no other but a GET. The GET is the one that the module of
+ * Whether a failed response is the answer to a write that one of the expectations names: its status, at its path with
+ * its query, from its frame, where the frame sent that method and no other but a GET. The GET is the one that the module of
  * the writes sends to the same address after a 422 (SPEC-0018, G2): Chromium does not say the method of a failure.
  */
 export function isExpectedWriteAnswer(expected: readonly ExpectedWriteAnswer[], response: FailedResponse): boolean {
@@ -165,10 +167,10 @@ export function isExpectedWriteAnswer(expected: readonly ExpectedWriteAnswer[], 
   const { host, pathname, search } = new URL(response.url);
 
   return expected.some(
-    ({ frameHost, method, path, status }) =>
+    ({ frameHost, method, path, query = "", status }) =>
       status === response.status &&
       frameHost === host &&
-      search === "" &&
+      search === query &&
       pathname === `${API_KUBE_PREFIX}${path}` &&
       response.methods.includes(method) &&
       response.methods.every((each) => each === method || each === "GET"),

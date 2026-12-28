@@ -214,7 +214,7 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
         ? undefined
         : {
             permission: permissionOf(plan.check),
-            outcome: checked?.key === checkKeyOf(plan.check) ? checked.outcome : undefined,
+            outcome: checked?.key === checkKeyOf(plan.check, plan.checkOf) ? checked.outcome : undefined,
           },
     typedName,
     asked,
@@ -235,7 +235,7 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
     action.asks === undefined ? questionsOf(plan) : question === undefined ? [] : [askedBy(question)],
     (key, permission) => setPermissions((map) => withEntry(map, key, permission)),
   );
-  useCheck(checkToSend(known), (key, outcome) => setChecked({ key, outcome }));
+  useCheck(checkToSend(known), plan.checkOf, (key, outcome) => setChecked({ key, outcome }));
   useFocus(root, sending);
 
   // The first value of each write is the one shown, and an answer goes once the store has moved. An answer can come
@@ -855,10 +855,10 @@ function usePermissions(
   }, [[...new Set(toAsk.map(({ key }) => key))].join()]);
 }
 
-// What a dry run asks: the value shown is not in it (G10).
-function checkKeyOf(request: CheckRequest): string {
-  if (request.verb === "create") return JSON.stringify(request.body);
-  return JSON.stringify([request.target.uid, request.path, request.to]);
+// What a dry run asks, and what its answer depends on beside it: the value shown is not in it (G10).
+function checkKeyOf(request: CheckRequest, of: string | undefined): string {
+  if (request.verb === "create") return JSON.stringify([request.body, of]);
+  return JSON.stringify([request.target.uid, request.path, request.to, of]);
 }
 
 // The dry run to send now: none of an input that the form refuses or that is not whole, nor while nothing can be sent
@@ -874,8 +874,12 @@ function checkToSend({ plan, writes, check, asked }: KnownOfAction): CheckReques
 }
 
 // An earlier check is dropped with its request.
-function useCheck(request: CheckRequest | undefined, onAnswer: (key: string, outcome: WriteOutcome) => void): void {
-  const key = request === undefined ? undefined : checkKeyOf(request);
+function useCheck(
+  request: CheckRequest | undefined,
+  of: string | undefined,
+  onAnswer: (key: string, outcome: WriteOutcome) => void,
+): void {
+  const key = request === undefined ? undefined : checkKeyOf(request, of);
 
   useEffect(() => {
     if (request === undefined || key === undefined) return undefined;

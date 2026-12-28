@@ -95,7 +95,14 @@ other module of the frame asks the host for that client,
 cluster, and has rules of its own too: one client, one `get` of the one path
 `/api/v1/nodes`, no other method, no watch, no store and no Secret. No other
 module names the Nodes, and only that of the bin asks for that read (SPEC-0026,
-"Permissions, Safety, themes"). The module of the writes takes no other list,
+"Permissions, Safety, themes"). The creation of a Cluster is on that list
+(SPEC-0024), and the test holds the form that creates one to rules of its own:
+the variables of a class are named by `variable-names.ts` and by
+`variable-schemas.ts` alone, the second by the members of a closed list; one
+module of the views, `yaml-text.ts`, names `js-yaml` and takes from it the function that
+writes; and no module of the form names the console, a storage of the browser or
+a parameter of an address.
+The module of the writes takes no other list,
 for a test either: the cases of a verb that no action uses yet, in
 `src/renderer/writes/cluster-writes-verbs.test.ts`, put their lines in the array
 before each case and take them out after it, where they check that the list is
@@ -221,7 +228,12 @@ the files of the fixtures and against the cells that the views make of them,
 `test/ip-addresses-checks.test.ts` for what it decides. The objects that the
 sessions of the actions write, and the requests that their steps name, are tested
 by `test/actions-objects.test.ts`, against the files of the fixtures and against
-the patches that the code under test makes. The order that the configurations
+the patches that the code under test makes. What the steps of the
+form that creates a Cluster start from is tested by
+`test/creation-objects.test.ts`, which makes each body that a step expects with
+the functions of the form too, the test ids, the rows and the words that they
+read by `test/creation-page.test.ts`, and what they decide by
+`test/creation-checks.test.ts`. The order that the configurations
 give the
 sessions, the overview first and, in the
 real tier, the sessions of the health checks, of the MachineDeployments, of the
@@ -1937,6 +1949,67 @@ short scope leaves it out. It needs no apply before it. Its step has `timeout
 Its planted run is `TEST_PLANT_WRITE`: a second PATCH from the frame in the first
 step, a label on the MachineDeployment, which that step and "Safety" see.
 
+### The steps of the form that creates a Cluster
+
+The form that creates a Cluster has no session of its own (SPEC-0024, "Tests").
+Its steps are in `integration/__tests__/creation-steps.ts`, one group for each of
+the two sessions of the actions (SPEC-0018), which registers it in one line just
+before its own check of Safety: `creationSteps` on the cluster of the
+definitions, `realCreationSteps` on the real project. Neither has a planted run
+of its own.
+
+On the definitions they work in a namespace of their own,
+`freelens-capi-creation`, with the ClusterClass `creation-class`, its templates
+and a ClusterResourceSet, which `creation-objects.ts` makes and the steps apply
+and remove. The class has a variable for each row of the table "The variables" of
+the spec, one of them from a patch, and is no fixture set, since every set joins
+what the other sessions count. No webhook runs there: nothing judges a variable
+or adds a default, so each step writes the variables that have a default at their
+top, but the one that shows that a Cluster without them is Unchecked. The steps:
+
+- **From each place** (D1): from the round button of the page of the Clusters,
+  and from the button of the class by the keyboard alone, where Enter in a field
+  sends nothing. The object of the pane is the body that the step expects, the
+  one that is sent and the one that `kubectl` reads back; one notification comes
+  and the details of the new Cluster open.
+- **The variables** (D2): each through its field, one as JSON and those that no
+  field can draw in JSON, read back with their types, and none that was not set.
+- **A class that is not ready** (D3): copies of `topology-conflict` and of
+  `topology-older-generation`, whose button is off with its reason and whose form
+  sends the question alone; once the step writes its status as ready, the form
+  still has the name that was typed.
+- **A refusal** (D4): a name that is taken, said by the store and, with the watch
+  of the Clusters held, by the 409 of the dry run; and a
+  ValidatingAdmissionPolicy that refuses one region in that namespace, whose
+  words show in the dialog and are looked for in the notifications, in the logs
+  of both processes, in the addresses and in the storage of the frame. The log of
+  the main process is the file that `FREELENS_MAIN_LOG` names; without it the
+  step says that it did not read it.
+- **An answer that does not come** (D5, scenario 7): a create that was made and
+  answered with a 500, which is accepted late, and one that never left, after
+  which the form says that nobody knows and the next send makes one Cluster. A
+  request is held with the Fetch domain of the DevTools protocol, told from the
+  dry run of the same path by its query.
+
+At the end of each step the requests of the frame that are no GET are one
+question about the permission for each namespace, dry runs, and the creates that
+the step names, each after a dry run of the same body
+(`creationRequestProblems` of `creation-checks.ts`). Scenario 5, of who may not
+create, is case 68 of the restricted session.
+
+On the real project they work on a copy of the class of the environment with the
+variables of `creation-class`, in the namespace of that class. A wrong value for
+each variable is refused by the dry run at its row, and at its member where it is
+drawn as fields (R1). A class that is paused and changed while the create is on
+its way gives a Cluster whose notification says that its variables were not
+checked; that Cluster goes before the class is ready again. Then one control
+plane Machine and one worker (R2): the defaults that "The cluster adds" listed
+are those read back, `ControlPlaneInitialized` is `True` within 15 minutes, one
+replaced Machine included, and both Nodes are Ready within eight more. When that
+Machine was replaced after the network add-on was applied, the step deletes the
+ClusterResourceSetBinding once, for the project to apply it again. The end
+deletes the Clusters and the copy of the class, also when a check failed.
+
 ## Tests of the real tier
 
 What only a controller answers is tried on the real project by the tests of
@@ -2515,7 +2588,11 @@ those of "Safety" what it writes; here is what each one checks.
   one by one, with no watch of the frame that waits, the kinds within the budget
   of the page watched in each of them and the notice that names the others, and
   the last 20 of them, with no such notice (SPEC-0004, P19, "Notes and
-  deviations"); and S2 last, with the definitions refused:
+  deviations"); the form that creates a Cluster, for who reads and may not create
+  (SPEC-0024, "What a restricted identity sees"): a line for the ClusterClasses
+  and one for the ClusterResourceSets that it could not read, the words of the
+  permission, no dry run, and the object, which can still be copied; and S2 last,
+  with the definitions refused:
   the infrastructure cluster a link when the identity may get its definition by
   its name, and text with its reason and the permission when it may not, and the
   control plane of the Cluster of `kamaji-healthy`, a KamajiControlPlane, a link
@@ -3584,9 +3661,12 @@ those of "Safety" what it writes; here is what each one checks.
   with none and under the chip of a Cluster; the details of the claims
   `exhausted` and `fulfilled`, of the address `other`, of `not-discovered` and of
   `discovered`, of what is not found and of an address that names none; and a
-  panel in the details of the host for each of the three kinds. The entry of the
-  confirmation (`ACTION_ENTRIES`; SPEC-0018) opens that of the button Scale of
-  the MachineDeployment of `without-topology`, types nothing and leaves with
+  panel in the details of the host for each of the three kinds. The entries of the
+  confirmation (`ACTION_ENTRIES`; SPEC-0018) open that of the button Scale of
+  the MachineDeployment of `without-topology`, that of the bin of its Cluster
+  (SPEC-0026), that of the button Upgrade of the Cluster of `healthy`
+  (SPEC-0025) and, from the round button of the page of the Clusters, the form
+  that creates a Cluster (SPEC-0024); each types nothing and leaves with
   Escape. It
   records every problem and fails the case at its end, and checks last that the
   frames sent no request but a GET, to any
@@ -4308,7 +4388,10 @@ project and the walk, and the first with the session of the events.
 test ids, with the steps on them, is shared by the two sessions of the actions,
 by the restricted session and by the walk, and `actions-objects.ts`, the objects
 that those two sessions write and the requests that a step names, by the two and
-by the restricted session. `provider-objects.ts` makes the objects of the session
+by the restricted session. `creation-page.ts`, the form that creates a Cluster by its test ids, with the
+steps on it, is shared by `creation-steps.ts`, by the restricted session and by
+the walk, and `creation-checks.ts`, what those steps decide, by them and by the
+restricted session. `provider-objects.ts` makes the objects of the session
 of the providers,
 `provider-expectations.ts` what it expects of them, with the list of the
 providers of the definitions that the sessions of the overview and of the
@@ -5242,10 +5325,10 @@ the session of the actions, and 1901 with its scaling, its pause and its restart
   the control planes and the details of a control plane and of a template
   (SPEC-0011, "Tests"), in its cases 51 to 55, the pages of the health checks
   and of the drain rules and the details of a check, of a rule and of a Machine
-  (SPEC-0013, "Tests"), in its cases 63 to 67, for who may not do them,
-  the scaling, the pause, the restart of a rollout and the deletion of a Cluster
-  and of a Machine, each with its confirmation (SPEC-0018, SPEC-0019, SPEC-0020,
-  SPEC-0026 and SPEC-0021, "Tests"), and, in its cases 44 to 46, with steps of its cases 10, 11 and 14, the
+  (SPEC-0013, "Tests"), in its cases 63 to 68, for who may not do them,
+  the scaling, the pause, the restart of a rollout, the deletion of a Cluster
+  and of a Machine and the creation of a Cluster, each with its confirmation (SPEC-0018, SPEC-0019, SPEC-0020,
+  SPEC-0026, SPEC-0021 and SPEC-0024, "Tests"), and, in its cases 44 to 46, with steps of its cases 10, 11 and 14, the
   page of the providers (SPEC-0016, "Tests"), and deletes it at its end
   ("Safety"). The session of the controllers,
   `integration/__tests__/controllers.tests.ts`, makes through the scripts, in a

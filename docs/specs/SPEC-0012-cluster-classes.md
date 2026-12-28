@@ -4027,3 +4027,16 @@ computes no plan stays true of the section, which shows the versions that the
 project says are still to apply. The confirmation of an upgrade alone computes
 one, before the write, when the project has none yet, and its title says that it
 is computed (SPEC-0025, P5).
+
+Amended by SPEC-0024 on 2026-12-28, as its "Changes to the approved specs" says.
+P1, "Scope" and the decision of 2026-12-08 stand for the details of a class, on
+the page, in the panel and in the tree. The form that creates a Cluster from a
+class shows, there alone, the default, the example, the enum, the description,
+the limits and the messages of a variable (SPEC-0024, P13): a second module,
+`src/common/views/variable-schemas.ts`, reads them, with a closed list of members
+of its own in the check of Safety, which so finds the variables in two modules
+and in no other. What a patch writes, and what a Cluster that exists sets, stay
+never shown. The drawer of the page has the button "Create Cluster" in its
+toolbar, off with its reason while the class is being deleted or is not ready, by
+`acceptsClusters` of the status model (SPEC-0003, P8); the panel and the node of
+the tree have none.
