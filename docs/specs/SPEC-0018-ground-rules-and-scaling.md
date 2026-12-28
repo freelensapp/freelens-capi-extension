@@ -791,4 +791,58 @@ directly and the others under the delegation for M3:
 
 ## Notes and deviations
 
-Filled during implementation.
+Measured on 2026-12-28, for the first pull request, on the real project at
+`v1.15.1`, with the API server of Kubernetes v1.37.0, by hand and not from
+Freelens:
+
+- **The 422 of a failed `test`** (K1) has the reason `Invalid`, empty `details`
+  and "the server rejected our request due to an error in our request", the same
+  bytes whichever operation failed: a wrong value, a wrong uid, a wrong name of
+  an item, an index past the end, an absent parent. A refusal of the schema or of
+  a webhook on the object is a 422 with `details.name` and `details.causes`, and
+  a webhook also answered a 400 with no `reason`. So the read after a 422 decides,
+  as "The modules" says.
+- **A `test` with null** passes on an absent `spec.paused` and on an absent
+  annotation among others, and fails when the parent of the field is absent or
+  the field has a value. That it passes on an absent `replicas` was not tried:
+  the webhook sets that number on a MachineDeployment (F9), and the case is that
+  of a topology, for the third pull request.
+- **The dry run on a KubeadmControlPlane** (F6): with an etcd of its own an even
+  number is a 422 with its cause, `cannot be an even number when etcd is
+  stacked`, while the same number in the topology of its Cluster is accepted.
+- **The media type** is `application/json-patch+json`; `application/json` answers
+  415.
+
+Decided while implementing the first pull request, under the delegation and not
+by the maintainer:
+
+- **The check of Safety** finds more than "Safety" asks. Three spellings of a
+  write escaped its patterns, an optional call, a call through `call` or `apply`
+  and a name in brackets, and two more were found beside them: a call with its
+  types, `api.patch<T>(...)`, and a method taken out of its object, which writes
+  still when the object is a store, since the host binds the methods of its
+  stores (`freelens:core/common/k8s-api/kube-object.store.ts:174`). So the check
+  finds a method that writes as a member, called or not. It fails too on what the
+  host offers that writes without one: its `KubeObjectMenu`, the `sendCommand` of
+  its terminal, its functions of `K8s`, which write to any cluster of the catalog
+  (`freelens:core/extensions/common-api/k8s-functions.ts:141-225`), and
+  `createResourceStack`. `src/main/` joins its folders.
+- **The module of the writes** may not name a merge patch or an apply either, nor
+  `forRemoteCluster`, the client of the host for another cluster (G9).
+- **An `ActionPlan` has two members more** than "The confirmation" gives it:
+  `acceptedLate`, the words of the notification of a write that the read after it
+  found, which differ from those of `accepted`, and `gone`, the sentence of the
+  state "Gone" when it is the Cluster or its entry that is not there.
+- **A check of G10** starts 300 ms after the last change of the input, and the
+  state is "Checking" from the change on. A 404 of the check is a refusal with
+  its code, and not "gone", so that "Not checked" has its why.
+- **The read after a write** has the 30 seconds of the write. A 2xx whose body
+  does not hold the object, by its uid, counts as one that does not parse. When
+  the field was not set and still is not, "Not known" says "and the field is
+  still not set" in the place of "and the object still has 3".
+- **The walk of SPEC-0007** knows the field `clusterFrameComponents` of the
+  registrations as one with nothing to open: the dialog enters its catalog with
+  the first action.
+- **The rule on the group of another control plane** ("The modules") comes with
+  its line of `ALLOWED_WRITES`, in the fourth pull request, and the lookup of an
+  item of a list by its name with its own, in the third.

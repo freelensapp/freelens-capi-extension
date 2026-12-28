@@ -1,0 +1,100 @@
+// The confirmation of an action (SPEC-0018, "The confirmation"): the middle scrolls, and the buttons stay in view. Every
+// color is a token of the theme.
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  width: 560px;
+  max-width: 100%;
+  // The dialog of the host leaves 40 px on each side of the frame.
+  max-height: calc(100vh - 80px);
+  overflow: hidden;
+  border-radius: var(--border-radius);
+  background: var(--dialogBackground);
+  color: var(--dialogTextColor);
+  line-height: 1.5;
+
+  // It takes the focus only while no control of its own can have it, and Tab goes on from there.
+  &:focus {
+    outline: none;
+  }
+}
+
+.title {
+  flex: none;
+  padding: 16px 24px;
+  color: inherit;
+  font-size: var(--font-size-big);
+  font-weight: bold;
+  word-break: break-word;
+}
+
+// The form is no box, so that the content and the footer are laid out with the title.
+.form {
+  display: contents;
+}
+
+.content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 24px 16px;
+}
+
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  word-break: break-word;
+
+  li + li {
+    margin-top: 4px;
+  }
+}
+
+.write {
+  font-family: var(--font-monospace);
+}
+
+.footer {
+  flex: none;
+  padding: 16px 24px;
+  background: var(--dialogFooterBackground);
+}
+
+.state {
+  max-height: 30vh;
+  overflow: auto;
+  word-break: break-word;
+
+  &:not(:empty) {
+    margin-bottom: 12px;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.message {
+  font-family: var(--font-monospace);
+  white-space: pre-wrap;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+
+  // The reset of the host takes the outline away from every element.
+  button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}
+
+// At the other end of the row from the buttons that end the dialog.
+.use {
+  margin-right: auto;
+}

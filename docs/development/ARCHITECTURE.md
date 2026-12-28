@@ -642,7 +642,20 @@ kubeconfig actions, which hand it only to the user who asked.
 - **Writes.** Each write has its own spec and a confirmation that names its
   target. A write on what a managed topology owns goes to the topology of
   the Cluster. The extension never writes a `status`, never removes a
-  finalizer and never turns off a check of a webhook.
+  finalizer and never turns off a check of a webhook. One module sends every
+  write, every dry run and every question about a permission,
+  `src/renderer/writes/cluster-writes.ts`, to the cluster of the frame alone,
+  through the client of the host that takes any path, and only what its closed
+  list `ALLOWED_WRITES` holds, by verb, resource and field. A PATCH of a value
+  tests the uid of the object and the value that the user saw; after an answer
+  that does not say whether it was written, the module reads the object once and
+  says what it found. An action is data, an `Action` of
+  `src/renderer/writes/action-state.ts`, and one dialog shows it, mounted once
+  for the frame in `clusterFrameComponents`, outside the pages, so that an
+  outcome is told also when the page that asked is gone. The check of Safety,
+  `src/renderer/read-only.test.ts`, holds that module to its list and to rules
+  of its own, and finds no write in any other. No view opens an action yet
+  (SPEC-0018, G1, G2, G4, G7, G8).
 - **Secrets.** The content of a Secret, of bootstrap data, and the fields of
   KubeadmConfig and KubeadmControlPlane that hold a join token, a password
   or the content of a file are never shown and never logged. What the tree says

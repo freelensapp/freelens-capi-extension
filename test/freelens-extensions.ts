@@ -12,9 +12,10 @@
 // APIs it registers, their stores, the store of definitions and the context of
 // the frame, is in `host`, which a test imports from this file by its path: the
 // alias and the path resolve to the same module.
-import { observable, runInAction } from "mobx";
+import { observable, reaction, runInAction } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
+import { createPortal } from "react-dom";
 import { vi } from "vitest";
 
 interface StubMetadata {
@@ -73,7 +74,32 @@ const THEME_COLORS: Readonly<Record<string, string>> = {
   pieChartDefaultColor: "#30353a",
 };
 
+// A request that the extension sent through a client of `KubeJsonApi.forCluster`, as it leaves the frame.
+export interface StubRequest {
+  readonly cluster: string;
+  readonly method: string;
+  // The path with its query.
+  readonly url: string;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly body?: unknown;
+}
+
+// The answer of the API server to one: a body that is text is sent as it is, under the type of JSON.
+export interface StubAnswer {
+  readonly status: number;
+  readonly body: unknown;
+}
+
+const FRAME_CLUSTER = { id: "frame-cluster", name: "management" };
+
 export const host = {
+  // The cluster of the frame in the catalog.
+  activeCluster: FRAME_CLUSTER as { id: string; name: string } | undefined,
+  // The notifications that the extension gave, in order.
+  notifications: [] as { readonly kind: "ok" | "error" | "info"; readonly message: unknown }[],
+  // The requests of the clients of `KubeJsonApi.forCluster`, in order, and what answers each: a case sets it.
+  requests: [] as StubRequest[],
+  answer: vi.fn<(request: StubRequest) => StubAnswer | Promise<StubAnswer>>(),
   // The registry of APIs, observable as the host's is, by the base of each.
   apis: observable.map<string, StubApi>({}, { deep: false }),
   // The store of each API, by its base.
@@ -226,6 +252,10 @@ export const host = {
       host.overview.style = "charts";
       host.theme.colors = { ...THEME_COLORS };
     });
+    host.activeCluster = FRAME_CLUSTER;
+    host.notifications.length = 0;
+    host.requests.length = 0;
+    host.answer.mockReset();
     host.stores.clear();
     host.cluster.clear();
     host.crdGet.mockReset();
@@ -263,6 +293,79 @@ const apiManager = {
   },
   registerStore: (store: unknown) => host.registerStore(store),
 };
+
+// What a client of the host rejects with: no `Error`, its words in `toString()` alone
+// (freelens:packages/utility-features/json-api/src/json-api.ts:227-262, at v2.2.0).
+class StubApiFailure {
+  constructor(
+    readonly code: number,
+    private readonly text: string,
+  ) {}
+
+  toString() {
+    return this.text;
+  }
+}
+
+// As the host's (json-api.ts:281-302), without the causes of an `Error`.
+function getStatusCode(error: unknown): number | undefined {
+  if (error instanceof StubApiFailure) return error.code;
+
+  const { kind, code } = (error ?? {}) as { kind?: unknown; code?: unknown };
+
+  return kind === "Status" && typeof code === "number" ? code : undefined;
+}
+
+interface StubRequestInit {
+  headers?: Record<string, string>;
+  signal?: AbortSignal;
+}
+
+// The client of a cluster, with what the host makes of an answer (json-api.ts:119-140, 390-475): an empty body is an
+// empty object, one that does not parse fails with its code, a 2xx too, and a GET answered 403 rejects with the body.
+// It ends with its signal, with the error of the browser and not the reason, and has no limit of time.
+function clientForCluster(cluster: string) {
+  const send =
+    (method: string) =>
+    async (
+      path: string,
+      params: { data?: unknown; query?: Record<string, string> } = {},
+      init: StubRequestInit = {},
+    ) => {
+      const query = new URLSearchParams(params.query).toString();
+      const request: StubRequest = {
+        cluster,
+        method,
+        url: query === "" ? path : `${path}?${query}`,
+        headers: { "content-type": "application/json", ...init.headers },
+        ...(params.data === undefined ? {} : { body: JSON.parse(JSON.stringify(params.data)) }),
+      };
+
+      host.requests.push(request);
+
+      const { status, body } = await new Promise<StubAnswer>((resolve, reject) => {
+        const abort = () => reject(new DOMException("The user aborted a request.", "AbortError"));
+
+        if (init.signal?.aborted) abort();
+        init.signal?.addEventListener("abort", abort);
+        Promise.resolve(host.answer(request)).then(resolve, reject);
+      });
+      let data = body;
+
+      if (typeof body === "string") {
+        try {
+          data = body === "" ? {} : JSON.parse(body);
+        } catch {
+          throw new StubApiFailure(status, `Response with status ${status} is not valid JSON`);
+        }
+      }
+      if (status >= 200 && status < 300) return data;
+      if (method === "GET" && status === 403) throw data;
+      throw new StubApiFailure(status, (data as { message?: string }).message ?? "");
+    };
+
+  return { get: send("GET"), post: send("POST"), patch: send("PATCH") };
+}
 
 class LensExtensionKubeObject {
   apiVersion?: string;
@@ -1148,6 +1251,124 @@ class DrawnErrorBoundary extends React.Component<StubErrorBoundaryProps, { error
   }
 }
 
+interface StubDialogProps {
+  isOpen?: boolean;
+  close?: () => void;
+  "data-testid"?: string;
+  children?: React.ReactNode;
+}
+
+// The dialog of the host with no animation (freelens:packages/core/src/renderer/components/dialog/dialog.tsx, at
+// v2.2.0): in a portal on the body, it closes on Escape, through a listener on the body that stops the key there, on a
+// click outside its content and at any change of the address, which the stub takes from the parameters of the page. It
+// has no role, no trap and no return of the focus, and it stops every click, so that a drawer under it stays open.
+class Dialog extends React.Component<StubDialogProps, { isOpen: boolean }> {
+  state = { isOpen: this.props.isOpen ?? false };
+  #root = React.createRef<HTMLDivElement>();
+  #content = React.createRef<HTMLDivElement>();
+  #stopFollowing = () => undefined as void;
+
+  componentDidMount() {
+    this.#root.current?.addEventListener("click", this.#onClick);
+    document.body.addEventListener("keydown", this.#onKey);
+    this.#stopFollowing = reaction(
+      () => JSON.stringify([...host.params.entries()]),
+      () => this.#close(),
+    );
+  }
+
+  componentWillUnmount() {
+    this.#root.current?.removeEventListener("click", this.#onClick);
+    document.body.removeEventListener("keydown", this.#onKey);
+    this.#stopFollowing();
+  }
+
+  #close = () => {
+    this.setState({ isOpen: false });
+    this.props.close?.();
+  };
+
+  #onKey = (event: KeyboardEvent) => {
+    if (event.code !== "Escape") return;
+    this.#close();
+    event.stopPropagation();
+  };
+
+  #onClick = (event: MouseEvent) => {
+    if (this.#content.current?.contains(event.target as Node)) return;
+    this.#close();
+    event.stopPropagation();
+  };
+
+  render() {
+    if (!this.state.isOpen) return null;
+    return createPortal(
+      React.createElement(
+        "div",
+        {
+          ref: this.#root,
+          className: "Dialog",
+          "data-testid": this.props["data-testid"],
+          onClick: (event: React.MouseEvent) => event.stopPropagation(),
+        },
+        React.createElement("div", { ref: this.#content, className: "dialog-content" }, this.props.children),
+      ),
+      document.body,
+    );
+  }
+}
+
+// The button of the host (freelens:packages/ui-components/button/src/button.tsx, at v2.2.0): of type "button" unless it
+// is given another, and one that is `waiting` still answers a click and a key.
+function Button(props: {
+  label?: React.ReactNode;
+  waiting?: boolean;
+  primary?: boolean;
+  plain?: boolean;
+  className?: string;
+  children?: React.ReactNode;
+  [attribute: string]: unknown;
+}) {
+  const { label, waiting, primary, plain, className, children, ...rest } = props;
+
+  return React.createElement(
+    "button",
+    {
+      type: "button",
+      ...rest,
+      className: ["Button", className, primary ? "primary" : "", plain ? "plain" : ""].filter(Boolean).join(" "),
+      "data-waiting": waiting === undefined ? undefined : String(waiting),
+    },
+    label,
+    children,
+  );
+}
+
+// The field of the host (freelens:packages/core/src/renderer/components/input/input.tsx, at v2.2.0): it gives the value
+// before the event, and leaves the focus at an Enter unless `blurOnEnter` is false.
+function Input(props: {
+  value?: string;
+  blurOnEnter?: boolean;
+  onChange?: (value: string, event: unknown) => void;
+  [attribute: string]: unknown;
+}) {
+  const { value, blurOnEnter = true, onChange, ...rest } = props;
+
+  return React.createElement("input", {
+    ...rest,
+    value: value ?? "",
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => onChange?.(event.target.value, event),
+    onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+      if (blurOnEnter && event.key === "Enter") event.currentTarget.blur();
+    },
+  });
+}
+
+const notify = (kind: "ok" | "error" | "info") => (message: unknown) => {
+  host.notifications.push({ kind, message });
+  return () => undefined;
+};
+
 // The head, the rows and the cells of the table of the host, each of which spreads every prop that it does not use on
 // its element (freelens:packages/core/src/renderer/components/table/table-head.tsx, table-row.tsx, table-cell.tsx).
 // Since 2.2.0 the host puts a tooltip on the title of a column that is only text; the stub draws none.
@@ -1401,11 +1622,14 @@ const PieChart = vi.fn(
 export const Renderer = {
   Component: {
     Badge,
+    Button,
+    Dialog,
     Drawer,
     DrawerItem,
     DrawerTitle,
     ErrorBoundary,
     Icon,
+    Input,
     KubeObjectAge: (props: { object: { metadata?: { creationTimestamp?: string } } }) =>
       React.createElement("div", { "data-testid": "host-age" }, props.object.metadata?.creationTimestamp),
     KubeObjectListLayout,
@@ -1413,6 +1637,7 @@ export const Renderer = {
     LocaleDate: (props: { date: string | Date }) =>
       React.createElement("time", null, props.date instanceof Date ? props.date.toISOString() : props.date),
     MaybeLink,
+    Notifications: { ok: notify("ok"), error: notify("error"), info: notify("info") },
     NamespaceSelectBadge: (props: { namespace: string }) =>
       React.createElement("div", { "data-testid": "host-namespace" }, props.namespace),
     // The namespace filter of the host, which a page puts in its header (SPEC-0006, P14; H4); a mock, so that a case
@@ -1488,7 +1713,13 @@ export const Renderer = {
       return host.navigateExtension(pageId, params);
     }
   },
+  // The catalog, in the frame of a cluster (SPEC-0018, H10).
+  Catalog: {
+    getActiveCluster: () => host.activeCluster,
+  },
   K8sApi: {
+    KubeJsonApi: { forCluster: clientForCluster },
+    getStatusCode,
     LensExtensionKubeObject,
     KubeEvent,
     // Building an API of the extension's own registers it with the host, unless `autoRegister` is false. As the host

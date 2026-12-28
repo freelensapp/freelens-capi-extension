@@ -19,7 +19,10 @@ management cluster added the rules of an overview, its numbers as cards or as
 charts, what needs a look, its doors and the filter of the list inside it, the
 second child of the root entry, and the one read from which every view takes
 the controllers of the providers
-([SPEC-0006](../specs/SPEC-0006-overview.md)); the later views add theirs.
+([SPEC-0006](../specs/SPEC-0006-overview.md)); the ground rules of the actions
+added the confirmation of a write
+([SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md)); the later views add
+theirs.
 The facts behind them are in
 [SPEC-0001](../specs/SPEC-0001-reconnaissance.md), and the rules of status in
 [SPEC-0003](../specs/SPEC-0003-status-model.md).
@@ -3184,6 +3187,81 @@ the way from it to the objects behind it, as the overview does (SPEC-0006):
   without Cluster API, the page says what it found as well as what it missed
   (SPEC-0006, P15).
 
+## Actions
+
+An action writes to the management cluster, after a confirmation that lists what
+it writes. The rules are G1 to G12 of
+[SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md), and bind the actions
+of every later spec. No view has one yet: what follows is what the first will
+take.
+
+- **Where an action is** (G11): at the field that it writes, in the details of
+  the object, as a button of the extension; an action on the object as a whole is
+  in the toolbar of the drawer. No action is in a cell of a list or of the tree,
+  in the overview, or on many objects. An object that is being deleted offers
+  none, but one that the spec of the action keeps, with its reason.
+- **One confirmation for the frame**, in the `Dialog` of the host, 560 px wide,
+  with the rows of the details; its middle scrolls, and its buttons stay in view.
+  The form of an action is its own confirmation: what is written follows what is
+  typed, and there is no second dialog. Neither the `ConfirmDialog` of the host,
+  which closes on a failure too and shows a refusal as "Unknown error", nor its
+  `Wizard`, which submits on Enter while its button is off.
+- **What it says** (G3, G4), in this order: its title, which names the kind and
+  the object; Namespace, Cluster and "Written in", the management cluster by its
+  name in the catalog; the form; "What is written", each write as its verb and
+  its object and, for a PATCH, its field with the value before and after, "not
+  set" for none; "What happens then"; who else writes the field, and what holds
+  it; and what is not undone. A part with no line is not drawn.
+- **The confirming button** is the primary one, with no red and no icon, and its
+  label says what it does, as "Scale to 5": the words carry the weight.
+- **The name of the object is typed** for what takes away a workload cluster, a
+  Machine that the user picked, the last instances of a part, or a member of a
+  control plane (G4).
+- **The permission** is asked of the API server as the confirmation opens, and
+  not before; no answer in 5 seconds leaves the button on (G6).
+- **After the write** (G7) no view changes by itself: it shows what the cluster
+  says. A write that was accepted closes the confirmation and gives one
+  notification, in words of asking and not of having done. Any other outcome
+  stays in the confirmation, with what was typed and the message of the API
+  server as it came, and gives no notification; when the user closed the
+  confirmation meanwhile, it is the notification: an error for a refusal, an
+  information for the others, and both stay until they are closed. "Nothing was
+  written" is said only of a refusal.
+- **Keyboard and focus.** The first field has the focus, else Cancel; Tab stays
+  in the dialog; Enter is ignored while the button is off. Escape and a click
+  outside close the dialog and leave the drawer open, also while the request is
+  on its way, which goes on. As it closes, the button that opened it has the
+  focus again.
+
+One line over the buttons says the state, in a live region. When several hold,
+the first of the table is said, and the button is off while one of them turns it
+off. The numbers and the names are those of an example; the words of an outcome
+are functions of `src/common/views/write-requests.ts`, so that the dialog and the
+notification say the same.
+
+| State              | When                                                               | Its words                                                                                                                                                                        | Confirming button |
+| ------------------ | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| Sending            | The write is in flight                                             | "Sent, waiting for the answer." The fields are off, and Cancel reads "Close"                                                                                                     | Off               |
+| Gone               | An outcome `gone`, or the object left the store                    | "The MachineDeployment is not there any more.", or the Cluster, or its entry in the topology                                                                                     | Off               |
+| Not allowed        | Denied                                                             | "Your account may not patch machinedeployments in the namespace default."                                                                                                        | Off               |
+| Changed            | The live value differs from the one shown, or an outcome `changed` | "This number changed while you were here: it was 3 and is now 4." and the button "Use 4"                                                                                         | Off               |
+| Input refused      | `problem` is there                                                 | Under the field, those of the form                                                                                                                                               | Off               |
+| Asking             | The question of G6 is in flight, 5 seconds at most                 | "Asking the cluster whether you may do this."                                                                                                                                    | Off               |
+| Checking           | From the change of the input to the end of the check               | "Checking the number with the control plane. Nothing is written."                                                                                                                | Off               |
+| Refused by a check | The refusals of G10                                                | "The control plane would refuse this. Nothing was written." and the message                                                                                                      | Off               |
+| Name to type       | `typedName`, not matched yet                                       | "Type md-md-0-x7k2p to confirm."                                                                                                                                                 | Off               |
+| Refused            | An outcome `refused`                                               | "The API server refused this. Nothing was written." and the message as it came                                                                                                   | On                |
+| Moved              | An outcome `moved`                                                 | "The list in the topology changed meanwhile, and nothing was written. Send it again."                                                                                            | On                |
+| Not known          | An outcome `unknown`                                               | "The cluster did not say whether it was written, and the object still has 3. The request may still arrive: look at the object before you send it again." and the message, if any | On                |
+| Not checked        | G10                                                                | "Not checked with the control plane:" and why. "If it refuses the number, the topology of the Cluster stops, its workers included."                                              | On                |
+| Hint               | `hint` is there, beside any other state                            | Under the field, those of the form                                                                                                                                               | On                |
+| Ready              | None of the others                                                 | None                                                                                                                                                                             | On                |
+
+"Refused", "Moved" and "Not known" go away at the next change of the input. While
+"Not known" stands, a live value equal to the one asked for is accepted, late,
+and not "Changed". "Use 4" takes the live value as the one shown, and keeps what
+was typed (SPEC-0018, "The confirmation").
+
 ## What the details never show
 
 The details of a KubeadmConfig, a KubeadmConfigTemplate, a KubeadmControlPlane,
@@ -3412,3 +3490,4 @@ day (SPEC-0016, P10).
 | A reference to another object is a link when its target exists ("Details")                                                                                                                       | The ClusterClass of a row of the page of the Clusters is a button that opens the details of that class, shown with no read of the class, so also for one that does not exist, which the details then say                                                                                         | A Cluster can name a class of a namespace that the filter does not select, which the page does not read: by the directive the reference would be text there, with no way from the Cluster to its class                                                                                                                                                             | SPEC-0012, P9                                |
 | A reference to another object is a link when its target exists ("Details")                                                                                                                       | The ExtensionConfig that the upgrade plan of a ClusterClass names is a button that opens the details of that extension, shown with no read of it, so also for one that does not exist, which the details then say                                                                                | The kind has no namespace: to read it for one link, every view of a ClusterClass would need a permission over the whole cluster, and a class names it by a free text that nothing checks                                                                                                                                                                           | SPEC-0015, P13                               |
 | A reference to another object is a link when its target exists ("Details")                                                                                                                       | A resource of a ClusterResourceSet, a Secret or a ConfigMap, is text: its kind and its name                                                                                                                                                                                                      | The two hold the manifests that the set applies, which can hold credentials: no view reads them, so none can tell whether they exist, and none leads to them                                                                                                                                                                                                       | SPEC-0014, P8                                |
+| A write mode, off until the user turns it on, enforced in the main process (`docs/safety.md`, "Write mode, recommended")                                                                         | None: a write goes out with the rights of the user, after its confirmation                                                                                                                                                                                                                       | The kit asks it for writes that the API server does not see or that the main process sends, and no write to a cluster is one (SPEC-0001, A1); the host offers Edit on the same objects with no switch, and the API server decides                                                                                                                                  | SPEC-0018, G5                                |

@@ -1,0 +1,797 @@
+// @vitest-environment jsdom
+
+import { Common } from "@freelensapp/extensions";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { observable, runInAction } from "mobx";
+import { StrictMode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { host } from "../../../test/freelens-extensions";
+import { ActionDialog } from "./action-dialog";
+import { closeAction, openAction, openedAction } from "./action-state";
+import { checkWrite, mayWrite, sendWrite } from "./cluster-writes";
+
+import type { WriteOutcome, WritePermission, WriteRequest } from "../../common/views/write-requests";
+import type { Action, ActionFormProps, ActionPlan } from "./action-state";
+
+// The dialog of SPEC-0018 with an action of the test, a number and a form of one field. The module that writes is
+// replaced: what each call gets, and how many there are, is what these cases read (U4).
+vi.mock("./cluster-writes", () => ({ sendWrite: vi.fn(), checkWrite: vi.fn(), mayWrite: vi.fn() }));
+
+// What the stores hold of the object, observable as they are.
+const store = observable({ replicas: 3 as number | null, uid: "uid-1", there: true, name: "md-0" });
+
+function requestTo(to: number, resource = "machinedeployments", kind = "MachineDeployment"): WriteRequest {
+  return {
+    verb: "patch",
+    target: {
+      group: "cluster.x-k8s.io",
+      version: "v1beta2",
+      resource,
+      kind,
+      namespace: "default",
+      name: store.name,
+      uid: store.uid,
+    },
+    guards: [],
+    path: "/spec/replicas",
+    label: "spec.replicas",
+    from: store.replicas,
+    to,
+  };
+}
+
+function planOf(typed: string): ActionPlan {
+  const to = Number(typed);
+  const problem =
+    typed === "" ? "Write a whole number, 0 or more." : to === store.replicas ? "It is the number of now." : undefined;
+
+  return {
+    problem,
+    gone: store.there ? undefined : "The MachineDeployment is not there any more.",
+    writes: store.there ? [requestTo(to)] : [],
+    then: [`Then ${typed}.`],
+    others: [],
+    notUndone: [],
+    confirm: `Scale to ${typed}`,
+    accepted: `Asked for ${typed} Machines.`,
+    acceptedLate: `The cluster has the number: ${typed}.`,
+  };
+}
+
+function Form({ input, change, problem, hint }: ActionFormProps<string>) {
+  return (
+    <>
+      <input data-testid="field" value={input} onChange={(event) => change(event.target.value)} />
+      <span data-testid="under-field">{problem ?? hint}</span>
+    </>
+  );
+}
+
+const ACTION: Action<string> = {
+  title: "Scale MachineDeployment md-0",
+  object: { kind: "MachineDeployment", namespace: "default", name: "md-0", cluster: "md" },
+  initial: "3",
+  Form,
+  plan: planOf,
+};
+
+function withPlan(over: (plan: ActionPlan, typed: string) => Partial<ActionPlan>): Action<string> {
+  return { ...ACTION, plan: (typed) => ({ ...planOf(typed), ...over(planOf(typed), typed) }) };
+}
+
+const CHECK = () => requestTo(5, "kubeadmcontrolplanes", "KubeadmControlPlane");
+const CHECKED = withPlan((_plan, typed) => ({
+  check: { ...requestTo(Number(typed), "kubeadmcontrolplanes", "KubeadmControlPlane") },
+}));
+
+function deferred<Value>() {
+  let resolve: (value: Value) => void = () => undefined;
+  const promise = new Promise<Value>((done) => {
+    resolve = done;
+  });
+
+  return { promise, resolve: (value: Value) => act(async () => resolve(value)) };
+}
+
+const ACCEPTED: WriteOutcome = { state: "accepted", late: false };
+
+let opener: HTMLButtonElement;
+
+async function open(action: Action<string> = ACTION, strict = false) {
+  render(<ActionDialog />, strict ? { wrapper: StrictMode } : undefined);
+  await act(async () => openAction(action, opener));
+}
+
+const dialog = () => screen.queryByRole("dialog");
+const field = () => screen.getByTestId<HTMLInputElement>("field");
+const confirm = () => screen.getByTestId<HTMLButtonElement>("capi-action-confirm");
+const cancel = () => screen.getByTestId<HTMLButtonElement>("capi-action-cancel");
+const said = () => screen.getByTestId("capi-action-state");
+const stateName = () => said().dataset.state;
+
+async function type(value: string) {
+  await act(async () => fireEvent.change(field(), { target: { value } }));
+}
+
+// What an Enter in a field does in a browser: it presses the button of type "submit", unless it is off.
+async function enter() {
+  await act(async () => confirm().click());
+}
+
+// A submit that no button gave, as a script or a browser of another mind would.
+async function submitAnyway() {
+  const form = dialog()?.querySelector("form");
+
+  await act(async () => fireEvent.submit(form as HTMLFormElement));
+}
+
+async function sendFive(outcome: WriteOutcome) {
+  vi.mocked(sendWrite).mockResolvedValue(outcome);
+  await type("5");
+  await enter();
+}
+
+beforeEach(() => {
+  host.reset();
+  runInAction(() => Object.assign(store, { replicas: 3, uid: "uid-1", there: true, name: "md-0" }));
+  vi.mocked(sendWrite).mockReset().mockResolvedValue(ACCEPTED);
+  vi.mocked(checkWrite).mockReset().mockResolvedValue(ACCEPTED);
+  vi.mocked(mayWrite).mockReset().mockResolvedValue("allowed");
+  opener = document.createElement("button");
+  opener.dataset.testid = "scale";
+  document.body.append(opener);
+});
+
+afterEach(() => {
+  act(() => closeAction());
+  cleanup();
+  opener.remove();
+  vi.useRealTimers();
+});
+
+describe("what the confirmation says (SPEC-0018, G4)", () => {
+  it("draws nothing until an action opens it", () => {
+    render(<ActionDialog />);
+    expect(dialog()).toBeNull();
+    expect(mayWrite).not.toHaveBeenCalled();
+  });
+
+  it("names the object, its Cluster and the management cluster, the write and its values, and what happens then", async () => {
+    await open();
+    await type("5");
+
+    const text = dialog()?.textContent;
+
+    expect(dialog()?.getAttribute("aria-modal")).toBe("true");
+    expect(screen.getByRole("dialog", { name: "Scale MachineDeployment md-0" })).toBe(dialog());
+    for (const words of [
+      "Namespacedefault",
+      "Clustermd",
+      "Written inmanagement",
+      "What is writtenPATCH MachineDeployment default/md-0spec.replicas: 3 -> 5",
+      "What happens thenThen 5.",
+    ]) {
+      expect(text).toContain(words);
+    }
+    expect(confirm().textContent).toBe("Scale to 5");
+  });
+
+  it("draws no part without a line, and those of the others and of what is not undone with theirs", async () => {
+    await open();
+    expect(dialog()?.textContent).not.toContain("Who else writes this number");
+    expect(dialog()?.textContent).not.toContain("What is not undone");
+
+    await act(async () =>
+      openAction(
+        withPlan(() => ({ others: ["The topology."], notUndone: ["The Machines."] })),
+        opener,
+      ),
+    );
+    expect(dialog()?.textContent).toContain("Who else writes this numberThe topology.");
+    expect(dialog()?.textContent).toContain("What is not undoneThe Machines.");
+  });
+
+  it("lists no write of an input that the form refuses, whose words are under its field alone", async () => {
+    await open();
+    await type("");
+    expect(dialog()?.textContent).not.toContain("What is written");
+    expect(screen.getByTestId("under-field").textContent).toBe("Write a whole number, 0 or more.");
+    expect([stateName(), said().textContent, confirm().disabled]).toEqual(["input-refused", "", true]);
+  });
+
+  it("gives the form the hint of an input that it takes, with the button on", async () => {
+    await open(withPlan(() => ({ hint: "An even number is refused." })));
+    await type("4");
+    expect(screen.getByTestId("under-field").textContent).toBe("An even number is refused.");
+    expect([stateName(), confirm().disabled]).toEqual(["ready", false]);
+  });
+});
+
+describe("the permission (SPEC-0018, G6)", () => {
+  it("is asked once for an open action, however much is typed, and writes nothing", async () => {
+    // A plan that gives no write beside its problem asks nothing more when it has one again.
+    await open(withPlan(({ problem, writes }) => ({ writes: problem === undefined ? writes : [] })));
+    expect(mayWrite).not.toHaveBeenCalled();
+    await type("5");
+    await type("");
+    await type("6");
+    expect(vi.mocked(mayWrite).mock.calls.map(([{ target }]) => target.resource)).toEqual(["machinedeployments"]);
+    expect(sendWrite).not.toHaveBeenCalled();
+  });
+
+  it("keeps the button off while it is asked, and lets it on with no answer about it", async () => {
+    const answer = deferred<WritePermission>();
+
+    vi.mocked(mayWrite).mockReturnValue(answer.promise);
+    await open();
+    await type("5");
+    expect([stateName(), confirm().disabled]).toEqual(["asking", true]);
+    await answer.resolve("not-known");
+    expect([stateName(), confirm().disabled]).toEqual(["ready", false]);
+  });
+
+  it("turns the button off when it is denied, and says which one is missing", async () => {
+    vi.mocked(mayWrite).mockResolvedValue("denied");
+    await open();
+    await type("5");
+    expect(said().textContent).toBe("Your account may not patch machinedeployments in the namespace default.");
+    expect(confirm().disabled).toBe(true);
+    await submitAnyway();
+    expect(sendWrite).not.toHaveBeenCalled();
+  });
+
+  it("ends with the dialog", async () => {
+    vi.mocked(mayWrite).mockReturnValue(new Promise(() => undefined));
+    await open();
+
+    const [[, signal]] = vi.mocked(mayWrite).mock.calls;
+
+    expect(signal.aborted).toBe(false);
+    act(() => closeAction());
+    expect(signal.aborted).toBe(true);
+  });
+
+  // Freelens dev runs in the strict mode, where each effect runs, is cleaned up and runs again.
+  it("is answered in the strict mode of React, where the first question is dropped", async () => {
+    await open(ACTION, true);
+    await type("5");
+
+    const signals = vi.mocked(mayWrite).mock.calls.map(([, signal]) => signal.aborted);
+
+    expect(signals).toEqual([true, false]);
+    expect(stateName()).toBe("ready");
+    expect(sendWrite).not.toHaveBeenCalled();
+  });
+});
+
+describe("a write (SPEC-0018, G1, G7)", () => {
+  it("is sent once, as it is listed, closes the dialog and gives one notification, in words of asking", async () => {
+    await open();
+    await sendFive(ACCEPTED);
+    expect(vi.mocked(sendWrite).mock.calls).toEqual([[{ ...requestTo(5), from: 3 }]]);
+    expect(dialog()).toBeNull();
+    expect(host.notifications).toEqual([{ kind: "ok", message: "Asked for 5 Machines." }]);
+  });
+
+  it("says that the cluster has the number when only the read after it told, in a notification that stays", async () => {
+    await open();
+    await sendFive({ state: "accepted", late: true });
+    expect(host.notifications).toEqual([{ kind: "info", message: "The cluster has the number: 5." }]);
+  });
+
+  it("is not sent twice while the first is in flight, nor while the button is off", async () => {
+    const answer = deferred<WriteOutcome>();
+
+    await open();
+    await submitAnyway();
+    expect(sendWrite).not.toHaveBeenCalled();
+
+    vi.mocked(sendWrite).mockReturnValue(answer.promise);
+    await type("5");
+    await act(async () => {
+      const form = dialog()?.querySelector("form") as HTMLFormElement;
+
+      // Two submits before a render.
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    await submitAnyway();
+    expect(sendWrite).toHaveBeenCalledTimes(1);
+    expect([stateName(), said().textContent]).toEqual(["sending", "Sent, waiting for the answer."]);
+    expect([confirm().disabled, confirm().dataset.waiting, cancel().textContent]).toEqual([true, "true", "Close"]);
+    expect(field().closest("fieldset")?.disabled).toBe(true);
+
+    await answer.resolve({ state: "refused", code: 403, message: "" });
+    expect(cancel().textContent).toBe("Cancel");
+    expect(field().closest("fieldset")?.disabled).toBe(false);
+  });
+
+  it("is not sent over a value that changed after the last render", async () => {
+    await open();
+    await type("5");
+    act(() => {
+      runInAction(() => {
+        store.replicas = 4;
+      });
+      fireEvent.submit(dialog()?.querySelector("form") as HTMLFormElement);
+    });
+    expect(sendWrite).not.toHaveBeenCalled();
+    expect(stateName()).toBe("changed");
+  });
+
+  it.each<[string, WriteOutcome, string]>([
+    [
+      "refused",
+      { state: "refused", code: 422, message: "admission webhook denied: no\n  - field" },
+      "The API server refused this. Nothing was written.admission webhook denied: no\n  - field",
+    ],
+    [
+      "moved",
+      { state: "moved" },
+      "The list in the topology changed meanwhile, and nothing was written. Send it again.",
+    ],
+    [
+      "not-known",
+      { state: "unknown", message: "a 500", read: true },
+      "The cluster did not say whether it was written, and the object still has 3. The request may still arrive: look at the object before you send it again.a 500",
+    ],
+  ])(
+    "stays in the dialog when it is %s, with what was typed and the button on, until the input changes",
+    async (name, outcome, words) => {
+      await open();
+      await sendFive(outcome);
+      expect([stateName(), said().textContent, field().value]).toEqual([name, words, "5"]);
+      expect(confirm().disabled).toBe(false);
+      expect(host.notifications).toEqual([]);
+
+      await type("6");
+      expect([stateName(), said().textContent]).toEqual(["ready", ""]);
+      expect(sendWrite).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("turns the button off for good when the object is gone", async () => {
+    await open();
+    await sendFive({ state: "gone" });
+    expect([stateName(), confirm().disabled]).toEqual(["gone", true]);
+    await type("6");
+    expect([stateName(), said().textContent]).toEqual(["gone", "The MachineDeployment is not there any more."]);
+  });
+
+  it("says a defect of the action in the log, and can be closed, when the module takes no such write", async () => {
+    vi.mocked(sendWrite).mockImplementation(() => {
+      throw new Error("not on the list");
+    });
+    await open();
+    await type("5");
+    await enter();
+    expect([stateName(), host.notifications]).toEqual(["ready", []]);
+    expect(Common.logger.error).toHaveBeenCalledWith("[CAPI] Scale MachineDeployment md-0: Error: not on the list");
+  });
+});
+
+describe("the live value (SPEC-0018, G2)", () => {
+  const change = (over: Partial<typeof store>) => act(async () => runInAction(() => Object.assign(store, over)));
+
+  it("turns the button off when it changes, and the new one is taken with what was typed", async () => {
+    await open();
+    await type("5");
+    await change({ replicas: 4 });
+    expect(said().textContent).toBe("This number changed while you were here: it was 3 and is now 4.");
+    expect(confirm().disabled).toBe(true);
+    expect(dialog()?.textContent).toContain("spec.replicas: 3 -> 5");
+
+    fireEvent.click(screen.getByText("Use 4"));
+    expect([stateName(), field().value]).toEqual(["ready", "5"]);
+    expect(dialog()?.textContent).toContain("spec.replicas: 4 -> 5");
+    expect(screen.queryByTestId("capi-action-use")).toBeNull();
+
+    await enter();
+    expect(vi.mocked(sendWrite).mock.calls[0][0].from).toBe(4);
+  });
+
+  it("is that of the answer when the write found another, before the store has it, and follows the store after", async () => {
+    await open();
+    await sendFive({ state: "changed", now: 4 });
+    expect(said().textContent).toBe("This number changed while you were here: it was 3 and is now 4.");
+    expect(host.notifications).toEqual([]);
+
+    fireEvent.click(screen.getByText("Use 4"));
+    expect(stateName()).toBe("ready");
+    await change({ replicas: 4 });
+    expect(stateName()).toBe("ready");
+    await change({ replicas: 3 });
+    expect(said().textContent).toBe("This number changed while you were here: it was 4 and is now 3.");
+  });
+
+  it("reads not set when the write found no value", async () => {
+    await open();
+    await sendFive({ state: "changed", now: null });
+    expect(said().textContent).toBe("This number changed while you were here: it was 3 and is now not set.");
+  });
+
+  it("is not there when the object left the store, or when another one took its name", async () => {
+    await open();
+    await type("5");
+    await change({ uid: "uid-2" });
+    expect([stateName(), confirm().disabled]).toEqual(["gone", true]);
+    await change({ uid: "uid-1" });
+    expect(stateName()).toBe("ready");
+    await change({ there: false });
+    expect([stateName(), said().textContent]).toEqual(["gone", "The MachineDeployment is not there any more."]);
+  });
+
+  it("ends a write that nobody could tell the end of when it is the number asked: accepted, late, once", async () => {
+    await open();
+    await sendFive({ state: "unknown", message: "", read: true });
+    expect(stateName()).toBe("not-known");
+    await change({ replicas: 5 });
+    expect(dialog()).toBeNull();
+    expect(host.notifications).toEqual([{ kind: "info", message: "The cluster has the number: 5." }]);
+    expect(sendWrite).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the dry run (SPEC-0018, G10)", () => {
+  const wait = (time: number) => act(async () => vi.advanceTimersByTimeAsync(time));
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  it("checks the number once the user has stopped typing, with the button off from the change on", async () => {
+    const answer = deferred<WriteOutcome>();
+
+    vi.mocked(checkWrite).mockReturnValue(answer.promise);
+    await open(CHECKED);
+    await type("1");
+    await wait(100);
+    await type("15");
+    expect([stateName(), confirm().disabled]).toEqual(["checking", true]);
+    await wait(1000);
+    expect(vi.mocked(checkWrite).mock.calls.map(([{ to }]) => to)).toEqual([15]);
+    await answer.resolve(ACCEPTED);
+    expect([stateName(), confirm().disabled]).toEqual(["ready", false]);
+    expect(sendWrite).not.toHaveBeenCalled();
+  });
+
+  it("asks for the permission of the check too", async () => {
+    await open(CHECKED);
+    await type("5");
+    expect(vi.mocked(mayWrite).mock.calls.map(([{ target }]) => target.resource)).toEqual([
+      "machinedeployments",
+      "kubeadmcontrolplanes",
+    ]);
+  });
+
+  it("drops an earlier check with its answer", async () => {
+    const first = deferred<WriteOutcome>();
+
+    vi.mocked(checkWrite).mockReturnValueOnce(first.promise);
+    await open(CHECKED);
+    await type("4");
+    await wait(1000);
+
+    const [[, signal]] = vi.mocked(checkWrite).mock.calls;
+
+    await type("5");
+    expect(signal.aborted).toBe(true);
+    await first.resolve({ state: "refused", code: 422, message: "even" });
+    expect(stateName()).toBe("checking");
+    await wait(1000);
+    expect(stateName()).toBe("ready");
+    await type("6");
+    expect(stateName()).toBe("checking");
+  });
+
+  it("ends with the dialog, and one that has not left is not sent", async () => {
+    vi.mocked(checkWrite).mockReturnValue(new Promise(() => undefined));
+    await open(CHECKED);
+    await type("5");
+    await wait(1000);
+
+    const [[, signal]] = vi.mocked(checkWrite).mock.calls;
+
+    act(() => closeAction());
+    expect(signal.aborted).toBe(true);
+
+    await act(async () => openAction(CHECKED, opener));
+    await type("5");
+    act(() => closeAction());
+    await wait(1000);
+    expect(checkWrite).toHaveBeenCalledTimes(1);
+  });
+
+  it("is not sent for an input that the form refuses, nor when either permission is denied", async () => {
+    await open(CHECKED);
+    await type("");
+    await wait(1000);
+    expect(checkWrite).not.toHaveBeenCalled();
+
+    for (const denied of ["machinedeployments", "kubeadmcontrolplanes"]) {
+      vi.mocked(mayWrite).mockImplementation(async ({ target }) => (target.resource === denied ? "denied" : "allowed"));
+      await act(async () => openAction(CHECKED, opener));
+      await type("5");
+      await wait(1000);
+      expect(checkWrite).not.toHaveBeenCalled();
+    }
+    // The write itself is allowed: the number is not checked, and the button is on.
+    expect([stateName(), confirm().disabled]).toEqual(["not-checked", false]);
+    expect(said().textContent).toBe(
+      "Not checked with the control plane:Your account may not patch kubeadmcontrolplanes in the namespace default.If it refuses the number, the topology of the Cluster stops, its workers included.",
+    );
+  });
+
+  it.each([
+    ["allowed", "refused-by-check", true],
+    ["not-known", "not-checked", false],
+  ] as const)("answered 403 to an account whose permission is %s reads %s", async (permission, name, off) => {
+    vi.mocked(mayWrite).mockResolvedValue(permission);
+    vi.mocked(checkWrite).mockResolvedValue({ state: "refused", code: 403, message: "a 403" });
+    await open(CHECKED);
+    await type("5");
+    await wait(1000);
+    expect([stateName(), confirm().disabled]).toEqual([name, off]);
+    expect(said().textContent).toContain("a 403");
+  });
+
+  it("goes with the uid and the number of the control plane, whose request is the plan's", async () => {
+    await open(CHECKED);
+    await type("5");
+    await wait(1000);
+    expect(vi.mocked(checkWrite).mock.calls[0][0]).toEqual(CHECK());
+  });
+});
+
+describe("closed while the write is in flight (SPEC-0018, G7)", () => {
+  it.each<[string, WriteOutcome, string, string]>([
+    ["accepted", ACCEPTED, "info", "Asked for 5 Machines."],
+    ["accepted, late", { state: "accepted", late: true }, "info", "The cluster has the number: 5."],
+    [
+      "refused",
+      { state: "refused", code: 403, message: "no: a policy" },
+      "error",
+      "Scale MachineDeployment md-0: The API server refused this. Nothing was written. no: a policy",
+    ],
+    [
+      "changed",
+      { state: "changed", now: 4 },
+      "info",
+      "Scale MachineDeployment md-0: This number changed while you were here: it was 3 and is now 4.",
+    ],
+    [
+      "moved",
+      { state: "moved" },
+      "info",
+      "Scale MachineDeployment md-0: The list in the topology changed meanwhile, and nothing was written. Send it again.",
+    ],
+    ["gone", { state: "gone" }, "info", "Scale MachineDeployment md-0: The MachineDeployment is not there any more."],
+    [
+      "unknown",
+      { state: "unknown", message: "a 500", read: false },
+      "info",
+      "Scale MachineDeployment md-0: The cluster did not say whether it was written. The request may still arrive: look at the object before you send it again. a 500",
+    ],
+  ])("gives one notification when it ends %s", async (_name, outcome, kind, message) => {
+    const answer = deferred<WriteOutcome>();
+
+    await open();
+    vi.mocked(sendWrite).mockReturnValue(answer.promise);
+    await type("5");
+    await enter();
+    fireEvent.click(cancel());
+    expect(dialog()).toBeNull();
+    expect(host.notifications).toEqual([]);
+    await answer.resolve(outcome);
+    expect(host.notifications).toEqual([{ kind, message }]);
+  });
+
+  it("leaves alone the action that was opened meanwhile", async () => {
+    const answer = deferred<WriteOutcome>();
+
+    await open();
+    vi.mocked(sendWrite).mockReturnValue(answer.promise);
+    await type("5");
+    await enter();
+    fireEvent.click(cancel());
+    await act(async () => openAction({ ...ACTION, title: "Another" }, opener));
+    await answer.resolve(ACCEPTED);
+    expect(openedAction()?.action.title).toBe("Another");
+    expect([stateName(), host.notifications.length]).toEqual(["input-refused", 1]);
+  });
+});
+
+describe("an action of several writes (SPEC-0018, G1)", () => {
+  // The second write is on another resource, with a value of its own.
+  const TWO = withPlan(({ writes }) => ({
+    writes: [...writes, { ...requestTo(9, "machinesets", "MachineSet"), from: 1 }],
+  }));
+
+  it("sends them in their order, each after the one before, and tells the end once", async () => {
+    const first = deferred<WriteOutcome>();
+
+    await open(TWO);
+    await type("5");
+    vi.mocked(sendWrite).mockReturnValueOnce(first.promise);
+    await enter();
+    expect(sendWrite).toHaveBeenCalledTimes(1);
+    await first.resolve(ACCEPTED);
+    expect(vi.mocked(sendWrite).mock.calls.map(([{ target }]) => target.resource)).toEqual([
+      "machinedeployments",
+      "machinesets",
+    ]);
+    expect(host.notifications).toEqual([{ kind: "ok", message: "Asked for 5 Machines." }]);
+  });
+
+  it("stops at the first that is not accepted, says what is written, and sends again only what is left", async () => {
+    await open(TWO);
+    await type("5");
+    vi.mocked(sendWrite)
+      .mockResolvedValueOnce(ACCEPTED)
+      .mockResolvedValueOnce({ state: "refused", code: 403, message: "" });
+    await enter();
+    expect(stateName()).toBe("refused");
+    expect(dialog()?.textContent).toContain("Written alreadyPATCH MachineDeployment default/md-0");
+    expect(dialog()?.textContent).not.toContain("spec.replicas: 3 -> 5");
+
+    await enter();
+    expect(vi.mocked(sendWrite).mock.calls.map(([{ target }]) => target.resource)).toEqual([
+      "machinedeployments",
+      "machinesets",
+      "machinesets",
+    ]);
+    expect(dialog()).toBeNull();
+  });
+
+  it("goes on with what is left when one that nobody could tell the end of has arrived", async () => {
+    await open(
+      withPlan(({ writes }) => ({
+        ...TWO.plan("5"),
+        writes: [...writes, ...TWO.plan("5").writes.slice(1)],
+        problem: undefined,
+      })),
+    );
+    await type("5");
+    vi.mocked(sendWrite).mockResolvedValueOnce({ state: "unknown", message: "", read: true });
+    await enter();
+    expect(stateName()).toBe("not-known");
+    await act(async () =>
+      runInAction(() => {
+        store.replicas = 5;
+      }),
+    );
+    expect(stateName()).toBe("ready");
+    expect(host.notifications).toEqual([]);
+    expect(dialog()?.textContent).toContain("Written alreadyPATCH MachineDeployment default/md-0");
+    await enter();
+    expect(vi.mocked(sendWrite).mock.calls.map(([{ target }]) => target.resource)).toEqual([
+      "machinedeployments",
+      "machinesets",
+    ]);
+  });
+
+  it("says in the notification what was written before the one that was refused", async () => {
+    const answer = deferred<WriteOutcome>();
+
+    await open(TWO);
+    await type("5");
+    vi.mocked(sendWrite).mockResolvedValueOnce(ACCEPTED).mockReturnValueOnce(answer.promise);
+    await enter();
+    fireEvent.click(cancel());
+    await answer.resolve({ state: "refused", code: 403, message: "" });
+    expect(host.notifications).toEqual([
+      {
+        kind: "error",
+        message:
+          "Scale MachineDeployment md-0: The API server refused this. Nothing was written. Written before it: PATCH MachineDeployment default/md-0.",
+      },
+    ]);
+  });
+});
+
+describe("the name to type (SPEC-0018, G4)", () => {
+  it("keeps the button off until it is the name, whole", async () => {
+    await open(withPlan(() => ({ typedName: "md-0" })));
+    await type("5");
+
+    const name = screen.getByLabelText("Type md-0 to confirm");
+
+    expect([said().textContent, confirm().disabled]).toEqual(["Type md-0 to confirm.", true]);
+    fireEvent.change(name, { target: { value: "md-" } });
+    expect(confirm().disabled).toBe(true);
+    fireEvent.change(name, { target: { value: "md-0" } });
+    expect([said().textContent, confirm().disabled]).toEqual(["", false]);
+  });
+});
+
+describe("the keyboard and the focus (SPEC-0018)", () => {
+  // The focus goes on by itself in a browser, unless the dialog has moved it: `true` when the key was left to it.
+  const tab = (shiftKey = false) =>
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Tab", code: "Tab", shiftKey });
+
+  it("starts in the first field, else on Cancel", async () => {
+    await open();
+    expect(document.activeElement).toBe(field());
+    await act(async () => openAction({ ...ACTION, Form: undefined, initial: "5" }, opener));
+    expect(document.activeElement).toBe(cancel());
+  });
+
+  it("keeps Tab in the dialog, both ways and from outside, past what is off", async () => {
+    await open();
+
+    // The confirming button is off: Cancel is the last stop.
+    cancel().focus();
+    expect(tab()).toBe(false);
+    expect(document.activeElement).toBe(field());
+    expect(tab(true)).toBe(false);
+    expect(document.activeElement).toBe(cancel());
+
+    await type("5");
+    expect(tab()).toBe(true);
+    confirm().focus();
+    tab();
+    expect(document.activeElement).toBe(field());
+
+    opener.focus();
+    tab();
+    expect(document.activeElement).toBe(field());
+  });
+
+  it("submits through the button of the form, and ignores an Enter that is held", async () => {
+    await open();
+    await type("5");
+    expect([confirm().type, cancel().type]).toEqual(["submit", "button"]);
+    expect(fireEvent.keyDown(field(), { key: "Enter", code: "Enter" })).toBe(true);
+    expect(fireEvent.keyDown(field(), { key: "Enter", code: "Enter", repeat: true })).toBe(false);
+  });
+
+  it("takes the focus itself while the write is in flight, and gives it back to what had it", async () => {
+    const answer = deferred<WriteOutcome>();
+
+    await open();
+    await type("5");
+    vi.mocked(sendWrite).mockReturnValue(answer.promise);
+    await enter();
+    expect(document.activeElement).toBe(dialog());
+    await answer.resolve({ state: "refused", code: 403, message: "" });
+    expect(document.activeElement).toBe(field());
+  });
+
+  it("closes on Escape and leaves the drawer under it open, with the focus on the button that opened it", async () => {
+    const drawer = vi.fn();
+
+    window.addEventListener("keydown", drawer);
+    await open();
+    fireEvent.keyDown(field(), { key: "Escape", code: "Escape" });
+    window.removeEventListener("keydown", drawer);
+    expect(dialog()).toBeNull();
+    expect(drawer).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("closes on a click outside, not on one in it, and neither reaches the drawer under it", async () => {
+    const drawer = vi.fn();
+
+    window.addEventListener("click", drawer);
+    await open();
+    fireEvent.click(said());
+    expect(dialog()).not.toBeNull();
+    fireEvent.click(screen.getByTestId("capi-action-dialog"));
+    window.removeEventListener("click", drawer);
+    expect(dialog()).toBeNull();
+    expect(drawer).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("closes at a change of the address, and nothing of it stays for the next action", async () => {
+    await open();
+    await type("5");
+    act(() => runInAction(() => host.params.set("details", "default/md")));
+    expect(dialog()).toBeNull();
+    await act(async () => openAction(ACTION, opener));
+    expect(field().value).toBe("3");
+    await type("5");
+    await act(async () => openAction(ACTION, opener));
+    expect(field().value).toBe("3");
+  });
+});

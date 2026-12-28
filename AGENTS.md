@@ -167,6 +167,31 @@ Rules that hold on top of the process:
   controller to reconcile again may skip it, if the README declares it and
   the interface shows its outcome.
 - Every write is declared in the README, with the permission it needs.
+- SPEC-0018 sets the rules of every action, by their letters:
+  - **G8.** A write is a line of `ALLOWED_WRITES` in
+    `src/renderer/writes/cluster-writes.ts`, with the spec that asks for it,
+    and the same line in the list of `src/renderer/read-only.test.ts`. That
+    module sends every write, dry run and question about a permission, and no
+    other asks the host for a client.
+  - **G4.** A view describes an `Action` and gives it to `openAction`; the one
+    dialog of the frame shows it and calls `sendWrite`. Never a
+    `ConfirmDialog` of the host, which closes on a failure too and hides the
+    refusal.
+  - **G1, G2, G3.** No write that the confirmation did not list, and none sent
+    again by itself; a PATCH tests the uid and the value that was shown; what a
+    topology sets is written in the topology, and who else writes the field is
+    named.
+  - **G5, G6, G10.** No write mode; the permission is asked as the confirmation
+    opens; a dry run only where the API server would accept what the project
+    refuses or changes later.
+  - **G7.** No view changes by itself; an outcome is told once, and "Nothing was
+    written" only of a refusal.
+  - **G9.** Never a `status`, a finalizer, an annotation that turns off a check,
+    a `force`, a merge patch that holds a list, a Secret but in SPEC-0022, or
+    another cluster.
+  - **G11, G12.** An action is in the details, at the field that it writes, or in
+    the toolbar of the drawer when it is on the whole object, and never in a cell
+    of a list or of the tree, or in the overview; it has the tests that G12 names.
 - Development and tests write only to a disposable kind cluster created by
   the scripts of this repository. Never use a shared, remote or real cluster
   as a test target, and never the first or the current context.
@@ -387,6 +412,10 @@ src/
                                  #   (control-plane-template-read.ts; SPEC-0011, P15); and the read of the events of one
                                  #   object, with the store of the Warning events of a tree
                                  #   (events-read.ts; SPEC-0017, P2, P8)
+  renderer/writes/               # The one module that sends to the cluster, with the closed list of what it may write
+                                 #   (cluster-writes.ts; SPEC-0018, G8), the one open action of the frame
+                                 #   (action-state.ts) and its confirmation, registered in `clusterFrameComponents`
+                                 #   (action-dialog.tsx; G4)
   renderer/components/           # What the views share: the marks of state, the notices, and a name that breaks between
                                  #   its words (breakable.tsx)
   renderer/icons/                # The icon of the root entry of the sidebar
@@ -474,8 +503,9 @@ src/
                                  #   (operator-settings.ts) and the page that lists a kind (kind-pages.ts; SPEC-0016,
                                  #   P8, P9), the rows, the states and the words of the events of an object
                                  #   (events.ts; SPEC-0017, P3, P4, P6), and what the column Events of the tree says of
-                                 #   each node and of the objects under it (tree-events.ts; SPEC-0017, P9, P10), each
-                                 #   tested
+                                 #   each node and of the objects under it (tree-events.ts; SPEC-0017, P9, P10), and a
+                                 #   write as plain data, with its JSON patch, its line in the confirmation and the
+                                 #   words of its outcomes (write-requests.ts; SPEC-0018, G2, G4, G7), each tested
 test/freelens-extensions.ts      # Runtime stub of @freelensapp/extensions for Vitest
 test/element-nesting.ts          # Setup of every file of unit tests: fails the case that draws an element where HTML
                                  #   does not allow it, by what React writes in the console
