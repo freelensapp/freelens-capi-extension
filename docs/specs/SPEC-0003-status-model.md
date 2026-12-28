@@ -3117,6 +3117,7 @@ second, and reads `src/common/parsers/` too.
   `Unknown` one accepts, as in the project. `older-status`:
   `status.observedGeneration` is not `metadata.generation`, a missing one
   included; a class with no `metadata.generation` does not accept either, where
-  the project would compare 0 with 0. When both hold the first is given, since
-  it can have a message. No health, activity, note or tone changes, and the mark
+  the project would compare 0 with 0. When both hold the second is given, as the
+  webhook looks at it first: the message can be of the class before its last
+  change. No health, activity, note or tone changes, and the mark
   Older generation stays as P8 has it.

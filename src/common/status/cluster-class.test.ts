@@ -290,7 +290,6 @@ describe("whether a class accepts Clusters that are checked against it", () => {
 
   it.each([
     ["no such condition", withoutCondition(clusterClass, "VariablesReady")],
-    ["no status", noStatus.clusterClass],
     ["no conditions", withStatus(clusterClass, { conditions: undefined })],
     ["conditions that cannot be read", withStatus(clusterClass, { conditions: "conditions" })],
   ])("does not with %s", (_what, object) => {
@@ -298,6 +297,7 @@ describe("whether a class accepts Clusters that are checked against it", () => {
   });
 
   it.each([
+    ["missing, with the whole of it", noStatus.clusterClass],
     ["older", withMetadata(clusterClass, { generation: 2 })],
     ["missing", withStatus(clusterClass, { observedGeneration: undefined })],
     ["not a number", withStatus(clusterClass, { observedGeneration: "1" })],
@@ -310,9 +310,9 @@ describe("whether a class accepts Clusters that are checked against it", () => {
     expect(acceptsClusters(object)).toStrictEqual({ accepts: false, cause: "older-status" });
   });
 
-  it("says first that the class is not ready, which has a message", () => {
-    const both = withStatus(ready({ status: "False", message: "why" }), { observedGeneration: undefined });
+  it("says first that the status is older, whose message can be of the class before its last change", () => {
+    const both = withMetadata(ready({ status: "False", message: "why" }), { generation: 2 });
 
-    expect(acceptsClusters(both)).toEqual({ accepts: false, cause: "not-ready", message: "why" });
+    expect(acceptsClusters(both)).toStrictEqual({ accepts: false, cause: "older-status" });
   });
 });

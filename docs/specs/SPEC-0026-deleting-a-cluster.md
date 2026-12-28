@@ -503,8 +503,14 @@ Decided while implementing the requests and the confirmation, before this
 action, under the delegation for milestone 3 and not by the maintainer:
 
 - **`uid`, `opened`, `lists` and `waiting`** are as "The confirmation" gives
-  them. The `uid` is compared with a write on the object of the action alone: a
-  write on another object has another uid by right. `opened` is called after the
+  them. The action keeps the `uid` of the opening in its `object`, and the
+  `DeleteRequest` of its plan carries the one that the store has now, unlike what
+  "The request" says: the confirmation sees no store, and finds "Gone" by the
+  difference of the two. It never sends the second: with another uid the button
+  is off, and the plan is read again as the user presses it. A plan that gave the
+  uid of the opening would never be "Gone" by it. The `uid` is compared with a
+  write on the object of the action alone: a write on another object has another
+  uid by right. `opened` is called after the
   action is the open one; its signal is aborted by the close and by the next
   action. One that throws is logged, and leaves the confirmation open.
 - **`deleting`** of the plan says that the object has its `deletionTimestamp`.

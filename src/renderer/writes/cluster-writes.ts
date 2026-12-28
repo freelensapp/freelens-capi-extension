@@ -62,12 +62,13 @@ const ACCESS_REVIEWS = "/apis/authorization.k8s.io/v1/selfsubjectaccessreviews";
 
 /**
  * Sends one write, once, and says what came of it. Its promise never rejects; it throws on a write off the list, on one
- * that the list has as a check alone, and on a new object whose body is not that of its target.
+ * that the list has as a check alone, on a new object whose body is not that of its target, and on a write with no uid.
  */
 export function sendWrite(request: WriteRequest): Promise<WriteOutcome> {
   if (assertAllowed(request).every((line) => line.verb === "patch" && line.checkOnly === true)) {
     throw new Error(`Only a check in ALLOWED_WRITES: ${wordsOf(request)}`);
   }
+  assertSound(request);
   switch (request.verb) {
     case "patch":
       return outcomeOf(request);
@@ -76,7 +77,6 @@ export function sendWrite(request: WriteRequest): Promise<WriteOutcome> {
     case "delete":
       return outcomeOfDelete(request);
     case "create":
-      assertSound(request);
       return outcomeOfCreate(request);
   }
 }
@@ -94,14 +94,15 @@ export function lookFor(request: ObjectCreate, signal: AbortSignal): Promise<Wri
 /**
  * The same write with `dryRun=All`: nothing is stored (G10). A 4xx is `refused`, a 404 too, with its code and its
  * message, by which the confirmation tells a refusal from a check that was not made; the rest is `unknown`. Its promise
- * never rejects; it throws on a write off the list, on a new object whose body is not that of its target, and on a
- * deletion, which has no dry run here: with a body the API server ignores the one of the query, and deletes
- * (SPEC-0021, K1).
+ * never rejects; it throws on a write off the list, on a new object whose body is not that of its target, on a patch
+ * with no uid, and on a deletion, which has no dry run here: with a body the API server ignores the one of the query,
+ * and deletes (SPEC-0021, K1).
  */
 export function checkWrite(request: CheckRequest, signal: AbortSignal): Promise<WriteOutcome> {
   assertAllowed(request);
   switch (request.verb) {
     case "patch":
+      assertSound(request);
       return checkOf(request, signal);
     case "create":
       assertSound(request);
@@ -152,10 +153,13 @@ function assertAllowed(request: WriteRequest): readonly AllowedWrite[] {
 }
 
 // A body off its target, or with more than `ObjectBody` has, is a defect of the code, as a write off the list is (G9).
-function assertSound(request: ObjectCreate): void {
-  const problem = bodyProblemOf(request);
+// So is a write with no uid, whatever its type says: a DELETE would leave with no precondition, on whatever has the name.
+function assertSound(request: WriteRequest): void {
+  if (request.verb === "create") {
+    const problem = bodyProblemOf(request);
 
-  if (problem !== undefined) throw new Error(`Not the body of ${wordsOf(request)}: ${problem}`);
+    if (problem !== undefined) throw new Error(`Not the body of ${wordsOf(request)}: ${problem}`);
+  } else if ((textOf(request.target.uid) ?? "") === "") throw new Error(`No uid: ${wordsOf(request)}`);
 }
 
 function wordsOf(request: WriteRequest): string {

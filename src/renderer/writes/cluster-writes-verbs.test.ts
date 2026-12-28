@@ -663,6 +663,20 @@ describe("what never leaves", () => {
   });
 
   it.each<[string, WriteRequest]>([
+    ["a deletion", deletion],
+    ["a mark", marked],
+    ["a field", { ...checkedAlone, target: { ...machine, resource: "machinedeployments" }, path: "/spec/replicas" }],
+  ])("is %s with no uid, whatever its type says", (_what, request) => {
+    for (const uid of [undefined, null, "", 5]) {
+      const off = { ...request, target: { ...request.target, uid } } as unknown as WriteRequest;
+
+      expect(() => sendWrite(off)).toThrow("No uid: ");
+      if (request.verb === "patch") expect(() => checkWrite(off as CheckRequest, signal())).toThrow("No uid: ");
+    }
+    expect(sent()).toEqual([]);
+  });
+
+  it.each<[string, WriteRequest]>([
     ["a deletion of another resource", { ...deletion, target: { ...machine, resource: "clusters" } }],
     ["a deletion of another group", { ...deletion, target: { ...machine, group: "apps" } }],
     ["another annotation", { ...marked, key: "cluster.x-k8s.io/paused" }],

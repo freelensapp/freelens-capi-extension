@@ -36,7 +36,10 @@ export interface ActionObject {
   readonly namespace: string;
   readonly name: string;
   readonly cluster: string | undefined;
-  /** The object that the action was opened on: one of its name with another uid in the store is Gone (SPEC-0026). */
+  /**
+   * The uid as the action opened, kept by the action. A write of the plan carries the uid that the store has now, and
+   * the dialog compares the two: another one is Gone (SPEC-0026), and is never sent.
+   */
   readonly uid?: string;
 }
 
@@ -138,7 +141,10 @@ export interface ActionPlan {
   readonly refusalLines?: (causes: readonly RefusalCause[]) => readonly string[];
   /** The title of `others`: "Who else writes this number" when it is absent. */
   readonly othersTitle?: string;
-  /** Why the form refuses the input: no write is listed. */
+  /**
+   * Why the form refuses the input: no write is listed. The form says it at its field; the dialog says it over the
+   * buttons when there is no form, or when the action has an `Aside`, whose form says the words of each field.
+   */
   readonly problem?: string;
   /** What the form says of an input that it takes. */
   readonly hint?: string;
@@ -257,6 +263,8 @@ export interface KnownOfAction {
   readonly acknowledged?: string;
   /** A create that nobody could tell the end of, which outlasts a change of the input (SPEC-0024, "The requests"). */
   readonly lost?: LostCreate;
+  /** The look before the last send could not tell whether the lost create is there, and nothing was sent. */
+  readonly notSent?: boolean;
   /** What `Action.stored` gives of the lost create. */
   readonly stored?: unknown;
   /** An Escape was pressed over what was typed (SPEC-0024, "Keyboard"). */
@@ -266,6 +274,16 @@ export interface KnownOfAction {
 export interface LostCreate {
   readonly request: ObjectCreate;
   readonly outcome: Extract<WriteOutcome, { readonly state: "unknown" }>;
+}
+
+/** A lost create after a later look that did not find it: the words say that nothing is there only when it read so. */
+export function lookedAgain<Lost extends LostCreate>(lost: Lost, found: WriteOutcome): Lost {
+  return { ...lost, outcome: { ...lost.outcome, read: found.state === "unknown" && found.read } };
+}
+
+/** What the user reads when a create was not sent, since the one before it could be there (SPEC-0024, "The requests"). */
+export function notSentWordsOf({ target: { kind, namespace, name } }: ObjectCreate): string {
+  return `Nothing was sent: the cluster did not say whether the ${kind} ${namespace}/${name} is there now. Send again to look once more.`;
 }
 
 export type ConfirmationName =
@@ -380,7 +398,10 @@ function standingArrived({ plan, standing, writes }: Pick<KnownOfAction, "plan" 
   return same.some(({ live }) => changesNothing(standing.request, live));
 }
 
-/** Whether a write is on the very object that the action was opened on, by its names, and that is another one now. */
+/**
+ * Whether a write is on the object that the action was opened on, by its names, and that is another one now. The uid of
+ * the write is that of the store: one that the plan took from the opening would never differ (SPEC-0026).
+ */
 export function isReplaced({ kind, namespace, name, uid }: ActionObject, { target }: WriteRequest): boolean {
   return (
     uid !== undefined &&
@@ -432,9 +453,10 @@ export function confirmationOf(known: KnownOfAction): ConfirmationState {
   };
 }
 
-function besideOf({ lost, leaving }: KnownOfAction): NonNullable<ConfirmationState["beside"]> {
+function besideOf({ lost, notSent, leaving }: KnownOfAction): NonNullable<ConfirmationState["beside"]> {
   return [
     ...(lost === undefined ? [] : [outcomeWordsOf(lost.outcome, shownOf(lost.request))]),
+    ...(lost === undefined || notSent !== true ? [] : [{ words: notSentWordsOf(lost.request) }]),
     ...(leaving === true ? [{ words: STATE_WORDS.leaving }] : []),
   ];
 }

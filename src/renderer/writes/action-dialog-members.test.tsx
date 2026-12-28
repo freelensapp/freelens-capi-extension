@@ -125,6 +125,7 @@ function Form({ input, change, causes }: ActionFormProps<Typed>) {
         onChange={(event) => change({ ...input, namespace: event.target.value })}
       />
       <textarea data-testid="text" />
+      <input data-testid="choice" role="combobox" aria-expanded="false" aria-controls="none" readOnly />
       <span data-testid="causes">{causes?.map(({ field, message }) => `${field}: ${message}`).join()}</span>
     </>
   );
@@ -491,6 +492,13 @@ describe("the form of two panes (SPEC-0024, The form)", () => {
     expect(checkWrite).not.toHaveBeenCalled();
   });
 
+  it("says over the buttons that the form refuses a value, whose field can be out of sight", async () => {
+    const problem = "Some values are refused by the form.";
+
+    await openCreate({ problem });
+    expect([...state(), said().textContent]).toEqual(["input-refused", "off", problem]);
+  });
+
   it("sends no dry run while something is missing, or while nothing can be sent", async () => {
     await openCreate({ missing: [{ label: "region", fieldId: "x" }], check: createOf(creating().initial) });
     expect(checkWrite).not.toHaveBeenCalled();
@@ -553,15 +561,46 @@ describe("the keyboard of a guarded form (SPEC-0024, Keyboard)", () => {
     expect([dialog(), drawer.mock.calls.length]).toEqual([null, 0]);
   });
 
+  // The Select of the host prevents the default of every Escape, and closes its menu before the body hears it.
+  function choice(open: boolean) {
+    const field = screen.getByTestId("choice");
+
+    field.setAttribute("aria-expanded", String(open));
+    field.addEventListener("keydown", (event) => {
+      event.preventDefault();
+      field.setAttribute("aria-expanded", "false");
+    });
+    field.focus();
+  }
+
+  it("closes at an Escape on a Select whose menu is closed, while nothing was typed", async () => {
+    await openCreate();
+    choice(false);
+    await escape();
+    expect([dialog(), drawer.mock.calls.length]).toEqual([null, 0]);
+  });
+
+  it("asks for a second Escape on a Select whose menu is closed, after something was typed", async () => {
+    await openCreate();
+    await type("other");
+    choice(false);
+    await escape();
+    expect([dialog() === null, beside()]).toEqual([false, LEAVING]);
+  });
+
+  it("takes an Escape on a section that is open, which does nothing with it", async () => {
+    await openCreate();
+    screen.getByTestId("choice").setAttribute("aria-expanded", "true");
+    screen.getByTestId("choice").focus();
+    await escape();
+    expect(dialog()).toBeNull();
+  });
+
   it("leaves alone an Escape that an open menu took, and one that is held", async () => {
     await openCreate();
     await type("other");
-
-    const take = (event: KeyboardEvent) => event.preventDefault();
-
-    screen.getByTestId("name").addEventListener("keydown", take);
+    choice(true);
     await escape();
-    screen.getByTestId("name").removeEventListener("keydown", take);
     expect(beside()).toBe("");
     await escape();
     await escape({ repeat: true });
@@ -664,6 +703,7 @@ describe("a quiet action closed in flight (SPEC-0024, P13)", () => {
 describe("a create that nobody could tell the end of (SPEC-0024, The requests)", () => {
   const WORDS =
     "The cluster did not say whether it was created, and there is no Cluster default/demo now. The request may still arrive: look at the list before you send again, under another name too.a 504";
+  const UNREAD_WORDS = WORDS.replace(", and there is no Cluster default/demo now", "");
   const FOUND: WriteOutcome = { state: "accepted", late: true, warnings: [], answer: { spec: {} } };
   const ARRIVED = [{ kind: "info", message: "The Cluster default/demo is there." }];
 
@@ -702,7 +742,6 @@ describe("a create that nobody could tell the end of (SPEC-0024, The requests)",
   it.each<[string, WriteOutcome]>([
     ["nothing", LOST],
     ["another one", { state: "refused", code: 409, message: "" }],
-    ["no answer", { ...LOST, read: false } as WriteOutcome],
   ])("lets the next one leave when the look finds %s", async (_name, outcome) => {
     await lose();
     vi.mocked(lookFor).mockResolvedValue(outcome);
@@ -711,6 +750,53 @@ describe("a create that nobody could tell the end of (SPEC-0024, The requests)",
     await press();
     expect(vi.mocked(sendWrite).mock.calls.map(([{ target }]) => target.name)).toEqual(["demo", "other"]);
     expect(host.notifications).toEqual([{ kind: "ok", message: "Asked for the Cluster default/other." }]);
+  });
+
+  describe("when the look before the next send has no answer", () => {
+    const UNREAD: WriteOutcome = { state: "unknown", message: "", read: false };
+    const NOT_SENT =
+      "Nothing was sent: the cluster did not say whether the Cluster default/demo is there now. Send again to look once more.";
+    const names = () => vi.mocked(sendWrite).mock.calls.map(([{ target }]) => target.name);
+
+    it("sends nothing under another name, says so until the next change, and looks again", async () => {
+      await lose();
+      vi.mocked(lookFor).mockResolvedValue(UNREAD);
+      await type("other");
+      await settle();
+      await press();
+      expect([names(), ...state()]).toEqual([["demo"], "ready", "on"]);
+      expect(beside()).toBe(`${UNREAD_WORDS}${NOT_SENT}`);
+      await type("others");
+      await settle();
+      expect(beside()).toBe(UNREAD_WORDS);
+      await press();
+      expect(beside()).toBe(`${UNREAD_WORDS}${NOT_SENT}`);
+      vi.mocked(lookFor).mockResolvedValue(LOST);
+      vi.mocked(sendWrite).mockResolvedValueOnce({ state: "refused", code: 403, message: "" });
+      await press();
+      expect([names(), beside()]).toEqual([["demo", "others"], WORDS]);
+    });
+
+    it("sends the same name again, which cannot make two", async () => {
+      await lose();
+      vi.mocked(lookFor).mockResolvedValue(UNREAD);
+      await press();
+      expect(names()).toEqual(["demo", "demo"]);
+    });
+
+    it("says in a notification that nothing was sent, after a close", async () => {
+      const look = deferred<WriteOutcome>();
+
+      await lose();
+      await type("other");
+      await settle();
+      vi.mocked(lookFor).mockReturnValue(look.promise);
+      await press();
+      await press(cancel);
+      await look.resolve(UNREAD);
+      expect(names()).toEqual(["demo"]);
+      expect(host.notifications).toEqual([{ kind: "info", message: `Create Cluster: ${NOT_SENT}` }]);
+    });
   });
 
   it("gives its place to a second one", async () => {
@@ -736,6 +822,8 @@ describe("a create that nobody could tell the end of (SPEC-0024, The requests)",
 
     await lose();
     vi.mocked(checkWrite).mockResolvedValue(TAKEN);
+    // Another one has the name.
+    vi.mocked(lookFor).mockResolvedValue({ state: "refused", code: 409, message: "" });
     await type("other");
     await settle();
     expect([...state(), vi.mocked(lookFor).mock.calls.length]).toEqual(["refused-by-check", "off", 0]);
@@ -743,6 +831,7 @@ describe("a create that nobody could tell the end of (SPEC-0024, The requests)",
     await settle();
     await settle(5000);
     expect([...state(), vi.mocked(lookFor).mock.calls.length]).toEqual(["refused-by-check", "off", 1]);
+    expect(beside()).toBe(UNREAD_WORDS);
     vi.mocked(lookFor).mockResolvedValue(FOUND);
     await type("demo-2");
     await type("demo");

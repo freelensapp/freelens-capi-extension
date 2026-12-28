@@ -3290,7 +3290,7 @@ state or a box that an action does not give is not there.
   after that the first says "Press Escape again, or Cancel, to lose what you
   wrote." and the second closes, also while the request is on its way. A change
   between the two starts again from the first, and an Escape that closes a menu
-  of the form does not count.
+  of the form does not count; one on a Select whose menu is closed does.
 
 The words of "Scale" are those of `SCALE_WORDS` in `src/common/views/words.ts`,
 below with the numbers and the names of an example. "Machines" is "replicas" for a
@@ -3339,7 +3339,7 @@ notification say the same.
 | Not allowed        | Denied                                                                                                   | "Your account may not patch machinedeployments in the namespace default."                                                                                                        | Off               |
 | Not ready          | `notReady` is there: nothing can be sent, whatever the input                                             | Those of the action                                                                                                                                                              | Off               |
 | Changed            | The live value differs from the one shown, or an outcome `changed`; never for a DELETE or a create       | "This number changed while you were here: it was 3 and is now 4." and the button "Use 4"                                                                                         | Off               |
-| Input refused      | `problem` is there, or `missing` has a field                                                             | Under the field, those of the form; on this line those of an action with no form, and "Still to fill in: region, zones.", each a button that goes to its field                   | Off               |
+| Input refused      | `problem` is there, or `missing` has a field                                                             | Under the field, those of the form; on this line those of an action with no form or with a pane beside it, and "Still to fill in: region, zones.", each a button that goes to its field                   | Off               |
 | Reading            | `waiting` is there: something is read before the user can confirm                                        | Those of the action, as "Reading what goes with this Cluster."                                                                                                                   | Off               |
 | Asking             | The question of G6 is in flight, 5 seconds at most                                                       | "Asking the cluster whether you may do this."                                                                                                                                    | Off               |
 | Checking           | From the change of the input to the end of the check                                                     | "Checking the number with the control plane. Nothing is written."                                                                                                                | Off               |
@@ -3382,9 +3382,11 @@ own way:
   leaves the button as it is, and stays over the changes of the input until the
   confirmation closes, since the object may be there under the name of before.
   That object is looked for once before the next send, and once when the check
-  finds its name taken. The errors of a
-  refusal go to their fields, and the lines of the state are those that no field
-  shows.
+  finds its name taken. When the look before the send cannot read, no create of
+  another name leaves, and a second line says "Nothing was sent: the cluster did
+  not say whether the Cluster default/demo is there now. Send again to look once
+  more." The errors of a refusal go to their fields, and the lines of the state
+  are those that no field shows.
 
 ## What the details never show
 

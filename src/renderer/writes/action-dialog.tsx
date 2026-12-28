@@ -26,7 +26,9 @@ import {
   closeAction,
   confirmationOf,
   isReplaced,
+  lookedAgain,
   lostArrived,
+  notSentWordsOf,
   OTHERS_TITLE,
   objectOf,
   openedAction,
@@ -40,6 +42,7 @@ import type { FormEvent, KeyboardEvent, ReactNode, RefObject } from "react";
 import type {
   AccessQuestion,
   CheckRequest,
+  NewTarget,
   RefusalCause,
   WriteOutcome,
   WritePermission,
@@ -138,6 +141,7 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
   const [checked, setChecked] = useState<{ readonly key: string; readonly outcome: WriteOutcome }>();
   const [standing, setStanding] = useState<StandingOutcome>();
   const [lost, setLost] = useState<LostWithPlan>();
+  const [notSent, setNotSent] = useState(false);
   const [acknowledged, setAcknowledged] = useState<string>();
   const [sending, setSending] = useState(false);
   // The writes that an action of several has sent, when a later one stopped it.
@@ -189,6 +193,7 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
     asked,
     acknowledged,
     lost,
+    notSent,
     stored: lost === undefined ? undefined : action.stored?.(lost.request.target),
     leaving: guard.leaving,
   });
@@ -282,6 +287,7 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
     void lookFor(lost.request, controller.signal).then((found) => {
       if (controller.signal.aborted || inFlight.current || !isOpen()) return;
       if (found.state === "accepted") end(lost.plan, lost.request, found);
+      else setLost((now) => (now === lost ? lookedAgain(lost, found) : now));
     });
     return () => controller.abort();
   }, [lostNameTaken]);
@@ -294,6 +300,7 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
     sentPlan.current = confirmed;
     setSending(true);
     setStanding(undefined);
+    setNotSent(false);
     try {
       if (lost !== undefined) {
         // The earlier create can have arrived meanwhile, and a second one of another name would make two. It is part of
@@ -302,6 +309,13 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
 
         if (found.state === "accepted") {
           end(lost.plan, lost.request, found);
+          return;
+        }
+        setLost(lookedAgain(lost, found));
+        // Nobody knows whether it is there: the same name again cannot make two, another one can.
+        if (found.state === "unknown" && !found.read && requests.some(({ target }) => !isNameOf(target, lost))) {
+          if (isOpen()) setNotSent(true);
+          else Notifications.info(`${action.title}: ${notSentWordsOf(lost.request)}`);
           return;
         }
       }
@@ -359,6 +373,7 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
     // "Refused", "Moved" and "Not known" are of the input before; an object that is gone stays gone, and a lost create
     // stays with the name that was sent.
     setStanding((outcome) => (outcome?.outcome.state === "gone" ? outcome : undefined));
+    setNotSent(false);
   };
 
   const useLive = () =>
@@ -453,7 +468,13 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
           <div role="status" className={styles.state} data-testid="capi-action-state" data-state={state.name}>
             <StateWords
               state={state}
-              inForm={state.name === "input-refused" && state.missing === undefined && Form !== undefined}
+              inForm={
+                state.name === "input-refused" &&
+                state.missing === undefined &&
+                Form !== undefined &&
+                // The fields beside a pane scroll by themselves, and the refused one can be out of sight (SPEC-0024).
+                Aside === undefined
+              }
             />
           </div>
           <div role="status" className={styles.state} data-testid="capi-action-beside">
@@ -613,14 +634,17 @@ function causesOf(outcome: WriteOutcome | undefined): readonly RefusalCause[] | 
 }
 
 // Whether the check of now was refused with a 409 on the name of the lost create.
-function isTaken({ plan, check }: KnownOfAction, { request }: LostCreate): boolean {
+function isTaken({ plan, check }: KnownOfAction, lost: LostCreate): boolean {
   return (
     plan.check?.verb === "create" &&
     check?.outcome?.state === "refused" &&
     check.outcome.code === 409 &&
-    plan.check.target.namespace === request.target.namespace &&
-    plan.check.target.name === request.target.name
+    isNameOf(plan.check.target, lost)
   );
+}
+
+function isNameOf({ namespace, name }: NewTarget, { request: { target } }: LostCreate): boolean {
+  return namespace === target.namespace && name === target.name;
 }
 
 function fieldValueOf(now: unknown): FieldValue {
@@ -656,11 +680,16 @@ function useGuard(guarded: boolean): Guard {
   useEffect(() => {
     if (!guarded) return undefined;
 
+    // A Select prevents the default of every Escape, and its menu is closed by the time that the body hears it.
+    let menuOpen = false;
+    const beforeEscape = ({ target }: globalThis.KeyboardEvent) => {
+      menuOpen = target instanceof Element && target.getAttribute("aria-expanded") === "true";
+    };
     const onEscape = (event: globalThis.KeyboardEvent) => {
       if (event.code !== "Escape") return;
       event.stopPropagation();
       // An open menu took it, or it is held.
-      if (event.defaultPrevented || event.repeat) return;
+      if ((menuOpen && event.defaultPrevented) || event.repeat) return;
       if (!now.current.typed || now.current.leaving) {
         closeAction();
         return;
@@ -669,8 +698,12 @@ function useGuard(guarded: boolean): Guard {
       setLeaving(true);
     };
 
+    document.body.addEventListener("keydown", beforeEscape, true);
     document.body.addEventListener("keydown", onEscape);
-    return () => document.body.removeEventListener("keydown", onEscape);
+    return () => {
+      document.body.removeEventListener("keydown", beforeEscape, true);
+      document.body.removeEventListener("keydown", onEscape);
+    };
   }, [guarded]);
 
   return {

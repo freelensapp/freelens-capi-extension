@@ -43,15 +43,16 @@ export function acceptsClusters(clusterClass: KubeObjectData): ClassAcceptance {
   const ready =
     conditions === undefined || conditions === UNREADABLE ? undefined : conditionOf(conditions, "VariablesReady");
 
-  // One that is `Unknown` accepts, as the webhook does (core/webhooks/admission/cluster.go:1587-1598).
+  // In the order of the webhook (core/webhooks/admission/cluster.go:1587-1598): a message of an older status can be of
+  // the class before its last change. A generation that is missing on either side is of no status written for this class.
+  if (generation === undefined || readCount(fieldOf(status, "observedGeneration")) !== generation) {
+    return { accepts: false, cause: "older-status" };
+  }
+  // One that is `Unknown` accepts, as there.
   if (ready === undefined || ready.status === "False") {
     const message = ready?.message ?? "";
 
     return { accepts: false, cause: "not-ready", ...(message === "" ? {} : { message }) };
-  }
-  // A generation that is missing on either side is of no status that was written for this class.
-  if (generation === undefined || readCount(fieldOf(status, "observedGeneration")) !== generation) {
-    return { accepts: false, cause: "older-status" };
   }
   return { accepts: true };
 }

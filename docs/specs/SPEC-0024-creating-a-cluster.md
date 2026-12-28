@@ -716,17 +716,29 @@ under the delegation for milestone 3 and not by the maintainer:
   hold every value sent: it is another one, and the outcome is a refusal at the
   name. The same look goes before the next send, and a create that it finds
   arrived is accepted, late, with nothing sent again; when it finds none or
-  another one, the next create leaves. It is part of that send, which goes on
-  when the form closes. The module makes no look after a dry run, but the
+  another one, the next create leaves. When that look cannot read, which this
+  spec does not foresee, a create of another name does not leave, since it could
+  make a second Cluster: "Nothing was sent: the cluster did not say whether the
+  Cluster default/demo is there now. Send again to look once more." stands under
+  "Not known" until the next change or the next send, and is the notification
+  when the form was closed meanwhile. The same name leaves all the same: it
+  cannot make two. The look is part of that send, which goes on when the form
+  closes. The module makes no look after a dry run, but the
   confirmation makes one when the check of the same name is answered 409; that
-  one ends with the form, or with the next change.
+  one ends with the form, or with the next change. After any later look, "Not
+  known" says that there is no such Cluster only when that look read so.
 - **A lost create** keeps the plan that was confirmed for it, so that its late
   notification names the right Cluster. One that a store shows while another
   send is on its way waits for the end of that.
 - **`missing` and `problem` together**: `missing` has the line over the buttons,
-  and the `problem` stays under its field. A `problem` alone is not said over
-  the buttons by the confirmation of a form: "Some values are refused by the
-  form." is for the form to show.
+  and the `problem` stays under its field. A `problem` alone is said over the
+  buttons when the action has an `Aside`, as here, since the refused field can be
+  scrolled out of sight or be in a closed section: the plan gives "Some values
+  are refused by the form." and the form gives each field its words. The form of
+  one pane, as that of SPEC-0018, says its `problem` at its field alone.
+- **The words between the panes and the buttons** are always there, and not
+  always whole in view: past 35% of the height of the window they scroll by
+  themselves, so that the fields keep their room.
 - **No dry run** leaves while `notReady` is there or `missing` has a field, even
   if the plan gives a check.
 - **A 2xx that does not parse** is said as "the answer does not hold the
@@ -736,11 +748,14 @@ under the delegation for milestone 3 and not by the maintainer:
   another.
 - **Escape while the create is on its way** asks for the same two presses. An
   Escape that closes a menu of a field does not count, nor does one that is
-  held. None of them reaches the drawer under the form.
-- **`acceptsClusters`** gives `not-ready` when `VariablesReady` is missing or
-  `False`, with the message of the second when it has one, and only then looks at
-  the age of the status. A condition that is `Unknown` accepts, as in the project
-  (F9).
+  held. One on a field whose menu is closed counts, though the Select of the host
+  prevents the default of that too. None of them reaches the drawer under the
+  form.
+- **`acceptsClusters`** looks at the age of the status first, as the webhook does
+  (F9), so that no message is shown that can be of the class before its last
+  change. Then it gives `not-ready` when `VariablesReady` is missing or `False`,
+  with the message of the second when it has one. A condition that is `Unknown`
+  accepts, as in the project.
 
 Not tried in Freelens yet, and left for the pull request of the form, as "Tried
 before the code" asks: the whole answer through `getResponse`, and a `pinned`

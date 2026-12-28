@@ -1037,5 +1037,10 @@ says:
   a `problem` says that the action cannot be done (SPEC-0026).
 - **In "Safety"**, the module has one call each of `.patch(`, `.del(`, `.get(`,
   `.post(` and `getResponse`, the last a POST and the one place where a method
-  is written. The `.get("warning")` of the headers is left out of the count: the
-  type of the host gives them no other reader.
+  is written: it sends a create or its dry run, since the other calls keep
+  neither the causes nor the warnings of an answer (SPEC-0024, H1), and no other
+  module names it. The DELETE has its options in its body and no query. So the
+  module sends, beside the writes, their dry runs, the GET and the POST of the
+  review. A write with no uid throws, as one off the list does, but a create,
+  which has none. The `.get("warning")` of the headers is left out of the count:
+  the type of the host gives them no other reader.

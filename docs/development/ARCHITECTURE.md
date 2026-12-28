@@ -662,7 +662,8 @@ kubeconfig actions, which hand it only to the user who asked.
   another uid and for a conflict of the storage. For a create it looks for the
   name, after no 4xx, and takes the object for its own only when it holds every
   value that was sent; the confirmation asks for that look again before a second
-  send. No read follows a dry run. Whether the
+  send, and sends no create of another name when the look cannot read. A write
+  with no uid throws before anything leaves, but a create, which has none. No read follows a dry run. Whether the
   project would check a new Cluster against its ClusterClass is an answer of the
   status model, `acceptsClusters` of `src/common/status/cluster-class.ts`
   (SPEC-0003, P8), which no view derives. An action is data, an `Action` of
