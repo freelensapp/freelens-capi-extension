@@ -26,7 +26,10 @@
 //    D1 to D5);
 // 9. the deletion of a Machine (SPEC-0021, "Tests", D1, D2 and D5), from `machine-deletion-steps.ts`, in a namespace of its
 //    own;
-// 10. the check of "Safety": every request of the frame that is no GET is one that a step names, none reads a Secret, none
+// 10. the kubeconfig of a workload cluster (SPEC-0022, "Tests", D1 to D5), whose steps are in `kubeconfig-steps.ts`;
+// 11. the way from a Machine to its Node and back (SPEC-0023, "Tests", D1 to D3), whose cases are in `node-visits.ts`;
+// 12. the check of "Safety": every request of the frame that is no GET is one that a step names, none reads a Secret, none
+
 //    is at `v1beta1`, and none is for a subresource `scale`.
 //
 // At the end of each step the requests that are no GET are exactly those that it names, whole, and `kubectl` reads the
@@ -111,6 +114,7 @@ import {
   replicaDetailsOf,
 } from "./machine-deployments-page";
 import { MACHINE_POOL_LIST, machinePoolDetailsOf, openMachinePoolsPage } from "./machine-pools-page";
+import { nodeVisitCases } from "./node-visits";
 import { pauseCases } from "./pause-steps";
 import { requestLines, requestsBetween, scaleRequests, secretRequests, v1beta1Requests } from "./request-checks";
 import { detailsOf, openTree, titleOf, until } from "./tree-page";
@@ -896,6 +900,8 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
   machineDeletionCases({ opened, kubectl: cluster.kubectl, step, cluster });
 
   kubeconfigSteps({ cluster, opened, step, told });
+
+  nodeVisitCases({ cluster, opened, step, use: (next) => (frame = next) });
 
   it("sends no request that is no GET but those that the steps name, reads no Secret, and asks for nothing at v1beta1 and for no subresource scale (Safety)", async () => {
     const { session, recorder } = opened();

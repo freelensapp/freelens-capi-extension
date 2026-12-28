@@ -32,6 +32,7 @@ import { MachineDrainRulePanel } from "./details/machine-drain-rule-details";
 import { MachineHealthCheckPanel } from "./details/machine-health-check-details";
 import { MachinePoolPanel } from "./details/machine-pool-details";
 import { MachineSetPanel } from "./details/machine-set-details";
+import { NodePanel } from "./details/node-panel";
 import { ClusterApiIcon } from "./icons/cluster-api";
 import { ClusterClassesPage } from "./pages/cluster-classes-page-v1beta2";
 import { ClusterResourceSetsPage } from "./pages/cluster-resource-sets-page-v1beta2";
@@ -68,6 +69,8 @@ import {
 import { ProvidersPage } from "./pages/providers-page";
 import { RuntimeExtensionsPage } from "./pages/runtime-extensions-page-v1beta2";
 import { viewDoors } from "./pages/view-doors";
+import { VisitArrival } from "./visits/arrival";
+import { startVisits } from "./visits/channel";
 import { ActionDialog } from "./writes/action-dialog";
 import { MainChannel } from "./writes/cluster-writes";
 
@@ -183,6 +186,11 @@ export default class CapiRenderer extends Renderer.LensExtension {
     Renderer.K8sApi.detailsFor(ExtensionConfig, {
       priority: 250,
       Details: (props) => <ExtensionConfigPanel {...props} {...viewDoors(this)} />,
+    }),
+    // The section "Cluster API" on a Node of the host, which draws nothing on a Node of no Cluster (SPEC-0023, P2).
+    Renderer.K8sApi.detailsFor(Renderer.K8sApi.Node, {
+      priority: 250,
+      Details: (props) => <NodePanel {...props} {...viewDoors(this)} />,
     }),
   ];
 
@@ -408,15 +416,22 @@ export default class CapiRenderer extends Renderer.LensExtension {
   // write depends on no page that may be gone (SPEC-0018, H7). It draws nothing until an action opens it.
   clusterFrameComponents: Renderer.LensExtension["clusterFrameComponents"] = [
     { id: "capi-action-dialog", Component: ActionDialog, shouldRender: computed(() => true) },
+    // What receives a visit from the frame of another cluster, and draws nothing (SPEC-0023, "Going there").
+    {
+      id: "capi-visit-arrival",
+      Component: () => <VisitArrival doors={viewDoors(this)} />,
+      shouldRender: computed(() => true),
+    },
   ];
 
   #takeMenuAway: (() => void) | undefined;
 
-  // The channel to main in every window, before anything asks for it; the menu of the catalog, and the word on the
+  // The channels to main in every window, before anything asks for them (SPEC-0022, SPEC-0023); the menu of the catalog, and the word on the
   // clusters that main dropped, in the root window alone (SPEC-0022, P8, P12, P13). A frame of a cluster has a parent.
   // `getActiveCluster()` does not tell the two apart: the root window has a cluster too, while it shows one.
   protected onActivate(): void {
     MainChannel.createInstance(this);
+    startVisits(this);
     if (window.parent !== window) return;
     this.#takeMenuAway = installCatalogMenu();
     void tellDroppedClusters();

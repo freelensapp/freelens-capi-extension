@@ -43,6 +43,7 @@ import { publishPageSource } from "../reads/cluster-source";
 import { clustersKind, machinePoolsKind, machinesKind } from "../reads/page-stores";
 import { closeAction, openedAction } from "../writes/action-state";
 import { MachinePoolPanel, MachinePoolSections, MachinePoolView, SourcedMachinePoolView } from "./machine-pool-details";
+import { NODE_DOOR } from "./node-door";
 import { ObjectDetails } from "./object-details";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
@@ -952,12 +953,12 @@ describe("the lists of names (SPEC-0010, P8; Keyboard and focus)", () => {
   const entries = (list: string) => screen.getAllByTestId(`capi-machine-pool-${list}-entry`);
   const more = () => screen.queryByTestId("capi-machine-pool-node-names-more") as HTMLButtonElement | null;
 
-  it("show the first 20 names of the Nodes, as text, and up to 500 more at each press of a button that says how many, its state and its list, and that keeps the focus while names are left", () => {
+  it("show the first 20 names of the Nodes, each a button, and up to 500 more at each press of a button that says how many, its state and its list, and that keeps the focus while names are left", () => {
     page(viewOf(WITH_MACHINES, nodes(600)));
 
     expect(rows("nodes")[0]).toBe("Count: 600");
     expect(entries("node-names")).toHaveLength(20);
-    expect(entries("node-names")[19].textContent).toBe("node-19copy");
+    expect(wordsOf(entries("node-names")[19])).toBe("node-19copy");
     expect(targetsOf(screen.getByTestId(SECTIONS.nodes))).toEqual([]);
 
     const button = more() as HTMLButtonElement;
@@ -978,7 +979,7 @@ describe("the lists of names (SPEC-0010, P8; Keyboard and focus)", () => {
     fireEvent.click(more() as HTMLButtonElement);
     expect(entries("node-names")).toHaveLength(600);
     expect(more()).toBeNull();
-    expect(document.activeElement).toBe(within(entries("node-names")[520]).getByRole("button"));
+    expect(document.activeElement).toBe(within(entries("node-names")[520]).getByTestId(NODE_DOOR));
   });
 
   it("show the names of the pool of 30 instances in the order of its status, 20 and then the 10 left, and its provider IDs alike", () => {
@@ -991,10 +992,10 @@ describe("the lists of names (SPEC-0010, P8; Keyboard and focus)", () => {
     page(view);
 
     expect(rows("nodes")[0]).toBe("Count: 30");
-    expect(entries("node-names").map((entry) => entry.textContent)).toEqual(names.slice(0, 20));
+    expect(entries("node-names").map(wordsOf)).toEqual(names.slice(0, 20));
     expect(more()?.textContent).toBe("Show 10 more");
     fireEvent.click(more() as HTMLButtonElement);
-    expect(entries("node-names").map((entry) => entry.textContent)).toEqual(names);
+    expect(entries("node-names").map(wordsOf)).toEqual(names);
     expect(more()).toBeNull();
 
     fireEvent.click(screen.getByTestId("capi-machine-pool-show-provider-ids"));
@@ -1077,7 +1078,100 @@ describe("the lists of names (SPEC-0010, P8; Keyboard and focus)", () => {
     vi.stubGlobal("navigator", {});
     fireEvent.click(id);
     expect(window.getSelection()?.toString()).toBe(`docker:////${POOLS}-worker-bpnyd0`);
+    // The name alone, without the words of its tooltip.
+    fireEvent.click(name);
+    expect(window.getSelection()?.toString()).toBe(`${POOLS}-worker-bpnyd0`);
     expect(Common.logger.error).not.toHaveBeenCalled();
+  });
+});
+
+describe("the name of a Node, a button (SPEC-0023, P1, P3, P9)", () => {
+  const frame = { id: "frame-cluster", name: "management", status: "connected", labels: {} } as const;
+  const change: Change = (_objects, pool) => {
+    pool.status.nodeRefs = [
+      { name: "node-0", uid: "uid-0" },
+      { name: "node-1", uid: "uid-1" },
+      { name: "../x", uid: "uid-2" },
+    ];
+    pool.spec.providerIDList = ["docker:////node-0", "docker:////node-1", "docker:////x"];
+  };
+  const doorsOf = () => screen.getAllByTestId(NODE_DOOR);
+
+  function inPlace(where: "page" | "panel" | "tree") {
+    const view = viewOf(WITH_MACHINES, change);
+    const viewHost = viewHostOfMocks();
+    const openNode = vi.fn<(node: string) => void>();
+
+    if (where === "page") page(view, viewHost);
+    else if (where === "tree") inTree(view, openNode);
+    else {
+      published(sourceOf(view));
+      panelOf(view, viewHost);
+    }
+    return { viewHost, openNode };
+  }
+
+  it.each(["page", "panel", "tree"] as const)(
+    "opens the one of that name from the %s, by its uid, with no request before the press, and is text for a name that is none",
+    async (where) => {
+      inPlace(where);
+      await settle();
+      host.setClusters([frame]);
+      host.getResource.mockResolvedValue({
+        apiVersion: "v1",
+        kind: "Node",
+        metadata: { name: "node-1", uid: "uid-1" },
+      });
+
+      expect(doorsOf().map((door) => door.textContent)).toEqual(["node-0", "node-1"]);
+      expect(screen.getAllByTestId("capi-machine-pool-node-names-entry").map(wordsOf)).toEqual([
+        "node-0copy",
+        "node-1copy",
+        "../xcopy",
+      ]);
+      expect(host.getResource).not.toHaveBeenCalled();
+      expect(host.ipc.sent).toEqual([]);
+
+      await act(async () => fireEvent.click(doorsOf()[1]));
+
+      expect(host.getResource.mock.calls).toEqual([[frame.id, { apiVersion: "v1", kind: "Node", name: "node-1" }]]);
+      expect(host.showDetails.mock.calls.map(([path]) => path)).toEqual(["/api/v1/nodes/node-1"]);
+    },
+  );
+
+  it.each(["page", "panel", "tree"] as const)(
+    "names in its line, from the %s, the Cluster to connect, a button to its details, or to its node in the tree",
+    async (where) => {
+      const { viewHost, openNode } = inPlace(where);
+      const root = `${CORE}/Cluster/${POOLS}`;
+
+      await settle();
+      host.setClusters([frame]);
+      host.getResource.mockResolvedValue(null);
+      await act(async () => fireEvent.click(doorsOf()[0]));
+
+      const [first] = screen.getAllByTestId("capi-machine-pool-node-names-entry");
+      const cluster = within(first).getByRole("button", { name: POOLS });
+
+      fireEvent.click(cluster);
+      if (where === "tree") {
+        expect(cluster.getAttribute("data-capi-opens")).toBe(`node:${root}`);
+        expect(openNode.mock.calls).toEqual([[root]]);
+      } else {
+        expect(cluster.getAttribute("data-capi-opens")).toBe(`cluster:${POOLS}/${POOLS}`);
+        expect(viewHost.openCluster.mock.calls).toEqual([[POOLS, POOLS]]);
+      }
+    },
+  );
+
+  it("leaves the provider IDs, the other list, text", async () => {
+    inPlace("page");
+    fireEvent.click(screen.getByTestId("capi-machine-pool-show-provider-ids"));
+
+    const [first] = screen.getAllByTestId("capi-machine-pool-provider-ids-entry");
+
+    expect(within(first).queryByTestId(NODE_DOOR)).toBeNull();
+    expect(within(first).getAllByRole("button")).toHaveLength(1);
   });
 });
 

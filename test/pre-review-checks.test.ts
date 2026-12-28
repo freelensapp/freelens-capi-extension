@@ -1972,6 +1972,8 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
   const PAUSE = '[data-testid="capi-pause"]';
   const RESUME = '[data-testid="capi-resume"]';
   const ACCESS = '[data-testid="capi-details-section-access"] button';
+  // The button with the name of a Node, a stop of Tab wherever a Machine or a MachinePool can be drawn (SPEC-0023, P1).
+  const NODE = '[data-testid="capi-node-door"]';
 
   it("hold the two buttons of the events in the details of every object, beside the buttons that say what they open, which those two do not (SPEC-0017, P4)", () => {
     // With the boxes of the tables of the details of a Cluster, stops of Tab too, on its page, in the panel of the host
@@ -1992,6 +1994,7 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
         ...EVENTS,
         // The icon Delete of a Machine, in the title of the drawer of its node; the panel has none (SPEC-0021, P1).
         ...(place === "node-details" ? [MACHINE_DELETE] : []),
+        ...(place === "cluster-details" ? [] : [NODE]),
         // The icons Pause and Resume, after the bin in the toolbar of a Cluster (SPEC-0019, P2). The panel and a node of the
         // tree can be of a kind with Restart rollout and Scale, stops of Tab on or off (SPEC-0018, SPEC-0020, P4).
         ...(place === "host-details" ? [] : [PAUSE]),
@@ -2006,6 +2009,7 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
       '[data-testid="capi-machine-copy-provider-id"]',
       MACHINE_DELETE,
       '[data-testid="capi-machine-more"]',
+      NODE,
       "button[data-capi-opens]",
     ]);
     expect(controlsOf("machine-pool-details")).toEqual([
@@ -2013,6 +2017,7 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
       '[data-testid="capi-machine-pool-node-names-copy"]',
       '[data-testid="capi-machine-pool-node-names-more"]',
       '[data-testid="capi-machine-pool-show-provider-ids"]',
+      NODE,
       SCALE,
       "button[data-capi-opens]",
     ]);

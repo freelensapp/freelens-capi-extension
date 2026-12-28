@@ -39,6 +39,7 @@ import { checksWatching } from "./health-check-targets";
 import { topologyHealthCheckOf, topologyPartOf } from "./health-check-topology";
 import { clusterCell, machineVersionCell, nodeCell, roleOf } from "./machine-cells";
 import { memberInputOf, namesInWords } from "./member-removal";
+import { machineIdentityOf } from "./node-identity";
 import {
   compareText,
   countOf,
@@ -73,6 +74,7 @@ import type { Mark, Time } from "./cluster-cells";
 import type { ConditionView, MessageLineView, SubjectTarget } from "./cluster-details";
 import type { ContextIndex, MachineClusterInput, MachineRow, ProviderKindObjects } from "./context";
 import type { Role } from "./machine-cells";
+import type { NodeIdentity } from "./node-identity";
 import type { ReadFailure } from "./read-state";
 import type {
   ClusterPlace,
@@ -482,6 +484,8 @@ export type NodeSection =
   | ({
       readonly state: "node";
       readonly name: string;
+      // What the way to the Node compares, with the uid of the Cluster where the view read it (SPEC-0023, "The proof").
+      readonly identity: NodeIdentity | undefined;
       // The Node was deleted, `NodeHealthy` `False` `NodeDeleted`, with the message of that condition (SPEC-0001,
       // R2.44); the fields below keep their old values, shown as they come (fact 4).
       readonly gone: { readonly lines: readonly MessageLineView[] } | undefined;
@@ -538,6 +542,12 @@ function reportsOf(machine: MachineObject): { reports: ReportLine[]; more: Repor
   };
 }
 
+// The uid of the Cluster of a Machine or of a MachinePool, where the view read the Cluster: the label of an entry of the
+// catalog holds it (SPEC-0023, "The search", step 1).
+export function clusterUidOf(cluster: MachineClusterInput): string | undefined {
+  return typeof cluster === "object" ? textOf(cluster.object.metadata?.uid) : undefined;
+}
+
 function nodeSection(row: MachineRow): NodeSection {
   const { machine, conditions } = row;
   const status = fieldsOf(machine.status);
@@ -571,6 +581,7 @@ function nodeSection(row: MachineRow): NodeSection {
   return {
     state: "node",
     name,
+    identity: machineIdentityOf(machine, clusterUidOf(row.cluster)),
     // The mark Gone is the cell's: `NodeHealthy` `False` `NodeDeleted` (SPEC-0001, R2.44).
     gone: cell.gone ? { lines: healthy === undefined ? [] : messageLines(healthy.parsedMessage) } : undefined,
     ...reportsOf(machine),

@@ -105,6 +105,21 @@ for it. The folders of the model, `src/common/status/` and
 `src/common/status/purity.test.ts`: they import nothing from outside the two and
 send no request.
 
+And it holds the way from a Machine to its Node and back (SPEC-0023, "Safety"),
+the one feature that reads a cluster other than that of the frame. It fails when
+`Renderer.K8s` is named outside `src/renderer/reads/other-cluster-read.ts`, or
+there for another member than `getResource`; when the kinds that this module
+asks for are not those of a list written by hand in the test, the Node, the
+Machine and the MachinePool; when a module calls `connect` or `onRun` of an
+entry of the catalog; when a module that the test does not list calls `invoke`,
+or main broadcasts elsewhere than in `src/main/visits.ts` or with an argument.
+Each rule is seen failing on a line planted for it. The proof, the search and
+every word are pure functions with a table of cases each
+(`src/common/views/node-identity.test.ts`, `node-search.test.ts`); the visit is
+tested with main and two frames on one stub of the channel
+(`src/main/visits.test.ts`, `src/renderer/visits/arrival.test.tsx`), in
+`React.StrictMode` too, where the first mount takes the visit.
+
 The kubeconfig of a workload cluster (SPEC-0022, "Unit") has the unit files of
 the main process, `src/main/kubeconfig/*.test.ts`. They run on a folder of the
 test and on the stub of the host: the one GET and each of its answers; what can
@@ -4066,8 +4081,7 @@ The order is checked for every stage that was seen, and the first two must be
 seen: the last ones can be shorter than the time between two reads. Each of the
 two steps ends within 19.5 minutes: 8 to make its Cluster, 4 for its deletion
 and 4 for that of its end after a failure, 1.5 for the garbage collector and 2
-for the views. The step of the workflow that runs them needs 39 minutes of its
-limit for both.
+for the views.
 
 The walk of the pass opens the confirmation too, from the details of the Cluster
 of `without-topology`, types nothing there and leaves it with Escape; its
@@ -4187,6 +4201,61 @@ the search takes a piece of the middle, as it is and in base64
 file of its own. A comparison gives the names of the fields that differ and the
 paths of the files, never a value. `TEST_PLANT_KUBECONFIG` writes the token in
 the log of the main process, and that step fails.
+
+### The steps of the way to a Node
+
+The way from a Machine or a MachinePool to its Node, and back (SPEC-0023,
+"Tests"), has no session of its own: its steps run in the session of the
+actions, on the definitions, and in that of the actions on the real project.
+They are in modules of their own, which each session calls in one line:
+`integration/__tests__/node-visits.ts` and `node-visits-real.ts`, with the
+objects that they make in `node-visits-objects.ts`, the readers of the button,
+of its line and of the section on a Node in `node-visits-page.ts`, and what they
+decide in `node-visits-checks.ts`, tested with no app by
+`test/node-visits.test.ts`.
+
+On the definitions, where no controller runs, the kind cluster plays the
+management cluster and the workload cluster at once:
+
+- **D1**: a Machine of the steps names the Node of the kind cluster, with its
+  provider ID, its machine ID and its system UUID. By the keyboard alone, the
+  name opens the Node in the same frame, and the section "Cluster API" of the
+  Node opens the Machine again, with one GET for each press.
+- **D3**: a Node with no annotation, or with one of the two of its Cluster, has
+  no section; an annotation that is no name is text and no button; a Node of a
+  MachinePool has its row, there and back.
+- **D2**: a second entry of the same cluster, `freelens-capi-no-nodes`, of an
+  identity that may read no Node, plays the management cluster. From its frame
+  the name opens the Node in the entry of the kind cluster, with the frame of
+  that one loaded and not. A Machine with another provider ID opens nothing, and
+  its line says which field differs. With the entry of the kind cluster
+  disconnected nothing opens, the line has the words of the API server and the
+  advice, and that entry stays disconnected. Outside CI these cases are skipped,
+  with a warning, without the folder of `TEST_RESTRICTED_KUBECONFIG_FOLDER`.
+
+D1, D2 and D3 count the GETs of the search, with the cluster of each, in the
+log of the main process: in D1 none before the press, and in each those of the
+search after it. Freelens
+writes them at level debug alone, so Freelens dev needs `LOG_LEVEL=debug` for
+them. Without them the count fails in CI, and is left out with a warning
+elsewhere. `TEST_PLANT_NODE_GET` plants a GET before the press of D1, which the
+count must see.
+
+With the real project:
+
+- **R1**: `freelens-capi-md`, added to Freelens from its Cluster: the question
+  before it is connected, "Connect and open", the way back, then the Node with
+  no question, whose `uid` is the one that `kubectl` reads by its provider ID;
+  and a Node of each of the two workload clusters while both are connected. The
+  button of SPEC-0022 adds the cluster, whose question about the Secret is the
+  one request of these steps that is no GET, and the end removes it.
+- **R2**: `freelens-capi-mp`, added by hand, so with no label: from its
+  MachinePool to its Node, and back, to the Machine of that Node when the
+  project gave it one, else to the pool.
+
+Both need `TEST_WORKLOAD_KUBECONFIG_FOLDER`, a folder outside the repository
+that the profile of Freelens dev syncs; without it they are skipped with a
+warning, and fail in CI.
 
 ### The code that the sessions share
 
@@ -4390,7 +4459,10 @@ outside the window. P12 lists those screenshots.
   `src/renderer/index.test.tsx` read the twenty fields of the registrations
   from the extension that they build and fail on a field that the catalog does
   not know, on a registration with no entry and on an entry with no
-  registration: a pull request that registers a view adds its entries. The
+  registration: a pull request that registers a view adds its entries. A
+  registration that draws nothing on every cluster of the walk, as the panel of
+  a Node with no annotation of a Cluster, is in `SILENT_VIEWS` of the catalog
+  instead, with its reason and the session that shows it (SPEC-0023). The
   entries of the sidebar, which the walk opens on the demo cluster alone, and
   those of the overview there came with the second part, which leaves no view
   listed as pending. The page of the Machines, its entry of the sidebar and its
@@ -4985,7 +5057,7 @@ steps. The overview, first in the step of the tests, starts within its 10
 minutes too. The job has 30 minutes, those 24 and six for the steps before them.
 A unit test reads these limits in the workflow (`test/environment.test.ts`): a
 longer step needs the time from another, or the second apply. The full scope
-keeps the limits that the next section gives, and 275 minutes for its job.
+keeps the limits that the next section gives, and 295 minutes for its job.
 
 ### What the steps take
 
@@ -5013,12 +5085,15 @@ restricted session was cut at the 1380 seconds that it had then.
 | Run the session of the IP addresses and of the runtime extensions |    11 |      47 |      50 |   480 |
 | Run the session of the ClusterResourceSets                        |    10 |      26 |      44 |   300 |
 | Run the session of the health checks                              |    12 |      85 |     152 |   600 |
-| Run the session of the actions                                    |    13 |      97 |      97 |   600 |
+| Run the session of the actions                                    |    13 |      97 |      97 |  1800 |
 | Run the session of the large management cluster                   |     4 |      88 |     149 |  2100 |
 
 The session of the actions came after those runs, so its row has the seconds of
 the one run that it had, 52340193072 on the same day, of that session with the
 case of the restricted session on the button Scale, which came after them too.
+It had the scaling alone then: with the pause, the restart and the two deletions
+it took 863 seconds on a machine at hand, the waits of the cases that failed
+included, and its limit is about twice that until a full run measures it.
 
 The step of a session holds the start of Vitest and the opening of the cluster,
 and that of the walk its second apply. The apply of the fixtures of every state
@@ -5030,8 +5105,9 @@ slower, and raises a limit that is less than one and a half times the slowest,
 which a unit test holds (`test/environment.test.ts`).
 
 On the real project (run 52293077864, on the same day) the first `up` took 175
-seconds, the tests of the real tier 279 and the step of its sessions 1204, of
-the 5100 that it had, before the session of the actions.
+seconds, the tests of the real tier 279 and the step of its sessions 1204, before
+the session of the actions, and 1901 with its scaling, its pause and its restart
+(run 52351959942), four cases failing. Its limit is 9000.
 
 ### The workflows
 
@@ -5247,15 +5323,15 @@ the 5100 that it had, before the session of the actions.
   checks and of the drain rules, `pnpm test:integration:health-checks`, under
   `timeout 600` ("The session of the health checks and of the drain rules"), then
   one the session of the actions, `pnpm test:integration:actions`, under
-  `timeout 600` ("The session of the actions"), and
+  `timeout 1800` ("The session of the actions"), and
   the next the session of the large management cluster ("The large management
   cluster of the session of the overview") under `timeout 2100`, the 25 minutes
   of the hooks of the session, which apply and remove its 3,607 objects, with
   the start of the app and the session, which its first run measured at 50.2 s
   for the apply and 19 s for the steps; the seven, and the apply of the set
   `ip-addresses`, run also when a step before them failed, unless the run was
-  cancelled. The job of the full scope has 275 minutes, room for the fifteen
-  steps, whose limits add up to 240, and 35 more for its setup, the start of
+  cancelled. The job of the full scope has 295 minutes, room for the fifteen
+  steps, whose limits add up to 260, and 35 more for its setup, the start of
   Freelens dev, the three applies of the fixtures of every state that are steps,
   of 341 seconds at most each in CI, and that of `ip-addresses` alone, of 8 to
   10: the first three runs, with fewer sessions, took 53, 35 and 36 minutes, and
@@ -5346,10 +5422,10 @@ the 5100 that it had, before the session of the actions.
   `integration-tests.yaml` builds it, starts it with a profile that syncs a
   copy of the kubeconfig of the scripts for the cluster of the real project
   alone, and runs the sessions of the real tier in Freelens,
-  `pnpm test:integration:real-project`, within 95 minutes; then
+  `pnpm test:integration:real-project`, within 150 minutes; then
   `pnpm e2e:cluster:down`, and it checks that no kind cluster and no container
-  of the scripts is left. Each job has 145 minutes, no longer the two hours of
-  SPEC-0004, P33: 15 for the tests of the real tier, 95 for the sessions and 35
+  of the scripts is left. Each job has 200 minutes, no longer the two hours of
+  SPEC-0004, P33: 15 for the tests of the real tier, 150 for the sessions and 35
   for the rest (SPEC-0015, "Notes and deviations"). The limits are
   set from the durations of the runs: in CI a job took 8 to 10 minutes with
   sessions that settled at once, the real project up in 2.5 and the tests of
@@ -5359,37 +5435,30 @@ the 5100 that it had, before the session of the actions.
   back and 5 for the comparison of the row after it. The step took 506 seconds
   in the first run with that scale, on 2026-12-26. The rollout of the session of
   the MachineDeployments can add 20 more at worst, 10 to its end and 10 for the
-  wait after it, limits that no run has measured yet. The minutes of the step
-  are raised once its duration, with those 40 minutes counted at their worst,
-  comes within 5 minutes of them (SPEC-0010, "With the
-  real project"; SPEC-0009, "With the real project"): 48.4 passed the 40 that it
-  had, so it had 55. The remediation of the session of the health checks can add
-  15 more at worst, to its end and to the rest after it, and the entries of
-  SPEC-0013 in the walk of the demo about 2.5: 65.9, so it had 70 (SPEC-0013,
-  "Notes and deviations"). The session of the IP addresses and of the runtime
-  extensions can add 11 more at worst, 9 for its waits for the controllers and 2
-  left to its deletions: 76.9, so it had 85 (SPEC-0015, "Notes and
-  deviations"). The session of the actions can add 12 more at worst, 10 for its
-  four numbers and 2 left to its deletions: 88.9, so it has 95, which leave 6 to
-  the sessions of the control planes and of the providers, which that run did not
-  have. With all of them but that of the actions, and with nothing that
-  waited to its end, the step took 1204 seconds on 2026-12-28. The IPAM provider
-  and the runtime extension add two images and two Deployments to the first
-  `up`, which took 175 seconds in that run and 154 in one without them on the
-  same day, and to the second the reading of two Deployments more, 5 seconds in
-  all: both within the 35 minutes. The comparisons of the sessions before the
-  remediation, before the rollout and before the scale can wait 5 minutes each
-  too, as those of the other sessions of the step can: the rule does not count
-  them, since they read a project that has settled by then, and a run whose
-  comparisons all waited to their end would fail whatever the limit. Nor does it
-  count those of the session of the IP addresses with the view, 1 minute at most
-  each, which add up to 11. A step that reaches its limit fails, as a case that
-  reaches its own does, and loses the report of the sessions after it, which a
-  run of one file gives again. A step of the tests cut by its limit leaves their
-  workload clusters to `pnpm e2e:cluster:down`, which deletes them with the
-  others. The job of the real project saves the cache of pnpm, which
-  the job of the fixtures restores under the same key, and the caches that the
-  steps taken from `integration-tests.yaml` keep name the runner of this job.
+  wait after it, limits that no run has measured yet. Until the actions came,
+  the limit of the step was what it took with every such wait counted at its
+  worst: 48.4 minutes with those two (SPEC-0010, "With the real project";
+  SPEC-0009, "With the real project"), 65.9 with the remediation of the session
+  of the health checks, up to 15 minutes, and the entries of SPEC-0013 in the
+  walk of the demo, about 2.5 (SPEC-0013, "Notes and deviations"), 76.9 with the
+  11 of the session of the IP addresses and of the runtime extensions
+  (SPEC-0015, "Notes and deviations"), and 88.9 with the 12 of the scaling, for
+  95 minutes. With every action that sum passes two hours for a step that takes
+  about half an hour, so the limit comes from what the step took: 1204 seconds
+  on 2026-12-28 without the session of the actions, and 1901 on the same day
+  with the scaling, the pause and the restart, four cases failing. The rest of
+  its 150 minutes is for the actions that came after them and for the waits of a
+  slow machine. The IPAM provider and the runtime extension add two images and
+  two Deployments to the first `up`, which took 175 seconds in that run and 154
+  in one without them on the same day, and to the second the reading of two
+  Deployments more, 5 seconds in all: both within the 35 minutes. A step that
+  reaches its limit fails, as a case that reaches its own does, and loses the
+  report of the sessions after it, which a run of one file gives again. A step
+  of the tests cut by its limit leaves their workload clusters to `pnpm
+  e2e:cluster:down`, which deletes them with the others. The job of the real
+  project saves the cache of pnpm, which the job of the fixtures restores under
+  the same key, and the caches that the steps taken from
+  `integration-tests.yaml` keep name the runner of this job.
 - `e2e-pins-check.yaml`, on every change to the pins or to the scripts:
   `pnpm e2e:pins:check`.
 - `kamaji-capture.yaml`, only when it is dispatched, on a branch made for it,
@@ -6839,6 +6908,32 @@ of `cluster-api` marks every object of the core in every namespace, so no other
 session reads the expectations of the fixtures meanwhile: the sessions of the
 tier run one at a time. Each removes the namespace at its end, also when a step
 failed, and the session of the controllers checks that it is gone.
+
+### The writes of the steps of the way to a Node
+
+The frame writes nothing in these steps: a press sends one GET to each cluster
+that is asked, through the main process of Freelens, and the last check of the
+session, which reads every request of the frame that is no GET, finds none of
+theirs (SPEC-0023, "Safety"). What the steps on the definitions write goes through
+`kubectl`, to the context of the kind cluster by its name:
+
+- two Machines in the namespace of the session of the actions, with a `status`
+  that names the Node of the kind cluster, and the `status.nodeRefs` of a
+  MachinePool of that session; the end deletes the first and gives the second
+  back;
+- the annotations of Cluster API on that Node, which is put back as it was at
+  the end of each case, also after a failure, and read back;
+- the identity `freelens-capi-no-nodes`, a ServiceAccount, a ClusterRole that
+  may read what the views read and no Node, and its binding, with its kubeconfig
+  in the folder of `TEST_RESTRICTED_KUBECONFIG_FOLDER`, readable by the user
+  alone. Its token goes from `kubectl` into that file and into no message, and
+  the end deletes all of it.
+
+With the real project the steps write to no cluster. The kubeconfig of
+`freelens-capi-mp`, an administrator credential, is copied from the Secret of
+its Cluster into a file of the folder of `TEST_WORKLOAD_KUBECONFIG_FOLDER`,
+which the user alone may read and the end deletes, and into no message. On its
+way it is for a moment in a private temporary folder, which the end deletes too.
 
 ### The Kamaji extension and the requests of the frame
 

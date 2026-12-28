@@ -395,6 +395,10 @@ catalog of Freelens, the parser that the host reads a kubeconfig with.
   `child_process`, calls `console` or `broadcast`, or names `Common.Store`. In
   the renderer `cluster-writes.ts` alone names `secrets`, for the question of G6
   and with no request to `/secrets`, and alone calls `Renderer.Ipc.invoke`, once.
+- Amended by SPEC-0023: two modules more are admitted by the rules above,
+  whichever spec comes first. `src/renderer/visits/channel.ts` calls
+  `Renderer.Ipc.invoke` too, for `visit` and `take` alone, and
+  `src/main/visits.ts` alone calls `broadcast`, for `arrive` with no argument.
 - A case plants a kubeconfig whose key and token are two known texts, makes
   every step fail in turn, and finds neither in an outcome, a record, a label or
   a line of the log.

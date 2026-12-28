@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Common } from "@freelensapp/extensions";
-import { cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { runInAction } from "mobx";
 import { Component } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -57,7 +57,7 @@ import { MainChannel } from "./writes/cluster-writes";
 
 import type { Renderer, Common as Sdk } from "@freelensapp/extensions";
 
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 import type * as ClusterClassDetailsModule from "./details/cluster-class-details";
 import type * as ClusterResourceSetDetailsModule from "./details/cluster-resource-set-details";
@@ -1102,6 +1102,7 @@ describe("the registrations of the renderer", () => {
       claim,
       address,
       runtimeExtension,
+      node,
       ...others
     ] = renderer.kubeObjectDetailItems;
 
@@ -1176,6 +1177,9 @@ describe("the registrations of the renderer", () => {
       priority: 250,
     });
     expect(300 - (runtimeExtension.priority ?? 50)).toBe(50);
+    // And the section on a Node of the host, a kind that is not of Cluster API (SPEC-0023, P2).
+    expect(node).toMatchObject({ kind: "Node", apiVersions: ["v1"], priority: 250 });
+    expect(300 - (node.priority ?? 50)).toBe(50);
     // In the order of their entries of the sidebar, the address after the claim, with which it shares a page. None of the
     // ClusterResourceSetBindings (SPEC-0014, P1) and none of the KubeadmControlPlaneTemplates, which have no entry of the
     // sidebar and no model either (SPEC-0011, P13).
@@ -1193,6 +1197,7 @@ describe("the registrations of the renderer", () => {
       "IPAddressClaim",
       "IPAddress",
       "ExtensionConfig",
+      "Node",
     ]);
     expect(renderer.kubeObjectMenuItems).toEqual([]);
   });
@@ -1782,8 +1787,69 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
 
     expect(clusterFrameComponents.map(({ id, Component }) => ({ id, Component }))).toEqual([
       { id: "capi-action-dialog", Component: ActionDialog },
+      { id: "capi-visit-arrival", Component: expect.any(Function) },
     ]);
     expect(clusterFrameComponents[0].shouldRender.get()).toBe(true);
+  });
+
+  it("mount there what receives a visit, always, on the channel that starts with the extension, and with its own doors (SPEC-0023, Going there)", async ({
+    onTestFinished,
+  }) => {
+    const renderer = extension();
+    const arrival = renderer.clusterFrameComponents[1];
+    const target = { kind: "Machine", namespace: "default", name: "md-0-abc" };
+    const taken = [{ visit: { cluster: "frame-cluster", target }, late: false }];
+    const navigate = vi.fn();
+
+    // The frame of a cluster has a parent.
+    vi.stubGlobal("parent", {});
+    onTestFinished(() => void vi.unstubAllGlobals());
+    renderer.navigate = navigate;
+    (renderer as unknown as { onActivate(): void }).onActivate();
+    globalThis.history.replaceState(undefined, "", "/overview");
+    host.ipc.handlers.set("take", () => taken.pop());
+    expect(arrival.shouldRender.get()).toBe(true);
+    const { container } = render(<arrival.Component />);
+
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    expect(navigate).toHaveBeenCalledWith("machines", { details: "default/md-0-abc" });
+    expect(host.ipc.sent).toEqual([{ way: "invoke", channel: "take", args: ["frame-cluster"] }]);
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("draw the section on a Node of a Cluster, whose name of the Machine opens it through the doors of the extension (SPEC-0023, P2)", async () => {
+    const renderer = extension();
+    const item = renderer.kubeObjectDetailItems.find(({ kind }) => kind === "Node");
+    const Details = item?.components.Details as ComponentType<{ object: unknown }>;
+    const navigate = vi.fn();
+    const providerID = "docker:////worker-0";
+    const nodeInfo = { machineID: "machine-id", systemUUID: "system-uuid" };
+    const annotations = {
+      "cluster.x-k8s.io/cluster-name": "md",
+      "cluster.x-k8s.io/cluster-namespace": "default",
+      "cluster.x-k8s.io/machine": "md-0-abc",
+    };
+
+    renderer.navigate = navigate;
+    host.setClusters([{ id: "frame-cluster", name: "here", status: "connected", labels: {} }]);
+    host.getResource.mockResolvedValue({
+      metadata: { namespace: "default", name: "md-0-abc", uid: "uid-machine" },
+      spec: { clusterName: "md", providerID },
+      status: { nodeRef: { name: "worker-0" }, nodeInfo },
+    });
+    render(
+      <Details
+        object={{
+          metadata: { name: "worker-0", uid: "uid-node", annotations },
+          spec: { providerID },
+          status: { nodeInfo },
+        }}
+      />,
+    );
+    expect(screen.getByTestId("capi-node-panel").textContent).toContain("default/md");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "md-0-abc" })));
+
+    expect(navigate.mock.calls).toEqual([["machines", { details: "default/md-0-abc" }]]);
   });
 
   it("find no problem with the registrations as they are, the entry of the sidebar clusters under cluster-api told from the page clusters", () => {
@@ -1906,6 +1972,12 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
     expect(registrationProblems(fields)).toEqual([
       "The registration kubeObjectDetailItems ClusterResourceSetBinding addons.cluster.x-k8s.io/v1beta2 has no entry",
       "The registration kubeObjectDetailItems Cluster cluster.x-k8s.io/v1beta1 has no entry",
+    ]);
+  });
+
+  it("report the section on a Node, which no cluster of the walk shows, once no list says so (SPEC-0023, P2)", () => {
+    expect(registrationProblems(fieldsOf(extension()), CATALOG, PENDING_VIEWS, {})).toEqual([
+      "The registration kubeObjectDetailItems Node v1 has no entry",
     ]);
   });
 

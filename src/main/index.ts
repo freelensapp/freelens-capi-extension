@@ -5,6 +5,7 @@ import { KubeconfigEntries } from "./kubeconfig/entries";
 import { KubeconfigIpc, kubeconfigHandlerOf } from "./kubeconfig/ipc";
 import { chooseFile, writeChosenFile } from "./kubeconfig/save-file";
 import { readKubeconfigOf } from "./kubeconfig/secret-read";
+import { handleVisits } from "./visits";
 
 export default class CapiMain extends Main.LensExtension {
   protected onActivate(): void {
@@ -27,9 +28,10 @@ export default class CapiMain extends Main.LensExtension {
       }),
     );
     this.addCatalogSource(CATALOG_SOURCE, entries.source);
+    handleVisits(this);
   }
 
-  // The host leaves the source of an extension that stops (H2), and takes its channel away by itself.
+  // The host leaves the source of an extension that stops (H2), and takes its channels away by itself.
   protected onDeactivate(): void {
     this.removeCatalogSource(CATALOG_SOURCE);
   }

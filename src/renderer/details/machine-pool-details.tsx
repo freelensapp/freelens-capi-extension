@@ -48,7 +48,12 @@ import {
   infrastructurePoolReads,
   machineKindOf,
 } from "../../common/views/machine-pool-cells";
-import { machinePoolDetailsOf, namesShown, poolSubjectTarget } from "../../common/views/machine-pool-details";
+import {
+  machinePoolDetailsOf,
+  namesShown,
+  nodeIdentityOf,
+  poolSubjectTarget,
+} from "../../common/views/machine-pool-details";
 import { nextChangeOf } from "../../common/views/next-change";
 import { versionOf } from "../../common/views/objects";
 import { providersLines } from "../../common/views/providers";
@@ -74,6 +79,7 @@ import {
   viewHostOf,
 } from "./cluster-details-v1beta2";
 import { ObjectEvents } from "./events-section";
+import { NodeDoor } from "./node-door";
 import { NodeStatusView } from "./node-status";
 import {
   ClusterValue,
@@ -112,6 +118,7 @@ import type {
   MachinePoolProviderIds,
 } from "../../common/views/machine-pool-details";
 import type { MachinePoolOfNode } from "../../common/views/node-details";
+import type { SearchFrom } from "../../common/views/node-search";
 import type { ReferenceResult, ReferenceSection } from "../../common/views/reference-sections";
 import type { MachinePool } from "../api/machine-pool/machine-pool-v1beta2";
 import type { ClusterSource } from "../reads/cluster-source";
@@ -204,11 +211,33 @@ function ReadyNodesItem({ readyNodes }: { readyNodes: ReadyNodesRow }) {
 
 // Nodes and Provider IDs ("The details", 5 and 11; P8)
 
-// A name of a list, as text, with its copy control, which selects the name where the frame has no clipboard.
-function NameLine({ name, label, testId }: { name: string; label: string; testId: string }) {
+// What a name of a list opens: the Node of that name, and the Cluster that its line names (SPEC-0023, P1).
+interface NodeOfName {
+  readonly from: SearchFrom;
+  readonly links: MachinePoolLinks;
+}
+
+// A name of a list, as text, or a button that opens the Node, with its copy control, which selects the name where the
+// frame has no clipboard.
+function NameLine({ name, label, testId, node }: { name: string; label: string; testId: string; node?: NodeOfName }) {
   const value = useRef<HTMLSpanElement>(null);
   const select = () => selectContent(value.current);
 
+  if (node !== undefined) {
+    const { from, links } = node;
+
+    return (
+      <NodeDoor
+        name={name}
+        from={from}
+        openCluster={(namespace, cluster) => links.cluster(namespace, cluster).open()}
+        opensCluster={(namespace, cluster) => links.cluster(namespace, cluster).opens}
+        nameRef={value}
+      >
+        <CopyButton text={name} label={label} select={select} testId={`${testId}-copy`} />
+      </NodeDoor>
+    );
+  }
   return (
     <>
       <span ref={value} className={styles.annotation}>
@@ -221,16 +250,18 @@ function NameLine({ name, label, testId }: { name: string; label: string; testId
 
 // The first names of a list, and a button that adds the next, so that a pool of 10,000 Nodes never draws 10,000 rows at
 // once (P8). The button says its state and keeps the focus while it stays; the press that shows the last names takes it
-// away, and gives the focus to the copy control of the first name that it added, where the keyboard goes on ("Keyboard
+// away, and gives the focus to the first control of the first name that it added, where the keyboard goes on ("Keyboard
 // and focus").
 function NameList({
   names,
   copyLabel,
   testId,
+  nodeOf,
 }: {
   names: readonly (string | undefined)[];
   copyLabel: (name: string) => string;
   testId: string;
+  nodeOf?: (name: string) => NodeOfName | undefined;
 }) {
   const [presses, setPresses] = useState(0);
   const list = useRef<HTMLUListElement>(null);
@@ -257,7 +288,7 @@ function NameList({
                 N/A
               </WithTooltip>
             ) : (
-              <NameLine name={name} label={copyLabel(name)} testId={testId} />
+              <NameLine name={name} label={copyLabel(name)} testId={testId} node={nodeOf?.(name)} />
             )}
           </li>
         ))}
@@ -282,9 +313,15 @@ function NameList({
   );
 }
 
-// How many Node references the pool holds, and their names, never a link: the Node is an object of the workload
-// cluster, which the view does not read (P8). With none, the row says why.
-function NodesView({ nodes }: { nodes: MachinePoolNodes }) {
+// How many Node references the pool holds, and their names, each a button that opens the Node in the workload cluster,
+// which the view does not read before a press (P8; SPEC-0023, P1, P3). With none, the row says why.
+function NodesView({ nodes, row, links }: { nodes: MachinePoolNodes; row: MachinePoolRow; links: MachinePoolLinks }) {
+  const nodeOf = (name: string): NodeOfName | undefined => {
+    const identity = nodeIdentityOf(row, name);
+
+    return identity === undefined ? undefined : { from: { side: "owner", identity }, links };
+  };
+
   return (
     <div data-testid={`${TEST_IDS}-section-nodes`}>
       <DrawerTitle>Nodes</DrawerTitle>
@@ -297,6 +334,7 @@ function NodesView({ nodes }: { nodes: MachinePoolNodes }) {
             names={nodes.names}
             copyLabel={(name) => `Copy the name of the Node ${name}`}
             testId={`${TEST_IDS}-node-names`}
+            nodeOf={nodeOf}
           />
         </DrawerItem>
       )}
@@ -547,7 +585,7 @@ export function MachinePoolSections({
           )}
         </ReplicasSectionView>,
       )}
-      {section(<NodesView nodes={details.nodes} />)}
+      {section(<NodesView nodes={details.nodes} row={row} links={links} />)}
       {section(<MachinesView machines={details.machines} name={name} door={links.machines} />)}
       {section(<VersionsSectionView versions={details.versions} testIds={TEST_IDS} />)}
       {details.bootstrap === undefined

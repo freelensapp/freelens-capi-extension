@@ -39,7 +39,7 @@ const kubeconfig = {
 
 let extension: Extension;
 
-const ask = (act: string) => host.handlers.get("kubeconfig")?.(FRAME, { ...request, act });
+const ask = (act: string) => host.ipc.handlers.get("kubeconfig")?.(FRAME, { ...request, act });
 const source = () => host.catalogSources.get("workload-clusters") as { getName(): string }[] | undefined;
 
 beforeEach(() => {
@@ -59,9 +59,9 @@ afterEach(() => {
 });
 
 describe("the extension in the main process (SPEC-0022, P8)", () => {
-  it("has its channel and its source as soon as it starts, before it read its folder", async () => {
+  it("has its channels and its source as soon as it starts, before it read its folder", async () => {
     expect(extension.start()).toBeUndefined();
-    expect([...host.handlers.keys()]).toEqual(["kubeconfig"]);
+    expect([...host.ipc.handlers.keys()]).toEqual(["kubeconfig", "visit", "take"]);
     expect(source()).toEqual([]);
     expect(await ask("open")).toEqual({ state: "not-there" });
     expect(statSync(join(host.extensionFolder, "kubeconfigs")).mode & 0o777).toBe(0o700);
@@ -74,7 +74,7 @@ describe("the extension in the main process (SPEC-0022, P8)", () => {
 
     extension.stop();
     expect(source()).toBeUndefined();
-    host.handlers.clear();
+    host.ipc.handlers.clear();
     host.requests.length = 0;
 
     extension.start();

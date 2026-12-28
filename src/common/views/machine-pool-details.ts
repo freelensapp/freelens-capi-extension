@@ -19,6 +19,7 @@
 import { conditionViews, subjectKindsOf } from "./cluster-details";
 import { controlledMachinesOf, machineRowOf, poolObjectPartOf } from "./context";
 import { machineCountsOf } from "./machine-counts";
+import { clusterUidOf } from "./machine-details";
 import {
   clusterCell,
   countersLine,
@@ -29,6 +30,7 @@ import {
   replicasSetBy,
 } from "./machine-pool-cells";
 import { machinePoolStatusSection } from "./node-details";
+import { poolIdentityOf } from "./node-identity";
 import { countOf, fieldsOf, labelOf, listOf, nameOf, namespaceOf, textOf } from "./objects";
 import { clusterPlaceOf, flagOf, lookup, referenceView } from "./reference-sections";
 import { countersOf, MACHINE_POOL_WORKERS, TOPOLOGY_OWNED, versionsOf } from "./replica-cells";
@@ -41,6 +43,7 @@ import type { ConditionView, SubjectTarget } from "./cluster-details";
 import type { ContextIndex, MachinePoolRow, ProviderKindObjects, StatusMemo } from "./context";
 import type { InfrastructurePoolRead, MachineKindAnswer, ReadyNodesRow } from "./machine-pool-cells";
 import type { NodeStatusSection } from "./node-details";
+import type { NodeIdentity } from "./node-identity";
 import type {
   ClusterPlace,
   ObjectReference,
@@ -175,6 +178,12 @@ export interface MachinePoolProviderIds {
   // The number of the Node references, which the section shows beside that of the provider IDs, with nothing derived
   // from their difference: the references are not rewritten in the cases of fact 7.
   readonly nodes: number;
+}
+
+// What the way to one Node of a pool compares, by its name, with the uid of the Cluster where the view read it
+// (SPEC-0023, "The proof"). The view asks it for the names that it draws alone, so a pool of 10,000 Nodes makes a few.
+export function nodeIdentityOf(row: MachinePoolRow, name: string): NodeIdentity | undefined {
+  return poolIdentityOf(row.pool, name, clusterUidOf(row.cluster));
 }
 
 // Why a pool has no Node reference (P8), the first of the four that holds.

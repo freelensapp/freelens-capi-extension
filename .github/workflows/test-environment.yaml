@@ -78,6 +78,10 @@ on:
       - integration/__tests__/machines-page.ts
       - integration/__tests__/machines-real.tests.ts
       - integration/__tests__/main-process.ts
+      - integration/__tests__/node-visits-checks.ts
+      - integration/__tests__/node-visits-objects.ts
+      - integration/__tests__/node-visits-page.ts
+      - integration/__tests__/node-visits-real.ts
       - integration/__tests__/overview-real.tests.ts
       - integration/__tests__/pause-checks.ts
       - integration/__tests__/pause-real-steps.ts
@@ -268,14 +272,14 @@ jobs:
           # The Freelens releases the extension supports, by their tags, as in integration-tests.yaml.
           - freelens_version: v2.2.0
 
-    # The two hours of P33, from the durations of the runs (SPEC-0004, "Notes and deviations"), and 25 minutes more: the
+    # The two hours of P33, from the durations of the runs (SPEC-0004, "Notes and deviations"), and 80 minutes more: the
     # job took 8 to 10 minutes in CI with sessions that settled at once, the real project up in 2.5 and the tests of the
-    # real tier in 4.5, and 22 when its sessions waited their polls of 10 minutes. The 145 are the 95 of the step of the
+    # real tier in 4.5, and 22 when its sessions waited their polls of 10 minutes. The 200 are the 150 of the step of the
     # sessions, the 15 of the tests of the real tier and 35 for the rest, `up` twice and the build of Freelens among it,
     # which hold what the IPAM provider and the runtime extension add to the first `up`: 175 seconds with them and 154
     # without, both on 2026-12-28 (SPEC-0015, "Notes and deviations").
     runs-on: ubuntu-24.04
-    timeout-minutes: 145
+    timeout-minutes: 200
 
     env:
       DO_NOT_TRACK: "1"
@@ -532,14 +536,19 @@ jobs:
 
       # FREELENS_INTEGRATION_TESTING_DIR gives Freelens dev a fresh profile; the app accepts it only under the system's
       # temporary directory. A dev profile syncs no kubeconfig by default, so the profile is seeded with one sync
-      # entry: a copy of the kubeconfig of the scripts, which holds the cluster of the real project alone. The catalog
-      # then lists that cluster and nothing else.
+      # entry: a copy of the kubeconfig of the scripts, which holds the cluster of the real project alone, and with a
+      # folder that is empty and that this user alone may read, where the session of the actions writes the kubeconfig of
+      # a workload cluster and deletes it (SPEC-0023, R2). The app watches a folder only when it exists as it starts. The
+      # catalog then lists that cluster and nothing else.
       - name: Seed the Freelens dev profile
         run: |
           kubeconfig="${RUNNER_TEMP}/freelens-capi-management.kubeconfig"
+          workloads="${RUNNER_TEMP}/freelens-capi-workloads"
           cp "${XDG_STATE_HOME}/freelens-capi-extension/freelens-capi-management/kubeconfig" "$kubeconfig"
+          mkdir -m 700 "$workloads"
           mkdir -p "${FREELENS_INTEGRATION_TESTING_DIR}/FreelensDev"
-          KUBECONFIG_FILE="$kubeconfig" yq -n -o json '.preferences.syncKubeconfigEntries = [{"filePath": strenv(KUBECONFIG_FILE)}]' \
+          KUBECONFIG_FILE="$kubeconfig" WORKLOADS_FOLDER="$workloads" \
+            yq -n -o json '.preferences.syncKubeconfigEntries = [{"filePath": strenv(KUBECONFIG_FILE)}, {"filePath": strenv(WORKLOADS_FOLDER)}]' \
             > "${FREELENS_INTEGRATION_TESTING_DIR}/FreelensDev/lens-user-store.json"
           cat "${FREELENS_INTEGRATION_TESTING_DIR}/FreelensDev/lens-user-store.json"
         env:
@@ -606,23 +615,21 @@ jobs:
       # five, that of the health checks last but four, that of the MachineDeployments last but three, that of the
       # MachinePools last but two, that of the Machines last but one and that of the actions last, so that no other
       # session of the tier runs over the remediation, the rollout, the scale or the deletion, and a case of one that
-      # failed still waits at its end until the cluster is at rest. The limit of the step is 95 minutes: the 506 seconds that it took with the scale, the 20 minutes of the
-      # scale at worst and the 20 of the rollout at worst, 48.4 in all, the 15 of the remediation at worst and about 2.5
-      # for the entries of the health checks in the walk of the demo, 65.9, and the 11 of the IP addresses and of the
-      # runtime extensions at worst, 9 for the limits of its waits for the controllers and 2 left to its deletions, 76.9,
-      # and the 12 of the actions at worst, 10 for its four numbers and 2 left to its deletions, 88.9 in all, which leave
-      # 6 to the sessions of the control planes and of the providers, which that run did not have.
-      # With all of them but that of the actions and nothing that waited to its end it took 1204 seconds on 2026-12-28. The comparisons with the
-      # view are not counted, here as for the other sessions (docs/development/TESTING.md, "The workflows"). The 145
-      # minutes of the job hold it, with the 15 of the tests of the real tier and 35 for the rest. The sessions are
+      # failed still waits at its end until the cluster is at rest. The limit of the step is 150 minutes, from what the step
+      # takes and no longer from the sum of the waits of every case at worst: it took 1204 seconds on 2026-12-28 without
+      # the session of the actions, and 1901 on the same day with the scaling, the pause and the restart, four cases
+      # failing. The rest is for the actions that came after them and for the waits of a slow machine
+      # (docs/development/TESTING.md, "The workflows"). The 200 minutes of the job hold it, with the 15 of the tests of
+      # the real tier and 35 for the rest. The sessions are
       # deterministic, so a failure is not retried; they wait for the objects of the real project that its controllers
       # still write, five minutes at most for each wait. A step that reaches its limit fails, as a case that reaches its
       # own does, and loses the report of the sessions after it, which a run of one file gives again.
       - name: Run the sessions of the real tier in Freelens dev
-        run: timeout 5700 pnpm --color=always test:integration:real-project --reporter=verbose --reporter=github-actions --includeTaskLocation
+        run: timeout 9000 pnpm --color=always test:integration:real-project --reporter=verbose --reporter=github-actions --includeTaskLocation
         env:
           FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
           TEST_KIND_CLUSTER_NAME: freelens-capi-management
+          TEST_WORKLOAD_KUBECONFIG_FOLDER: ${{ runner.temp }}/freelens-capi-workloads
           KUBECONFIG: ${{ runner.temp }}/freelens-capi-management.kubeconfig
 
       - name: Show Freelens dev output

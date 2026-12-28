@@ -7,7 +7,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
-import { runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Common, host } from "../../../test/freelens-extensions";
 import { ActionDialog } from "../writes/action-dialog";
@@ -17,6 +16,7 @@ import { ACCESS_IDS, AccessSection } from "./access-section";
 
 import type { Renderer } from "@freelensapp/extensions";
 
+import type { StubCluster } from "../../../test/freelens-extensions";
 import type { KubeconfigOutcome } from "../../common/kubeconfig/messages";
 import type { ClusterObject } from "../../common/status/index";
 import type { AccessSectionProps } from "./access-section";
@@ -47,7 +47,11 @@ const PROPS: AccessSectionProps = {
   gone: false,
 };
 
-function entryWith(labels: Record<string, string> = {}, name = "md", status = "disconnected") {
+function entryWith(
+  labels: Record<string, string> = {},
+  name = "md",
+  status: StubCluster["status"] = "disconnected",
+): StubCluster {
   return {
     id: "entry",
     name,
@@ -64,8 +68,8 @@ function entryWith(labels: Record<string, string> = {}, name = "md", status = "d
   };
 }
 
-function catalogHas(...entries: ReturnType<typeof entryWith>[]) {
-  runInAction(() => host.clusters.replace(entries));
+function catalogHas(...entries: StubCluster[]) {
+  host.setClusters(entries);
 }
 
 function viewOf(props: AccessSectionProps | undefined) {

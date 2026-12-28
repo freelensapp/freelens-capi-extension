@@ -544,7 +544,7 @@ describe("Targets (P4; P6, 4)", () => {
 
     expect(notes({})).toEqual([]);
     expect(notes({ unhealthyNodeConditions: [{ type: "Ready", status: "False", timeoutSeconds: 1 }] })).toEqual([
-      "A Node condition inside its timeout is not shown: the Nodes are in the workload cluster, which the extension does not read.",
+      "A Node condition inside its timeout is not shown: the Nodes are in the workload cluster, which this view does not read.",
     ]);
     expect(notes({ unhealthyExpressions: [expression] })).toEqual([
       "What its 1 expression can turn unhealthy is not shown: the extension does not evaluate it.",

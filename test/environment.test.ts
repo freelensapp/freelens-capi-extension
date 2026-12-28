@@ -8898,7 +8898,7 @@ function shortScopeProblems(text: string): string[] {
     "Run integration tests",
     "Run the session of the Machines",
   ].reduce((sum, name) => sum + limitOf(name), 0);
-  const minutes = /^ {4}timeout-minutes: \$\{\{ needs\.night\.outputs\.scope == 'full' && 275 \|\| (\d+) \}\}$/m.exec(
+  const minutes = /^ {4}timeout-minutes: \$\{\{ needs\.night\.outputs\.scope == 'full' && 295 \|\| (\d+) \}\}$/m.exec(
     job.join("\n"),
   );
 
@@ -9619,7 +9619,7 @@ describe("the workflows of the long suites", () => {
     expect(integrationConfig.test?.exclude).toEqual(expect.arrayContaining(HEALTH_CHECKS_SESSIONS));
   });
 
-  it("run the session of the actions through a config of its own, which that of the step of the tests leaves out with the session of the real project, right after that of the health checks, with no apply before it and the variables of the step before it (SPEC-0018, Tests)", () => {
+  it("run the session of the actions through a config of its own, which that of the step of the tests leaves out with the session of the real project, right after that of the health checks, with no apply before it and the variables of the step before it, with the folder of the restricted session, where it writes the kubeconfig of the cluster of a Node (SPEC-0018 and SPEC-0023, Tests)", () => {
     const { steps } = sessionSteps();
     const at = steps.findIndex(({ name }) => name === "Run the session of the actions");
     const scripts = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts as Record<string, string>;
@@ -9631,14 +9631,30 @@ describe("the workflows of the long suites", () => {
     expect(scriptOf(steps[at]?.step)).toMatch(
       /^timeout \d+ pnpm --color=always test:integration:actions --reporter=verbose /,
     );
-    expect(variables(steps[at])).toHaveLength(3);
-    expect(variables(steps[at])).toEqual(variables(steps[at - 1]));
+    const folder = variables(steps.find(({ name }) => name === "Run the restricted session"))?.filter((line) =>
+      line.includes("TEST_RESTRICTED_KUBECONFIG_FOLDER: "),
+    );
+
+    expect(folder).toHaveLength(1);
+    expect(variables(steps[at])).toHaveLength(4);
+    expect(new Set(variables(steps[at]))).toEqual(new Set([...(variables(steps[at - 1]) ?? []), ...(folder ?? [])]));
     expect(scripts["test:integration:actions"]).toBe("vitest run --config vitest.integration-actions.config.ts");
     expect(actionsConfig.test?.include).toEqual(ACTIONS_SESSIONS);
     expect(REAL_PROJECT_SESSIONS).toContain("integration/__tests__/actions-real.tests.ts");
     expect(integrationConfig.test?.exclude).toEqual(
       expect.arrayContaining([...ACTIONS_SESSIONS, "integration/__tests__/actions-real.tests.ts"]),
     );
+  });
+
+  it("give the sessions of the real tier a folder that the profile of Freelens dev syncs, made for the runner alone, where they write the kubeconfig of a workload cluster (SPEC-0023, Tests)", () => {
+    const text = workflowOf("test-environment.yaml");
+    const folder = /^ {10}workloads="\$\{RUNNER_TEMP\}\/(freelens-capi-[a-z]+)"$/m.exec(text)?.[1];
+
+    expect(folder).toBeDefined();
+    expect(text).toContain('mkdir -m 700 "$workloads"\n');
+    expect(text).toContain('WORKLOADS_FOLDER="$workloads"');
+    expect(text).toMatch(/\.preferences\.syncKubeconfigEntries = \[[^\]]*\{"filePath": strenv\(WORKLOADS_FOLDER\)\}\]/);
+    expect(text).toContain(`TEST_WORKLOAD_KUBECONFIG_FOLDER: \${{ runner.temp }}/${folder}\n`);
   });
 
   it("give the steps of the pass that walk the cluster of the definitions more minutes than the command gives its sessions there (SPEC-0007, P2)", () => {
@@ -9681,7 +9697,7 @@ describe("the workflows of the long suites", () => {
     ],
     [
       "a shorter job",
-      (text: string) => text.replace("'full' && 275 || 30 }}", "'full' && 275 || 20 }}"),
+      (text: string) => text.replace("'full' && 295 || 30 }}", "'full' && 295 || 20 }}"),
       /the job of the short scope ends too early/,
     ],
     [

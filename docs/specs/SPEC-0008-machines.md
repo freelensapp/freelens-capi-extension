@@ -112,6 +112,8 @@ Excluded, and where it goes:
 - The Node of the workload cluster itself, its Pods and its conditions read
   there: the view reads nothing in the workload cluster (SPEC-0001, A13);
   from a Machine to its Node, once that cluster is in Freelens, is SPEC-0023.
+  Amended by SPEC-0023: a click on the name of the Node, in the details, reads
+  that one Node there and opens it.
 - The events of a Machine: SPEC-0017.
 - Every action on a Machine, deleting one, marking one to go first, forcing or
   skipping a remediation: SPEC-0021.
@@ -2574,3 +2576,10 @@ Amended by SPEC-0022, for "Words": beside the name of the data Secret the note
 reads "not read: this extension never reads the Secret of the bootstrap data".
 The extension reads one Secret now, that of the kubeconfig of a Cluster, after a
 confirmation (SPEC-0022, P3).
+
+Amended by SPEC-0023, as its "Changes to the approved specs" says, for "Scope"
+and "The details", 4: in the section Node the name is a button that opens the
+Node in the workload cluster, in the page, in the panel and in the tree, with a
+line under it when nothing opens. It stays text with the mark Gone, and in the
+list. Drawing the section still reads nothing in the workload cluster: the one
+GET is sent at the click, by `src/renderer/reads/other-cluster-read.ts`.

@@ -702,7 +702,8 @@ describe("the details of a node (P17)", () => {
     expect(screen.queryByTestId("capi-node-section-facts")).toBeNull();
     expect(screen.queryByTestId("capi-node-section-status")).toBeNull();
     expect(valueOf("capi-machine-version-wanted")).toBe("v1.37.0");
-    expect(valueOf("capi-machine-node-name")).toBe(WORKER);
+    // The name of the Node opens it in the workload cluster (SPEC-0023, P1).
+    expect(within(screen.getByTestId("capi-machine-node-name")).getByTestId("capi-node-door").textContent).toBe(WORKER);
   });
 
   it("make the template of the infrastructure machines of a KubeadmControlPlane and the Cluster whose topology sets its replicas buttons that open their nodes, and the template that it was made from text (SPEC-0011, P5; SPEC-0005, P5)", () => {

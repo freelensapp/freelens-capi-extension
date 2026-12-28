@@ -401,4 +401,113 @@ directly and the others under the delegation for M3:
 
 ## Notes and deviations
 
-Filled during implementation.
+Tried by hand in Freelens 2.2.0, in development mode, on 2026-12-28, as "Tests"
+asks; nothing of it was tried in a packaged application, nor on macOS or
+Windows:
+
+- **The visit arrives** (H4, H5), in a frame that is open and in one that is
+  not, whose cluster was disconnected: the window goes there, connects it, and
+  the details open 9 to 23 seconds later. A user who may not read Nodes gets the
+  visit too, and the details of the host then say "Resource loading has
+  failed:[object Object]", with no reason: the GET before the visit is what
+  keeps it from them.
+- **The path** (H5): when the extension runs, the frame is already at its start
+  page and no longer at `/`, in all seven loads seen. The start page does not
+  take the place of details opened then. The wait of "Going there", 3, stays,
+  and does no harm.
+- **The words through H2.** A 403 brings those of the API server. A refused
+  connection reads "Unknown error" while the entry is still `connected`. An API
+  server that takes the connection and is silent reads "fetch failed" after 30
+  seconds, and not "Unknown error": the limit of 10 seconds comes first, so the
+  line says that the cluster did not answer. A 401 was not seen: 12 seconds
+  after its token was taken back, the entry was no longer `connected`.
+- **An entry whose API server goes away, or whose token is taken back**, becomes
+  `connecting` in 6 to 12 seconds and stays so: the search does not ask it.
+- **`KubeJsonApi.forCluster` of another cluster** is stopped by CORS in a frame,
+  whatever that cluster would answer: `getResource` is the one way ("Assumptions
+  and decisions", first point).
+- **`machineID` and `systemUUID`** differ on all five Nodes of the development
+  provider, and each Machine holds those of its Node: the proof holds. `bootID`
+  is the same on all five, one more reason for "never `bootID`" (F3).
+- **React.StrictMode**, in development mode alone, mounts the component of
+  "Going there", 2, twice, and the first mount, already cleaned up, is the one
+  that takes the visit. What follows the answer of `take` does not depend on
+  that mount, so the visit is not lost.
+
+Decided while implementing, under the delegation for M3 and not by the
+maintainer:
+
+- **Main refuses a visit with `prove`** to an entry that has not the labels of
+  SPEC-0022, or whose labels name another Cluster by its namespace, its name or
+  its `uid`: no message can make Freelens connect a cluster that the user added
+  by hand (P6). It answers `not-connected`, as for an entry that left, and not
+  an error. For this the identity in `prove` carries the `uid` of the Cluster,
+  one field more than "The proof" compares.
+- **The button** has the style of the `TextButton` and is an element of its own,
+  `NodeDoor`: a `TextButton` says in `data-capi-opens` what it opens, which here
+  is known only after the search, and the walk of SPEC-0007 would press it.
+- **Not connected** is every status but `connected`, `connecting` too.
+- **The fields that differ** have three names that "What the line says" does not
+  give: "Node", "annotation cluster-name" and "annotation cluster-namespace".
+  The words have no backticks: in the tables they mark what is replaced.
+- **The Node of a MachinePool** is proved by its name and its `uid` alone, as
+  "The proof" says; its annotations are not compared.
+- **A frame that stays at `/`** for two minutes takes its visit as late.
+- **The catalog of a frame that has just started** may say `connecting` a moment
+  more: before the GET of the arrival, the frame waits until its entry is
+  `connected`, 10 seconds at most.
+- **The section on a Node** draws nothing on the clusters of the walk of
+  SPEC-0007, where no Node has the annotations: it is in a list of its own of
+  the catalog of the walk, `SILENT_VIEWS`, with its reason, and the session of
+  the actions reads it (D3).
+- **The steps close the details of a Node** before its cluster goes away: while
+  they are open, the host lists the events of the Node again as it changes, and
+  that list would fail.
+- **What has no identity.** A Machine or a MachinePool with no
+  `spec.clusterName`, which the schema requires, has none, and the name of its
+  Node is text. An empty provider ID, `machineID`, `systemUUID` or `uid` counts
+  as not held.
+- **An annotation that is there and empty is a claim.** It differs in the proof.
+  An empty name or namespace of the Cluster draws no section, and an empty
+  `machine` draws neither the row Machine nor, in its place, the row Machine
+  pool.
+- **From a Node**, a Machine or a MachinePool that comes back and names no such
+  Node differs by its "Node". "Only its provider ID matches" cannot happen: the
+  annotation that named the Machine is itself the one more that the proof asks
+  for. The words stay, since the type of the proof allows them.
+- **Answers that are missing.** From a Node, one `uid` that is proved opens also
+  when another cluster gave no answer, and the line that offers several entries
+  stands alone then too. An answer that is neither `null` nor an object, and an
+  error with no words, count as the "Unknown error" of the host.
+- **"Connect and open" and the choices** are buttons under the live region and
+  not in it, so that what is read aloud is the words. A press takes them away
+  and gives the focus to the name, with `aria-busy` until main answers. A visit
+  that main opened leaves no line.
+- **The tooltip** of the name prefers the place above it, so that it does not
+  cover the line.
+- **A new version of the same object** keeps the search and its line; another
+  object in the same place drops them.
+- **Main keeps the visit before it moves the window**, and broadcasts `arrive`
+  after. When the move fails, main keeps it no longer, so that nothing opens
+  later by itself. The frame that asked then says "Freelens could not go to
+  `<entry>`. Try again.", as for any other error of main: "is not connected any
+  more" is the answer `not-connected` alone. The extension writes no log of it,
+  since `read-only.test.ts` lets no module of the visits write one.
+- **One search for the whole frame.** A press on another name, of the same list
+  or of other details that are open, drops the search in flight, with its line
+  and its `aria-busy`. The line of a search that has ended stays under its name.
+- **A late visit to a Node** says "from its Machine" or "from its MachinePool"
+  when it has `prove`, which holds the kind. Without it the words end at "Open
+  the Node again."
+- **SPEC-0013 and DESIGN.md** quote two sentences of the views that said of the
+  Nodes and of the Pods of a workload cluster "which the extension does not
+  read". They say "which this view does not read" now.
+- **D2** makes one new entry and not two: the second is the entry of the kind
+  cluster itself. Its frame is loaded first, and gone after the step that
+  disconnects it, so the steps run in that order. D3 counts its GETs as D1 and
+  D2 do, those of the Machines and of the MachinePools among them.
+- **R1** adds `freelens-capi-md` with the button of SPEC-0022, after the steps of
+  that spec, and removes the entry at its end. **R2** copies the kubeconfig from the Secret of the Cluster with `kubectl`,
+  and comes back to the Machine of the Node when its annotations name one, else
+  to the MachinePool.
+- **The three points of "Pull requests"** came in one.

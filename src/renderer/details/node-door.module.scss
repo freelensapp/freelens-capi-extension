@@ -1,0 +1,25 @@
+// The name that opens an object in whichever cluster it is, and the line under it (SPEC-0023, "Where the control is",
+// "What the line says"). The button is the `textButton` of the details: this sheet adds what a name of many words of a
+// DNS name needs.
+
+// A button centers its words, which a name that takes two lines would show.
+.door {
+  text-align: start;
+}
+
+.name,
+.line {
+  overflow-wrap: anywhere;
+}
+
+// The region is there from the first render and takes no room until a press fills it.
+.line {
+  margin-top: 0.25em;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25em 1em;
+  margin-top: 0.25em;
+}

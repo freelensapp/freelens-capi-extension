@@ -199,6 +199,7 @@ Rules that hold on top of the process:
   - **G9.** Never a `status`, a finalizer, an annotation that turns off a check,
     a `force`, a merge patch that holds a list, a Secret but in SPEC-0022, or
     another cluster.
+    The GETs of SPEC-0023 are the one exception for another cluster.
   - **G11, G12.** An action is in the details, at the field that it writes, or in
     the toolbar of the drawer when it is on the whole object, and never in a cell
     of a list or of the tree, or in the overview; it has the tests that G12 names.
@@ -225,6 +226,16 @@ Rules that hold on top of the process:
   of the host alone, off with its reason as `ScaleButton` is, and takes a
   function that reads the stores again, as `DeletionSource`, never the value of
   an old render (SPEC-0026).
+- SPEC-0023 alone reads a cluster that is not that of the frame, and only on a
+  click: one GET of one Node, Machine or MachinePool by its name, through
+  `askOtherCluster` of `src/renderer/reads/other-cluster-read.ts`, the one module
+  that names `Renderer.K8s`. Never list, watch or write there. Nothing opens
+  without `proofOf` of `src/common/views/node-identity.ts`, and only an entry of
+  the catalog with the labels of SPEC-0022 for that Cluster is connected, after
+  "Connect and open"; no module calls `connect` or `onRun` of an entry.
+  `src/renderer/read-only.test.ts` holds the one module, its one GET, its kinds,
+  the messages and that no module connects; `src/main/visits.test.ts` holds the
+  labels, and `node-identity.test.ts` the proof.
 - Development and tests write only to a disposable kind cluster created by
   the scripts of this repository. Never use a shared, remote or real cluster
   as a test target, and never the first or the current context.
@@ -361,6 +372,9 @@ src/
                                  #   (secret-read.ts), what of it can be added (usable-kubeconfig.ts), the copies, the
                                  #   records and the source of the catalog (entries.ts), the file that the user saves
                                  #   (save-file.ts), and the messages of the frames (ipc.ts)
+  main/visits.ts                 # The one visit that main keeps, in memory, from the frame of a cluster to that of
+                                 #   another: it moves the window, tells the frames and gives the visit once; the one
+                                 #   module that broadcasts (SPEC-0023, "Going there")
   common/kubeconfig/             # What a frame and main say to each other about it, and the labels of an entry
                                  #   (messages.ts)
   renderer/catalog-menu.ts       # "Remove from Freelens" and "Settings" in the menu of an entry (SPEC-0022, P12, P13)
@@ -489,6 +503,12 @@ src/
                                  #   states of its confirmation in their order (action-state.ts), that confirmation,
                                  #   registered in `clusterFrameComponents` (action-dialog.tsx; G4), and the clock of the
                                  #   API server, by its last answer (server-clock.ts; SPEC-0020, P3)
+  renderer/reads/other-cluster-read.ts # The one read of a cluster that is not that of the frame, one GET on a click
+                                 #   (SPEC-0023, "The requests")
+  renderer/visits/               # The way of the window to another cluster (SPEC-0023): the messages to main
+                                 #   (channel.ts), the component that receives a visit and draws nothing, registered in
+                                 #   `clusterFrameComponents` (arrival.tsx), and how a frame opens its object
+                                 #   (open-target.ts)
   renderer/components/           # What the views share: the marks of state, the notices, and a name that breaks between
                                  #   its words (breakable.tsx)
   renderer/icons/                # The icon of the root entry of the sidebar
@@ -503,6 +523,10 @@ src/
                                  #   with one of its Machines, and why it holds the deletion of one
                                  #   (control-plane.ts; SPEC-0021, P5, P7); and the one function that keeps back, or
                                  #   cuts, a message that a view never shows whole (shown-message.ts; SPEC-0014, P12)
+  common/visits/messages.ts      # The messages of a visit, their channels and their guard (SPEC-0023, P9, P10)
+  common/views/node-*.ts         # The way to a Node and back as pure functions: the proof that two objects are a pair
+                                 #   (node-identity.ts), the search over the clusters of the catalog (node-search.ts)
+                                 #   and every word of the button and of its line (node-words.ts; SPEC-0023)
   common/views/                  # The pure functions of the views: the context of the model, the state of the reads,
                                  #   the references, the availability of a kind, the objects of the Cluster of a filter
                                  #   and the Clusters of the ClusterClass of one (cluster-filter.ts; SPEC-0009, P5;
@@ -695,6 +719,8 @@ test/request-checks.test.ts      # Unit tests of what the sessions decide of the
                                  #   `scale` subresource (SPEC-0010, "Safety"), and the watches that wait, those that
                                  #   are open, and the namespaces that they cover, for the budget of a page (SPEC-0004,
                                  #   P19, "Notes and deviations")
+test/node-visits.test.ts         # Unit tests of what the steps of the way to a Node make and decide, the count of the
+                                 #   GETs in the main log among them (SPEC-0023, "Tests")
 test/definition-fields.test.ts   # Unit tests of what the sessions read of a definition, with a jsonpath and no schema
 test/pre-review-*.test.ts        # Unit tests of the walk of the pass before a milestone review (SPEC-0007): its
                                  #   catalog, the functions that judge what it reads, and that its modules write nothing
@@ -734,6 +760,12 @@ panel of the ExtensionConfigs in the details of the host, and the page of the
 providers of SPEC-0016, with no panel; each feature adds its files with its
 spec. Where the entry of each page stands in the sidebar is `SIDEBAR_ENTRIES` of
 `src/renderer/pages/page-ids.ts` alone, below.
+
+SPEC-0023 registers no page. It adds the panel of the Nodes in the details of the
+host, `NodePanel` of `src/renderer/details/node-panel.tsx`, the one panel on a
+kind that is not of the project, which draws nothing on a Node without the
+annotations of a Cluster, and a component of `clusterFrameComponents`,
+`VisitArrival`.
 
 Build output goes to `dist/`: `main.js`, `renderer.js` and `renderer.css`, with
 source maps. `main` and `renderer` in `package.json` point at the two entries.
@@ -1934,6 +1966,15 @@ address.
   a page puts its own way in the place of the one that it opens in itself, as the page of the MachinePools opens the
   details of a pool with its own parameter and keeps its filter (SPEC-0008, P2; SPEC-0009, P5; SPEC-0010, P3, P9, P14;
   SPEC-0012, P4). `openPage` opens the page of a kind with no parameter.
+- The name of a Node in the details of a Machine and of a MachinePool, and that of the Machine or of the MachinePool in
+  the section on a Node, is `NodeDoor` of `src/renderer/details/node-door.tsx` (SPEC-0023): the button, its tooltip and
+  the live line under it, over `searchFor` of `src/common/views/node-search.ts`. It is the one door that is no member
+  of `ViewHost`, since what it opens can be in another cluster, and it has no `data-capi-opens`: the walk of SPEC-0007
+  presses what has one and expects a page. A view gives it the identity of what it names and derives nothing; it draws
+  text by itself where a name is no DNS name. A row of a list and a row of the tree keep the name as text.
+- A registration that draws nothing on any cluster of the walk of SPEC-0007 is a line of `SILENT_VIEWS` of
+  `e2e/scripts/pre-review-catalog.mts`, with its reason and the session that shows it, as the panel of the Nodes is:
+  `src/renderer/index.test.tsx` fails on a registration with neither an entry nor such a line.
 - A view that shows the causes of the freshness of a health gives `openProvider` of its `ViewHost` in the `MessageLinks`
   that it builds, a node of the tree included: the cause Controller not available then has the link "Open the provider"
   beside it, by `ProviderDoor` of `src/renderer/details/cluster-details-v1beta2.tsx`, and a view that forgets it shows
@@ -2062,6 +2103,15 @@ mechanism; this is the list to check a change against.
   release, inside the effect. The production build has no `StrictMode`, so
   only Freelens dev shows it, and only in a view that loads stores no other
   page has loaded before it.
+- **An answer that is given once is used whatever became of its effect.** Main
+  gives a visit to the first frame that asks for it, and in `React.StrictMode`
+  the first mount asks, is cleaned up, and gets the answer: a `cancelled` flag
+  there loses the visit, in Freelens dev alone. The cleanup of `VisitArrival`
+  ends its subscription, and nothing else (SPEC-0023, "Notes and deviations").
+- **`KubeJsonApi.forCluster` in a frame reaches the cluster of that frame.** For
+  another it compiles, and CORS stops the request: `TypeError: Failed to fetch`.
+  `Renderer.K8s.getResource` reaches another, and only `askOtherCluster` calls it
+  (SPEC-0023, "Notes and deviations").
 - **A part that must fail alone inside a boundary of its own.** The host
   guards each component that the extension registers, and replaces the whole of
   it: an error in one section of the details that a page opens takes the page,
@@ -2931,6 +2981,15 @@ MachineSets, of the MachinePools, of the control planes, of the ClusterClasses,
 of the events, of the providers and of the ClusterResourceSets and the
 restricted session fail at their start, saying so, when the profile holds the
 Kamaji extension.
+
+The steps of the way from a Machine to its Node (SPEC-0023) are in modules of
+their own, `node-visits*.ts`, which the sessions `actions` and `actions-real` call
+in one line each (docs/development/TESTING.md, "The steps of the way to a Node").
+They write the annotations of the Node of the kind cluster and put them back;
+D2 needs the folder of `TEST_RESTRICTED_KUBECONFIG_FOLDER`, and R1 and R2 that of
+`TEST_WORKLOAD_KUBECONFIG_FOLDER`, which the profile syncs too. They count the
+GETs of a press in the main log, which has them only when Freelens dev runs with
+`LOG_LEVEL=debug`.
 
 ## Checking the Extension in Freelens Dev
 
