@@ -10,6 +10,7 @@
 // not match `*.tests.ts`, so Vitest does not collect it as a session.
 
 import { extensionPageAddress, navigateCluster } from "./extension-helpers";
+import { writeSearch } from "./list-search";
 import { titleOf, until } from "./tree-page";
 
 import type { Frame, Locator } from "playwright";
@@ -164,6 +165,15 @@ export function providerCell(page: Locator, label: string, column: string): Loca
   return page
     .locator(`${TABLE_ROWS}:has([data-capi-provider="${label}"])`)
     .locator(`[data-testid="capi-provider-${column}"]`);
+}
+
+/**
+ * Writes a text in the search of the page and leaves its input holding that text alone. The page keeps its search to
+ * itself and never writes it in the address, so `searchList` of `list-page.ts`, which waits for the address, would wait
+ * for ever.
+ */
+export async function searchProviders(page: Locator, text: string): Promise<void> {
+  await writeSearch(page.locator('input[placeholder^="Search"]'), text);
 }
 
 /** The count of the header of the page, "<n> items" or "Filtered: <shown> / <n>", empty while it shows none. */
