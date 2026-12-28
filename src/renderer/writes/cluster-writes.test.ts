@@ -3,12 +3,12 @@ import { host } from "../../../test/freelens-extensions";
 import { ALLOWED_WRITES, checkWrite, mayWrite, sendWrite } from "./cluster-writes";
 
 import type { StubAnswer } from "../../../test/freelens-extensions";
-import type { WriteRequest } from "../../common/views/write-requests";
+import type { FieldPatch } from "../../common/views/write-requests";
 
 const PATH = "/apis/cluster.x-k8s.io/v1beta2/namespaces/default/machinedeployments/md-0";
 const REVIEWS = "/apis/authorization.k8s.io/v1/selfsubjectaccessreviews";
 
-const request: WriteRequest = {
+const request: FieldPatch = {
   verb: "patch",
   target: {
     group: "cluster.x-k8s.io",
@@ -141,7 +141,7 @@ describe("the closed list", () => {
   const { target } = request;
 
   it.each([
-    ["another verb", { ...request, verb: "delete" } as unknown as WriteRequest],
+    ["another verb", { ...request, verb: "delete" } as unknown as FieldPatch],
     ["another group", { ...request, target: { ...target, group: "apps" } }],
     ["another resource", { ...request, target: { ...target, resource: "clusters" } }],
     [

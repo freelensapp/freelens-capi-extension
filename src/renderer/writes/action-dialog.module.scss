@@ -58,6 +58,120 @@
   font-family: var(--font-monospace);
 }
 
+// A form with the object beside it (SPEC-0024, "The form"): the fields and the object scroll each by itself, and the
+// parts of the confirmation stay in view between them and the buttons.
+.wide {
+  width: 1120px;
+  // A share of the box of the host, which grows with what is in it, would let it out of the window.
+  max-width: calc(100vw - 80px);
+
+  .content {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+
+    > * {
+      flex: none;
+    }
+  }
+
+  .content > .panes {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+    min-height: 160px;
+  }
+
+  // More words than this scroll by themselves, so that the fields keep their room.
+  .content > .parts {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 35vh;
+    overflow: auto;
+  }
+}
+
+.fields,
+.aside {
+  min-width: 0;
+  overflow: auto;
+}
+
+// In a narrow window the object goes below the fields, and the two scroll together.
+@media (max-width: 899px) {
+  .wide .content > .panes {
+    display: block;
+    overflow: auto;
+  }
+
+  .fields,
+  .aside {
+    overflow: visible;
+  }
+
+  .aside {
+    margin-top: 16px;
+  }
+}
+
+// "Look at this first": the mark of the notices, on the ground of the dialog, whose text it keeps.
+.warning {
+  display: flex;
+  gap: 0.5em;
+  align-items: flex-start;
+  margin-top: 16px;
+  padding-left: 0.75em;
+  border-left: 3px solid var(--colorWarning);
+  word-break: break-word;
+
+  > :last-child {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+// The name of a field in the words over the buttons, a button that goes to it.
+.missing {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+  }
+}
+
+.acknowledge {
+  position: relative;
+  margin-bottom: 12px;
+
+  // The host gives the words of a label a color for its own ground.
+  label {
+    color: inherit;
+  }
+}
+
+// The host gives the input of its box `display: none`, so that neither Tab nor a screen reader reaches it (SPEC-0025, the
+// note on the box): it is there again, unseen under the mark that the host draws, which has its focus. The class of the
+// footer makes it win over the sheet of the host, whatever their order.
+.footer .acknowledge input[type="checkbox"] {
+  display: block;
+  position: absolute;
+  opacity: 0;
+
+  &:focus-visible ~ :global(.check-icon) {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}
+
 .footer {
   flex: none;
   padding: 16px 24px;

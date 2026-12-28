@@ -10,40 +10,81 @@
 
 import { Common, Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
-import { useEffect, useId, useRef, useState } from "react";
-import { outcomeWordsOf, writeLineOf } from "../../common/views/write-requests";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
+import {
+  fromOf,
+  outcomeWordsOf,
+  questionOf,
+  quietRefusalOf,
+  shownOf,
+  writeLineOf,
+} from "../../common/views/write-requests";
 import styles from "./action-dialog.module.scss";
-import { arrivedLate, closeAction, confirmationOf, openedAction, writeKeyOf, writesToSend } from "./action-state";
-import { checkWrite, mayWrite, sendWrite } from "./cluster-writes";
+import {
+  ACCEPTED_WITH_WARNING,
+  arrivedLate,
+  closeAction,
+  confirmationOf,
+  isReplaced,
+  lookedAgain,
+  lostArrived,
+  notSentWordsOf,
+  OTHERS_TITLE,
+  objectOf,
+  openedAction,
+  writeKeyOf,
+  writesToSend,
+} from "./action-state";
+import { checkWrite, lookFor, mayDo, mayWrite, sendWrite } from "./cluster-writes";
 
 import type { FormEvent, KeyboardEvent, ReactNode, RefObject } from "react";
 
-import type { WriteOutcome, WritePermission, WriteRequest } from "../../common/views/write-requests";
 import type {
+  AccessQuestion,
+  CheckRequest,
+  NewTarget,
+  RefusalCause,
+  WriteOutcome,
+  WritePermission,
+  WriteRequest,
+} from "../../common/views/write-requests";
+import type {
+  AcceptedOutcome,
+  ActionList,
   ActionPlan,
   ConfirmationState,
   FieldValue,
   KnownOfAction,
+  LostCreate,
   OpenedAction,
+  PermissionAnswer,
   StandingOutcome,
 } from "./action-state";
 
 const {
   Catalog,
-  Component: { Button, Dialog, DrawerItem, DrawerTitle, ErrorBoundary, Input, Notifications },
+  Component: { Button, Checkbox, Dialog, DrawerItem, DrawerTitle, ErrorBoundary, Icon, Input, Notifications },
 } = Renderer;
 
 // The dry run of an input starts when the user has stopped typing it (SPEC-0018, P6).
 const CHECK_DELAY = 500;
 
 // The dialog is mounted anew for each action, so that nothing of one stays for the next. The one of the host closes on
-// Escape, on a click outside and at any change of the address, and one Escape leaves the drawer under it open (H6).
+// Escape, on a click outside and at any change of the address, and one Escape leaves the drawer under it open (H6). One
+// that is `pinned` hears the change of the address alone (SPEC-0024, H3).
 export const ActionDialog = observer(() => {
   const opened = openedAction();
 
   if (opened === undefined) return null;
   return (
-    <Dialog key={opened.id} isOpen animated={false} close={closeAction} data-testid="capi-action-dialog">
+    <Dialog
+      key={opened.id}
+      isOpen
+      animated={false}
+      pinned={opened.action.guarded === true}
+      close={closeAction}
+      data-testid="capi-action-dialog"
+    >
       <ErrorBoundary resetKey={String(opened.id)}>
         <Confirmation opened={opened} />
       </ErrorBoundary>
@@ -63,6 +104,11 @@ interface Answered {
   readonly stored: FieldValue;
 }
 
+// A create that nobody could tell the end of, with the plan that was confirmed for it.
+interface LostWithPlan extends LostCreate {
+  readonly plan: ActionPlan;
+}
+
 type ByWrite<Value> = ReadonlyMap<string, Value>;
 
 function withEntry<Value>(map: ByWrite<Value>, key: string, value: Value): ByWrite<Value> {
@@ -70,22 +116,33 @@ function withEntry<Value>(map: ByWrite<Value>, key: string, value: Value): ByWri
 }
 
 // The question of G6 is on a verb, a resource, a namespace and a name, whatever the field.
-function questionOf({ verb, target }: WriteRequest): string {
+function questionKeyOf({ verb, target }: AccessQuestion): string {
   return JSON.stringify([verb, target.group, target.resource, target.namespace, target.name]);
+}
+
+// The value that the store has of a write; a deletion and a create have none.
+const storedOf = fromOf;
+
+function uidOf({ target }: WriteRequest): string {
+  return "uid" in target ? target.uid : "";
 }
 
 const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
   const { action } = opened;
-  const { Form, object } = action;
+  const { Aside, Form } = action;
   const titleId = useId();
   const root = useRef<HTMLDivElement>(null);
   const [input, setInput] = useState(action.initial);
+  const object = objectOf(action, input);
   const [typedName, setTypedName] = useState("");
   const [shown, setShown] = useState<ByWrite<Shown>>(new Map());
   const [answered, setAnswered] = useState<ByWrite<Answered>>(new Map());
   const [permissions, setPermissions] = useState<ByWrite<WritePermission>>(new Map());
   const [checked, setChecked] = useState<{ readonly key: string; readonly outcome: WriteOutcome }>();
   const [standing, setStanding] = useState<StandingOutcome>();
+  const [lost, setLost] = useState<LostWithPlan>();
+  const [notSent, setNotSent] = useState(false);
+  const [acknowledged, setAcknowledged] = useState<string>();
   const [sending, setSending] = useState(false);
   // The writes that an action of several has sent, when a later one stopped it.
   const [written, setWritten] = useState<readonly string[]>([]);
@@ -97,9 +154,19 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
   const liveOf = (request: WriteRequest): FieldValue => {
     const answer = answered.get(writeKeyOf(request));
 
-    return answer !== undefined && answer.stored === request.from ? answer.value : request.from;
+    return answer !== undefined && answer.stored === storedOf(request) ? answer.value : storedOf(request);
   };
-  const permissionOf = (request: WriteRequest) => permissions.get(questionOf(request)) ?? "asking";
+  // An action that asks for itself asks one question, whose answer is that of its writes and of its check.
+  const question = action.asks?.(input);
+  const asked =
+    question === undefined
+      ? undefined
+      : { question, permission: permissions.get(questionKeyOf(question)) ?? ("asking" as const) };
+  const permissionOf = (request: WriteRequest): PermissionAnswer =>
+    action.asks === undefined
+      ? (permissions.get(questionKeyOf(questionOf(request))) ?? "asking")
+      : (asked?.permission ?? "not-known");
+  const guard = useGuard(action.guarded === true);
   const knownOf = (plan: ActionPlan): KnownOfAction => ({
     plan,
     writes: plan.writes.map((request) => {
@@ -108,8 +175,8 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
       return {
         request,
         live: liveOf(request),
-        shown: first === undefined ? request.from : first.value,
-        replaced: first !== undefined && first.uid !== request.target.uid,
+        shown: first === undefined ? storedOf(request) : first.value,
+        replaced: (first !== undefined && first.uid !== uidOf(request)) || isReplaced(object, request),
         permission: permissionOf(request),
       };
     }),
@@ -123,6 +190,12 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
             outcome: checked?.key === checkKeyOf(plan.check) ? checked.outcome : undefined,
           },
     typedName,
+    asked,
+    acknowledged,
+    lost,
+    notSent,
+    stored: lost === undefined ? undefined : action.stored?.(lost.request.target),
+    leaving: guard.leaving,
   });
 
   const plan = action.plan(input);
@@ -130,7 +203,10 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
   const state = confirmationOf(known);
   const toSend = plan.problem === undefined ? writesToSend(known.writes) : [];
 
-  usePermissions(plan, (question, permission) => setPermissions((map) => withEntry(map, question, permission)));
+  usePermissions(
+    action.asks === undefined ? questionsOf(plan) : question === undefined ? [] : [askedBy(question)],
+    (key, permission) => setPermissions((map) => withEntry(map, key, permission)),
+  );
   useCheck(checkToSend(known), (key, outcome) => setChecked({ key, outcome }));
   useFocus(root, sending);
 
@@ -141,14 +217,14 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
     const followed = plan.writes.flatMap((request) => {
       const answer = answered.get(writeKeyOf(request));
 
-      return answer !== undefined && answer.stored !== request.from ? [answer] : [];
+      return answer !== undefined && answer.stored !== storedOf(request) ? [answer] : [];
     });
 
     if (unseen.length > 0) {
       setShown(
         (map) =>
           new Map([
-            ...unseen.map((write) => [writeKeyOf(write), { uid: write.target.uid, value: write.from }] as const),
+            ...unseen.map((write) => [writeKeyOf(write), { uid: uidOf(write), value: storedOf(write) }] as const),
             ...map,
           ]),
       );
@@ -156,76 +232,123 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
     if (followed.length > 0) {
       setAnswered((map) => new Map([...map].filter(([, answer]) => !followed.includes(answer))));
     }
+    // The box is ticked for one text, and does not come back with it (SPEC-0025, P9).
+    if (acknowledged !== undefined && plan.acknowledge?.of !== acknowledged) setAcknowledged(undefined);
   });
 
   const isOpen = () => openedAction() === opened;
 
   // The dialog goes, and the outcome is told once (G7). `ok` hides by itself; the others stay until they are closed.
-  const end = ({ accepted, acceptedLate }: ActionPlan, late: boolean) => {
+  const end = (confirmed: ActionPlan, request: WriteRequest, outcome: AcceptedOutcome) => {
     const wasOpen = isOpen();
+    const { kind, words } = acceptanceOf(confirmed, outcome);
 
     if (wasOpen) closeAction();
-    if (late) Notifications.info(acceptedLate);
-    else if (wasOpen) Notifications.ok(accepted);
-    else Notifications.info(accepted);
+    if (kind === "ok" && wasOpen) Notifications.ok(words);
+    else Notifications.info(words);
+    // The user who closed the dialog is elsewhere (SPEC-0024, "After it").
+    if (wasOpen) action.accepted?.(outcome, request);
   };
+  const logDefect = (error: unknown) => Common.logger.error(`[CAPI] ${action.title}: ${String(error)}`);
 
   // A write is accepted while others of its plan are not sent: its value is the one shown from here on.
   const settle = (request: WriteRequest) => {
     const key = writeKeyOf(request);
-    const stored = known.writes.find((write) => writeKeyOf(write.request) === key)?.request.from ?? request.from;
+    const now = known.writes.find((write) => writeKeyOf(write.request) === key)?.request ?? request;
+    const value = request.verb === "patch" || request.verb === "annotate" ? request.to : null;
 
-    setShown((map) => withEntry(map, key, { uid: request.target.uid, value: request.to }));
-    setAnswered((map) => withEntry(map, key, { value: request.to, stored }));
+    setShown((map) => withEntry(map, key, { uid: uidOf(request), value }));
+    setAnswered((map) => withEntry(map, key, { value, stored: storedOf(now) }));
     setWritten((lines) => [...lines, writeLineOf(request).request]);
   };
 
-  // "Not known" ends when the store shows the value that was asked: the write had arrived. The effect sends nothing.
+  // "Not known" ends when the store shows what was asked: the write had arrived. The effect sends nothing, and leaves a
+  // send in flight its own end.
   const late = arrivedLate(known);
 
   useEffect(() => {
-    if (!late || standing === undefined || !isOpen()) return;
-    if (writesToSend(known.writes).some((request) => writeKeyOf(request) !== writeKeyOf(standing.request))) {
+    if (!late || inFlight.current || !isOpen()) return;
+    if (lost !== undefined && lostArrived(known)) end(lost.plan, lost.request, ARRIVED);
+    else if (standing === undefined) return;
+    else if (writesToSend(known.writes).some((request) => writeKeyOf(request) !== writeKeyOf(standing.request))) {
       settle(standing.request);
       setStanding(undefined);
-    } else end(sentPlan.current ?? plan, true);
-  }, [late]);
+    } else end(sentPlan.current ?? plan, standing.request, ARRIVED);
+  }, [late, sending]);
+
+  // A check that finds the name of the lost create taken: it can be that one (SPEC-0024, "The requests").
+  const lostNameTaken = lost !== undefined && isTaken(known, lost);
+
+  useEffect(() => {
+    if (!lostNameTaken || lost === undefined) return undefined;
+
+    const controller = new AbortController();
+
+    void lookFor(lost.request, controller.signal).then((found) => {
+      if (controller.signal.aborted || inFlight.current || !isOpen()) return;
+      if (found.state === "accepted") end(lost.plan, lost.request, found);
+      else setLost((now) => (now === lost ? lookedAgain(lost, found) : now));
+    });
+    return () => controller.abort();
+  }, [lostNameTaken]);
 
   const send = async (confirmed: ActionPlan, requests: readonly WriteRequest[]) => {
     const sent: string[] = [];
-    let anyLate = false;
+    let accepted: AcceptedOutcome = { state: "accepted", late: false };
 
     inFlight.current = true;
     sentPlan.current = confirmed;
     setSending(true);
     setStanding(undefined);
+    setNotSent(false);
     try {
+      if (lost !== undefined) {
+        // The earlier create can have arrived meanwhile, and a second one of another name would make two. It is part of
+        // the send, which goes on when the dialog closes.
+        const found = await lookFor(lost.request, new AbortController().signal);
+
+        if (found.state === "accepted") {
+          end(lost.plan, lost.request, found);
+          return;
+        }
+        setLost(lookedAgain(lost, found));
+        // Nobody knows whether it is there: the same name again cannot make two, another one can.
+        if (found.state === "unknown" && !found.read && requests.some(({ target }) => !isNameOf(target, lost))) {
+          if (isOpen()) setNotSent(true);
+          else Notifications.info(`${action.title}: ${notSentWordsOf(lost.request)}`);
+          return;
+        }
+      }
       for (const [index, request] of requests.entries()) {
         const outcome = await sendWrite(request);
 
         if (outcome.state === "accepted") {
-          anyLate ||= outcome.late;
+          accepted = { ...outcome, late: accepted.late || outcome.late };
           sent.push(writeLineOf(request).request);
           if (index < requests.length - 1) settle(request);
           continue;
         }
         if (!isOpen()) {
-          const { words, message } = outcomeWordsOf(outcome, { kind: request.target.kind, from: request.from });
           const before = sent.length === 0 ? undefined : `Written before it: ${sent.join(", ")}.`;
-          const text = [`${action.title}:`, words, message, before].filter((part) => part !== undefined).join(" ");
+          const text = [...endWordsOf(action, request, outcome), before].filter((part) => part !== undefined).join(" ");
 
           if (outcome.state === "refused") Notifications.error(text);
           else Notifications.info(text);
         } else if (outcome.state === "changed") {
-          const stored = known.writes.find((write) => writeKeyOf(write.request) === writeKeyOf(request))?.request.from;
+          const now = known.writes.find((write) => writeKeyOf(write.request) === writeKeyOf(request))?.request;
 
           setAnswered((map) =>
-            withEntry(map, writeKeyOf(request), { value: fieldValueOf(outcome.now), stored: stored ?? request.from }),
+            withEntry(map, writeKeyOf(request), { value: fieldValueOf(outcome.now), stored: storedOf(now ?? request) }),
           );
+        } else if (request.verb === "create" && outcome.state === "unknown") {
+          setLost({ request, outcome, plan: confirmed });
         } else setStanding({ request, outcome });
         return;
       }
-      end(confirmed, anyLate);
+
+      const last = requests.at(-1);
+
+      if (last !== undefined) end(confirmed, last, accepted);
     } finally {
       inFlight.current = false;
       setSending(false);
@@ -240,16 +363,17 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
     const now = knownOf(action.plan(input));
 
     if (!confirmationOf(now).on) return;
-    send(now.plan, writesToSend(now.writes)).catch((error: unknown) => {
-      // `sendWrite` throws on a write that is not on its list: a defect of the action, and nothing was sent.
-      Common.logger.error(`[CAPI] ${action.title}: ${String(error)}`);
-    });
+    // `sendWrite` throws on a write that is not on its list: a defect of the action, and nothing was sent.
+    send(now.plan, writesToSend(now.writes)).catch(logDefect);
   };
 
   const change = (next: unknown) => {
     setInput(next);
-    // "Refused", "Moved" and "Not known" are of the input before; an object that is gone stays gone.
+    guard.typed();
+    // "Refused", "Moved" and "Not known" are of the input before; an object that is gone stays gone, and a lost create
+    // stays with the name that was sent.
     setStanding((outcome) => (outcome?.outcome.state === "gone" ? outcome : undefined));
+    setNotSent(false);
   };
 
   const useLive = () =>
@@ -258,20 +382,37 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
         new Map([
           ...map,
           ...known.writes.map(
-            ({ request, live }) => [writeKeyOf(request), { uid: request.target.uid, value: live }] as const,
+            ({ request, live }) => [writeKeyOf(request), { uid: uidOf(request), value: live }] as const,
           ),
         ]),
     );
 
+  const form =
+    Form === undefined ? null : (
+      <fieldset disabled={sending}>
+        <Form
+          input={input}
+          change={change}
+          problem={plan.problem}
+          hint={plan.hint}
+          causes={causesOf(known.check?.outcome) ?? causesOf(standing?.outcome)}
+        />
+      </fieldset>
+    );
+  const Preview = plan.preview;
+  // With no form a problem takes the line over the buttons, and there is nothing to confirm (SPEC-0026, U4).
+  const nameless = Form === undefined && plan.problem !== undefined;
+
   return (
     <div
       ref={root}
-      className={styles.dialog}
+      className={Aside === undefined ? styles.dialog : `${styles.dialog} ${styles.wide}`}
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
       tabIndex={-1}
       onKeyDownCapture={ignoreHeldEnter}
+      onKeyDown={action.guarded === true ? ignoreEnterInField : undefined}
       data-testid="capi-action"
     >
       <h2 id={titleId} className={styles.title}>
@@ -280,38 +421,72 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
       {/* The checks of the browser would stop a submit with words of their own. */}
       <form noValidate onSubmit={submit} className={styles.form}>
         <div className={styles.content}>
-          <DrawerItem name="Namespace">{object.namespace}</DrawerItem>
+          {object.namespace === "" ? null : <DrawerItem name="Namespace">{object.namespace}</DrawerItem>}
           {object.cluster === undefined ? null : <DrawerItem name="Cluster">{object.cluster}</DrawerItem>}
           <DrawerItem name="Written in">{Catalog.getActiveCluster()?.name}</DrawerItem>
-          {Form === undefined ? null : (
-            <fieldset disabled={sending}>
-              <Form input={input} change={change} problem={plan.problem} hint={plan.hint} />
-            </fieldset>
+          {Aside === undefined ? (
+            form
+          ) : (
+            <div className={styles.panes}>
+              <div className={styles.fields}>{form}</div>
+              <div className={styles.aside} data-testid="capi-action-aside">
+                <Aside input={input} checked={known.check?.outcome} />
+              </div>
+            </div>
           )}
-          <Part title="Written already" lines={written} />
-          <Part
-            title="What is written"
-            lines={toSend.map((request) => {
-              const line = writeLineOf(request);
+          <div className={Aside === undefined ? undefined : styles.parts}>
+            <Part title="Written already" lines={written} />
+            <Part
+              title="What is written"
+              lines={toSend.map((request) => {
+                const line = writeLineOf(request);
 
-              return (
-                <div key={writeKeyOf(request)} className={styles.write}>
-                  <div>{line.request}</div>
-                  <div>{line.field}</div>
-                </div>
-              );
-            })}
-          />
-          <Part title="What happens then" lines={plan.then} />
-          <Part title="Who else writes this number" lines={plan.others} />
-          <Part title="What is not undone" lines={plan.notUndone} />
+                return (
+                  <div key={writeKeyOf(request)} className={styles.write}>
+                    <div>{line.request}</div>
+                    {line.field === undefined ? null : <div>{line.field}</div>}
+                  </div>
+                );
+              })}
+            />
+            {(plan.lists ?? []).map((list, index) => (
+              <ListPart key={index} list={list} />
+            ))}
+            {Preview === undefined ? null : (
+              <div data-testid="capi-action-preview">
+                <ErrorBoundary resetKey={`${object.kind} ${object.namespace}/${object.name}`}>
+                  <Preview />
+                </ErrorBoundary>
+              </div>
+            )}
+            <Part title="What happens then" lines={plan.then} />
+            <Part title={plan.othersTitle ?? OTHERS_TITLE} lines={plan.others} />
+            <Part title="What is not undone" lines={plan.notUndone} />
+          </div>
         </div>
         <div className={styles.footer}>
           <div role="status" className={styles.state} data-testid="capi-action-state" data-state={state.name}>
-            <StateWords state={state} inForm={state.name === "input-refused" && Form !== undefined} />
+            <StateWords
+              state={state}
+              inForm={
+                state.name === "input-refused" &&
+                state.missing === undefined &&
+                Form !== undefined &&
+                // The fields beside a pane scroll by themselves, and the refused one can be out of sight (SPEC-0024).
+                Aside === undefined
+              }
+            />
+          </div>
+          <div role="status" className={styles.state} data-testid="capi-action-beside">
+            {(state.beside ?? []).map(({ words, message }) => (
+              <Fragment key={words}>
+                <p>{words}</p>
+                {message === undefined ? null : <p className={styles.message}>{message}</p>}
+              </Fragment>
+            ))}
           </div>
           {/* Under the line that asks for it, and never scrolled away. */}
-          {plan.typedName === undefined ? null : (
+          {plan.typedName === undefined || nameless ? null : (
             <fieldset disabled={sending} className={styles.name}>
               <DrawerItem name="Name">
                 <Input
@@ -322,6 +497,16 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
                   data-testid="capi-action-name"
                 />
               </DrawerItem>
+            </fieldset>
+          )}
+          {plan.acknowledge === undefined ? null : (
+            <fieldset disabled={sending} className={styles.acknowledge}>
+              <Checkbox
+                label={plan.acknowledge.label}
+                value={acknowledged === plan.acknowledge.of}
+                onChange={(ticked: boolean) => setAcknowledged(ticked ? plan.acknowledge?.of : undefined)}
+                {...{ "data-testid": ACKNOWLEDGE }}
+              />
             </fieldset>
           )}
           <div className={styles.buttons}>
@@ -359,16 +544,107 @@ function Part({ title, lines }: { title: string; lines: readonly ReactNode[] }) 
   );
 }
 
+// A section of the action's own, whose words keep the color of the text (SPEC-0026, "Look at this first").
+function ListPart({ list: { title, tone, lines } }: { list: ActionList }) {
+  if (lines.length === 0) return null;
+  return (
+    <div className={tone === "warning" ? styles.warning : undefined} data-tone={tone} data-testid="capi-action-list">
+      {tone === "warning" ? <Icon material="warning" small /> : null}
+      <div>
+        <Part title={title} lines={lines} />
+      </div>
+    </div>
+  );
+}
+
 // What the form says of an input stands under its field, and is not said twice.
 function StateWords({ state, inForm }: { state: ConfirmationState; inForm: boolean }) {
   if (inForm || state.words === undefined) return null;
   return (
     <>
-      <p>{state.words}</p>
+      <p>
+        {state.words}
+        {state.missing === undefined ? null : <MissingFields fields={state.missing} />}
+      </p>
+      {state.lines === undefined ? null : (
+        <ul className={styles.lines}>
+          {state.lines.map((line, index) => (
+            <li key={index}>{line}</li>
+          ))}
+        </ul>
+      )}
       {state.message === undefined ? null : <p className={styles.message}>{state.message}</p>}
       {state.after === undefined ? null : <p>{state.after}</p>}
     </>
   );
+}
+
+// " region, zones.", each name a button that goes to its field (SPEC-0024, "The form").
+function MissingFields({ fields }: { fields: NonNullable<ConfirmationState["missing"]> }) {
+  return (
+    <>
+      {fields.map(({ label, fieldId }, index) => (
+        <Fragment key={fieldId}>
+          {index === 0 ? " " : ", "}
+          <button
+            type="button"
+            className={styles.missing}
+            onClick={() => document.getElementById(fieldId)?.focus()}
+            data-testid="capi-action-missing"
+          >
+            {label}
+          </button>
+        </Fragment>
+      ))}
+      .
+    </>
+  );
+}
+
+// What the store showed of a write whose answer was lost.
+const ARRIVED: AcceptedOutcome = { state: "accepted", late: true };
+
+// The notification of an acceptance (SPEC-0024, "The notification").
+function acceptanceOf(
+  { accepted, acceptedLate, unchecked }: ActionPlan,
+  { late, answer, warnings = [] }: AcceptedOutcome,
+): { readonly kind: "ok" | "info"; readonly words: string } {
+  if (late) return { kind: "info", words: acceptedLate };
+  if (answer !== undefined && unchecked?.is(answer) === true) return { kind: "info", words: unchecked.accepted };
+  if (warnings.length > 0) return { kind: "info", words: `${accepted} ${ACCEPTED_WITH_WARNING}` };
+  return { kind: "ok", words: accepted };
+}
+
+// The words of any other outcome after a close. The message of the API server can hold a value of a form that is
+// `quiet` (SPEC-0024, P13).
+function endWordsOf(
+  { title, quiet }: OpenedAction["action"],
+  request: WriteRequest,
+  outcome: Exclude<WriteOutcome, AcceptedOutcome>,
+): readonly (string | undefined)[] {
+  if (quiet === true && outcome.state === "refused") return [quietRefusalOf(request)];
+
+  const { words, message } = outcomeWordsOf(outcome, shownOf(request));
+
+  return [`${title}:`, words, quiet === true ? undefined : message];
+}
+
+function causesOf(outcome: WriteOutcome | undefined): readonly RefusalCause[] | undefined {
+  return outcome?.state === "refused" ? outcome.causes : undefined;
+}
+
+// Whether the check of now was refused with a 409 on the name of the lost create.
+function isTaken({ plan, check }: KnownOfAction, lost: LostCreate): boolean {
+  return (
+    plan.check?.verb === "create" &&
+    check?.outcome?.state === "refused" &&
+    check.outcome.code === 409 &&
+    isNameOf(plan.check.target, lost)
+  );
+}
+
+function isNameOf({ namespace, name }: NewTarget, { request: { target } }: LostCreate): boolean {
+  return namespace === target.namespace && name === target.name;
 }
 
 function fieldValueOf(now: unknown): FieldValue {
@@ -381,9 +657,85 @@ function ignoreHeldEnter(event: KeyboardEvent): void {
   if (event.key === "Enter" && event.repeat) event.preventDefault();
 }
 
+// In a form as long as that of a new Cluster it would send by mistake (SPEC-0024, "Keyboard"). It comes after what a
+// field does with the key itself, which a Select chooses with.
+function ignoreEnterInField(event: KeyboardEvent): void {
+  if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault();
+}
+
+interface Guard {
+  /** An Escape was pressed over what was typed. */
+  readonly leaving: boolean;
+  /** To call at each change of the input. */
+  readonly typed: () => void;
+}
+
+// The Escape of a form that is `guarded`, whose dialog hears none (SPEC-0024, H3 and "Keyboard"): it closes at once while
+// nothing was typed, else at the second. The drawer under it listens on the window, and never hears it.
+function useGuard(guarded: boolean): Guard {
+  const [leaving, setLeaving] = useState(false);
+  // Two keys can come before a render.
+  const now = useRef({ typed: false, leaving: false });
+
+  useEffect(() => {
+    if (!guarded) return undefined;
+
+    // A Select prevents the default of every Escape, and its menu is closed by the time that the body hears it.
+    let menuOpen = false;
+    const beforeEscape = ({ target }: globalThis.KeyboardEvent) => {
+      menuOpen = target instanceof Element && target.getAttribute("aria-expanded") === "true";
+    };
+    const onEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.code !== "Escape") return;
+      event.stopPropagation();
+      // An open menu took it, or it is held.
+      if ((menuOpen && event.defaultPrevented) || event.repeat) return;
+      if (!now.current.typed || now.current.leaving) {
+        closeAction();
+        return;
+      }
+      now.current.leaving = true;
+      setLeaving(true);
+    };
+
+    document.body.addEventListener("keydown", beforeEscape, true);
+    document.body.addEventListener("keydown", onEscape);
+    return () => {
+      document.body.removeEventListener("keydown", beforeEscape, true);
+      document.body.removeEventListener("keydown", onEscape);
+    };
+  }, [guarded]);
+
+  return {
+    leaving,
+    typed: () => {
+      now.current = { typed: true, leaving: false };
+      setLeaving(false);
+    },
+  };
+}
+
+interface Asked {
+  readonly key: string;
+  readonly ask: (signal: AbortSignal) => Promise<WritePermission>;
+}
+
+function questionsOf({ writes, check }: ActionPlan): readonly Asked[] {
+  return (check === undefined ? writes : [...writes, check]).map((request) => ({
+    key: questionKeyOf(questionOf(request)),
+    ask: (signal) => mayWrite(request, signal),
+  }));
+}
+
+function askedBy(question: AccessQuestion): Asked {
+  return { key: questionKeyOf(question), ask: (signal) => mayDo(question, signal) };
+}
+
 // Each question of G6 is asked once for an open action, and ends with the dialog.
-function usePermissions(plan: ActionPlan, onAnswer: (question: string, permission: WritePermission) => void): void {
-  const requests = plan.check === undefined ? plan.writes : [...plan.writes, plan.check];
+function usePermissions(
+  toAsk: readonly Asked[],
+  onAnswer: (question: string, permission: WritePermission) => void,
+): void {
   const asked = useRef(new Map<string, AbortController>());
 
   useEffect(() => {
@@ -396,38 +748,39 @@ function usePermissions(plan: ActionPlan, onAnswer: (question: string, permissio
   }, []);
 
   useEffect(() => {
-    for (const request of requests) {
-      const question = questionOf(request);
-
-      if (asked.current.has(question)) continue;
+    for (const { key, ask } of toAsk) {
+      if (asked.current.has(key)) continue;
 
       const controller = new AbortController();
 
-      asked.current.set(question, controller);
-      void mayWrite(request, controller.signal).then((permission) => {
-        if (!controller.signal.aborted) onAnswer(question, permission);
+      asked.current.set(key, controller);
+      void ask(controller.signal).then((permission) => {
+        if (!controller.signal.aborted) onAnswer(key, permission);
       });
     }
-  }, [[...new Set(requests.map(questionOf))].join()]);
+  }, [[...new Set(toAsk.map(({ key }) => key))].join()]);
 }
 
 // What a dry run asks: the value shown is not in it (G10).
-function checkKeyOf({ target, path, to }: WriteRequest): string {
-  return JSON.stringify([target.uid, path, to]);
+function checkKeyOf(request: CheckRequest): string {
+  if (request.verb === "create") return JSON.stringify(request.body);
+  return JSON.stringify([request.target.uid, request.path, request.to]);
 }
 
-// The dry run to send now: none of an input that the form refuses, before the answers about the permission, nor when
-// the user may not do the write or the dry run itself.
-function checkToSend({ plan, writes, check }: KnownOfAction): WriteRequest | undefined {
-  if (plan.problem !== undefined || check === undefined) return undefined;
+// The dry run to send now: none of an input that the form refuses or that is not whole, nor while nothing can be sent
+// whatever the input (SPEC-0024, P8), before the answers about the permission, nor when the user may not do the write or
+// the dry run itself.
+function checkToSend({ plan, writes, check, asked }: KnownOfAction): CheckRequest | undefined {
+  if (check === undefined || plan.problem !== undefined || plan.notReady !== undefined) return undefined;
+  if (plan.missing !== undefined && plan.missing.length > 0) return undefined;
 
-  const answers = [...writes.map(({ permission }) => permission), check.permission];
+  const answers = [...writes.map(({ permission }) => permission), check.permission, asked?.permission];
 
   return answers.some((answer) => answer === "asking" || answer === "denied") ? undefined : plan.check;
 }
 
 // An earlier check is dropped with its request.
-function useCheck(request: WriteRequest | undefined, onAnswer: (key: string, outcome: WriteOutcome) => void): void {
+function useCheck(request: CheckRequest | undefined, onAnswer: (key: string, outcome: WriteOutcome) => void): void {
   const key = request === undefined ? undefined : checkKeyOf(request);
 
   useEffect(() => {
@@ -447,6 +800,7 @@ function useCheck(request: WriteRequest | undefined, onAnswer: (key: string, out
   }, [key]);
 }
 
+const ACKNOWLEDGE = "capi-action-acknowledge";
 const CONTROLS = "input, select, textarea, button, a[href], [tabindex]";
 
 function isOff(element: Element): boolean {
@@ -454,7 +808,7 @@ function isOff(element: Element): boolean {
 }
 
 // "Keyboard and focus" of SPEC-0018: the first field has the focus, else Cancel, and Tab stays in the dialog, from
-// wherever the focus is. The host does neither (H6).
+// wherever the focus is. The host does neither (H6). The box to tick is no field: it comes after what it is about.
 function useFocus(root: RefObject<HTMLDivElement | null>, sending: boolean): void {
   // What had the focus when the write left.
   const before = useRef<Element | null>(null);
@@ -462,7 +816,7 @@ function useFocus(root: RefObject<HTMLDivElement | null>, sending: boolean): voi
   useEffect(() => {
     const dialog = root.current;
     const field = [...(dialog?.querySelectorAll<HTMLElement>("input, select, textarea") ?? [])].find(
-      (element) => !isOff(element),
+      (element) => !isOff(element) && element.dataset.testid !== ACKNOWLEDGE,
     );
 
     (field ?? dialog?.querySelector<HTMLElement>('[data-testid="capi-action-cancel"]'))?.focus();

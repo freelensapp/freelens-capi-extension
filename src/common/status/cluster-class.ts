@@ -17,9 +17,45 @@
 //
 // Both honour only their own annotation of pause (P19; SPEC-0001, R2.3).
 
+import { conditionOf, generationOf, weighConditions } from "./conditions";
+import { fieldOf, readCount, readFields, UNREADABLE } from "./fields";
 import { everyOtherCondition, summaryHealth } from "./health";
 
 import type { HealthInput, HealthOutcome, KindRule } from "./health";
+import type { KubeObjectData } from "./types";
+
+// Whether the webhook of Cluster would check a new Cluster against a class (SPEC-0003, P8; SPEC-0024, F9): it accepts
+// one of any other class unchecked, with a warning.
+export type ClassAcceptance =
+  | { readonly accepts: true }
+  // `message`: that of the condition, when it has one.
+  | { readonly accepts: false; readonly cause: "not-ready"; readonly message?: string }
+  | { readonly accepts: false; readonly cause: "older-status" };
+
+export function acceptsClusters(clusterClass: KubeObjectData): ClassAcceptance {
+  const status = readFields(clusterClass.status);
+  const generation = generationOf(clusterClass, []);
+  const conditions = weighConditions(fieldOf(status, "conditions"), generation, {
+    kind: "ClusterClass",
+    gates: new Map(),
+    upgradeSettled: false,
+  });
+  const ready =
+    conditions === undefined || conditions === UNREADABLE ? undefined : conditionOf(conditions, "VariablesReady");
+
+  // In the order of the webhook (core/webhooks/admission/cluster.go:1587-1598): a message of an older status can be of
+  // the class before its last change. A generation that is missing on either side is of no status written for this class.
+  if (generation === undefined || readCount(fieldOf(status, "observedGeneration")) !== generation) {
+    return { accepts: false, cause: "older-status" };
+  }
+  // One that is `Unknown` accepts, as there.
+  if (ready === undefined || ready.status === "False") {
+    const message = ready?.message ?? "";
+
+    return { accepts: false, cause: "not-ready", ...(message === "" ? {} : { message }) };
+  }
+  return { accepts: true };
+}
 
 // Of the conditions of each kind, closed sets (SPEC-0001, R2.33, R2.37), the summary merges none: every other
 // condition of positive polarity counts, `RefVersionsUpToDate` of a class and one of a third party (H1).

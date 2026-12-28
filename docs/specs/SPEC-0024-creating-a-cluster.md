@@ -678,4 +678,85 @@ Answered on 2026-12-28, each as this spec proposed, under the delegation for M3:
 
 ## Notes and deviations
 
-Filled during implementation.
+Decided while implementing the requests and the confirmation, before the form,
+under the delegation for milestone 3 and not by the maintainer:
+
+- **The line of the README** and that of `ALLOWED_WRITES` come with the form, in
+  the second pull request, and not in the first: until then nothing can create.
+- **`answer`** of an accepted create is `{ spec }` and not the whole object, so
+  that the `uid` of a dry run cannot be kept (F14).
+- **`ClusterBody`** is `ObjectBody` in the module, whose `spec` is a record: the
+  name of the list of variables may stand in no other module than its own, and
+  the form narrows the type. The body has `apiVersion`, `kind`, `metadata` and
+  `spec`, its `metadata` a name, a namespace and labels: the module refuses any
+  other member, and so names none of those that G9 forbids.
+- **`asks`** goes through a function of its own, `mayDo`, which takes the verb
+  and the resource, and not through `mayWrite`: there is no write to give it
+  while the plan lists none.
+- **The members of the plan** that the states of "The confirmation" need and the
+  types above do not name: `notReady` for Not ready, `missing` for "Still to
+  fill in", each field a button that goes to it, `unchecked`, `notice` for Class
+  changed, `afterDenial` for "You can copy the object.", `refusalLines` for the
+  causes that no field shows; and `stored` of the action, by which a create that
+  nobody could tell the end of is seen in a store.
+- **The words of the check** are `checkWords` of SPEC-0025. Its `notChecked` has
+  what stands before the why and what stands after it, "Not checked with the
+  cluster:" and "It is checked when you create it."
+- **A check answered 409 or 404** is a refusal, with the button off: the name is
+  taken, or the namespace is not there (F18).
+- **A 409 has no causes** from the API server (measured). The module gives it
+  one at `metadata.name`, with the message, so that the form shows it at the
+  name as it does any other. One that does have causes keeps them.
+- **The false companions** of a variable that the class has not (F15) are not
+  taken away by the module, which drops equal causes alone: only the form knows
+  which variable has a default. While a cause says that a variable is not
+  defined, the form leaves out "required" for those that have one. That is of
+  the second pull request.
+- **The look** after a lost answer finds a Cluster of that name that does not
+  hold every value sent: it is another one, and the outcome is a refusal at the
+  name. The same look goes before the next send, and a create that it finds
+  arrived is accepted, late, with nothing sent again; when it finds none or
+  another one, the next create leaves. When that look cannot read, which this
+  spec does not foresee, a create of another name does not leave, since it could
+  make a second Cluster: "Nothing was sent: the cluster did not say whether the
+  Cluster default/demo is there now. Send again to look once more." stands under
+  "Not known" until the next change or the next send, and is the notification
+  when the form was closed meanwhile. The same name leaves all the same: it
+  cannot make two. The look is part of that send, which goes on when the form
+  closes. The module makes no look after a dry run, but the
+  confirmation makes one when the check of the same name is answered 409; that
+  one ends with the form, or with the next change. After any later look, "Not
+  known" says that there is no such Cluster only when that look read so.
+- **A lost create** keeps the plan that was confirmed for it, so that its late
+  notification names the right Cluster. One that a store shows while another
+  send is on its way waits for the end of that.
+- **`missing` and `problem` together**: `missing` has the line over the buttons,
+  and the `problem` stays under its field. A `problem` alone is said over the
+  buttons when the action has an `Aside`, as here, since the refused field can be
+  scrolled out of sight or be in a closed section: the plan gives "Some values
+  are refused by the form." and the form gives each field its words. The form of
+  one pane, as that of SPEC-0018, says its `problem` at its field alone.
+- **The words between the panes and the buttons** are always there, and not
+  always whole in view: past 35% of the height of the window they scroll by
+  themselves, so that the fields keep their room.
+- **No dry run** leaves while `notReady` is there or `missing` has a field, even
+  if the plan gives a check.
+- **A 2xx that does not parse** is said as "the answer does not hold the
+  object": the error of the parser would repeat a piece of the body (P13).
+- **A version** is compared as it was sent, while the project adds a missing `v`
+  (F14): the form sends it with its `v`, else its own Cluster looks like
+  another.
+- **Escape while the create is on its way** asks for the same two presses. An
+  Escape that closes a menu of a field does not count, nor does one that is
+  held. One on a field whose menu is closed counts, though the Select of the host
+  prevents the default of that too. None of them reaches the drawer under the
+  form.
+- **`acceptsClusters`** looks at the age of the status first, as the webhook does
+  (F9), so that no message is shown that can be of the class before its last
+  change. Then it gives `not-ready` when `VariablesReady` is missing or `False`,
+  with the message of the second when it has one. A condition that is `Unknown`
+  accepts, as in the project.
+
+Not tried in Freelens yet, and left for the pull request of the form, as "Tried
+before the code" asks: the whole answer through `getResponse`, and a `pinned`
+dialog over a drawer. The unit tests stand in for both until then.

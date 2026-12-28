@@ -987,3 +987,60 @@ by the maintainer:
   worst (TESTING.md, "The workflows").
 - **R2** gives each of its two objects a selector of its own, so that neither
   counts a Machine of the other, and deletes both at its end.
+
+Decided while implementing what SPEC-0021, SPEC-0024, SPEC-0025 and SPEC-0026
+ask of the requests and of the confirmation, before any of their actions, under
+the delegation for milestone 3 and not by the maintainer. Every member below is
+optional, and an action that has none of them looks and behaves as this spec
+says:
+
+- **`WriteRequest` is a union of four**, by `verb`: `patch`, the `FieldPatch` of
+  this spec with its shape as it was; `annotate`, the `AnnotationPatch` of
+  SPEC-0021; `delete`, the `DeleteRequest` of SPEC-0021; and `create`, the
+  `ObjectCreate` of SPEC-0024. An annotation can be written by two of them. A
+  `FieldPatch` with the path of an annotation is for one that is taken away
+  alone and tests a second field, as the pause (SPEC-0019); an `AnnotationPatch`
+  is for a mark, which is set too, on an object that may have no annotations.
+- **A line of `ALLOWED_WRITES`** is of a verb, and can be marked `checkOnly`: it
+  is sent as a dry run and never as a write (SPEC-0025). `checkWrite` takes a
+  `patch` and a `create` alone, and throws on the others before anything leaves.
+  The module takes no list from a test, so that the build stays closed: the
+  tests put their lines in the array and take them out, and the check of Safety
+  fails on another module that names it. No verb has its line before its action.
+- **`WriteOutcome`** gains, for a create and its dry run alone, `warnings` and
+  `answer` when it is accepted and `causes` when it is refused.
+- **The read after a write** follows a 409 of a DELETE too (SPEC-0021). A DELETE
+  that is answered with a `Status` of success is accepted: the API server gives
+  it in the place of the object when that had no finalizer and is gone at once
+  (measured).
+- **`mayDo`** asks G6 for a verb and a resource that no write names yet, over
+  the same one POST as `mayWrite`; **`lookFor`** looks for the object of a
+  create that nobody could tell the end of.
+- **`Action`** gains `uid` in its `object`, which can be a function of the
+  input, and `Aside`, `asks`, `guarded`, `quiet`, `opened`, `accepted` and
+  `stored`; the form gains `causes`.
+- **`asks`**: its one answer is the permission of every write of the plan and of
+  its check.
+- **`ActionPlan`** gains `lists`, `waiting`, `preview`, `acknowledge`,
+  `checkWords`, `othersTitle`, `deleting`, `notReady`, `missing`, `notice`,
+  `afterDenial`, `unchecked` and `refusalLines`.
+- **Six states** join the table of "The confirmation", here with their place:
+  Not ready after Not allowed; Reading after Input refused; Unchecked after
+  Refused by a check; To acknowledge after Name to type; Look again and Warned
+  after Not checked. "Not known" of a create is not a state: it stands beside
+  the state, whatever that is. DESIGN.md, "Actions", has the whole table.
+- **In G11**, an action that makes an object stands on the page of its kind and
+  in the details of what it starts from. **In G7**, an action that is `quiet`
+  repeats no message of the API server outside the confirmation (SPEC-0024,
+  P13).
+- **In G4**, the field of the name of an action with no form is not drawn while
+  a `problem` says that the action cannot be done (SPEC-0026).
+- **In "Safety"**, the module has one call each of `.patch(`, `.del(`, `.get(`,
+  `.post(` and `getResponse`, the last a POST and the one place where a method
+  is written: it sends a create or its dry run, since the other calls keep
+  neither the causes nor the warnings of an answer (SPEC-0024, H1), and no other
+  module names it. The DELETE has its options in its body and no query. So the
+  module sends, beside the writes, their dry runs, the GET and the POST of the
+  review. A write with no uid throws, as one off the list does, but a create,
+  which has none. The `.get("warning")` of the headers is left out of the count:
+  the type of the host gives them no other reader.

@@ -499,4 +499,28 @@ Answered on 2026-12-28, each as this spec proposed, under the delegation for M3:
 
 ## Notes and deviations
 
-Filled during implementation.
+Decided while implementing the requests and the confirmation, before this
+action, under the delegation for milestone 3 and not by the maintainer:
+
+- **`uid`, `opened`, `lists` and `waiting`** are as "The confirmation" gives
+  them. The action keeps the `uid` of the opening in its `object`, and the
+  `DeleteRequest` of its plan carries the one that the store has now, unlike what
+  "The request" says: the confirmation sees no store, and finds "Gone" by the
+  difference of the two. It never sends the second: with another uid the button
+  is off, and the plan is read again as the user presses it. A plan that gave the
+  uid of the opening would never be "Gone" by it. The `uid` is compared with a
+  write on the object of the action alone: a write on another object has another
+  uid by right. `opened` is called after the
+  action is the open one; its signal is aborted by the close and by the next
+  action. One that throws is logged, and leaves the confirmation open.
+- **`deleting`** of the plan says that the object has its `deletionTimestamp`.
+  So a DELETE whose answer was lost is seen to have arrived, and is accepted,
+  late. The same holds when the Cluster has left the store: after such an answer
+  that is not "Gone".
+- **The name to type** is not asked for while there is a `problem`: its field is
+  not drawn. An action with a form keeps it.
+- **A Cluster with no finalizer**, as one whose ClusterClass is not there, goes
+  at once, and its DELETE is answered with a `Status` and not with the Cluster
+  (measured): the module takes it as accepted.
+- **Not here**: the read of the Nodes, with its rule in the check of Safety, the
+  line of `ALLOWED_WRITES` and that of the README, which come with the action.

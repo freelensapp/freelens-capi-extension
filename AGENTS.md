@@ -172,7 +172,8 @@ Rules that hold on top of the process:
     `src/renderer/writes/cluster-writes.ts`, with the spec that asks for it,
     and the same line in the list of `src/renderer/read-only.test.ts`. That
     module sends every write, dry run and question about a permission, and no
-    other asks the host for a client.
+    other asks the host for a client or names that list. A line comes with the
+    action that uses it, never before; one with `checkOnly` is never written.
   - **G4.** A view describes an `Action` and gives it to `openAction`; the one
     dialog of the frame shows it and calls `sendWrite`. Never a
     `ConfirmDialog` of the host, which closes on a failure too and hides the
@@ -183,7 +184,9 @@ Rules that hold on top of the process:
     named.
   - **G5, G6, G10.** No write mode; the permission is asked as the confirmation
     opens; a dry run only where the API server would accept what the project
-    refuses or changes later.
+    refuses or changes later. Never a dry run of a DELETE: with a body its query
+    is ignored, so `dryRun=All` there deletes the object. The policy and the uid
+    of a DELETE are in its body, and it has no query.
   - **G7.** No view changes by itself; an outcome is told once, and "Nothing was
     written" only of a refusal.
   - **G9.** Never a `status`, a finalizer, an annotation that turns off a check,
@@ -425,9 +428,9 @@ src/
                                  #   object, with the store of the Warning events of a tree
                                  #   (events-read.ts; SPEC-0017, P2, P8)
   renderer/writes/               # The one module that sends to the cluster, with the closed list of what it may write
-                                 #   (cluster-writes.ts; SPEC-0018, G8), the one open action of the frame
-                                 #   (action-state.ts) and its confirmation, registered in `clusterFrameComponents`
-                                 #   (action-dialog.tsx; G4)
+                                 #   (cluster-writes.ts; SPEC-0018, G8), the one open action of the frame, with the
+                                 #   states of its confirmation in their order (action-state.ts), and that
+                                 #   confirmation, registered in `clusterFrameComponents` (action-dialog.tsx; G4)
   renderer/components/           # What the views share: the marks of state, the notices, and a name that breaks between
                                  #   its words (breakable.tsx)
   renderer/icons/                # The icon of the root entry of the sidebar
@@ -437,7 +440,9 @@ src/
   common/status/                 # The status model (SPEC-0003): statusOf, conditionsOf and healthCheckOf in index.ts, the
                                  #   rules of each family of kinds, the reason of a deprecated condition
                                  #   (deprecated-reason.ts; SPEC-0014, P6), freshness, activity and tone, each with its
-                                 #   unit test; and the one function that keeps back, or cuts, a message that a view never shows whole
+                                 #   unit test; whether a new Cluster would be checked against a ClusterClass
+                                 #   (`acceptsClusters` of cluster-class.ts; SPEC-0003, P8); and the one function that
+                                 #   keeps back, or cuts, a message that a view never shows whole
                                  #   (shown-message.ts; SPEC-0014, P12)
   common/views/                  # The pure functions of the views: the context of the model, the state of the reads,
                                  #   the references, the availability of a kind, the objects of the Cluster of a filter
@@ -518,8 +523,9 @@ src/
                                  #   P8, P9), the rows, the states and the words of the events of an object
                                  #   (events.ts; SPEC-0017, P3, P4, P6), and what the column Events of the tree says of
                                  #   each node and of the objects under it (tree-events.ts; SPEC-0017, P9, P10), and a
-                                 #   write as plain data, with its JSON patch, its line in the confirmation and the
-                                 #   words of its outcomes (write-requests.ts; SPEC-0018, G2, G4, G7), each tested
+                                 #   write as plain data, a value, a mark, a deletion or a create, with what it sends,
+                                 #   its line in the confirmation and the words of its outcomes
+                                 #   (write-requests.ts; SPEC-0018, G2, G4, G7; SPEC-0021, SPEC-0024), each tested
 test/freelens-extensions.ts      # Runtime stub of @freelensapp/extensions for Vitest
 test/element-nesting.ts          # Setup of every file of unit tests: fails the case that draws an element where HTML
                                  #   does not allow it, by what React writes in the console

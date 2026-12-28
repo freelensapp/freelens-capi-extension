@@ -1,25 +1,51 @@
 // The one module that writes to the cluster (SPEC-0018, G8): each write, dry run and question about a permission goes
 // through it, and it sends only what `ALLOWED_WRITES` holds. Beside them it reads the object of a write whose answer
-// did not say what came of it (G7), and nothing else. `src/renderer/read-only.test.ts` holds it to that.
+// did not say what came of it (G7), that of a create under its name (SPEC-0024), and nothing else.
+// `src/renderer/read-only.test.ts` holds it to that.
 
 import { Renderer } from "@freelensapp/extensions";
-import { fieldsOf } from "../../common/views/objects";
-import { jsonPatchOf, jsonPatchOfCheck } from "../../common/views/write-requests";
+import { fieldsOf, textOf } from "../../common/views/objects";
+import {
+  bodyProblemOf,
+  causesOf,
+  changesNothing,
+  deleteOptionsOf,
+  holdsEveryValue,
+  jsonPatchOf,
+  jsonPatchOfAnnotation,
+  jsonPatchOfCheck,
+  questionOf,
+  warningsOf,
+} from "../../common/views/write-requests";
 
+import type { Fields } from "../../common/views/objects";
 import type {
+  AccessQuestion,
+  AnnotationPatch,
+  CheckRequest,
+  DeleteRequest,
+  FieldPatch,
   JsonPatchOperation,
+  NewTarget,
+  ObjectCreate,
+  RefusalCause,
   WriteOutcome,
   WritePermission,
   WriteRequest,
   WriteTarget,
 } from "../../common/views/write-requests";
 
-export interface AllowedWrite {
-  readonly verb: "patch";
-  readonly group: string;
-  readonly resource: string;
-  readonly path: string;
-}
+export type AllowedWrite =
+  /** `checkOnly`: sent as a dry run alone, so that `sendWrite` throws on it (SPEC-0025, "The requests"). */
+  | {
+      readonly verb: "patch";
+      readonly group: string;
+      readonly resource: string;
+      readonly path: string;
+      readonly checkOnly?: true;
+    }
+  | { readonly verb: "annotate"; readonly group: string; readonly resource: string; readonly key: string }
+  | { readonly verb: "delete" | "create"; readonly group: string; readonly resource: string };
 
 /** What the extension may write, by verb, resource and field. The check of Safety holds it to a list of its own. */
 export const ALLOWED_WRITES: readonly AllowedWrite[] = [
@@ -34,20 +60,56 @@ const QUESTION_SECONDS = 5;
 
 const ACCESS_REVIEWS = "/apis/authorization.k8s.io/v1/selfsubjectaccessreviews";
 
-/** Sends one write, once, and says what came of it. Its promise never rejects; it throws on a write off the list. */
+/**
+ * Sends one write, once, and says what came of it. Its promise never rejects; it throws on a write off the list, on one
+ * that the list has as a check alone, on a new object whose body is not that of its target, and on a write with no uid.
+ */
 export function sendWrite(request: WriteRequest): Promise<WriteOutcome> {
+  if (assertAllowed(request).every((line) => line.verb === "patch" && line.checkOnly === true)) {
+    throw new Error(`Only a check in ALLOWED_WRITES: ${wordsOf(request)}`);
+  }
+  assertSound(request);
+  switch (request.verb) {
+    case "patch":
+      return outcomeOf(request);
+    case "annotate":
+      return outcomeOfMark(request);
+    case "delete":
+      return outcomeOfDelete(request);
+    case "create":
+      return outcomeOfCreate(request);
+  }
+}
+
+/**
+ * Reads, once, the object that a create may have made, after an answer that said nothing (SPEC-0024, "The requests"):
+ * `accepted`, late, when it holds every value that was sent; `refused` with the 409 of a name that is taken; else
+ * `unknown`, whose `read` says whether nothing is there. Its promise never rejects; it throws on a write off the list.
+ */
+export function lookFor(request: ObjectCreate, signal: AbortSignal): Promise<WriteOutcome> {
   assertAllowed(request);
-  return outcomeOf(request);
+  return lookOf(request, signal);
 }
 
 /**
  * The same write with `dryRun=All`: nothing is stored (G10). A 4xx is `refused`, a 404 too, with its code and its
  * message, by which the confirmation tells a refusal from a check that was not made; the rest is `unknown`. Its promise
- * never rejects; it throws on a write off the list.
+ * never rejects; it throws on a write off the list, on a new object whose body is not that of its target, on a patch
+ * with no uid, and on a deletion, which has no dry run here: with a body the API server ignores the one of the query,
+ * and deletes (SPEC-0021, K1).
  */
-export function checkWrite(request: WriteRequest, signal: AbortSignal): Promise<WriteOutcome> {
+export function checkWrite(request: CheckRequest, signal: AbortSignal): Promise<WriteOutcome> {
   assertAllowed(request);
-  return checkOf(request, signal);
+  switch (request.verb) {
+    case "patch":
+      assertSound(request);
+      return checkOf(request, signal);
+    case "create":
+      assertSound(request);
+      return create(request, { dryRun: "All" }, QUESTION_SECONDS, signal);
+    default:
+      throw new Error(`No dry run: ${wordsOf(request)}`);
+  }
 }
 
 /**
@@ -56,19 +118,61 @@ export function checkWrite(request: WriteRequest, signal: AbortSignal): Promise<
  */
 export function mayWrite(request: WriteRequest, signal: AbortSignal): Promise<WritePermission> {
   assertAllowed(request);
-  return permissionOf(request, signal);
+  return permissionOf(questionOf(request), signal);
 }
 
-function assertAllowed({ verb, target, path }: WriteRequest): void {
+/**
+ * The question of `mayWrite` for an action that asks it before it has a write, by its verb and its resource alone. It
+ * throws on a verb of a resource that no line of the list has.
+ */
+export function mayDo(question: AccessQuestion, signal: AbortSignal): Promise<WritePermission> {
+  const { verb, target } = question;
   const allowed = ALLOWED_WRITES.some(
     (line) =>
-      line.verb === verb && line.group === target.group && line.resource === target.resource && line.path === path,
+      // An annotation is a patch for the API server.
+      (line.verb === "annotate" ? "patch" : line.verb) === verb &&
+      line.group === target.group &&
+      line.resource === target.resource,
   );
 
-  if (!allowed) throw new Error(`Not in ALLOWED_WRITES: ${verb} ${target.resource}.${target.group} ${path}`);
+  if (!allowed) throw new Error(`Not in ALLOWED_WRITES: ${verb} ${target.resource}.${target.group}`);
+  return permissionOf(question, signal);
 }
 
-async function outcomeOf(request: WriteRequest): Promise<WriteOutcome> {
+// The lines of the list that have the write.
+function assertAllowed(request: WriteRequest): readonly AllowedWrite[] {
+  const { verb, target } = request;
+  const place = placeOf(request);
+  const lines = ALLOWED_WRITES.filter(
+    (line) =>
+      line.verb === verb && line.group === target.group && line.resource === target.resource && placeOf(line) === place,
+  );
+
+  if (lines.length === 0) throw new Error(`Not in ALLOWED_WRITES: ${wordsOf(request)}`);
+  return lines;
+}
+
+// A body off its target, or with more than `ObjectBody` has, is a defect of the code, as a write off the list is (G9).
+// So is a write with no uid, whatever its type says: a DELETE would leave with no precondition, on whatever has the name.
+function assertSound(request: WriteRequest): void {
+  if (request.verb === "create") {
+    const problem = bodyProblemOf(request);
+
+    if (problem !== undefined) throw new Error(`Not the body of ${wordsOf(request)}: ${problem}`);
+  } else if ((textOf(request.target.uid) ?? "") === "") throw new Error(`No uid: ${wordsOf(request)}`);
+}
+
+function wordsOf(request: WriteRequest): string {
+  return `${request.verb} ${request.target.resource}.${request.target.group} ${placeOf(request)}`.trimEnd();
+}
+
+// The field or the annotation of a write; none of one on the whole object.
+function placeOf(write: WriteRequest | AllowedWrite): string {
+  if (write.verb === "patch") return write.path;
+  return write.verb === "annotate" ? write.key : "";
+}
+
+async function outcomeOf(request: FieldPatch): Promise<WriteOutcome> {
   const failure = await patch(request.target, jsonPatchOf(request), {}, WRITE_SECONDS);
 
   if (failure === undefined) return { state: "accepted", late: false };
@@ -88,7 +192,7 @@ async function outcomeOf(request: WriteRequest): Promise<WriteOutcome> {
     : { state: "unknown", message: failure.message, read: read !== "not-read" };
 }
 
-async function checkOf(request: WriteRequest, signal: AbortSignal): Promise<WriteOutcome> {
+async function checkOf(request: FieldPatch, signal: AbortSignal): Promise<WriteOutcome> {
   const failure = await patch(request.target, jsonPatchOfCheck(request), { dryRun: "All" }, QUESTION_SECONDS, signal);
 
   if (failure === undefined) return { state: "accepted", late: false };
@@ -97,7 +201,89 @@ async function checkOf(request: WriteRequest, signal: AbortSignal): Promise<Writ
     : { state: "unknown", message: failure.message, read: false };
 }
 
-async function permissionOf({ verb, target }: WriteRequest, signal: AbortSignal): Promise<WritePermission> {
+// The outcome of a mark (SPEC-0021, "What is written"): the project looks at whether the key is there, and at no value.
+async function outcomeOfMark(request: AnnotationPatch): Promise<WriteOutcome> {
+  const { target, key, from, to, bare } = request;
+  const failure = await patch(target, jsonPatchOfAnnotation(request), {}, WRITE_SECONDS);
+
+  if (failure === undefined) return { state: "accepted", late: false };
+  if (failure.code === 404) return { state: "gone" };
+  if (isRefusal(failure) && failure.code !== 422) return { state: "refused", ...failure };
+
+  const object = await readObject(target);
+
+  if (object === "none") return { state: "gone" };
+  if (object !== "not-read") {
+    if (uidOf(object) !== target.uid) return { state: "gone" };
+
+    const annotations = fieldsOf(fieldsOf(object.metadata)?.annotations);
+    const value = textOf(annotations?.[key]) ?? null;
+
+    if (changesNothing(request, value)) return { state: "accepted", late: true };
+    if (to === null && value !== from) return { state: "changed", now: value };
+    // The annotations came or went as a whole, so that the 422 is of the operations and not of the mark.
+    if (isRefusal(failure) && (annotations === undefined) !== bare) return { state: "moved" };
+  }
+  return isRefusal(failure)
+    ? { state: "refused", ...failure }
+    : { state: "unknown", message: failure.message, read: object !== "not-read" };
+}
+
+// The outcome of a deletion (SPEC-0021, "What is written"). A 409 is another uid, or a conflict of the storage: the
+// object tells them apart.
+async function outcomeOfDelete(request: DeleteRequest): Promise<WriteOutcome> {
+  const { target } = request;
+  const failure = await erase(request);
+
+  if (failure === undefined) return { state: "accepted", late: false };
+  if (failure.code === 404) return { state: "gone" };
+  if (isRefusal(failure) && failure.code !== 409 && failure.code !== 422) return { state: "refused", ...failure };
+
+  const object = await readObject(target);
+
+  if (object !== "not-read") {
+    if (object === "none" || uidOf(object) !== target.uid) {
+      return failure.code === 409 ? { state: "gone" } : { state: "accepted", late: true };
+    }
+    if (textOf(fieldsOf(object.metadata)?.deletionTimestamp) !== undefined) return { state: "accepted", late: true };
+  }
+  return isRefusal(failure)
+    ? { state: "refused", ...failure }
+    : { state: "unknown", message: failure.message, read: object !== "not-read" };
+}
+
+// The outcome of a create (SPEC-0024, "The requests"). A 4xx says it, a 422 too, since a POST has no `test`.
+async function outcomeOfCreate(request: ObjectCreate): Promise<WriteOutcome> {
+  const said = await create(request, {}, WRITE_SECONDS);
+
+  if (said.state !== "unknown") return said;
+
+  const found = await lookOf(request);
+
+  return found.state === "unknown" ? { ...found, message: said.message } : found;
+}
+
+async function lookOf({ target, body }: ObjectCreate, stop?: AbortSignal): Promise<WriteOutcome> {
+  const object = await readObject(target, stop);
+
+  if (object === "none" || object === "not-read") return { state: "unknown", message: "", read: object === "none" };
+  if (holdsEveryValue(body, object)) {
+    return { state: "accepted", late: true, warnings: [], answer: { spec: object.spec } };
+  }
+  return {
+    state: "refused",
+    code: 409,
+    message: "",
+    causes: [nameTaken(`A ${target.kind} with this name exists already in ${target.namespace}.`)],
+  };
+}
+
+// The API server gives a 409 no cause of its own: the form shows this one at the name, as any other.
+function nameTaken(message: string): RefusalCause {
+  return { field: "metadata.name", message };
+}
+
+async function permissionOf({ verb, target }: AccessQuestion, signal: AbortSignal): Promise<WritePermission> {
   const { group, resource, namespace, name } = target;
 
   try {
@@ -164,26 +350,115 @@ async function patch(
   }
 }
 
-// What the cluster has now, read from it and never from a store (G7). No path of `ALLOWED_WRITES` goes through a list
-// yet: the line that brings one brings the search of its item by its name.
-async function readAgain({ target, path }: WriteRequest): Promise<"gone" | "not-read" | { readonly value: unknown }> {
+// Deletes the object once, and gives why it was not accepted, if it was not. Its options are in the body, and nothing is
+// in the query, which the API server ignores beside a body (SPEC-0021, K1).
+async function erase(request: DeleteRequest): Promise<Failure | undefined> {
+  const { target } = request;
+
   try {
-    const object = await within(WRITE_SECONDS, (signal) => clientOfFrame().get(pathOf(target), {}, { signal }));
-    const uid = uidOf(object);
+    const answer = fieldsOf(
+      await within(WRITE_SECONDS, (signal) =>
+        clientOfFrame().del(pathOf(target), { data: deleteOptionsOf(request) }, { signal }),
+      ),
+    );
+    // An object with no finalizer is gone at once, and the answer is a `Status` in its place.
+    const erased = answer?.kind === "Status" && answer.status === "Success";
 
-    if (uid === undefined) return "not-read";
-    if (uid !== target.uid) return "gone";
-
-    const value = path
-      .split("/")
-      .slice(1)
-      .reduce<unknown>((parent, key) => fieldsOf(parent)?.[key], object);
-
-    // A field that is not set is null in a request.
-    return { value: value ?? null };
+    return erased || uidOf(answer) === target.uid ? undefined : { message: "the answer does not hold the object" };
   } catch (error) {
-    return failureOf(error).code === 404 ? "gone" : "not-read";
+    return failureOf(error);
   }
+}
+
+// Sends the new object once, or its dry run, and gives what the answer says: `unknown` when it says nothing. The answer
+// comes whole, since the client keeps of a refusal neither its causes nor the warnings (SPEC-0024, H1). No body is
+// logged, and the uid stays here: that of a dry run is of no object.
+async function create(
+  { target, body }: ObjectCreate,
+  query: { readonly dryRun?: "All" },
+  seconds: number,
+  stop?: AbortSignal,
+): Promise<WriteOutcome> {
+  try {
+    const { code, warning, text } = await within(
+      seconds,
+      async (signal) => {
+        const response = await clientOfFrame().getResponse(
+          listPathOf(target),
+          { query },
+          { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal },
+        );
+
+        return { code: response.status, warning: response.headers.get("warning"), text: await response.text() };
+      },
+      stop,
+    );
+    const answer = fieldsOf(parsed(text));
+
+    if (code >= 200 && code < 300) {
+      return fieldsOf(answer?.metadata)?.name === target.name
+        ? {
+            state: "accepted",
+            late: false,
+            warnings: warningsOf(warning),
+            answer: { spec: answer?.spec },
+          }
+        : { state: "unknown", message: "the answer does not hold the object", read: false };
+    }
+
+    const failure: Failure = { code, message: textOf(answer?.message) ?? text };
+
+    if (!isRefusal(failure)) return { state: "unknown", message: failure.message, read: false };
+
+    const causes = causesOf(answer);
+
+    return {
+      state: "refused",
+      ...failure,
+      causes: code === 409 && causes.length === 0 ? [nameTaken(failure.message)] : causes,
+    };
+  } catch (error) {
+    return { state: "unknown", message: failureOf(error).message, read: false };
+  }
+}
+
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    // Its error repeats a piece of the text.
+    return undefined;
+  }
+}
+
+// What the cluster has now, read from it and never from a store (G7): `none` after a 404.
+async function readObject(target: NewTarget, stop?: AbortSignal): Promise<Fields | "none" | "not-read"> {
+  try {
+    const object = fieldsOf(
+      await within(WRITE_SECONDS, (signal) => clientOfFrame().get(pathOf(target), {}, { signal }), stop),
+    );
+
+    return object === undefined || uidOf(object) === undefined ? "not-read" : object;
+  } catch (error) {
+    return failureOf(error).code === 404 ? "none" : "not-read";
+  }
+}
+
+// The field of a write in the object of now. No path of `ALLOWED_WRITES` goes through a list
+// yet: the line that brings one brings the search of its item by its name.
+async function readAgain({ target, path }: FieldPatch): Promise<"gone" | "not-read" | { readonly value: unknown }> {
+  const object = await readObject(target);
+
+  if (object === "not-read") return "not-read";
+  if (object === "none" || uidOf(object) !== target.uid) return "gone";
+
+  const value = path
+    .split("/")
+    .slice(1)
+    .reduce<unknown>((parent, key) => fieldsOf(parent)?.[key], object);
+
+  // A field that is not set is null in a request.
+  return { value: value ?? null };
 }
 
 // The client of the cluster of the frame, and of no other (G9); it shows no refusal by itself (H1, H2, H10).
@@ -194,8 +469,13 @@ function clientOfFrame() {
   return Renderer.K8sApi.KubeJsonApi.forCluster(cluster.id);
 }
 
-function pathOf({ group, version, namespace, resource, name }: WriteTarget): string {
-  return `/${["apis", group, version, "namespaces", namespace, resource, name].map(encodeURIComponent).join("/")}`;
+function pathOf(target: NewTarget): string {
+  return `${listPathOf(target)}/${encodeURIComponent(target.name)}`;
+}
+
+// Where an object is created: the path without its name.
+function listPathOf({ group, version, namespace, resource }: NewTarget): string {
+  return `/${["apis", group, version, "namespaces", namespace, resource].map(encodeURIComponent).join("/")}`;
 }
 
 function uidOf(object: unknown): unknown {

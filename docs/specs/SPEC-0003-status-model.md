@@ -3109,3 +3109,15 @@ second, and reads `src/common/parsers/` too.
   P12, the message of a condition of every object that says that a call to a
   runtime extension failed is given with each address cut, as that of an
   ExtensionConfig is. No health, activity, note or tone changes.
+- Amended by SPEC-0024 on 2026-12-28, for P8: `index.ts` exports
+  `acceptsClusters(clusterClass)`, which says whether the webhook of Cluster
+  would check a new Cluster against the class, by the rule of SPEC-0024, F9. The
+  answer is yes, or no with its cause. `not-ready`: the condition
+  `VariablesReady` is missing or `False`, with its message when it has one; an
+  `Unknown` one accepts, as in the project. `older-status`:
+  `status.observedGeneration` is not `metadata.generation`, a missing one
+  included; a class with no `metadata.generation` does not accept either, where
+  the project would compare 0 with 0. When both hold the second is given, as the
+  webhook looks at it first: the message can be of the class before its last
+  change. No health, activity, note or tone changes, and the mark
+  Older generation stays as P8 has it.

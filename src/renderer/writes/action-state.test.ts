@@ -1,20 +1,29 @@
 // @vitest-environment jsdom
 
+import { Common } from "@freelensapp/extensions";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   arrivedLate,
   closeAction,
   confirmationOf,
+  isReplaced,
+  objectOf,
   openAction,
   openedAction,
   writeKeyOf,
   writesToSend,
 } from "./action-state";
 
-import type { WriteOutcome, WriteRequest } from "../../common/views/write-requests";
+import type {
+  AnnotationPatch,
+  DeleteRequest,
+  FieldPatch,
+  ObjectCreate,
+  WriteOutcome,
+} from "../../common/views/write-requests";
 import type { Action, ActionPlan, ConfirmedWrite, KnownOfAction } from "./action-state";
 
-const REQUEST: WriteRequest = {
+const REQUEST: FieldPatch = {
   verb: "patch",
   target: {
     group: "cluster.x-k8s.io",
@@ -32,7 +41,7 @@ const REQUEST: WriteRequest = {
   to: 5,
 };
 
-const CONTROL_PLANE: WriteRequest = {
+const CONTROL_PLANE: FieldPatch = {
   ...REQUEST,
   target: {
     ...REQUEST.target,
@@ -66,6 +75,63 @@ function withPlan(over: Partial<ActionPlan>, rest: Partial<KnownOfAction> = {}):
 function checkedBy(outcome: WriteOutcome | undefined, permission: "allowed" | "not-known" | "denied" = "allowed") {
   return withPlan({ check: CONTROL_PLANE }, { check: { permission, outcome } });
 }
+
+const DELETE: DeleteRequest = { verb: "delete", target: REQUEST.target };
+const DELETED: ConfirmedWrite = { request: DELETE, shown: null, live: null, replaced: false, permission: "allowed" };
+const MARK: AnnotationPatch = {
+  verb: "annotate",
+  target: REQUEST.target,
+  key: "example.io/mark",
+  from: null,
+  to: "",
+  bare: false,
+};
+const UNMARK: AnnotationPatch = { ...MARK, from: "a", to: null };
+
+function createOf(name: string): ObjectCreate {
+  return {
+    verb: "create",
+    target: {
+      group: "cluster.x-k8s.io",
+      version: "v1beta2",
+      resource: "clusters",
+      kind: "Cluster",
+      namespace: "default",
+      name,
+    },
+    body: {
+      apiVersion: "cluster.x-k8s.io/v1beta2",
+      kind: "Cluster",
+      metadata: { name, namespace: "default" },
+      spec: { topology: { version: "v1.36.1" } },
+    },
+  };
+}
+
+const CREATE = createOf("demo");
+const CREATED: ConfirmedWrite = { request: CREATE, shown: null, live: null, replaced: false, permission: "allowed" };
+const LOST = { request: CREATE, outcome: { state: "unknown", message: "a 504", read: true } } as const;
+const LOST_WORDS =
+  "The cluster did not say whether it was created, and there is no Cluster default/demo now. The request may still arrive: look at the list before you send again, under another name too.";
+const ACKNOWLEDGE = { label: "I know.", of: "v1.36.1 to v1.37.0" };
+const CREATE_QUESTION = {
+  verb: "create",
+  target: { group: "cluster.x-k8s.io", resource: "clusters", namespace: "default" },
+} as const;
+const CREATE_WORDS = {
+  checking: "Checking with the cluster. Nothing is written.",
+  refused: "The cluster would refuse this. Nothing was written.",
+  notChecked: { before: "Not checked with the cluster:", after: "It is checked when you create it." },
+};
+
+function creation(over: Partial<ActionPlan> = {}, rest: Partial<KnownOfAction> = {}): KnownOfAction {
+  return withPlan(
+    { writes: [CREATE], check: CREATE, checkWords: CREATE_WORDS, ...over },
+    { writes: [CREATED], check: { permission: "allowed", outcome: { state: "accepted", late: false } }, ...rest },
+  );
+}
+
+const answered = (outcome: WriteOutcome) => ({ check: { permission: "allowed", outcome } }) as const;
 
 const MOVED = { request: REQUEST, outcome: { state: "moved" } } as const;
 const REFUSED = { request: REQUEST, outcome: { state: "refused", code: 403, message: "no: a policy" } } as const;
@@ -255,6 +321,322 @@ describe("the state of the confirmation (SPEC-0018, the table of its states)", (
   });
 });
 
+describe("the states that the other actions add (SPEC-0021, SPEC-0024, SPEC-0025, SPEC-0026)", () => {
+  const WARNED = { state: "accepted", late: false, warnings: ["one", "two"], answer: { spec: {} } } as const;
+  const UNCHECKED = { is: () => true, words: "It would not check its variables:", accepted: "Not checked." };
+
+  it.each<[string, KnownOfAction, ReturnType<typeof confirmationOf>]>([
+    [
+      "Not allowed, by what the action asks for itself",
+      creation({}, { asked: { question: CREATE_QUESTION, permission: "denied" } }),
+      { name: "not-allowed", words: "Your account may not create clusters in the namespace default.", on: false },
+    ],
+    [
+      "Not allowed, with what the action says after it",
+      creation(
+        { writes: [], afterDenial: "You can copy the object." },
+        { writes: [], asked: { question: CREATE_QUESTION, permission: "denied" } },
+      ),
+      {
+        name: "not-allowed",
+        words: "Your account may not create clusters in the namespace default. You can copy the object.",
+        on: false,
+      },
+    ],
+    [
+      "Asking, by what the action asks for itself",
+      creation({}, { asked: { question: CREATE_QUESTION, permission: "asking" } }),
+      { name: "asking", words: "Asking the cluster whether you may do this.", on: false },
+    ],
+    [
+      "Not ready",
+      creation({ notReady: "This ClusterClass is not ready." }),
+      { name: "not-ready", words: "This ClusterClass is not ready.", on: false },
+    ],
+    [
+      "Input refused, by what is missing, before what is wrong",
+      creation({ problem: "Wrong.", missing: [{ label: "region", fieldId: "f-region" }] }),
+      {
+        name: "input-refused",
+        words: "Still to fill in:",
+        missing: [{ label: "region", fieldId: "f-region" }],
+        on: false,
+      },
+    ],
+    ["nothing is missing", creation({ missing: [] }), { name: "ready", on: true }],
+    [
+      "Reading",
+      withPlan({ writes: [DELETE], waiting: "Reading what goes with this Cluster." }, { writes: [DELETED] }),
+      { name: "reading", words: "Reading what goes with this Cluster.", on: false },
+    ],
+    [
+      "Checking, in the words of the action",
+      creation({}, { check: { permission: "allowed" } }),
+      { name: "checking", words: "Checking with the cluster. Nothing is written.", on: false },
+    ],
+    [
+      "Refused by a check, in the words of the action",
+      creation({}, answered({ state: "refused", code: 422, message: "no", causes: [{ field: "spec", message: "x" }] })),
+      {
+        name: "refused-by-check",
+        words: "The cluster would refuse this. Nothing was written.",
+        message: "no",
+        on: false,
+      },
+    ],
+    [
+      "Refused by a check, with the lines of the action for its causes",
+      creation(
+        { refusalLines: (causes) => causes.map(({ field }) => `At ${field}.`) },
+        answered({ state: "refused", code: 422, message: "no", causes: [{ field: "spec", message: "x" }] }),
+      ),
+      {
+        name: "refused-by-check",
+        words: "The cluster would refuse this. Nothing was written.",
+        lines: ["At spec."],
+        on: false,
+      },
+    ],
+    [
+      "Refused by a check with no cause, whose message stays",
+      creation({ refusalLines: () => ["Never."] }, answered({ state: "refused", code: 422, message: "no" })),
+      {
+        name: "refused-by-check",
+        words: "The cluster would refuse this. Nothing was written.",
+        message: "no",
+        on: false,
+      },
+    ],
+    [
+      "Unchecked",
+      creation({ unchecked: UNCHECKED }, answered(WARNED)),
+      { name: "unchecked", words: "It would not check its variables:", lines: ["one", "two"], on: false },
+    ],
+    [
+      "Unchecked with no warning",
+      creation({ unchecked: UNCHECKED }, answered({ ...WARNED, warnings: [] })),
+      { name: "unchecked", words: "It would not check its variables:", on: false },
+    ],
+    [
+      "Warned",
+      creation({ unchecked: { ...UNCHECKED, is: () => false } }, answered(WARNED)),
+      { name: "warned", words: "The cluster warns:", lines: ["one", "two"], on: true },
+    ],
+    [
+      "Ready, with no warning",
+      creation({ unchecked: { ...UNCHECKED, is: () => false } }, answered({ ...WARNED, warnings: [] })),
+      { name: "ready", on: true },
+    ],
+    [
+      "To acknowledge",
+      withPlan({ acknowledge: ACKNOWLEDGE }),
+      { name: "to-acknowledge", words: "Tick the box to go on.", on: false },
+    ],
+    [
+      "To acknowledge again, of another text",
+      withPlan({ acknowledge: ACKNOWLEDGE }, { acknowledged: "v1.36.1 to v1.36.4" }),
+      { name: "to-acknowledge", words: "Tick the box to go on.", on: false },
+    ],
+    [
+      "acknowledged",
+      withPlan({ acknowledge: ACKNOWLEDGE }, { acknowledged: ACKNOWLEDGE.of }),
+      { name: "ready", on: true },
+    ],
+    [
+      "Refused, with the lines of the action for its causes",
+      creation(
+        { refusalLines: (causes) => causes.map(({ field }) => `At ${field}.`) },
+        {
+          standing: {
+            request: CREATE,
+            outcome: { state: "refused", code: 422, message: "no", causes: [{ field: "spec", message: "x" }] },
+          },
+        },
+      ),
+      { name: "refused", words: "The API server refused this. Nothing was written.", lines: ["At spec."], on: true },
+    ],
+    [
+      "Look again",
+      creation({ notice: "The ClusterClass changed." }),
+      { name: "look-again", words: "The ClusterClass changed.", on: true },
+    ],
+  ])("%s", (_name, state, expected) => {
+    expect(confirmationOf(state)).toEqual(expected);
+  });
+
+  it("come in one order, each said when those before it are gone", () => {
+    const REFUSAL = { permission: "allowed", outcome: { state: "refused", code: 409, message: "" } } as const;
+    // Everything holds; each step takes away the first.
+    const steps: [string, Partial<ActionPlan>, Partial<KnownOfAction>][] = [
+      ["sending", {}, {}],
+      ["gone", {}, { sending: false }],
+      ["not-allowed", { gone: undefined }, {}],
+      ["not-ready", {}, { asked: { question: CREATE_QUESTION, permission: "asking" } }],
+      ["changed", { notReady: undefined }, {}],
+      ["input-refused", {}, { writes: [CREATED] }],
+      ["reading", { missing: undefined }, {}],
+      ["asking", { waiting: undefined }, {}],
+      ["checking", {}, { asked: { question: CREATE_QUESTION, permission: "allowed" } }],
+      ["refused-by-check", {}, { check: REFUSAL }],
+      ["unchecked", {}, answered(WARNED)],
+      ["name-to-type", { unchecked: undefined }, {}],
+      ["to-acknowledge", {}, { typedName: "demo" }],
+      ["refused", {}, { acknowledged: ACKNOWLEDGE.of }],
+      ["not-checked", {}, { standing: undefined, check: { permission: "allowed", outcome: LOST.outcome } }],
+      ["look-again", {}, answered(WARNED)],
+      ["warned", { notice: undefined }, {}],
+      ["ready", {}, answered({ ...WARNED, warnings: [] })],
+    ];
+    let state = creation(
+      {
+        gone: "Gone.",
+        notReady: "Not ready.",
+        missing: [{ label: "region", fieldId: "f" }],
+        waiting: "Reading.",
+        unchecked: UNCHECKED,
+        typedName: "demo",
+        acknowledge: ACKNOWLEDGE,
+        notice: "Look.",
+      },
+      {
+        sending: true,
+        asked: { question: CREATE_QUESTION, permission: "denied" },
+        writes: [CREATED, { ...WRITE, live: 4 }],
+        check: { permission: "allowed" },
+        standing: REFUSED,
+      },
+    );
+    const said = steps.map(([, plan, over]) => {
+      state = { ...state, ...over, plan: { ...state.plan, ...plan } };
+      return confirmationOf(state);
+    });
+
+    expect(said.map(({ name }) => name)).toEqual(steps.map(([name]) => name));
+    expect(said.map(({ on }) => on)).toEqual([...Array(13).fill(false), ...Array(5).fill(true)]);
+  });
+
+  it.each([
+    [400, "refused-by-check"],
+    [403, "refused-by-check"],
+    [404, "refused-by-check"],
+    [409, "refused-by-check"],
+    [422, "refused-by-check"],
+    [429, "not-checked"],
+    [500, "not-checked"],
+  ])("a check of a create answered %i reads %s", (code, name) => {
+    expect(confirmationOf(creation({}, answered({ state: "refused", code, message: "why" })))).toEqual(
+      name === "refused-by-check"
+        ? { name, words: CREATE_WORDS.refused, message: "why", on: false }
+        : {
+            name,
+            words: CREATE_WORDS.notChecked.before,
+            message: "why",
+            after: CREATE_WORDS.notChecked.after,
+            on: true,
+          },
+    );
+  });
+
+  it.each([404, 409])("a check of a field answered %i is still no refusal", (code) => {
+    expect(confirmationOf(checkedBy({ state: "refused", code, message: "why" })).name).toBe("not-checked");
+  });
+});
+
+describe("a mark that changed (SPEC-0021)", () => {
+  const marked = (request: AnnotationPatch, shown: string | null, live: string | null) =>
+    confirmationOf(known({ writes: [{ ...WRITE, request: { ...request, from: live }, shown, live }] }));
+
+  it("leaves nothing to do when somebody set it, or took it off, meanwhile", () => {
+    expect(marked(MARK, null, "b")).toEqual({ name: "changed", words: "Somebody marked it meanwhile.", on: false });
+    expect(marked(UNMARK, "a", null)).toEqual({
+      name: "changed",
+      words: "Somebody took the mark off meanwhile.",
+      on: false,
+    });
+  });
+
+  it("is taken as it is now when it is to be taken off with another value", () => {
+    expect(marked(UNMARK, "a", "b")).toEqual({
+      name: "changed",
+      words: "Somebody set this mark again meanwhile.",
+      use: "Use it",
+      on: false,
+    });
+  });
+
+  it("that nobody could tell the end of has arrived when the key is there, whatever its value", () => {
+    const standing = { request: MARK, outcome: { state: "unknown", message: "", read: true } } as const;
+    const lost = (live: string | null) => known({ standing, writes: [{ ...WRITE, request: MARK, shown: null, live }] });
+
+    expect([arrivedLate(lost("b")), arrivedLate(lost(null))]).toEqual([true, false]);
+    expect(confirmationOf(lost("b")).name).toBe("not-known");
+  });
+
+  it("is sent from the value shown", () => {
+    expect(writesToSend([{ ...WRITE, request: UNMARK, shown: "b", live: "b" }])).toEqual([{ ...UNMARK, from: "b" }]);
+    expect(writesToSend([{ ...WRITE, request: MARK, shown: null, live: null }])).toEqual([MARK]);
+  });
+});
+
+describe("a deletion", () => {
+  const LOST_DELETE = { request: DELETE, outcome: { state: "unknown", message: "", read: true } } as const;
+  const lostDelete = (plan: Partial<ActionPlan> = {}, writes: readonly ConfirmedWrite[] = [DELETED]) =>
+    withPlan({ writes: [DELETE], ...plan }, { writes, standing: LOST_DELETE });
+
+  it("has no value to change, and can be sent", () => {
+    expect(confirmationOf(withPlan({ writes: [DELETE] }, { writes: [DELETED] }))).toEqual({ name: "ready", on: true });
+  });
+
+  it.each([
+    ["the object has a deletion time", lostDelete({ deleting: true })],
+    ["the object left the store", lostDelete({ gone: "The Machine is not there any more.", writes: [] }, [])],
+    ["another object has its name", lostDelete({}, [{ ...DELETED, replaced: true }])],
+  ])("that nobody could tell the end of has arrived when %s, and is not Gone", (_name, state) => {
+    expect(arrivedLate(state)).toBe(true);
+    expect(confirmationOf(state).name).toBe("not-known");
+  });
+
+  it("has not arrived while the object is as it was, nor by what happens after a refusal", () => {
+    const refused = { request: DELETE, outcome: { state: "refused", code: 409, message: "" } } as const;
+
+    expect(arrivedLate(lostDelete())).toBe(false);
+    expect(arrivedLate({ ...lostDelete({ gone: "Gone." }), standing: refused })).toBe(false);
+    expect(confirmationOf({ ...lostDelete({ gone: "Gone." }), standing: refused }).name).toBe("gone");
+  });
+});
+
+describe("a create that nobody could tell the end of (SPEC-0024)", () => {
+  const BESIDE = [{ words: LOST_WORDS, message: "a 504" }];
+
+  it("stands beside the state, whatever it is, and leaves the button as it is", () => {
+    expect(confirmationOf(creation({}, { lost: LOST }))).toEqual({ name: "ready", beside: BESIDE, on: true });
+    expect(confirmationOf(creation({ problem: "Wrong." }, { lost: LOST }))).toEqual({
+      name: "input-refused",
+      words: "Wrong.",
+      beside: BESIDE,
+      on: false,
+    });
+  });
+
+  it("stands before the words of an Escape over what was typed", () => {
+    const leaving = { words: "Press Escape again, or Cancel, to lose what you wrote." };
+
+    expect(confirmationOf(creation({}, { lost: LOST, leaving: true })).beside).toEqual([...BESIDE, leaving]);
+    expect(confirmationOf(creation({}, { leaving: true })).beside).toEqual([leaving]);
+  });
+
+  it("has arrived when a store has it with every value that was sent, whatever is typed now", () => {
+    const { body } = CREATE;
+    const other = { ...body, spec: { topology: { version: "v1.35.0" } } };
+    const now = { writes: [{ ...CREATED, request: createOf("another") }], lost: LOST };
+
+    expect(arrivedLate(creation({}, { ...now, stored: { ...body, status: {} } }))).toBe(true);
+    expect(arrivedLate(creation({}, { ...now, stored: other }))).toBe(false);
+    expect(arrivedLate(creation({}, now))).toBe(false);
+    expect(arrivedLate(creation({}, { stored: body }))).toBe(false);
+  });
+});
+
 describe("the answer of a dry run (SPEC-0018, G10)", () => {
   const refusal = (code: number): WriteOutcome => ({ state: "refused", code, message: `a ${code}` });
 
@@ -329,6 +711,36 @@ describe("what is sent (SPEC-0018, G1, G2)", () => {
     expect(writeKeyOf({ ...REQUEST, label: "spec.paused" })).not.toBe(writeKeyOf(REQUEST));
     expect(writeKeyOf(CONTROL_PLANE)).not.toBe(writeKeyOf(REQUEST));
   });
+
+  it("knows a create through a change of its name, and tells each other verb and each mark apart", () => {
+    expect(writeKeyOf(createOf("another"))).toBe(writeKeyOf(CREATE));
+
+    const keys = [REQUEST, DELETE, MARK, { ...MARK, key: "example.io/other" }, CREATE].map(writeKeyOf);
+
+    expect(new Set(keys).size).toBe(5);
+  });
+});
+
+describe("the object of an action", () => {
+  const object = { kind: "MachineDeployment", namespace: "default", name: "md-0", cluster: "md", uid: "uid-1" };
+  const action: Action<string> = { title: "Create Cluster", object, initial: "", plan: () => PLAN };
+
+  it("is named from what is typed when it is a function", () => {
+    expect(objectOf(action, "demo")).toBe(object);
+    expect(objectOf({ ...action, object: (name) => ({ ...object, name }) }, "demo").name).toBe("demo");
+  });
+
+  it("is another one when a write on it, and on no other, has another uid (SPEC-0026)", () => {
+    const again = { ...REQUEST, target: { ...REQUEST.target, uid: "uid-2" } };
+
+    expect(isReplaced(object, again)).toBe(true);
+    expect(isReplaced(object, REQUEST)).toBe(false);
+    expect(isReplaced({ ...object, uid: undefined }, again)).toBe(false);
+    expect(isReplaced({ ...object, kind: "Machine" }, again)).toBe(false);
+    expect(isReplaced({ ...object, namespace: "other" }, again)).toBe(false);
+    expect(isReplaced({ ...object, name: "md-1" }, again)).toBe(false);
+    expect(isReplaced({ ...object, kind: "Cluster", name: "demo" }, CREATE)).toBe(false);
+  });
 });
 
 describe("the open action of the frame", () => {
@@ -361,6 +773,42 @@ describe("the open action of the frame", () => {
     expect(openedAction()?.id).not.toBe(first?.id);
     closeAction();
     expect(openedAction()).toBeUndefined();
+  });
+
+  it("begins what the action begins, once, after it is open, and ends it as it closes or as the next one opens", () => {
+    const signals: AbortSignal[] = [];
+    const open: boolean[] = [];
+    const reading: Action<number> = {
+      ...action,
+      opened: (signal) => {
+        signals.push(signal);
+        open.push(openedAction()?.action.opened === reading.opened);
+      },
+    };
+
+    openAction(reading, button());
+    expect([signals.length, open, signals[0].aborted]).toEqual([1, [true], false]);
+    openAction(reading, button());
+    expect(signals.map(({ aborted }) => aborted)).toEqual([true, false]);
+    closeAction();
+    expect(signals.map(({ aborted }) => aborted)).toEqual([true, true]);
+  });
+
+  it("stays open when what the action begins throws, which the log says", () => {
+    const error = vi.spyOn(Common.logger, "error").mockImplementation(() => undefined);
+
+    openAction(
+      {
+        ...action,
+        opened: () => {
+          throw new Error("no client");
+        },
+      },
+      button(),
+    );
+    expect(openedAction()).toBeDefined();
+    expect(error.mock.calls).toEqual([["[CAPI] Scale MachineDeployment md-0: Error: no client"]]);
+    error.mockRestore();
   });
 
   it("gives the focus back to its button as it closes", () => {

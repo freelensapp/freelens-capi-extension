@@ -558,4 +558,23 @@ Answered on 2026-12-28, each as this spec proposed, under the delegation for M3:
 
 ## Notes and deviations
 
-Filled during implementation.
+Decided while implementing the confirmation, before this action, under the
+delegation for milestone 3 and not by the maintainer:
+
+- **`lists` and `waiting`** are those of SPEC-0026, and are made with the
+  members of this spec, before both actions.
+- **`checkWords`** has `notChecked` in two parts, `before` and `after`, since
+  the why stands in the middle: "Not checked with the control plane:", the why,
+  "If it refuses v1.36.4, the upgrade does not start, and the version cannot go
+  back." SPEC-0024 uses the same member for its own words.
+- **The box** of the host cannot be reached by the keyboard nor by a screen
+  reader: its sheet gives the input `display: none`
+  (`freelens:packages/core/src/renderer/components/checkbox/checkbox.scss`). The
+  sheet of the confirmation gives it back, with an outline when it has the
+  focus. It is left out of the first focus, which goes to a field or to Cancel.
+  It is off while the write is in flight. How it looks and how the keyboard
+  reaches it in Freelens is for this action to try: a unit test sees no sheet.
+- **A line that is a check alone** is marked `checkOnly` in `ALLOWED_WRITES`,
+  and the module throws when it is asked to write it.
+- **Not here**: a guard that is a boolean or null, the read of one ClusterClass
+  by its name and the two lines of `ALLOWED_WRITES`, which come with the action.

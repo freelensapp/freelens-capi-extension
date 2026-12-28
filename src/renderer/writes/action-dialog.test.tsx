@@ -10,17 +10,23 @@ import { ActionDialog } from "./action-dialog";
 import { closeAction, openAction, openedAction } from "./action-state";
 import { checkWrite, mayWrite, sendWrite } from "./cluster-writes";
 
-import type { WriteOutcome, WritePermission, WriteRequest } from "../../common/views/write-requests";
+import type { FieldPatch, WriteOutcome, WritePermission } from "../../common/views/write-requests";
 import type { Action, ActionFormProps, ActionPlan } from "./action-state";
 
 // The dialog of SPEC-0018 with an action of the test, a number and a form of one field. The module that writes is
 // replaced: what each call gets, and how many there are, is what these cases read (U4).
-vi.mock("./cluster-writes", () => ({ sendWrite: vi.fn(), checkWrite: vi.fn(), mayWrite: vi.fn() }));
+vi.mock("./cluster-writes", () => ({
+  sendWrite: vi.fn(),
+  checkWrite: vi.fn(),
+  mayWrite: vi.fn(),
+  lookFor: vi.fn(),
+  mayDo: vi.fn(),
+}));
 
 // What the stores hold of the object, observable as they are.
 const store = observable({ replicas: 3 as number | null, uid: "uid-1", there: true, name: "md-0" });
 
-function requestTo(to: number, resource = "machinedeployments", kind = "MachineDeployment"): WriteRequest {
+function requestTo(to: number, resource = "machinedeployments", kind = "MachineDeployment"): FieldPatch {
   return {
     verb: "patch",
     target: {
@@ -398,7 +404,7 @@ describe("the live value (SPEC-0018, G2)", () => {
     expect(screen.queryByTestId("capi-action-use")).toBeNull();
 
     await enter();
-    expect(vi.mocked(sendWrite).mock.calls[0][0].from).toBe(4);
+    expect(vi.mocked(sendWrite).mock.calls[0][0]).toMatchObject({ from: 4 });
   });
 
   it("is that of the answer when the write found another, before the store has it, and follows the store after", async () => {
@@ -478,7 +484,7 @@ describe("the dry run (SPEC-0018, G10)", () => {
     await wait(499);
     expect(checkWrite).not.toHaveBeenCalled();
     await wait(1);
-    expect(vi.mocked(checkWrite).mock.calls.map(([{ to }]) => to)).toEqual([15]);
+    expect(vi.mocked(checkWrite).mock.calls.map(([request]) => (request as FieldPatch).to)).toEqual([15]);
     await answer.resolve(ACCEPTED);
     expect([stateName(), confirm().disabled]).toEqual(["ready", false]);
     expect(sendWrite).not.toHaveBeenCalled();
@@ -759,7 +765,10 @@ describe("the name to type (SPEC-0018, G4)", () => {
     const parts = [...(said().parentElement?.children ?? [])];
     const name = screen.getByTestId("capi-action-name");
 
-    expect(parts.map((part) => [said(), name, confirm()].findIndex((one) => part.contains(one)))).toEqual([0, 1, 2]);
+    // Between them are the lines and the box of other actions, with nothing in them here.
+    expect(
+      parts.map((part) => [said(), name, confirm()].findIndex((one) => part.contains(one))).filter((at) => at >= 0),
+    ).toEqual([0, 1, 2]);
     expect(parts.some((part) => part.contains(field()))).toBe(false);
   });
 });

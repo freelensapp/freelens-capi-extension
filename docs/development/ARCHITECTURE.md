@@ -640,16 +640,34 @@ kubeconfig actions, which hand it only to the user who asked.
   by the same microtask, as the last lets it go, and which no view takes
   `controllers` from, waits for or says in a line of the details.
 - **Writes.** Each write has its own spec and a confirmation that names its
-  target. A write on what a managed topology owns goes to the topology of
-  the Cluster. The extension never writes a `status`, never removes a
-  finalizer and never turns off a check of a webhook. One module sends every
-  write, every dry run and every question about a permission,
+  target. A write on what a managed topology owns goes to the topology of the
+  Cluster. The extension never writes a `status`, never removes a finalizer and
+  never turns off a check of a webhook. One module sends every write, every dry
+  run and every question about a permission,
   `src/renderer/writes/cluster-writes.ts`, to the cluster of the frame alone,
   through the client of the host that takes any path, and only what its closed
-  list `ALLOWED_WRITES` holds, by verb, resource and field. A PATCH of a value
-  tests the uid of the object and the value that the user saw; after an answer
-  that does not say whether it was written, the module reads the object once and
-  says what it found. An action is data, an `Action` of
+  list `ALLOWED_WRITES` holds, by verb, resource and field; a line marked
+  `checkOnly` can be sent as a dry run and not as a write. A write has one of
+  four verbs, which `src/common/views/write-requests.ts` describes as plain
+  data: a PATCH of a value, which tests the uid of the object and the value that
+  the user saw; a PATCH of one annotation, set or taken off, which tests the
+  same; a DELETE, whose uid, policy and all the rest are in its body, since a
+  query beside a body is ignored (SPEC-0021, K1); and a create, whose body holds
+  `apiVersion`, `kind`, `metadata` and `spec` and nothing else, and which reads
+  the whole answer for its warnings and its causes (SPEC-0024). A DELETE and a
+  mark have no dry run: the module throws on one before anything leaves. After
+  an answer to a write that does not say whether it was written, the module
+  reads the object once and says what it found; so it does after a 422 of a
+  PATCH or of a DELETE, and after a 409 of a DELETE, which is the answer for
+  another uid and for a conflict of the storage. For a create it looks for the
+  name, after no 4xx, and takes the object for its own only when it holds every
+  value that was sent; the confirmation asks for that look again before a second
+  send, and sends no create of another name when the look cannot read. A write
+  with no uid throws before anything leaves, but a create, which has none. No
+  read follows a dry run. Whether the project would check a new Cluster against
+  its ClusterClass is an answer of the
+  status model, `acceptsClusters` of `src/common/status/cluster-class.ts`
+  (SPEC-0003, P8), which no view derives. An action is data, an `Action` of
   `src/renderer/writes/action-state.ts`, and one dialog shows it, mounted once
   for the frame in `clusterFrameComponents`, outside the pages, so that an
   outcome is told also when the page that asked is gone. The check of Safety,

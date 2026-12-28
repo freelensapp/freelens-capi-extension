@@ -88,6 +88,8 @@ export interface StubRequest {
 export interface StubAnswer {
   readonly status: number;
   readonly body: unknown;
+  // What `getResponse` gives of the headers, a `Warning` among them: the other methods give none to their caller.
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 const FRAME_CLUSTER = { id: "frame-cluster", name: "management" };
@@ -364,7 +366,39 @@ function clientForCluster(cluster: string) {
       throw new StubApiFailure(status, (data as { message?: string }).message ?? "");
     };
 
-  return { get: send("GET"), post: send("POST"), patch: send("PATCH") };
+  // The answer itself (json-api.ts:327-347): the method and the body, as text, are the caller's, and a refusal is no
+  // failure.
+  const getResponse = async (
+    path: string,
+    params: { query?: Record<string, string> } = {},
+    init: StubRequestInit & { method?: string; body?: string } = {},
+  ) => {
+    const query = new URLSearchParams(params.query).toString();
+    const request: StubRequest = {
+      cluster,
+      method: init.method ?? "GET",
+      url: query === "" ? path : `${path}?${query}`,
+      headers: { "content-type": "application/json", ...init.headers },
+      ...(init.body === undefined ? {} : { body: JSON.parse(init.body) }),
+    };
+
+    host.requests.push(request);
+
+    const { status, body, headers } = await new Promise<StubAnswer>((resolve, reject) => {
+      const abort = () => reject(new DOMException("The user aborted a request.", "AbortError"));
+
+      if (init.signal?.aborted) abort();
+      init.signal?.addEventListener("abort", abort);
+      Promise.resolve(host.answer(request)).then(resolve, reject);
+    });
+
+    return new Response(typeof body === "string" ? body : JSON.stringify(body), {
+      status,
+      headers: { "content-type": "application/json", ...headers },
+    });
+  };
+
+  return { get: send("GET"), post: send("POST"), patch: send("PATCH"), del: send("DELETE"), getResponse };
 }
 
 class LensExtensionKubeObject {
@@ -1253,6 +1287,7 @@ class DrawnErrorBoundary extends React.Component<StubErrorBoundaryProps, { error
 
 interface StubDialogProps {
   isOpen?: boolean;
+  pinned?: boolean;
   close?: () => void;
   "data-testid"?: string;
   children?: React.ReactNode;
@@ -1261,7 +1296,8 @@ interface StubDialogProps {
 // The dialog of the host with no animation (freelens:packages/core/src/renderer/components/dialog/dialog.tsx, at
 // v2.2.0): in a portal on the body, it closes on Escape, through a listener on the body that stops the key there, on a
 // click outside its content and at any change of the address, which the stub takes from the parameters of the page. It
-// has no role, no trap and no return of the focus, and it stops every click, so that a drawer under it stays open.
+// has no role, no trap and no return of the focus, and it stops every click, so that a drawer under it stays open. One
+// that is `pinned` hears neither the Escape nor the click outside (dialog.tsx:131-150).
 class Dialog extends React.Component<StubDialogProps, { isOpen: boolean }> {
   state = { isOpen: this.props.isOpen ?? false };
   #root = React.createRef<HTMLDivElement>();
@@ -1289,13 +1325,13 @@ class Dialog extends React.Component<StubDialogProps, { isOpen: boolean }> {
   };
 
   #onKey = (event: KeyboardEvent) => {
-    if (event.code !== "Escape") return;
+    if (this.props.pinned || event.code !== "Escape") return;
     this.#close();
     event.stopPropagation();
   };
 
   #onClick = (event: MouseEvent) => {
-    if (this.#content.current?.contains(event.target as Node)) return;
+    if (this.props.pinned || this.#content.current?.contains(event.target as Node)) return;
     this.#close();
     event.stopPropagation();
   };
@@ -1341,6 +1377,33 @@ function Button(props: {
     },
     label,
     children,
+  );
+}
+
+// The box of the host (freelens:packages/core/src/renderer/components/checkbox/checkbox.tsx, at v2.2.0). Its sheet gives
+// the input itself `display: none`, which no test here sees.
+function Checkbox(props: {
+  label?: React.ReactNode;
+  className?: string;
+  value?: boolean;
+  disabled?: boolean;
+  onChange?: (value: boolean, event: React.ChangeEvent<HTMLInputElement>) => void;
+  [attribute: string]: unknown;
+}) {
+  const { label, className, value, disabled, onChange, ...rest } = props;
+
+  return React.createElement(
+    "label",
+    { className: ["Checkbox", className].filter(Boolean).join(" ") },
+    React.createElement("input", {
+      ...rest,
+      type: "checkbox",
+      checked: value,
+      disabled,
+      onChange: (event: React.ChangeEvent<HTMLInputElement>) => onChange?.(event.target.checked, event),
+    }),
+    React.createElement("i", { className: "check-icon" }),
+    React.createElement("span", { className: "label" }, label),
   );
 }
 
@@ -1651,6 +1714,7 @@ export const Renderer = {
   Component: {
     Badge,
     Button,
+    Checkbox,
     Dialog,
     Drawer,
     DrawerItem,
