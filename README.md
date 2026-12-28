@@ -366,8 +366,9 @@ once past them: with the Deployments and the seven kinds of the operator, every
 one is followed in 3 namespaces, and in 2 while the overview or the page of the
 providers, which read the inventory too, is open. The views keep the marks of
 what was read once,
-say its time, and read it again when a view of the cluster opens or, for a read
-in the namespaces of the filter, when the filter changes.
+say its time, and read it again when a view of the cluster opens, for a read in
+the namespaces of the filter when the filter changes, and for one in the
+accessible namespaces when those change.
 
 The message of a condition of an object of the operator can repeat an address
 that a user wrote in it, as that of the components to fetch, with a password or

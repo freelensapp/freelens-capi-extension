@@ -3103,8 +3103,8 @@ second, and reads `src/common/parsers/` too.
   up to date: MachinesUpToDate says why." and "It is not up to date with its
   owner: UpToDate says why.". The second does not say that the Machine differs
   from the spec of its owner, which it matches already while it updates in place
-  (api/core/v1beta2/machine_types.go:180-183). When the note shows does not
-  change.
+  (cluster-api-v1.15.1:api/core/v1beta2/machine_types.go:181-183). When the note
+  shows does not change.
 - Amended by SPEC-0014 on 2026-12-28, for P27: by the sixth row of SPEC-0014,
   P12, the message of a condition of every object that says that a call to a
   runtime extension failed is given with each address cut, as that of an

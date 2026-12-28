@@ -3706,15 +3706,20 @@ and not by the maintainer:
   the text of a Status, typed as read, found no row. The page gives the search
   the text of the cell, and nothing where the Cluster has no `Available`, whose
   N/A is no word of the search. The text is not among the words that the list of
-  the overview takes from this one, which are as they were.
+  the overview takes from this one, which are as they were, since that list has no
+  column Status (SPEC-0006, P6).
 - **A Cluster that is deleted while its details are open** keeps what they
   showed, under "This Cluster is not there any more: what it showed is kept until
   the details close.", in the details and in the panel, as the views of the other
   kinds do. Decided on 2026-12-28: the text said nothing of it, and the details
   were emptied at once, but for the words of a Cluster that is not found, which
   stay for one that was never shown there. What was computed last is drawn again
-  as it was, with no clock, and not against reads that lose the objects of the
-  Cluster after it. The tree says that its Cluster is not found, as before.
+  as it was, and not against reads that lose the objects of the Cluster after it.
+  No clock runs for it, so no activity passes its threshold there; the durations
+  that count from an instant that the project wrote are those of the host, and
+  keep following the time, as in the details of a Machine that is not there any
+  more (SPEC-0008, "Notes and deviations"). The tree says that its Cluster is not
+  found, as before.
 - **The tooltip of a class of another namespace** is the text of its cell, whole,
   as that of a class of the same namespace. Changed on 2026-12-28: it said only
   the namespace, which the text already names, and the name of the class, last in
