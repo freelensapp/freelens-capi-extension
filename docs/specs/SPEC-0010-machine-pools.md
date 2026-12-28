@@ -1904,10 +1904,10 @@ their pools carry the finalizer of the controller
 (`integration/fixtures/machine-pools/machinepool.yaml:5-6`), which nothing
 removes on a cluster that runs no controller, so a delete would leave one
 terminating, and every session fails when an object of the fixtures has
-another version after it than before (AGENTS.md, "Workflows"). The session
-makes it through the scripts, a MachinePool with no finalizer in a namespace
-of its own that the filter does not select, as the session of the tree makes
-its Machine, deletes it through the scripts, checks that it is gone, and
+another version after it than before (TESTING.md, "What each session checks").
+The session makes it through the scripts, a MachinePool with no finalizer in a
+namespace of its own that the filter does not select, as the session of the tree
+makes its Machine, deletes it through the scripts, checks that it is gone, and
 deletes the namespace at its end, also when a check failed. The session
 fails at its start, saying so, when the fixtures were applied more than 25
 minutes before it, and accepts each tone that a mark may take within that
@@ -2134,8 +2134,8 @@ the real tier, which writes nothing until its last step:
   corrects: the comment of the step of the sessions of the real tier, which
   says that they write only a label on `freelens-capi-md` and the
   definitions of Sveltos (`.github/workflows/test-environment.yaml:470-472`),
-  and the bullets of AGENTS.md, "Workflows" that say what the sessions of
-  the real tier write. The step waits 15
+  and the bullets of TESTING.md, "What each session checks", that say what the
+  sessions of the real tier write. The step waits 15
   minutes at most, 5 for the scale and 10 for the way back, inside the step
   of the sessions of the real tier, which runs under a limit of 40 minutes
   (`.github/workflows/test-environment.yaml:477`; TESTING.md, "Continuous
@@ -2159,10 +2159,9 @@ node reference; and each of the others compares what it shows with what the
 tools of the project say at the moment of its own read, under no name fixed
 in advance: the scale may leave another Machine and another Node than those
 that it found, with the same health, since no Node of that Cluster becomes
-ready (TESTING.md, "The real project"; AGENTS.md, "Workflows", the sessions
-of the real tier). A run that is killed inside the step leaves the pool at 2
-replicas, a state that those sessions read and compare as they do any
-other.
+ready (TESTING.md, "The real project" and "What each session checks"). A run
+that is killed inside the step leaves the pool at 2 replicas, a state that those
+sessions read and compare as they do any other.
 
 ### Manual verification
 
@@ -2868,8 +2867,8 @@ under the delegation for M2, each for the review of the milestone:
   the ready Nodes N/A on its own, the colon before the value of the
   annotation, the spinner while the Clusters load, the reason of a pool whose
   Machines were not read and why the activity of a pool reads Unknown.
-  AGENTS.md, "Workflows" says the four children that the session of the
-  overview expects, and the three kinds that the session of the Clusters
+  TESTING.md, "What each session checks" says the four children that the session
+  of the overview expects, and the three kinds that the session of the Clusters
   expects out of the Custom Resources tree. README.md, "Supported APIs" says
   "a page with their list and details" of the MachinePools as of the Machines,
   though the details are the drawer of this pull request until the second.

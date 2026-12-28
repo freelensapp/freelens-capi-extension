@@ -1009,14 +1009,14 @@ the load of the namespaces of the filter reads them over the whole cluster,
 namespace: for a user with a list of accessible namespaces, or with no right
 to list the namespaces, every namespace of the filter is those alone, and
 the host reads those (`src/renderer/reads/frame-context.ts:6-10`; SPEC-0004,
-P34; AGENTS.md, the restricted session, case 14). Otherwise the line names
-the namespaces that the page read, "counted in the namespaces <a>, <b>, <c>
-and <n> more", the first three by name in the line and every one in its
-tooltip. A second read of every Cluster of the cluster, for the count alone,
-would double the read of the largest kind of a management cluster and need a
-permission over the whole cluster that the page of the Clusters does not ask
-(SPEC-0004, P19); the count says its bounds instead (kit, `docs/design.md`,
-"States that are not the happy one", Partial).
+P34; TESTING.md, "What each session checks", the restricted session, case 14).
+Otherwise the line names the namespaces that the page read, "counted in the
+namespaces <a>, <b>, <c> and <n> more", the first three by name in the line and
+every one in its tooltip. A second read of every Cluster of the cluster, for the
+count alone, would double the read of the largest kind of a management cluster
+and need a permission over the whole cluster that the page of the Clusters does
+not ask (SPEC-0004, P19); the count says its bounds instead (kit,
+`docs/design.md`, "States that are not the happy one", Partial).
 
 The door is a second parameter of the page of the Clusters, `class`,
 `<namespace>/<name>` of a ClusterClass. The page then lists the Clusters of
@@ -1764,9 +1764,9 @@ and the views of the Clusters find the API of a kind of a provider among
 them by the lookup of this rule (`src/renderer/reads/page-stores.ts:193`;
 `src/renderer/reads/cluster-namespace-read.ts:464`), which the restricted
 session proves for the infrastructure cluster in the details of a Cluster
-(SPEC-0004, S2; AGENTS.md, the restricted session, S2). Inference, which
-the restricted case of "Tests" proves, expecting one outcome and failing on
-the other: for a user who may not list
+(SPEC-0004, S2; TESTING.md, "What each session checks", the restricted session,
+S2). Inference, which the restricted case of "Tests" proves, expecting one
+outcome and failing on the other: for a user who may not list
 the definitions, a template of a provider at a served version is a link, as
 with the definitions listed, provided that the user may list its kind; the
 view gets no definition by its name for it. One thing then differs from the
