@@ -448,14 +448,22 @@ else:
   `src/renderer/reads/management-nodes-read.ts`).
 
 It never reads a workload cluster, and never a Secret outside the two
-kubeconfig actions, which hand it only to the user who asked.
+kubeconfig actions, which hand it only to the user who asked: after their
+confirmation the main process sends one GET, for the Secret
+`<cluster>-kubeconfig`, and no store, list or watch holds it (SPEC-0022, P3).
 
 ## Processes
 
-| Process  | What runs there                                                                                                           |
-| -------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Renderer | Every view, and every write to the management cluster                                                                     |
-| Main     | Nothing yet. It comes with the first spec that needs it: adding a workload cluster to the catalog of Freelens is known to |
+| Process  | What runs there                                                                                                                                                                    |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Renderer | Every view, and every write to the management cluster                                                                                                                              |
+| Main     | The kubeconfig of a workload cluster: the one GET of its Secret, the entries of the catalog with their files, and the file that the user saves (`src/main/kubeconfig/`; SPEC-0022) |
+
+A frame asks the main process by one channel, `kubeconfig`, with `invoke` and
+never with a `broadcast`, which would reach every frame and the log. The message
+names the management cluster and the Cluster, and the answer is a state with
+what its words need: no part of the Secret comes back. The types and the guards
+of both sides are in `src/common/kubeconfig/messages.ts`.
 
 ## Shared decisions
 
@@ -782,9 +790,33 @@ kubeconfig actions, which hand it only to the user who asked.
   since other members can turn unhealthy meanwhile, while the uid in the DELETE
   is the one of the Machine at the click that opened it (SPEC-0021, P1, P3 to
   P7).
+- **The kubeconfig of a workload cluster.** The section Access of the details of
+  a Cluster, `src/renderer/details/access-section.tsx` over the pure functions
+  of `src/common/views/cluster-access.ts`, takes its rows from the entries of
+  the catalog, by the labels that the main process gives them, and sends no
+  message to ask for them. Its actions open the confirmation of every other: at
+  its button `sendWrite` hands a `KubeconfigRequest` to the main process, by the
+  one `invoke` of the extension. Open, which asks nothing, and the menu of the
+  catalog, where the dialog of the host asks, hand it by `tellMain`, which takes
+  no write to a cluster. In main `ipc.ts` trusts no message: it checks each field
+  and, but for a removal, which the catalog asks for too, that the frame which
+  sends is that of the management cluster it names; it serves one at a time, an
+  "open" apart. `secret-read.ts` sends the one GET; `usable-kubeconfig.ts` builds
+  a kubeconfig of a closed list of fields, and refuses the rest with a reason of a
+  closed list; `entries.ts` keeps one copy and one record for each cluster in
+  the folder of the extension, and publishes them as a source of the catalog,
+  which it takes away as the extension stops; `save-file.ts` writes the file
+  that the user chose. `src/renderer/catalog-menu.ts` adds "Remove from
+  Freelens" and "Settings" to the menu of an entry. The one library, `js-yaml`,
+  is bundled, and parses the text in the main process alone. The check of Safety
+  holds each of these modules to what it may import and name (SPEC-0022, "The
+  modules", "Safety").
 - **Secrets.** The content of a Secret, of bootstrap data, and the fields of
   KubeadmConfig and KubeadmControlPlane that hold a join token, a password
-  or the content of a file are never shown and never logged. What the tree says
+  or the content of a file are never shown and never logged. Of the kubeconfig
+  of a workload cluster three facts are shown, none a credential: the address of
+  its server, the kind of its credential and the end of its certificate
+  (SPEC-0022, P9). What the tree says
   of the kubeadm configuration of a KubeadmConfig or of its template, numbers
   and words of a closed set, comes from one function, `kubeadmConfigSummaryOf`
   of `src/common/views/kubeadm-config-summary.ts` (SPEC-0014, P10), and a

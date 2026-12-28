@@ -55,6 +55,10 @@ pinned to one exact version. The libraries the host provides at runtime
 (`react`, `react-dom`, `mobx`, `mobx-react`) and their types are
 devDependencies only, for compiling and testing; `electron` is a devDependency
 for its types only.
+`js-yaml` is a library that the host uses and does not provide, so it is in
+`dependencies` and in the bundle, at the version of the Freelens catalog, whose
+rule of Renovate moves it; it has types of its own. The main process reads a
+kubeconfig with it, the parser that the host reads one with (SPEC-0022).
 
 pnpm settings live in `pnpm-workspace.yaml`. A dependency runs its install
 scripts only when `allowBuilds` sets it to `true`; a new dependency with
@@ -174,8 +178,9 @@ Rules that hold on top of the process:
     module sends every write, dry run and question about a permission, and no
     other asks the host for a client, but
     `src/renderer/reads/management-nodes-read.ts` for its one GET of the Nodes
-    (SPEC-0026, P11), or names that list. A line comes with the action that uses
-    it, never before; one with `checkOnly` is never written.
+    (SPEC-0026, P11) and, in main, `src/main/kubeconfig/secret-read.ts` for its one
+    GET of a Secret (SPEC-0022), or names that list. A line comes with the action
+    that uses it, never before; one with `checkOnly` is never written.
   - **G4.** A view describes an `Action` and gives it to `openAction`; the one
     dialog of the frame shows it and calls `sendWrite`. Never a
     `ConfirmDialog` of the host, which closes on a failure too and hides the
@@ -237,6 +242,29 @@ Rules that hold on top of the process:
 - Never store, log or forward credentials or signed URLs.
 - The content of the kubeconfig of a workload cluster never appears on
   screen or in a log.
+- The main process reads one Secret, `<cluster>-kubeconfig`, after a
+  confirmation, and keeps a copy of what it takes of it on the disk, for its user
+  alone, until the user removes the cluster from Freelens (SPEC-0022):
+  - `src/main/kubeconfig/secret-read.ts` alone reads it, with one GET. No part of a
+    credential enters an outcome, a record, a label, a notification, an error or a
+    line of the log: a caught error of the parser, of the client or of the file
+    system never has its message passed on, but the message of a 4xx of the API
+    server and the `code` of a file error. Never a `broadcast`, which logs what it
+    carries.
+  - `src/renderer/read-only.test.ts` holds closed lists for it: `node:fs` in
+    `entries.ts` and `save-file.ts` alone, `electron` in `save-file.ts` alone, the
+    logger in `ipc.ts` alone and once, `Renderer.Ipc` in `cluster-writes.ts` alone
+    and once, `child_process` nowhere. A new module of `src/main/` that needs one of
+    them needs its line there, with the spec that asks for it.
+  - A record on the disk has the version of its `form`. A release reads every form
+    that an earlier one wrote: the case that holds the text of a form is never
+    edited, and a new form adds a case beside it.
+  - In the menu of an entry of the catalog, where no frame of a cluster is, and
+    nowhere else, the `ConfirmDialog` of the host asks (G4, G11).
+  - The confirmation alone imports from `cluster-writes.ts` what sends to a
+    cluster. What speaks with main where it is not, for that menu and for Open, is
+    `tellMain`, which takes no other verb: each module that imports it has its one
+    line in `read-only.test.ts`.
 
 ## Text rules
 
@@ -329,6 +357,13 @@ pnpm clean:all            # Clean everything (dist, dts, node_modules, tgz)
 ```text
 src/
   main/index.ts                  # Main entry (Main.LensExtension)
+  main/kubeconfig/               # The kubeconfig of a workload cluster (SPEC-0022): the one GET of a Secret
+                                 #   (secret-read.ts), what of it can be added (usable-kubeconfig.ts), the copies, the
+                                 #   records and the source of the catalog (entries.ts), the file that the user saves
+                                 #   (save-file.ts), and the messages of the frames (ipc.ts)
+  common/kubeconfig/             # What a frame and main say to each other about it, and the labels of an entry
+                                 #   (messages.ts)
+  renderer/catalog-menu.ts       # "Remove from Freelens" and "Settings" in the menu of an entry (SPEC-0022, P12, P13)
   renderer/index.tsx             # Renderer entry (Renderer.LensExtension): every registration
   renderer/api/                  # The models: Cluster at v1beta2 (cluster/), Machine at v1beta2 (machine/),
                                  #   MachineDeployment at v1beta2 (machine-deployment/), MachineSet at v1beta2
@@ -558,8 +593,9 @@ src/
                                  #   its line in the confirmation and the words of its outcomes
                                  #   (write-requests.ts; SPEC-0018, G2, G4, G7; SPEC-0021, SPEC-0024), each tested.
                                  #   The deletion of a Cluster, whether it is offered and what its confirmation says
-                                 #   (cluster-deletion.ts; SPEC-0026, P2, P4, P6, P8), and whether the Cluster is the
-                                 #   management cluster itself (self-managed.ts; P5), each tested
+                                 #   (cluster-deletion.ts; SPEC-0026, P2, P4, P6, P8), whether the Cluster is the
+                                 #   management cluster itself (self-managed.ts; P5), and the section Access of a Cluster
+                                 #   with its confirmations (cluster-access.ts; SPEC-0022), each tested
 test/freelens-extensions.ts      # Runtime stub of @freelensapp/extensions for Vitest
 test/element-nesting.ts          # Setup of every file of unit tests: fails the case that draws an element where HTML
                                  #   does not allow it, by what React writes in the console
@@ -2636,7 +2672,11 @@ of its modules for lack of resources, three loads at most (see below); that
 failure is of Freelens dev, not of a test.
 
 The sessions reach the app through its renderer only; the main process, and
-with it the application menu, is out of reach of CDP. They navigate the root
+with it the application menu, is out of reach of CDP. The steps of the kubeconfig
+of a workload cluster are the exception: they reach the main process by the
+inspector of its Node, for the dialog of the system alone, and count its requests
+in its log (`integration/__tests__/main-process.ts`; `docs/development/TESTING.md`,
+"The steps of the kubeconfig of a workload cluster"). They navigate the root
 frame with `Renderer.Navigation.navigate` of the extension API, find the kind
 cluster with `Renderer.Catalog.catalogEntities` by its name, `kind-<name>`,
 and connect it by navigating to `/cluster/<id>` and disconnect it with the
@@ -3019,7 +3059,8 @@ as `python3 -c` imports modules from that tree before the hook's own code.
 
 Extensions run in the same multi-process model as the Freelens host:
 
-- **Main process** (`src/main/`) — Node.js environment, extension lifecycle, cluster connectivity
+- **Main process** (`src/main/`): Node.js environment, extension lifecycle, cluster connectivity,
+  the kubeconfig of a workload cluster and its entry in the catalog (SPEC-0022)
 - **Renderer process** (`src/renderer/`) — Chromium browser, UI components
 
 Code in `src/common/` is shared between both processes.

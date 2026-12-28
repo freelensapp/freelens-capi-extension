@@ -2569,3 +2569,8 @@ in a light theme; the others ran after it ("The planted runs", above).
   - the rule on whether the controller may delete the Node (fact 9) is one
     function, `nodeCauseOf`, for the stages and for the confirmation of a
     deletion, which asks it with the Machine itself counted as deleting.
+
+Amended by SPEC-0022, for "Words": beside the name of the data Secret the note
+reads "not read: this extension never reads the Secret of the bootstrap data".
+The extension reads one Secret now, that of the kubeconfig of a Cluster, after a
+confirmation (SPEC-0022, P3).

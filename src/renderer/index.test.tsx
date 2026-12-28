@@ -2,6 +2,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { Common } from "@freelensapp/extensions";
 import { cleanup, render } from "@testing-library/react";
 import { runInAction } from "mobx";
 import { Component } from "react";
@@ -52,6 +53,7 @@ import { SIDEBAR_ENTRIES } from "./pages/page-ids";
 import { PAGE_TITLE as PROVIDERS_TITLE } from "./pages/providers-page";
 import { viewDoors } from "./pages/view-doors";
 import { ActionDialog } from "./writes/action-dialog";
+import { MainChannel } from "./writes/cluster-writes";
 
 import type { Renderer, Common as Sdk } from "@freelensapp/extensions";
 
@@ -1689,6 +1691,52 @@ describe("the registrations of the renderer", () => {
 
     expect(host.builtApis).toEqual([]);
     expect(host.apis.size).toBe(0);
+  });
+});
+
+// U4 of SPEC-0022: what starts and stops with the extension, in the root window and in the frame of a cluster.
+describe("the extension as it starts and stops (SPEC-0022, P8, P12, P13)", () => {
+  type Started = { onActivate(): void; onDeactivate(): void };
+  const started = () => {
+    const renderer = extension() as unknown as Started;
+
+    renderer.onActivate();
+    return renderer;
+  };
+  const listeners = () => Common.Catalog.kubernetesClusterCategory.listenerCount("contextMenuOpen");
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    MainChannel.resetInstance();
+  });
+
+  // The root window has an active cluster while it shows one, so that is no sign of a frame.
+  it.each([undefined, { id: "frame-cluster", name: "management" }])(
+    "adds the menu of the catalog and asks which clusters main dropped in the root window, with the active cluster %o",
+    async (active) => {
+      host.activeCluster = active;
+      host.invoke.mockResolvedValue({ state: "dropped", copies: [{ name: "md", was: "entry" }] });
+
+      const renderer = started();
+
+      expect(listeners()).toBe(1);
+      expect(host.invoke.mock.calls).toEqual([["kubeconfig", { verb: "kubeconfig", act: "dropped" }]]);
+      await vi.waitFor(() => expect(host.notifications).toHaveLength(1));
+
+      renderer.onDeactivate();
+      expect(listeners()).toBe(0);
+    },
+  );
+
+  it("has the channel to main alone in the frame of a cluster", () => {
+    vi.stubGlobal("parent", {});
+
+    const renderer = started();
+
+    expect(MainChannel.getInstance()).toBeInstanceOf(MainChannel);
+    expect(listeners()).toBe(0);
+    expect(host.invoke).not.toHaveBeenCalled();
+    renderer.onDeactivate();
   });
 });
 

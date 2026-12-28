@@ -2254,7 +2254,9 @@ describe("Bootstrap and Infrastructure (SPEC-0008, The details 8; P8)", () => {
 
     expect(bootstrap?.dataSecretName).toBe(WORKER);
     expect(infrastructure).not.toHaveProperty("dataSecretName");
-    expect(MACHINE_DETAIL_WORDS.dataSecretNote).toBe("not read: this extension never reads a Secret");
+    expect(MACHINE_DETAIL_WORDS.dataSecretNote).toBe(
+      "not read: this extension never reads the Secret of the bootstrap data",
+    );
   });
 
   it("reads the two flags of initialization as Yes, No and Unknown", () => {

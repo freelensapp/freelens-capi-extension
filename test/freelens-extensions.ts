@@ -12,6 +12,7 @@
 // APIs it registers, their stores, the store of definitions and the context of
 // the frame, is in `host`, which a test imports from this file by its path: the
 // alias and the path resolve to the same module.
+import { EventEmitter } from "node:events";
 import { observable, reaction, runInAction } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
@@ -94,11 +95,32 @@ export interface StubAnswer {
   readonly date?: string;
 }
 
+export interface StubClusterInfo {
+  readonly id: string;
+  readonly name: string;
+  readonly status: string;
+  readonly labels: Readonly<Record<string, string>>;
+}
+
 const FRAME_CLUSTER = { id: "frame-cluster", name: "management" };
+
+const kubernetesClusterCategory = new EventEmitter();
 
 export const host = {
   // The cluster of the frame in the catalog.
   activeCluster: FRAME_CLUSTER as { id: string; name: string } | undefined,
+  // Every cluster of the catalog, observable as `getAllClusters()` of the host is (SPEC-0022, H9).
+  clusters: observable.array<StubClusterInfo>([], { deep: false }),
+  // What the frame asks of main, by the channel and its arguments, and the handlers that main declared, by channel.
+  invoke: vi.fn<(channel: string, ...args: unknown[]) => Promise<unknown>>(() => Promise.resolve(undefined)),
+  handlers: new Map<string, (event: unknown, ...args: unknown[]) => unknown>(),
+  // The sources of the catalog that main published, by their id, and where it moved the window.
+  catalogSources: new Map<string, unknown>(),
+  navigateWindow: vi.fn<(url: string) => Promise<void>>(() => Promise.resolve()),
+  // The dialog of confirmation of the host, by the parameters that it was opened with.
+  confirmDialogs: [] as { ok?: () => unknown; message: unknown; labelOk?: unknown }[],
+  // The folder that `getExtensionFileFolder()` gives.
+  extensionFolder: "",
   // The notifications that the extension gave, in order.
   notifications: [] as { readonly kind: "ok" | "error" | "info"; readonly message: unknown }[],
   // The requests of the clients of `KubeJsonApi.forCluster`, in order, and what answers each: a case sets it.
@@ -257,6 +279,14 @@ export const host = {
       host.theme.colors = { ...THEME_COLORS };
     });
     host.activeCluster = FRAME_CLUSTER;
+    runInAction(() => host.clusters.clear());
+    host.invoke.mockReset();
+    host.handlers.clear();
+    host.catalogSources.clear();
+    host.navigateWindow.mockReset();
+    host.confirmDialogs.length = 0;
+    host.extensionFolder = "";
+    kubernetesClusterCategory.removeAllListeners();
     host.notifications.length = 0;
     host.requests.length = 0;
     host.answer.mockReset();
@@ -1490,6 +1520,56 @@ function Tooltip(props: { targetId: string; visible?: boolean; children?: React.
     : null;
 }
 
+// A class of the host with one instance for each class that extends it
+// (freelens:packages/core/src/common/utils/singleton.ts, at v2.2.0).
+class StubSingleton {
+  static readonly instances = new WeakMap<object, unknown>();
+
+  static createInstance(...args: unknown[]): unknown {
+    if (!StubSingleton.instances.has(this)) {
+      StubSingleton.instances.set(this, new (this as unknown as new (...args: unknown[]) => unknown)(...args));
+    }
+    return StubSingleton.instances.get(this);
+  }
+
+  static getInstance(): unknown {
+    if (!StubSingleton.instances.has(this)) throw new TypeError(`instance of ${this.name} is not created`);
+    return StubSingleton.instances.get(this);
+  }
+
+  static resetInstance(): void {
+    StubSingleton.instances.delete(this);
+  }
+}
+
+// An entity of the catalog for a cluster, and the category whose event adds to the menu of one
+// (freelens:packages/core/src/common/catalog-entities/kubernetes-cluster.ts, at v2.2.0).
+class StubKubernetesCluster {
+  readonly metadata: Record<string, unknown> & { uid: string; name: string };
+  readonly status: Record<string, unknown>;
+  readonly spec: Record<string, unknown>;
+  readonly connect = vi.fn(() => Promise.resolve());
+  readonly disconnect = vi.fn(() => Promise.resolve());
+
+  constructor(data: {
+    metadata: StubKubernetesCluster["metadata"];
+    status: Record<string, unknown>;
+    spec: Record<string, unknown>;
+  }) {
+    this.metadata = data.metadata;
+    this.status = data.status;
+    this.spec = data.spec;
+  }
+
+  getId(): string {
+    return this.metadata.uid;
+  }
+
+  getName(): string {
+    return this.metadata.name;
+  }
+}
+
 const notify = (kind: "ok" | "error" | "info") => (message: unknown) => {
   host.notifications.push({ kind, message });
   return () => undefined;
@@ -1750,6 +1830,7 @@ export const Renderer = {
     Badge,
     Button,
     Checkbox,
+    ConfirmDialog: { open: (params: (typeof host.confirmDialogs)[number]) => void host.confirmDialogs.push(params) },
     Dialog,
     Drawer,
     DrawerItem,
@@ -1844,6 +1925,12 @@ export const Renderer = {
   // The catalog, in the frame of a cluster (SPEC-0018, H10).
   Catalog: {
     getActiveCluster: () => host.activeCluster,
+    getAllClusters: () => [...host.clusters],
+  },
+  Ipc: class Ipc extends StubSingleton {
+    invoke(channel: string, ...args: unknown[]): Promise<unknown> {
+      return host.invoke(channel, ...args);
+    }
   },
   K8sApi: {
     KubeJsonApi: { forCluster: clientForCluster },
@@ -1890,7 +1977,43 @@ export const Renderer = {
   },
 };
 
+// The API of the main process that the extension uses (SPEC-0022): its lifecycle, its source of the catalog, its channel,
+// the move of the window, the catalog and the client of a cluster, the same as in a frame.
+export const Main = {
+  LensExtension: class LensExtension {
+    readonly name: string;
+
+    constructor(manifest: { name?: string } = {}) {
+      this.name = manifest.name ?? "@freelensapp/capi-extension";
+    }
+
+    getExtensionFileFolder(): Promise<string> {
+      return Promise.resolve(host.extensionFolder);
+    }
+
+    addCatalogSource(id: string, source: unknown): void {
+      host.catalogSources.set(id, source);
+    }
+
+    removeCatalogSource(id: string): void {
+      host.catalogSources.delete(id);
+    }
+  },
+  Ipc: class Ipc extends StubSingleton {
+    handle(channel: string, handler: (event: unknown, ...args: unknown[]) => unknown): void {
+      host.handlers.set(channel, handler);
+    }
+  },
+  Navigation: { navigate: (url: string) => host.navigateWindow(url) },
+  Catalog: {
+    getAllClusters: () => [...host.clusters],
+    getClusterById: (id: string) => host.clusters.find((cluster) => cluster.id === id),
+  },
+  K8sApi: { KubeJsonApi: { forCluster: clientForCluster }, getStatusCode },
+};
+
 export const Common = {
+  Catalog: { KubernetesCluster: StubKubernetesCluster, kubernetesClusterCategory },
   // `Common.App.getEnabledExtensions()` reads an observable, as the list of the host does (SPEC-0028, K21).
   App: {
     getEnabledExtensions: (): string[] => [...host.enabledExtensions],

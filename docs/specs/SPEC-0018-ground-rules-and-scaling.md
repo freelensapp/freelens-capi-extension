@@ -1115,3 +1115,28 @@ milestone 3 and not by the maintainer:
   name that says the kind and the name.
 - **"What can hold it"** is the title that this action gives to the part on who
   else writes, since nobody else writes a deletion.
+
+Amended by SPEC-0022, the kubeconfig of a workload cluster, with no ground rule
+changed:
+
+- **The types** ("The modules"): a write can be of the verb `kubeconfig`, which has
+  the message for the main process beside its target; its outcome is `told`, with
+  the words of "The outcomes" of SPEC-0022. An `ActionPlan` can give its own titles
+  of the list of writes, of the row of the place and of the last part: "What is read
+  and written", "Read from", "Keep in mind".
+- **G6**: the question can be about `get`, with the name of the Secret. "Not
+  allowed" then says "Your account may not get the Secret md-kubeconfig in the
+  namespace default."
+- **G8**: `ALLOWED_WRITES` has the core group, `secrets`, the verb `kubeconfig` and
+  its acts, "add", "save", "remove" and "open". `sendWrite` hands that verb to the
+  main process by the one `Renderer.Ipc.invoke` of the extension, and reads nothing
+  after it. `tellMain` does the same where the confirmation is not, for the menu of
+  the catalog and for Open, and takes no other verb: so the confirmation stays the
+  one module that imports what sends to a cluster (G4).
+- **"Safety"**: a second module names `forCluster`,
+  `src/main/kubeconfig/secret-read.ts`, for one GET and no write.
+- **G11**: the menu of an entry in the catalog has "Remove from Freelens" and
+  "Settings". The entry is no object of the cluster, and the catalog has no frame of
+  one, so the `ConfirmDialog` of the host asks there. Open and Remove stay on for a
+  Cluster that is being deleted: they touch the entry alone, and its file outlives
+  the Cluster.

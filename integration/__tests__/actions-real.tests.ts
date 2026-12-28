@@ -55,6 +55,7 @@ import {
   recordRequests,
   selectNamespaces,
 } from "./extension-helpers";
+import { kubeconfigRealSteps } from "./kubeconfig-real-steps";
 import { machineDeletionRealCases } from "./machine-deletion-real-steps";
 import {
   MACHINE_DEPLOYMENT_LIST,
@@ -299,6 +300,8 @@ describe.skipIf(project === undefined)("the actions on the real project", () => 
   deletionRealCases({ project: real, opened, named });
 
   machineDeletionRealCases({ opened, kubectl: real.kubectl, named });
+
+  kubeconfigRealSteps({ real, opened, named, namespace: NAMESPACE, name: MD });
 
   it("sends no request that is no GET but those that the steps name (Safety)", () => {
     const requests = recorder?.requests() ?? [];

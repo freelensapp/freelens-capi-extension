@@ -1651,10 +1651,10 @@ variable (SPEC-0006, P4, P16).
   Machine has no status yet, and a Machine whose bootstrap data the user gave
   reads No, with the tooltip that the flag is never written for it. The Secret
   of the bootstrap data is named as text, in a row "Data Secret", its name
-  followed by "not read: this extension never reads a Secret" (SPEC-0008, "The
-  details", 8; SPEC-0001, A3). A KubeadmConfig, the bootstrap object that opens
-  its node in the tree of the Cluster of its Machine, is text while the view
-  does not know that Cluster, with "It opens in the tree of its Cluster, which
+  followed by "not read: this extension never reads the Secret of the bootstrap
+  data" (SPEC-0008, "The details", 8; SPEC-0001, A3). A KubeadmConfig, the
+  bootstrap object that opens its node in the tree of the Cluster of its
+  Machine, is text while the view does not know that Cluster, with "It opens in the tree of its Cluster, which
   the view does not know." and the words of the Cluster of the section Place
   ("Navigation", "Between the objects of a Cluster").
 - The label `cluster.x-k8s.io/control-plane-name` of a control plane Machine
@@ -3674,6 +3674,78 @@ What can hold it:
 | A MachineSet owns it, and the control plane is Provisioning or Upgrading | "The control plane is upgrading: the new one can wait until it is done."                                                            |
 | Its control plane may refuse, by conditions that are not known           | "Its control plane may refuse to let it go, with its Pods already moved: whether demo-cp-2 and demo-cp-3 are healthy is not known." |
 
+### The kubeconfig of a workload cluster
+
+The section "Access" of the details of a Cluster comes after its control plane,
+in the drawer of the page, in the panel of the details of Freelens and at the
+root of the tree, and nowhere else (SPEC-0022, P1). Every word of it is in
+`ACCESS_WORDS` of `src/common/views/cluster-access.ts`. "md" is an example:
+
+| Row        | When                                                               | What it says                                                                                                                                                         | Buttons              |
+| ---------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| Freelens   | The cluster was not added                                          | "Not added from here"                                                                                                                                                | Add to Freelens      |
+| Freelens   | It was added                                                       | "In Freelens, connected", "In Freelens, connecting" or "In Freelens, not connected"                                                                                  | Open, Update, Remove |
+| Freelens   | One of the same name was added, for a Cluster made before this one | "In Freelens for an earlier Cluster of this name"                                                                                                                    | Update, Remove       |
+| Credential | It is in Freelens                                                  | "Client certificate, ends" with the instant and the time left, as in the section Certificates; or "Token: it can end within minutes, and Freelens cannot tell when." | None                 |
+| Address    | The server of the kubeconfig is not the endpoint of the Cluster    | "10.0.0.7:6443, from the kubeconfig: it is not the endpoint of the Cluster."                                                                                         | None                 |
+| Kubeconfig | Always                                                             | "Secret md-kubeconfig"                                                                                                                                               | Download             |
+
+- **The end of the certificate** is a warning in its last 30 days and an error
+  once past. It is no health of the Cluster and no issue of it.
+- **Off, with why**: Add, Update and Download, with "The control plane has no
+  address yet.", "The Cluster is being deleted." or "The Cluster is not there
+  any more.". Open and Remove stay on then: they touch the entry of Freelens
+  alone, which outlives the Cluster. They are off too, with "Freelens does not say
+  which cluster this is, so nothing can be done from here.", while the frame has
+  no cluster of the catalog or the Cluster has no uid.
+- **The focus** goes to the first button of the section when the button that was
+  pressed leaves it, as Add after an add and Remove after a removal.
+- **Open** asks nothing, as a click in the catalog does. The other four open the
+  shared confirmation, "Add the cluster md to Freelens", "Read the kubeconfig of
+  md again", "Download the kubeconfig of md" and "Remove md from Freelens",
+  whose buttons read "Add to Freelens", "Update", "Choose the file" and
+  "Remove".
+- **The confirmation has titles of its own** in three places: "Read from" for
+  the management cluster, but for Remove, which reads nothing and says
+  "Management cluster"; "What is read and written" for the list; and "Keep in
+  mind" for the last part, which says that the credential is an administrator's
+  and that nothing takes it back; for Add and Update also until when the file
+  stays; and for Remove only that the credential still works until it ends.
+- **In the catalog** the menu of an entry of this extension has "Remove from
+  Freelens" and "Settings". No frame of a cluster is there, so the shared
+  confirmation is not either: the `ConfirmDialog` of the host asks in the same
+  words, and the outcome, a failure too, is a notification that the extension
+  gives by itself. It is the one place with that dialog.
+- **A cluster that left Freelens at the start**, because what was kept about it
+  is not valid, is told by an error that stays until it is closed, and so are one
+  that could not be read this time and a file that could not be deleted, with its
+  path. A file that an earlier removal had left, and that is deleted now, is told
+  by a notification that is no error.
+- **When another cluster of the catalog has the name of the Cluster**, the
+  confirmation of Add says "md (default, management) appears in the catalog" and
+  "until you remove md (default, management) from Freelens": the name that the
+  entry will have. Its title goes on naming the Cluster.
+
+| End                                 | Where        | Its words                                                                                                                                                                                       |
+| ----------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Added                               | Notification | "The cluster md is in Freelens. Open it from its details or from the catalog."; for Update "Freelens has the kubeconfig of now for md."                                                         |
+| Saved                               | Notification | "The kubeconfig of md is in <path>. It is an administrator credential: keep it to yourself."                                                                                                    |
+| Removed                             | Notification | "The cluster md is no longer in Freelens."; as an error, when its file stayed, "It could not delete <path>, which holds a credential: delete it yourself."                                      |
+| The dialog of the system was closed | Nowhere      | None: the confirmation is as it was                                                                                                                                                             |
+| Refused by the API server           | Confirmation | "The cluster did not give the Secret. Nothing was kept." and the message as it came; for a 404 also "The control plane writes it once it has an address and its certificates: try again later." |
+| Not a kubeconfig that can be added  | Confirmation | "This kubeconfig runs a command, so it was not added. Nothing was kept. Download it to read it.", with one of eight reasons                                                                     |
+| A Secret with no kubeconfig         | Confirmation | "The Secret md-kubeconfig holds no kubeconfig. Nothing was kept."                                                                                                                               |
+| The disk refused                    | Confirmation | "The file could not be written: ENOSPC. <path> Nothing was kept."; or "<path> may hold a part of the credential: delete it."                                                                    |
+| Another one is on its way           | Confirmation | "Freelens is still busy with another kubeconfig, or its window to choose a file is open. End that first, then try again."                                                                       |
+| No answer                           | Confirmation | "The cluster did not answer. Nothing was kept."; of the main process, "Freelens did not answer: look at the section Access before you try again."                                               |
+| Main did not take the message       | Confirmation | "Freelens did not take this request, and nothing was done. Close the details, open them again and try once more."                                                                               |
+| Open, of an entry that is gone      | Notification | "The cluster md is not in Freelens any more: add it again."                                                                                                                                     |
+
+For an Update, "The file of before is still there." stands in the place of
+"Nothing was kept." Where no confirmation is there to say an end, an error that
+stays until it is closed does: for "Open", which has none, for a confirmation
+that was closed meanwhile, and in the catalog.
+
 ## What the details never show
 
 The details of a KubeadmConfig, a KubeadmConfigTemplate, a KubeadmControlPlane,
@@ -3842,6 +3914,14 @@ a later release adds is not shown until a spec lists it (SPEC-0016, P9). The
 link of the Deployment of a controller opens the details of the host, which do
 show the values of its environment variables, as the maintainer decided the same
 day (SPEC-0016, P10).
+
+The kubeconfig of a workload cluster never shows, nor any part of its key, of
+its certificate or of its token, also not in a refusal: a kubeconfig that cannot
+be added is said with a reason of a closed list, since the message of a parser
+can quote what it could not read. The section Access and the labels of the entry
+in the catalog say three facts of it alone: the host and the port of its server,
+whether its credential is a certificate or a token, and when the certificate
+ends (SPEC-0022, P3, P9).
 
 ## Time and duration
 

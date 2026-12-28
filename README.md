@@ -20,6 +20,11 @@ restarting the rollout of a MachineDeployment or of a KubeadmControlPlane whose
 date of rollout no topology sets, pausing and resuming a Cluster, and deleting a
 Cluster or one Machine ([Permissions](#permissions)).
 
+It can also add a workload cluster to Freelens, which then opens it as any other
+cluster, or save the kubeconfig of that cluster to a file. Both read one Secret,
+after a confirmation, and change nothing in the cluster
+([The kubeconfig of a workload cluster](#the-kubeconfig-of-a-workload-cluster)).
+
 In the sidebar of a cluster, the entry "Cluster API" holds the pages: first
 "Management Cluster", "Workload Clusters", "Machines" and "Control Planes",
 then three groups, which a click expands. "Workers" holds "Machine
@@ -1000,7 +1005,9 @@ permission, the row says that the tenant was not read, with the message of the
 cluster. A control plane that names a cluster of its own for its tenant is said
 so, and no tenant is looked for. The details of Freelens for a tenant carry the
 menu of Freelens and the action of the Kamaji extension that saves its
-kubeconfig: those are theirs, and this extension offers neither.
+kubeconfig: those are theirs. This extension saves the kubeconfig of a Cluster
+from the details of the Cluster, whatever its control plane
+([The kubeconfig of a workload cluster](#the-kubeconfig-of-a-workload-cluster)).
 
 The details that the extension opens for an object, a Cluster, a Machine, a
 MachineDeployment, a MachineSet, a MachinePool, a control plane of any provider,
@@ -1110,7 +1117,10 @@ the control planes the Clusters, which name some of its rows, come before the
 rows; the page of the providers, whose rows are read apart, follows its
 Clusters, then its Machines.
 
-The extension never reads a Secret, never reads a Pod, never receives a
+The extension reads one Secret alone, the one of the kubeconfig of a Cluster,
+and only after a confirmation
+([The kubeconfig of a workload cluster](#the-kubeconfig-of-a-workload-cluster)).
+It never reads a Pod, never receives a
 Deployment that carries no label of a provider, and keeps of a Deployment none
 of its fields but those above, its spec, the template of its Pods and its
 annotations included; it never reads a Cluster at a version other than
@@ -1167,6 +1177,69 @@ Secrets and of the additional Deployments. The extension logs none of it. The
 name of a Deployment of a controller, in the same details, is a link to the
 details of Freelens, which read that Deployment themselves and show the values
 of its environment variables.
+
+### The kubeconfig of a workload cluster
+
+The section Access of the details of a Cluster has "Add to Freelens" and, once
+the cluster is there, "Open", "Update" and "Remove"; and "Download", which saves
+the kubeconfig to a file. "Add to Freelens", "Update" and "Download" read one
+Secret, each time after a confirmation that says what is read and what is
+written:
+
+| Read                        | Group          | Resource  | Verb  | Name                   | When it is sent                                                                                                            |
+| --------------------------- | -------------- | --------- | ----- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| The kubeconfig of a Cluster | the core group | `secrets` | `get` | `<cluster>-kubeconfig` | Once, after the confirmation of "Add to Freelens", "Update" or "Download", and for "Download" after the file is chosen too |
+
+It is needed in the namespace of the Cluster, by who adds or downloads alone,
+and a role can limit it to that name with `resourceNames`. Without it every view
+works as before, and the confirmation says which permission is missing and stays
+off. As it opens, the confirmation asks the API server whether the user may do
+this, as that of a scaling does. "Open" and "Remove" read no Secret and need no
+permission. The Secret is read in the main process of Freelens: its content
+never reaches a page, a notification or a log.
+
+The kubeconfig holds an administrator credential, with full control of the
+workload cluster, which Cluster API means for a first access: give it to nobody.
+Nothing takes it back before it ends, and deleting a file revokes nothing.
+
+**What "Add to Freelens" leaves on the disk.** Freelens opens a cluster only
+from a kubeconfig in a file, so the extension writes one, with the credential in
+it:
+
+- it is `kubeconfigs/<id>.yaml` in the folder that Freelens gives the extension,
+  under `extension_data` in its data folder, and beside it `<id>.json`, which
+  says which Cluster it is of and holds no credential;
+- the folder is readable by the user alone, mode 0700, and so is each file,
+  0600. On Windows, where these modes do nothing, the permissions of the profile
+  of the user protect them. A program that runs as the same user can read the
+  file, as it can read `~/.kube/config`;
+- it stays until the cluster is removed from Freelens, with "Remove" in the
+  section Access or "Remove from Freelens" in the menu of the cluster in the
+  catalog. When the file cannot be deleted, a notification says its path;
+- it outlives the extension: turned off, the extension takes its clusters out of
+  the catalog and leaves the files, and they come back with it. An uninstall
+  leaves the files too, with nothing to remove them: **remove the clusters
+  before you uninstall the extension**;
+- it outlives the Cluster too: deleting a Cluster removes no entry of Freelens.
+
+As it starts, the extension deletes from that folder every file that belongs to
+no cluster of its own, and says so for each kubeconfig that it deletes this way,
+or cannot delete, with its path. It leaves alone the files that a later release
+of it wrote, and those of a cluster that the disk does not give at that moment,
+which it says too.
+
+The file has the current context of the kubeconfig alone. A kubeconfig that runs
+a command, names other files, does not check the certificate of its server or
+has a setting that the extension does not know is not added, and the
+confirmation says why. Nothing is renewed by itself: the section Access says
+when the client certificate ends, with a warning in its last 30 days, and
+"Update" reads the Secret again. The catalog shows the address of the server and
+that end among the labels of the cluster. The name and the icon of an added
+cluster cannot be changed in Freelens; its other settings can.
+
+"Download" saves the bytes of the kubeconfig as they are, unchecked, to the file
+that the user chooses, with mode 0600, also over a file that was there. The
+extension keeps no trace of that file, and never deletes it later.
 
 ## Install
 
@@ -1324,7 +1397,8 @@ environment: an annotation, a Machine and a condition of the objects of
 own, which it deletes. The session of the actions, `pnpm
 test:integration:actions`, scales objects of its own, pauses, resumes and
 deletes Clusters of its own, and deletes Machines of its own, in namespaces that
-it deletes at its end.
+it deletes at its end. It also makes the Secret of a kubeconfig, which leads
+back to the same kind cluster, adds that cluster to Freelens dev and removes it.
 
 Optional variables:
 
@@ -1333,7 +1407,10 @@ Optional variables:
 - `FREELENS_CDP_URL`: the CDP endpoint of Freelens dev,
   `http://127.0.0.1:9223` by default.
 - `FREELENS_MAIN_LOG`: a log of the main process to check for errors, such
-  as its `lens.log`. Without it only the renderer's errors are checked.
+  as its `lens.log`. Without it only the renderer's errors are checked. The
+  steps of the kubeconfig need the output of Freelens dev there, started with
+  `LOG_LEVEL=debug`: they count the reads of the Secret in it, and find in it
+  the way to stand in for the dialog that saves a file.
 - `TEST_RESTRICTED_KUBECONFIG_FOLDER`: a folder outside the repository that
   Kubeconfig Syncs lists, where the restricted session writes the kubeconfig
   of a second identity and deletes it at its end. Without it that session is

@@ -29,11 +29,15 @@
 // (SPEC-0014, P10, "Safety", 2): one module names its members, `kubeadm-config-summary.ts`, whose code names none that
 // holds a text. And the "Safety" of SPEC-0018 (G8, G9): one module sends the writes, `cluster-writes.ts`, which alone is
 // left out of the patterns of a write and is held to rules of its own, and what it may send is a list written here by
-// hand. A write is looked for in the whole of src/, the model included; the dialog alone imports that module, which alone
-// names the list; no module imports a package but those of a list; and the entry of src/main/, which has Node, is its
-// three lines. The test reads the files with the modules of Node, which tests may import (AGENTS.md, "Biome").
+// hand. A write is looked for in the whole of src/, the model included; the dialog alone imports from that module what
+// sends to a cluster, and two modules what speaks with main; that module alone names the list; and no module imports a
+// package but those of a list. The test reads the files with the modules of Node, which tests may import (AGENTS.md,
+// "Biome").
 // And the Nodes of the management cluster (SPEC-0026, P5, P11): one module lists them, `management-nodes-read.ts`, by one
 // GET of one path, and one asks for that read, `delete-cluster-button.tsx`.
+// And the "Safety" of SPEC-0022: src/main/ holds the entry and the modules of a closed list, one of which reads one
+// Secret, by one GET, `secret-read.ts`; and what may keep a file, log or speak between the two processes is a list
+// written here by hand.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -52,7 +56,12 @@ import { ALLOWED_WRITES } from "./writes/cluster-writes";
 import type { KubeObjectData } from "../common/status/index";
 
 const SOURCES = join(process.cwd(), "src");
-const FOLDERS = [join(SOURCES, "main"), join(SOURCES, "renderer"), join(SOURCES, "common", "views")];
+const FOLDERS = [
+  join(SOURCES, "main"),
+  join(SOURCES, "renderer"),
+  join(SOURCES, "common", "kubeconfig"),
+  join(SOURCES, "common", "views"),
+];
 
 interface Module {
   readonly name: string;
@@ -135,13 +144,8 @@ function writesIn(source: string): string[] {
   return WRITES.filter(([, pattern]) => pattern.test(read)).map(([name]) => name);
 }
 
-// The one line of the model that a pattern takes for a write: the third number of a version of Kubernetes.
 const VERSION_MODULE = join("common", "parsers", "kubernetes-version.ts");
 const VERSION_PATCH = "sign(one.patch - other.patch)";
-
-function withoutVersionPatch({ name, source }: Module): string {
-  return name === VERSION_MODULE ? source.replace(VERSION_PATCH, "") : source;
-}
 
 // What a module imports or exports from, statically, dynamically or with `require`; a name computed at run time, and a
 // template literal, are said as they are written.
@@ -156,14 +160,12 @@ function importsOf(source: string): string[] {
   return IMPORTS.flatMap((pattern) => [...codeOf(source).matchAll(pattern)].map((found) => found[1]));
 }
 
-// The packages that the extension runs with: another one could hold a client of the cluster of its own, and a module of
-// Node, which src/main/ can import, a command.
+// The packages that the extension runs with: another one could hold a client of the cluster of its own.
 const PACKAGES = ["@freelensapp/extensions", "mobx", "mobx-react", "react"];
-const MAIN_ENTRY = [
-  'import { Main } from "@freelensapp/extensions";',
-  "",
-  "export default class CapiMain extends Main.LensExtension {}",
-].join("\n");
+
+function packagesOf({ source }: Module): string[] {
+  return [...new Set(importsOf(source))].filter((name) => !/^\.\.?\//.test(name)).sort();
+}
 
 // The one module that writes (SPEC-0018, G8), and what it may send, by verb, group, resource and field: written here by
 // hand, so that a line more in the module fails until somebody writes it here too, with the spec that asks for it.
@@ -196,19 +198,30 @@ const LISTED_WRITES = [
   { verb: "delete", group: "cluster.x-k8s.io", resource: "clusters" },
   // SPEC-0021, P3: a Machine, by its uid.
   { verb: "delete", group: "cluster.x-k8s.io", resource: "machines" },
+  // SPEC-0022, "The modules": what main does with the kubeconfig of a Cluster, which writes to no cluster.
+  { verb: "kubeconfig", group: "", resource: "secrets", act: "add" },
+  { verb: "kubeconfig", group: "", resource: "secrets", act: "save" },
+  { verb: "kubeconfig", group: "", resource: "secrets", act: "remove" },
+  { verb: "kubeconfig", group: "", resource: "secrets", act: "open" },
 ];
 // The list, which no other module names, so that none adds a line to it while the extension runs.
 const LIST = /\bALLOWED_WRITES\b/;
-// The client of any path, which two modules may ask of the host (H1): `forCluster`, and `forRemoteCluster` beside it,
-// which takes an address and a token, and which none may name.
+// The client of any path, which two modules of the frame may ask of the host (H1): `forCluster`, and `forRemoteCluster`
+// beside it, which takes an address and a token, and which none may name. In main another one asks for it,
+// `secret-read.ts`, for the one read of a Secret, and is held to rules of its own (SPEC-0022, "Safety").
 const HOST_CLIENT = /\b(?:KubeJsonApi|forCluster|forRemoteCluster)\b/;
 // The one module that imports it: the confirmation, before which nothing is written (G4).
 const DIALOG_MODULE = join("renderer", "writes", "action-dialog.tsx");
-// What it exports, in the order of the module; which of it sends a request about a write; and, with the one that asks for a
-// verb of a resource before there is a write, what the confirmation calls.
-const WRITES_EXPORTS = ["AllowedWrite", "ALLOWED_WRITES", "sendWrite", "lookFor", "checkWrite", "mayWrite", "mayDo"];
+// What it exports, in the order of the module; which of it sends a request about a write; with the one that asks for a
+// verb of a resource before there is a write, what the confirmation calls; and with the one that hands main what only
+// main does, those that begin by asking the closed list by a request.
+const WRITES_EXPORTS = [
+  ...["AllowedWrite", "ALLOWED_WRITES", "sendWrite", "lookFor", "checkWrite", "mayWrite", "mayDo"],
+  ...["MainChannel", "kubeconfigWriteOf", "tellMain", "askDropped"],
+];
 const SENDERS = ["sendWrite", "lookFor", "checkWrite", "mayWrite"];
 const CALLED = [...SENDERS, "mayDo"];
+const ASKING = [...SENDERS, "tellMain"];
 const REVIEW_PATH = "/apis/authorization.k8s.io/v1/selfsubjectaccessreviews";
 
 // Whether the one POST goes to the review of access: its path is the first argument, or the constant that this names.
@@ -223,7 +236,7 @@ function postsTheReview(code: string): boolean {
 
 // The names that a code exports; an export in any other spelling, a list, a default or a star, is said as it begins.
 function exportsOf(code: string): string[] {
-  return [...code.matchAll(/\bexport\s+(?:(?:async\s+)?(?:interface|type|const|function)\s+(\w+)|\S+)/g)].map(
+  return [...code.matchAll(/\bexport\s+(?:(?:async\s+)?(?:interface|type|const|class|function)\s+(\w+)|\S+)/g)].map(
     (found) => found[1] ?? found[0],
   );
 }
@@ -232,7 +245,7 @@ function exportsOf(code: string): string[] {
 // resource.
 function asksTheList(code: string): boolean {
   return (
-    SENDERS.every((name) =>
+    ASKING.every((name) =>
       new RegExp(`\\bexport function ${name}\\([^{}]*\\{\\s*(?:if \\()?assertAllowed\\(request\\)`).test(code),
     ) &&
     /\bexport function mayDo\([^{}]*\{(?:(?!\bpermissionOf\b)[^])*\bALLOWED_WRITES\.some\((?:(?!\bpermissionOf\b)[^])*\bif \(!allowed\) throw\b/.test(
@@ -316,6 +329,115 @@ const WRITES_RULES: readonly (readonly [string, (code: string) => boolean])[] = 
   ["no patch but a JSON patch", (code) => /\b(?:merge-patch|apply-patch)\b/.test(code)],
 ];
 
+const CATALOG_MENU_MODULE = join("renderer", "catalog-menu.ts");
+const ENTRIES_MODULE = join("main", "kubeconfig", "entries.ts");
+const IPC_MODULE = join("main", "kubeconfig", "ipc.ts");
+const SAVE_FILE_MODULE = join("main", "kubeconfig", "save-file.ts");
+const SECRET_READ_MODULE = join("main", "kubeconfig", "secret-read.ts");
+const USABLE_MODULE = join("main", "kubeconfig", "usable-kubeconfig.ts");
+// Main has Node, with which a module can start a command: these are its modules, each with the packages that it imports.
+const MAIN_PACKAGES: ReadonlyMap<string, readonly string[]> = new Map([
+  [join("main", "index.ts"), ["@freelensapp/extensions", "node:path"]],
+  [ENTRIES_MODULE, ["@freelensapp/extensions", "mobx", "node:crypto", "node:fs/promises", "node:path"]],
+  [IPC_MODULE, ["@freelensapp/extensions"]],
+  [SAVE_FILE_MODULE, ["electron", "node:fs/promises"]],
+  [SECRET_READ_MODULE, ["@freelensapp/extensions"]],
+  [USABLE_MODULE, ["js-yaml", "node:crypto"]],
+]);
+
+// What two modules name as a method that writes is named, and is none (SPEC-0022): the removal of an entry, which main
+// asks once of its own module (P12), and the words of two buttons. That text of that one module is left out, and any
+// other method that writes is found there too.
+const ENTRY_REMOVAL = "entries.remove(request)";
+const NO_WRITES: ReadonlyMap<string, string | RegExp> = new Map<string, string | RegExp>([
+  [IPC_MODULE, ENTRY_REMOVAL],
+  [join("common", "views", "cluster-access.ts"), /\bACCESS_WORDS\.(?:remove|update)\b/g],
+  // The one line of the model that a pattern takes for a write: the third number of a version of Kubernetes.
+  [VERSION_MODULE, VERSION_PATCH],
+]);
+
+function withoutNoWrites({ name, source }: Module): string {
+  return source.replace(NO_WRITES.get(name) ?? "", "");
+}
+
+// Who imports the module of the writes beside the confirmation, by the one line that each has: what speaks with main
+// alone, and nothing that sends to a cluster (SPEC-0022, P13, P15, H7).
+const TO_MAIN: ReadonlyMap<string, string> = new Map([
+  [CATALOG_MENU_MODULE, 'import { askDropped, kubeconfigWriteOf, tellMain } from "./writes/cluster-writes";'],
+  [
+    join("renderer", "details", "access-section.tsx"),
+    'import { kubeconfigWriteOf, tellMain } from "../writes/cluster-writes";',
+  ],
+  [join("renderer", "index.tsx"), 'import { MainChannel } from "./writes/cluster-writes";'],
+]);
+
+function importsToMainAlone({ name, source }: Module): boolean {
+  const line = TO_MAIN.get(name);
+  const code = codeOf(source);
+
+  return (
+    line !== undefined &&
+    code.includes(line) &&
+    !new RegExp(`\\bcluster-writes\\b|\\b(?:${CALLED.join("|")})\\b`).test(code.replace(line, ""))
+  );
+}
+
+// The rules of the module that reads the Secret (SPEC-0022, "Safety"), each with whether a code breaks it.
+const SECRET_READ_RULES: readonly (readonly [string, (code: string) => boolean])[] = [
+  ["one call of get", (code) => countOf(code, callOf("get")) !== 1],
+  ["no other verb", (code) => writesIn(code).length > 0 || callOf("getResponse").test(code)],
+  [
+    "one client, that of a cluster of the catalog",
+    (code) => countOf(code, callOf("forCluster")) !== 1 || /\bforRemoteCluster\b/.test(code),
+  ],
+  ["one address of the Secrets", (code) => countOf(code, /\/secrets\b/g) !== 1],
+];
+
+function brokenReadRulesOf(source: string): string[] {
+  const code = codeOf(source);
+
+  return SECRET_READ_RULES.filter(([, breaks]) => breaks(code)).map(([rule]) => rule);
+}
+
+// What may keep a file, log, start a program or speak between the two processes (SPEC-0022, "Safety"): each pattern with
+// the modules that have it, one for each time that their code does. A `broadcast` reaches every frame and is logged with
+// its arguments (H7), and a store of the host writes a file that every frame is given.
+const KEPT_APART: readonly { readonly what: string; readonly pattern: RegExp; readonly places: readonly string[] }[] = [
+  {
+    what: "the files of Node",
+    pattern: /["'`](?:node:)?fs(?:\/promises)?["'`]/g,
+    // The second import of `save-file.ts` is of a type.
+    places: [ENTRIES_MODULE, SAVE_FILE_MODULE, SAVE_FILE_MODULE],
+  },
+  { what: "Electron", pattern: /["'`]electron(?:\/\w+)?["'`]/g, places: [SAVE_FILE_MODULE] },
+  { what: "a program", pattern: /\bchild_process\b/g, places: [] },
+  { what: "a broadcast", pattern: /\bbroadcast(?:Message)?\b/g, places: [] },
+  { what: "a store of the host", pattern: /\bCommon\s*\.\s*Store\b|\bExtensionStore\b/g, places: [] },
+  { what: "a channel of the host", pattern: /\bIpc\b/g, places: [IPC_MODULE, WRITES_MODULE] },
+  { what: "a call of main", pattern: callOf("invoke"), places: [WRITES_MODULE] },
+];
+// The logs of main alone: a view may log what is no part of a kubeconfig.
+const LOGS_OF_MAIN: typeof KEPT_APART = [
+  { what: "the logger", pattern: /\blogger\b/g, places: [IPC_MODULE] },
+  { what: "the console", pattern: /\bconsole\b/g, places: [] },
+];
+
+// The places that are not those of the list, or that are missing from it.
+function misplacedIn(modules: readonly Module[]): string[] {
+  const isOfMain = ({ name }: Module) =>
+    name.startsWith(join("main", "")) || name.startsWith(join("common", "kubeconfig"));
+  const differing = (rules: typeof KEPT_APART, read: readonly Module[]) =>
+    rules
+      .map(({ what, pattern, places }) => {
+        const found = read.flatMap(({ name, source }) => (codeOf(source).match(pattern) ?? []).map(() => name));
+
+        return found.sort().join() === [...places].sort().join() ? "" : `${what}: ${found.join(", ")}`;
+      })
+      .filter((words) => words !== "");
+
+  return [...differing(KEPT_APART, modules), ...differing(LOGS_OF_MAIN, modules.filter(isOfMain))];
+}
+
 function brokenRulesOf(source: string): string[] {
   const code = codeOf(source).replace(/\bfrom\s*["'][^"'\n]*["']/g, "");
 
@@ -359,6 +481,20 @@ const fieldNamed = (names: string) =>
     ].join("|"),
   );
 const SECRET_FIELD = fieldNamed(SECRET_NAMES.join("|"));
+// Two modules of main have one of these names for something else, and are left out for that name alone: the users of a
+// kubeconfig, which the one that Add writes has too, and the files of the folder of the copies (SPEC-0022).
+const OTHER_MEANINGS: ReadonlyMap<string, string> = new Map([
+  [join("main", "kubeconfig", "usable-kubeconfig.ts"), "users"],
+  [join("main", "kubeconfig", "entries.ts"), "files"],
+]);
+
+function namesSecretField({ name, source }: Module): boolean {
+  const other = OTHER_MEANINGS.get(name);
+
+  if (other === undefined) return SECRET_FIELD.test(source);
+  return fieldNamed(SECRET_NAMES.filter((field) => field !== other).join("|")).test(source);
+}
+
 const CONTROL_PLANE_FIELD = fieldNamed(CONTROL_PLANE_CONFIGURATION);
 const SUMMARY_MODULE = join("common", "views", "kubeadm-config-summary.ts");
 // The members of that configuration that hold a text, or lead to one, which the code of that module never names: of
@@ -421,6 +557,14 @@ const HIDDEN_PART = new RegExp(
     "[\"'`]\\s*\\+|\\+\\s*[\"'`]",
   ].join("|"),
 );
+
+// The icon of the host for the item "Settings" of the menu of the catalog (SPEC-0022, P13), in its one module, is no field
+// of an ExtensionConfig.
+const SETTINGS_ICON = 'icon: "settings"';
+
+function withoutSettingsIcon({ name, source }: Module): string {
+  return name === CATALOG_MENU_MODULE ? source.replace(SETTINGS_ICON, "") : source;
+}
 
 // The members that the code of that module may name, the closed list of SPEC-0012, P1: the fields on the way to the
 // lists, the names, and the members that are a boolean, a word of a closed set or a name alone. Any other name fails the
@@ -580,7 +724,8 @@ const READS_LAST_APPLIED = new RegExp(
 // an API takes it; nor the link of the host to the details of a Secret, `LinkToSecret`; nor requests the plural
 // `secrets`, as a segment of an address or as the name of a resource. The views read no Secret: not the kubeconfig of
 // another cluster that a KamajiControlPlane names, and not the Secrets that the provider and Kamaji make for a Cluster
-// and a tenant (SPEC-0001, A3).
+// and a tenant (SPEC-0001, A3). Two modules name the plural for the kubeconfig of a Cluster (SPEC-0022): the one read of
+// main, once the user has confirmed it, and that of the writes, which asks whether the user may read it.
 const SECRETS = new RegExp(
   [
     "\\b(?:secretsApi|secretsStore|secretApi|secretStore)\\b",
@@ -1229,6 +1374,8 @@ describe("the view only reads (SPEC-0004, Safety)", () => {
     expect(names).toEqual(
       expect.arrayContaining([
         join("main", "index.ts"),
+        join("main", "kubeconfig", "secret-read.ts"),
+        join("common", "kubeconfig", "messages.ts"),
         join("renderer", "index.tsx"),
         join("renderer", "writes", "action-dialog.tsx"),
         join("renderer", "pages", "clusters-page-v1beta2.tsx"),
@@ -1247,21 +1394,20 @@ describe("the view only reads (SPEC-0004, Safety)", () => {
     expect(names).toEqual(expect.arrayContaining([join("common", "status", "index.ts"), VERSION_MODULE]));
     expect(others).toHaveLength(everyModule.length - 1);
     expect(
-      others.flatMap((module) => writesIn(withoutVersionPatch(module)).map((write) => `${module.name}: ${write}`)),
+      others.flatMap((module) => writesIn(withoutNoWrites(module)).map((write) => `${module.name}: ${write}`)),
     ).toEqual([]);
   });
 
   it("imports no package that could write in its place, in any module (SPEC-0018, G8)", () => {
-    const packages = everyModule.flatMap((module) => importsOf(module.source)).filter((name) => !/^\.\.?\//.test(name));
+    const others = everyModule.filter((module) => !MAIN_PACKAGES.has(module.name));
 
-    expect([...new Set(packages)].sort()).toEqual(PACKAGES);
+    expect([...new Set(others.flatMap(packagesOf))].sort()).toEqual(PACKAGES);
   });
 
-  it("has in src/main/ the entry alone, which does nothing", () => {
+  it("has in src/main/ the modules of the kubeconfig alone, each with the packages of its list (SPEC-0022)", () => {
     const main = modulesOf(join(SOURCES, "main"));
 
-    expect(main.map((module) => module.name)).toEqual([join("main", "index.ts")]);
-    expect(main.map((module) => codeOf(module.source).trim())).toEqual([MAIN_ENTRY]);
+    expect(new Map(main.map((module) => [module.name, packagesOf(module)]))).toEqual(MAIN_PACKAGES);
   });
 
   it.each(HOOK_KEYS)("leaves out the key %s of a hook of a Machine alone, and no call beside it", (key) => {
@@ -1275,9 +1421,7 @@ describe("the view only reads (SPEC-0004, Safety)", () => {
   });
 
   it("finds a field of R3.36 in kubeadm-config-summary.ts alone, and the configuration of a control plane not even there (SPEC-0014, Safety, 2)", () => {
-    expect(modules.filter((module) => SECRET_FIELD.test(module.source)).map((module) => module.name)).toEqual([
-      SUMMARY_MODULE,
-    ]);
+    expect(modules.filter(namesSecretField).map((module) => module.name)).toEqual([SUMMARY_MODULE]);
     expect(modules.filter((module) => CONTROL_PLANE_FIELD.test(module.source)).map((module) => module.name)).toEqual(
       [],
     );
@@ -1318,6 +1462,10 @@ describe("the one module that writes (SPEC-0018, G8, G9, Safety)", () => {
     "  const allowed = ALLOWED_WRITES.some((line) => isOf(line, question));",
     '  if (!allowed) throw new Error("");',
     "  return permissionOf(question);\n}",
+    "export class MainChannel extends Renderer.Ipc {}",
+    "export function kubeconfigWriteOf(message: KubeconfigRequest) {}",
+    "export function tellMain(request: WriteRequest) {\n  assertAllowed(request);\n}",
+    "export async function askDropped() {}",
   ].join("\n");
 
   it("may send what the list written here holds, and nothing else", () => {
@@ -1328,21 +1476,37 @@ describe("the one module that writes (SPEC-0018, G8, G9, Safety)", () => {
     expect(brokenRulesOf(modules.find((module) => module.name === WRITES_MODULE)?.source ?? "")).toEqual([]);
   });
 
-  it("asks the host for the client of any path, as the read of the Nodes does and no other module", () => {
+  it("asks the host for the client of any path, as the read of the Nodes does, that of a Secret in main and no other module", () => {
     expect(
       modules
         .filter((module) => HOST_CLIENT.test(codeOf(module.source)))
         .map((module) => module.name)
         .sort(),
-    ).toEqual([NODES_MODULE, WRITES_MODULE]);
+    ).toEqual([SECRET_READ_MODULE, NODES_MODULE, WRITES_MODULE]);
   });
 
-  it("is imported by the confirmation alone, so that nothing is written before it (G4)", () => {
-    expect(
-      modules
-        .filter((module) => importsOf(module.source).some((name) => /\bcluster-writes\b/.test(name)))
-        .map((module) => module.name),
-    ).toEqual([DIALOG_MODULE]);
+  it("is imported by the confirmation, so that nothing is written before it (G4), and for what speaks with main alone by three more modules (SPEC-0022)", () => {
+    const importing = modules.filter((module) =>
+      importsOf(module.source).some((name) => /\bcluster-writes\b/.test(name)),
+    );
+
+    expect(importing.map((module) => module.name)).toEqual([...TO_MAIN.keys(), DIALOG_MODULE].sort());
+    expect(importing.filter((module) => !importsToMainAlone(module)).map((module) => module.name)).toEqual([
+      DIALOG_MODULE,
+    ]);
+  });
+
+  it.each([
+    'import { sendWrite } from "./writes/cluster-writes";',
+    'import * as writes from "./writes/cluster-writes";',
+    'const { sendWrite } = await import("./writes/cluster-writes");',
+    "void sendWrite(request);",
+  ])("is found by what it would send to a cluster in the menu of the catalog, with the line %s", (line) => {
+    const menu = modules.find((module) => module.name === CATALOG_MENU_MODULE);
+    const { name, source } = menu ?? { name: "", source: "" };
+
+    expect(importsToMainAlone({ name, source })).toBe(true);
+    expect(importsToMainAlone({ name, source: `${source}\n${line}` })).toBe(false);
   });
 
   it("is handed on by the confirmation to no other module (G4)", () => {
@@ -1430,7 +1594,7 @@ describe("the one module that writes (SPEC-0018, G8, G9, Safety)", () => {
     ["one call of post, to the review of access", "selfsubjectaccessreviews", "selfsubjectrulesreviews"],
     ["one call of post, to the review of access", "post(REVIEW,", "post(pathOf(target),"],
     ["one client, that of the frame", "KubeJsonApi.forCluster(id)", "clientOf(id)"],
-    ...SENDERS.map((name) => [
+    ...ASKING.map((name) => [
       "the closed list asked first by each function that sends",
       `export function ${name}(request: WriteRequest) {\n  assertAllowed(request);`,
       `export function ${name}(request: WriteRequest) {\n  void request;`,
@@ -1647,7 +1811,9 @@ describe("the endpoint and the settings of an ExtensionConfig (SPEC-0015, P14)",
   const modules = EXTENSION_FOLDERS.flatMap(modulesOf);
 
   it("are named by extension-config.ts alone, in the views and in the model", () => {
-    const naming = modules.filter((module) => EXTENSION_FIELD.test(codeOf(module.source))).map((module) => module.name);
+    const naming = modules
+      .filter((module) => EXTENSION_FIELD.test(codeOf(withoutSettingsIcon(module))))
+      .map((module) => module.name);
 
     expect(modules.map((module) => module.name)).toContain(join("common", "status", "freshness.ts"));
     expect(naming).toEqual([EXTENSION_MODULE]);
@@ -1725,11 +1891,113 @@ describe("the managed fields of the host, shown by one row alone (SPEC-0011, P4,
   });
 });
 
-describe("the Secrets, never read (SPEC-0028, Safety)", () => {
+describe("the Secrets, never read but for the kubeconfig of a Cluster (SPEC-0028, SPEC-0022, Safety)", () => {
   const modules = FOLDERS.flatMap(modulesOf);
 
-  it("no module of the views names the API of Secrets of the host, or requests the plural secrets", () => {
-    expect(modules.filter((module) => SECRETS.test(module.source)).map((module) => module.name)).toEqual([]);
+  it("no module names the API of Secrets of the host, or requests the plural secrets, but the one read of main and the question about its permission", () => {
+    expect(modules.filter((module) => SECRETS.test(module.source)).map((module) => module.name)).toEqual([
+      SECRET_READ_MODULE,
+      WRITES_MODULE,
+    ]);
+  });
+
+  it("the frame has no address of theirs", () => {
+    const code = codeOf(modules.find((module) => module.name === WRITES_MODULE)?.source ?? "/secrets");
+
+    expect(code).not.toMatch(/\/secrets\b/);
+  });
+});
+
+describe("the kubeconfig of a workload cluster (SPEC-0022, Safety)", () => {
+  const modules = FOLDERS.flatMap(modulesOf);
+  const planted = (name: string, line: string) =>
+    modules.map((module) => (module.name === name ? { ...module, source: `${module.source}\n${line}` } : module));
+  // A module that keeps every rule of the read, on which each of them is seen broken.
+  const SOUND = [
+    "const path = `/api/v1/namespaces/${namespace}/secrets/${name}`;",
+    "const client = Main.K8sApi.KubeJsonApi.forCluster(management);",
+    "return await client.get(path, {}, { headers, signal });",
+  ].join("\n");
+
+  it("is read in main by one GET of one address, and by nothing that writes", () => {
+    expect(brokenReadRulesOf(modules.find((module) => module.name === SECRET_READ_MODULE)?.source ?? "")).toEqual([]);
+    expect(brokenReadRulesOf(SOUND)).toEqual([]);
+  });
+
+  it.each([
+    ["one call of get", "const list = await client.get(listOf(namespace));"],
+    ["no other verb", "await client.patch(path, { data });"],
+    ["no other verb", "await client.del(path);"],
+    ["no other verb", 'await client.getResponse(path, {}, { method: "POST" });'],
+    ["no other verb", 'await fetch("https://example.test");'],
+    ["one client, that of a cluster of the catalog", "const other = Main.K8sApi.KubeJsonApi.forCluster(another);"],
+    ["one client, that of a cluster of the catalog", "const other = Main.K8sApi.forRemoteCluster(config, KubeObject);"],
+    ["one address of the Secrets", 'const all = "/api/v1/secrets";'],
+  ])("breaks the rule %s of that read with the line %s", (rule, line) => {
+    expect(brokenReadRulesOf(`${SOUND}\n${line}`)).toEqual([rule]);
+  });
+
+  it("is kept, logged and handed over by the modules of the list alone", () => {
+    expect(misplacedIn(modules)).toEqual([]);
+  });
+
+  it.each([
+    ["the files of Node", IPC_MODULE, 'import { writeFile } from "node:fs/promises";'],
+    ["the files of Node", join("main", "index.ts"), 'const { writeFileSync } = require("fs");'],
+    ["Electron", IPC_MODULE, 'import { clipboard } from "electron";'],
+    ["a program", ENTRIES_MODULE, 'import { execFile } from "node:child_process";'],
+    ["a broadcast", IPC_MODULE, "KubeconfigIpc.getInstance().broadcast(CHANNEL, outcome);"],
+    ["a store of the host", ENTRIES_MODULE, "class Kept extends Common.Store.ExtensionStore<Model> {}"],
+    ["a channel of the host", CATALOG_MENU_MODULE, "class Other extends Renderer.Ipc {}"],
+    ["a call of main", CATALOG_MENU_MODULE, "await MainChannel.getInstance().invoke(CHANNEL, message);"],
+    ["a call of main", WRITES_MODULE, "await MainChannel.getInstance().invoke(CHANNEL, request);"],
+    ["the logger", IPC_MODULE, "Common.logger.debug(text);"],
+    ["the logger", SECRET_READ_MODULE, "Common.logger.error(String(error));"],
+    ["the console", SECRET_READ_MODULE, "console.log(answer);"],
+    ["the console", join("common", "kubeconfig", "messages.ts"), "console.log(message);"],
+  ])("finds %s in a line planted in %s", (what, name, line) => {
+    const [first = "", ...more] = misplacedIn(planted(name, line));
+
+    expect(first).toMatch(new RegExp(`^${what}: `));
+    expect(first).toContain(name);
+    expect(more).toEqual([]);
+  });
+
+  it("finds a write beside the removal of an entry and beside the words of the buttons, and either in any other module", () => {
+    const removal = { name: IPC_MODULE, source: `return await ${ENTRY_REMOVAL};` };
+    const words = { name: join("common", "views", "cluster-access.ts"), source: "label: ACCESS_WORDS.remove," };
+
+    expect(writesIn(withoutNoWrites(words))).toEqual([]);
+    expect(writesIn(withoutNoWrites({ ...words, name: CATALOG_MENU_MODULE }))).toEqual(["a method that writes"]);
+    expect(writesIn(withoutNoWrites({ ...words, source: `${words.source} store.remove(object)` }))).toEqual([
+      "a method that writes",
+    ]);
+
+    expect(writesIn(withoutNoWrites(removal))).toEqual([]);
+    expect(writesIn(withoutNoWrites({ ...removal, name: ENTRIES_MODULE }))).toEqual(["a method that writes"]);
+    for (const line of ["await entries.remove(request);", "await client.remove(object);"]) {
+      expect(writesIn(withoutNoWrites({ ...removal, source: `${removal.source}\n${line}` }))).toEqual([
+        "a method that writes",
+      ]);
+    }
+  });
+
+  it("finds the names that two modules of main have for something else in every other module, and the others in theirs", () => {
+    for (const [name, field] of OTHER_MEANINGS) {
+      const line = `const { ${field} } = config.spec;`;
+
+      expect(namesSecretField({ name, source: line })).toBe(false);
+      expect(namesSecretField({ name: SECRET_READ_MODULE, source: line })).toBe(true);
+      expect(namesSecretField({ name, source: "const { joinConfiguration } = config.spec;" })).toBe(true);
+    }
+  });
+
+  it("finds the settings of an ExtensionConfig beside the icon of the menu, and in any other module", () => {
+    const item = { name: CATALOG_MENU_MODULE, source: `{ title, ${SETTINGS_ICON}, onClick }` };
+
+    expect(withoutSettingsIcon(item)).not.toMatch(EXTENSION_FIELD);
+    expect(withoutSettingsIcon({ ...item, name: WRITES_MODULE })).toMatch(EXTENSION_FIELD);
+    expect(withoutSettingsIcon({ ...item, source: `${item.source} config.spec.settings` })).toMatch(EXTENSION_FIELD);
   });
 });
 
@@ -2564,9 +2832,9 @@ describe("the patterns of the check, each on a line written for it", () => {
   it("leaves the third number of a version out in its one module alone", () => {
     const source = `const last = ${VERSION_PATCH};`;
 
-    expect(writesIn(withoutVersionPatch({ name: VERSION_MODULE, source }))).toEqual([]);
-    expect(writesIn(withoutVersionPatch({ name: VERSION_MODULE, source: `${source} api.patch(it);` }))).not.toEqual([]);
-    expect(writesIn(withoutVersionPatch({ name: DIALOG_MODULE, source }))).not.toEqual([]);
+    expect(writesIn(withoutNoWrites({ name: VERSION_MODULE, source }))).toEqual([]);
+    expect(writesIn(withoutNoWrites({ name: VERSION_MODULE, source: `${source} api.patch(it);` }))).not.toEqual([]);
+    expect(writesIn(withoutNoWrites({ name: DIALOG_MODULE, source }))).not.toEqual([]);
   });
 
   it.each([

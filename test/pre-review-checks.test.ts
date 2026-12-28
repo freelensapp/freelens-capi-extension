@@ -1971,6 +1971,7 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
   const MACHINE_DELETE = '[data-testid="capi-machine-delete"]';
   const PAUSE = '[data-testid="capi-pause"]';
   const RESUME = '[data-testid="capi-resume"]';
+  const ACCESS = '[data-testid="capi-details-section-access"] button';
 
   it("hold the two buttons of the events in the details of every object, beside the buttons that say what they open, which those two do not (SPEC-0017, P4)", () => {
     // With the boxes of the tables of the details of a Cluster, stops of Tab too, on its page, in the panel of the host
@@ -1984,6 +1985,8 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
         '[data-testid="capi-details-control-plane-machines"]',
         // The button at the line of the pause, which is there while the Cluster is paused (SPEC-0019, P2).
         '[data-testid="capi-details-resume"]',
+        // The buttons of the section Access of a Cluster, in the three places (SPEC-0022, P1).
+        ACCESS,
         '[data-testid="capi-details-topology-parts"]',
         '[data-testid="capi-details-workers"]',
         ...EVENTS,

@@ -107,7 +107,7 @@ const GONE = "The Cluster is not there any more.";
 const HALFWAY = "If it is, the deletion stops halfway and leaves the rest at your provider.";
 const AT_PROVIDER =
   "Load balancers and volumes that its workloads asked for can stay at your provider, and cost. Delete them from inside the cluster first.";
-const ITS_ENTRY = "Its entry in Freelens, if you added one, which opens nothing any more.";
+const ITS_ENTRY = "Its entry in Freelens, if you added one, which opens nothing any more, until you remove it.";
 const MADE_WITH_KUBEADM =
   "What was made for it alone: health checks, templates, certificates and the Secret of its kubeconfig";
 const MADE_FOR_IT = "What was made for it alone: health checks, templates and what its control plane keeps";

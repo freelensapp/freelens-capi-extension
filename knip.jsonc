@@ -49,8 +49,9 @@
 
   // Binaries that no dependency provides: yq, which the workflows call, comes
   // from mise (see mise.toml), and kubectl, which the integration tests call,
-  // from the system, or from helm/kind-action in CI.
-  "ignoreBinaries": ["kubectl", "yq"],
+  // from the system, or from helm/kind-action in CI, and openssl, which signs
+  // the certificate of a session, from the system.
+  "ignoreBinaries": ["kubectl", "openssl", "yq"],
 
   "ignoreDependencies": [
     // host-provided modules. The bundle maps them onto
@@ -62,7 +63,10 @@
     "@types/react",
     "mobx",
     "mobx-react",
-    "react"
+    "react",
+    // of the runtime of the main process, which vite.config.mjs leaves out of
+    // the bundle: a devDependency for its types alone too
+    "electron"
   ],
 
   "typescript": {
