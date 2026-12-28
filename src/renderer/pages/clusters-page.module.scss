@@ -27,48 +27,58 @@
   // The numbers are in em of the font of the list, 14 px, whose cell has 8 px of padding on each side, about 1.15em.
   // The columns of state keep a minimum width and never shrink, so that the state of every row stays in view; their
   // minimums are as small as one-line cells allow, since the tooltip of the cell carries what is cut. Those of the
-  // domain shrink in a narrow window, the class and the version first, the name last: it is the identity of the row.
-  // At 1280 px, where the table has about 950 px next to the menu cell of the host, the name keeps about 160 px.
+  // domain shrink in a narrow window: the namespace first, then the class, then the counters, and the name last of
+  // those that are cut, since it is the identity of the row. A version is never cut, as in the other lists, since
+  // `v1.36.4` and `v1.37.0` read the same once they are (SPEC-0004, "Notes and deviations", for P7).
+  //
+  // A row has for its ten columns 886 px in a window 1280 px wide and 630 px in one 1024 px wide, beside its scrollbar,
+  // its padding and the menu cell of the host, as measured on the list of the Machines (`machines-page.module.scss`).
+  // The bases add up to 73em, 1022 px, and the minimums to 55.75em, 780.5 px: in a window narrower than about 1175 px
+  // the list scrolls sideways, as it did, by 150 px at 1024 px. By the rules of a flex line, in the order of the
+  // columns, they have 158, 65, 69, 57, 68, 63, 119, 140, 84 and 63 px at 1280 px, and 84, 56, 56, 56, 66, 56, 119, 140,
+  // 84 and 63 px at 1024 px. These widths are computed, and not measured in the app yet.
   :global(.Table) :global(.TableCell) {
     white-space: nowrap;
     overflow: hidden;
 
-    // 12em holds a name of about 21 characters, such as `freelens-capi-healthy`. The smallest shrink of the domain,
-    // a quarter of the next one, makes the name the last column of the domain to give room; at 6em it still shows
-    // the first characters.
+    // 12em holds a name of about 21 characters, such as `freelens-capi-healthy`. Its shrink, a third of the next one,
+    // makes the name the last that is cut of the domain; at 6em it still shows the first characters.
     &.name {
       flex: 3 0.5 12em;
       min-width: 6em;
     }
 
-    // 9em holds a namespace of about 15 characters; it gives room before the name.
+    // 9em holds a namespace of about 15 characters. It gives its room first, down to 4em, about 5 characters: the
+    // namespace filter of the host says which namespaces the list reads.
     &.namespace {
-      flex: 2 2 9em;
-      min-width: 5em;
+      flex: 2 4 9em;
+      min-width: 4em;
     }
 
     // 5em holds the title "Workers", and 4em the counters of either column, such as `1/3`. The title "Control
     // plane", 13 characters, takes about 7em in the font of the host, a little more than the basis of its column:
     // the badge of a title cuts it with an ellipsis wherever its column is narrower than the title.
     &.controlPlane {
-      flex: 0.5 2 6em;
+      flex: 0.5 1.5 6em;
       min-width: 4em;
     }
 
     &.workers {
-      flex: 0.5 2 5em;
+      flex: 0.5 1.5 5em;
       min-width: 4em;
     }
 
-    // 5em holds a version such as `v1.37.0`, and 7em the title "ClusterClass" and a class such as `quick-start`.
-    // They shrink the most, four times as fast as their basis, and give their room first (P7), their titles cut.
+    // 5em, 70 px, holds a version such as `v1.37.0` whole, and so does its minimum, 4.75em, 66.5 px: the numbers of
+    // every other list with a version of Kubernetes.
     &.version {
-      flex: 0.5 4 5em;
-      min-width: 4em;
+      flex: 0.5 0.25 5em;
+      min-width: 4.75em;
     }
 
+    // 7em holds the title "ClusterClass" and a class such as `quick-start`. It gives its room after the namespace, its
+    // title cut.
     &.clusterClass {
-      flex: 1 4 7em;
+      flex: 1 3 7em;
       min-width: 4em;
     }
 
@@ -101,7 +111,7 @@
 }
 
 // The titles of the head are cut as the cells are, with an ellipsis, and not kept whole: a minimum that held each
-// title would keep the columns of the domain from giving their room in a narrow window, the class and the version
+// title would keep the columns of the domain from giving their room in a narrow window, the namespace and the class
 // first (P7). Each title is in a badge of the host whose tooltip carries it whole. The host puts the title of a head
 // cell in a box of its own, `content` (table-cell.tsx:150 at v2.2.0), an item of the flex cell that, with the minimum
 // of a flex item, is never narrower than its title, so that the cell cuts the title with no ellipsis. With no minimum

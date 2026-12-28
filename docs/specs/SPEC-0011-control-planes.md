@@ -3074,10 +3074,23 @@ For a later spec or the review of M2:
 - For the review of M2: the parameter `cluster` of this page, which no view
   opens ("The page and its sidebar entry"), and the doors of the cards
   of the overview.
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: the parameter stays, since the exit of M2 asks that every list
+  filters by Cluster (ROADMAP.md, M2). The cards keep their door to the
+  Clusters, and each gains under it a second one, "Open the list", to the page
+  of its kind with no filter, which for this page can hold control planes that the
+  panel does not count, those of no Cluster read (SPEC-0006, "Notes and
+  deviations", "The doors of the cards"). The link "n Machines" of the control
+  plane of a Cluster opens the page of the Machines by the owner of P11
+  (SPEC-0008, "Notes and deviations").
 - For the review of M2: the table of the Members under its floor, which
   scrolls sideways inside its own box, its five columns of the conditions
   not folded into one (P10), and its font, the small font of the host, under
   rows in that of the drawer (the notes of the fourth pull request, below).
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: both stay. Under its floor the table scrolls alone and cuts no
+  mark, and in the small font none of those measured scrolls as the details
+  open.
 - For the first provider that has them: the fields of a rollout, the fields
   that the contract names under `spec.machineTemplate` beside the reference
   to the infrastructure, the metadata, the limits of the deletion, the
@@ -3085,6 +3098,9 @@ For a later spec or the review of M2:
   another provider, which no fixture holds (P14, P16).
 - For the review of M2: how far a rollout that changes no version has gone,
   which the list shows in a tooltip alone ("The list").
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: it stays in the tooltip of Replicas, and in the Members and the
+  Rollout of the details. The row says that it rolls, and since when.
 
 The first pull request: the model of KubeadmControlPlane (P3) in the place of
 the model of the context, the page with its parameter `details` (P7), its
@@ -3331,7 +3347,11 @@ milestone:
   room of the three words and that of "Degraded".
   Decided while implementing, under the delegation for M2; no rule of this spec
   changes (`src/renderer/pages/control-planes-page.module.scss`; DESIGN.md, "The
-  status model in lists and details").
+  status model in lists and details"). Amended on 2026-12-28, so that
+  "Provisioning" is whole at 1280 px: the Activity is `1 0.5 8.5em`, the name
+  `3 1 6.75em`, the namespace `1 2 3.25em`, the Cluster `2 1 6.75em` and the
+  Status `3 1 5.25em`, which still holds "Available"; no minimum and neither sum
+  changes, nor any width at 1024 px (SPEC-0004, "Notes and deviations").
 - **What the lists and the drawers share.** The page takes from
   `src/renderer/pages/kind-list.tsx` what the lists of the kinds of a Cluster
   share: the cases before the list, the model of the reads of a page, and the
@@ -3417,6 +3437,8 @@ milestone:
   the page does not read it.". The views of M1 and the page of the Machines
   follow the reference whatever its kind: a point for the review of M2, whether
   they leave these kinds out too.
+  Answered on 2026-12-27 by SPEC-0004, "Notes and deviations": they do, whoever
+  names them.
 - **The check of Safety.** The rule that keeps the KubeadmConfigs to the tree
   covers the module of this page, that of its drawer and `controlPlanePageKinds`
   of `src/renderer/reads/page-stores.ts`, as it covers those of the Machines and

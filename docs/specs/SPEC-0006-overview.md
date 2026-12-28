@@ -1523,6 +1523,10 @@ that kind then opens (SPEC-0008 to SPEC-0012). It departs from the kit, whose
 every count opens the filtered list (kit, `docs/design.md`, "Ad hoc views"), as
 the counts of a node of the tree do (SPEC-0005, P11); DESIGN.md records it.
 
+Amended on 2026-12-28, after the approval of M2, under the delegation: the card
+keeps its door, and under each panel a second one opens the list of the kind
+("Notes and deviations", "The doors of the cards").
+
 ### What needs a look
 
 **P5.** Proposed: an object needs a look when its health is Unhealthy, Degraded
@@ -2848,6 +2852,11 @@ The session, on that namespace alone:
    overview does.
 4. The read-only check of "Safety": every request that the frame sends meanwhile
    to the groups that the overview reads is a GET, a list or a watch.
+
+Amended on 2026-12-28, after the approval of M2, under the delegation: before
+step 4, a step 5 opens the page of the Machines on the same set, waits for the
+2,200 Machines that its header counts, and records the same times, then those of
+the filter by one Cluster (SPEC-0008, "Notes and deviations").
 
 ### A cluster without Cluster API
 
@@ -5290,3 +5299,28 @@ stays:
   serves `freelens-capi-md` and `freelens-capi-mp`. The definitions of
   `in-cluster` carry no label of a contract, and the test extension has no
   definition, so its cell Kinds reads N/A too.
+- **The doors of the cards.** Answered on 2026-12-28, after the approval of M2,
+  under the delegation, for P4, which left the card on the Clusters until each
+  kind had a list, and which SPEC-0010 and SPEC-0011 left to the review:
+  - each card, or the title of its ring, stays the door to the Clusters that
+    hold an object of its kind that needs a look, which no list of a kind gives,
+    since no page of a kind has that filter;
+  - under each of the six panels, as cards and as charts, a button in the form
+    of the other text buttons of the page says "Open the list", with the
+    accessible name "Open the list of the <kinds>", and opens the page of the
+    kind with no parameter, so in the namespaces of the filter of the host,
+    which every page shares: the Workload Clusters, the control planes, the
+    MachineDeployments, the MachinePools, the Machines and the ClusterClasses;
+  - it is there while the kind is counted, also at 0 and when read in part, and
+    not while the kind waits for its count, is not served or could not be read,
+    when the panel says why;
+  - the list can hold more than the panel counts: the panel counts the objects
+    of the Clusters read, and the list every object of the kind in the namespaces
+    selected, those of no Cluster read and the classes that no Cluster names
+    among them;
+  - it adds one entry to the history of the frame, and Tab reaches it after the
+    door of its panel (P14). It says `page:<id of the page>` in
+    `data-capi-opens`, the word of the kinds of a provider (SPEC-0016, P14), the
+    only buttons of the overview that say one. The walk of the pass follows the
+    references of the details alone, so the session of the overview reads the
+    six and presses that of the Machines.

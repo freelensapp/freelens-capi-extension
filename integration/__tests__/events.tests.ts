@@ -82,7 +82,7 @@ import {
 } from "./extension-helpers";
 import { IP_ADDRESS_DRAWER, IP_ADDRESS_LIST, IP_ADDRESSES_PAGE } from "./ip-addresses-page";
 import { movedTo } from "./large-cluster";
-import { expandRootEntry } from "./pre-review-walk";
+import { showEntries } from "./pre-review-walk";
 import {
   kubeadmConfigRequests,
   requestLines,
@@ -571,7 +571,7 @@ describe.skipIf(definitions === undefined)("the events of the objects (SPEC-0017
     if (screenshotsFolder() !== undefined) {
       makeScreenshotsFolder();
       // Once, before a drawer is open, so that no click of a screenshot is one outside a drawer: the entry stays so.
-      await expandRootEntry(frame);
+      await showEntries(frame);
     }
   }, stepTimeout);
 

@@ -5,7 +5,9 @@ declare const classNames: {
   readonly notices: "notices";
   readonly panels: "panels";
   readonly panel: "panel";
+  readonly cardPanel: "cardPanel";
   readonly card: "card";
+  readonly listDoor: "listDoor";
   readonly panelTitle: "panelTitle";
   readonly panelState: "panelState";
   readonly parts: "parts";

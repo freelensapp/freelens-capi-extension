@@ -40,6 +40,11 @@
   // basis, and a little over in a list with no scrollbar;
   // the minimums add up to 44.5em, 623 px, 7 px less than a row has at 1024 px.
   //
+  // The measure had the Activity at 7.25em, 103 px, which holds no "Provisioning": it took the room of that word from the
+  // Namespace, and the rest, a quarter of an em, from the Status. By the rules of a flex line the columns now have, in
+  // their order and beside a scrollbar, 119, 49, 133, 81, 60, 70, 119, 102, 91 and 63 px at 1280 px, and 70, 38, 67, 49,
+  // 42, 66, 75, 89, 70 and 63 px at 1024 px. These widths are computed, and not measured in the app yet.
+  //
   // The Replicas and the Nodes have the bases of their titles while the list is not sorted by them, whole from 69 px
   // and 57 px; sorted by one, its title leaves the arrow of the sort 23 px (`column-head.module.scss`) and is cut
   // before it. Their values, such as `N/A/1` and `N/A`, need 51 px and 28 px. So they give their room first after the
@@ -58,11 +63,11 @@
       min-width: 5em;
     }
 
-    // 4.5em, 64 px, holds 7 characters of a namespace, its title cut, as in the list of the Machines. It gives its room
+    // 3.5em, 49 px, holds 4 to 5 characters of a namespace, its title cut, as in the list of the Machines. It gives its room
     // first, twice as fast as the name, down to 2.75em, 39 px at 1024 px, 3 characters: the namespace filter of the
     // host says which namespaces the list reads.
     &.namespace {
-      flex: 1 2 4.5em;
+      flex: 1 2 3.5em;
       min-width: 2.75em;
     }
 
@@ -98,11 +103,12 @@
       min-width: 4.75em;
     }
 
-    // 7.25em, 103 px, holds the cells whole but one, which shows 13 characters; the tooltip carries the marks of each
-    // cell all. It shrinks half as fast as the name: at 1024 px, 81 px, over its minimum, 5.25em, every cell shows its
-    // first 6 characters, the start of the first word.
+    // 8.5em, 119 px, holds "Provisioning", the widest word of the closed set, whole at 1280 px: 108 px with its badge and
+    // the padding of the cell, and about 9 for the ellipsis of the duration that follows it (SPEC-0015, "Notes and
+    // deviations", the widths of the two lists); the tooltip carries the marks of each cell all. It shrinks three quarters
+    // as fast as the name: at 1024 px, 75 px, over its minimum, 5.25em, a cell shows the start of the first word.
     &.activity {
-      flex: 1 0.5 7.25em;
+      flex: 1 0.75 8.5em;
       min-width: 5.25em;
     }
 
@@ -113,11 +119,11 @@
       min-width: 6em;
     }
 
-    // 6.75em, 98 px, holds the first 12 characters of what the health rests on, where two cells of three are cut,
+    // 6.5em, 91 px, holds the first 11 characters of what the health rests on, where two cells of three are cut,
     // whole in their tooltip; at its minimum, 5em, 70 px at 1024 px, it shows 8. It takes three parts of the room of a
     // wide window, as the name does, 252 px at 1920 px.
     &.status {
-      flex: 3 1 6.75em;
+      flex: 3 1 6.5em;
       min-width: 5em;
     }
 

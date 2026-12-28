@@ -10,7 +10,8 @@
 //
 // 1. the tree of the Cluster of each state, opened by its address, every node expanded, against the expected trees,
 //    the marks of the objects of the table of SPEC-0003, the words of the cells Events, where nothing writes an event
-//    (SPEC-0017, P10), and the parts of each cell of marks apart; and, 1024 px wide, the rows of `rolling-out`;
+//    (SPEC-0017, P10), and the parts of each cell of marks apart; and, 1024 px wide, the rows of `rolling-out`, with
+//    their versions whole and with no column Events, which is not drawn there, its head and its cells;
 // 2. the expansion at first and the counts of `healthy`, `rolling-out` and `deleting`, and that the first rows are
 //    drawn once the answers to the lists of the page have arrived, from an observer of the DOM and the resource timing
 //    of the frame;
@@ -180,14 +181,16 @@ interface LaidOutCell extends MeasuredCell {
   readonly contentHeight: number;
 }
 
-// A row of step 1, 1024 px wide: its height, its cells, whether its name is cut and with an ellipsis, and the columns
-// of state, that of the events among them, under their minimum width.
+// A row of step 1, 1024 px wide: its height, its cells, whether its name is cut and with an ellipsis, the columns of
+// state under their minimum width, whether its version is cut and how wide its cell Events is, 0 when it is not drawn.
 interface RowLayout {
   readonly height: number;
   readonly cells: readonly LaidOutCell[];
   readonly cut: boolean;
   readonly ellipsis: boolean;
   readonly narrow: readonly string[];
+  readonly versionCut: boolean;
+  readonly events: number;
 }
 
 const states = statesOf(["all"]);
@@ -572,9 +575,9 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
         const layout = new Map<string, RowLayout>();
         // Each row drawn: its height; each cell measured by the lines of its texts and the boxes of its elements, with
         // its scroll height and its client height and the height of the element of its content, for the record; whether
-        // its name is cut, by its badge or by its button, with an ellipsis; and the columns of state under their minimum
-        // width, that of the events among them, which gives its room before Status does and keeps at least the room of
-        // the word Warning (SPEC-0017, P10).
+        // its name is cut, by its badge or by its button, with an ellipsis; the columns of state under their minimum
+        // width; and the cell Events, which is not drawn in a table this narrow, and whose room makes the version whole
+        // (SPEC-0017, "Notes and deviations", for P10).
         const readLayout = () =>
           tree.evaluate(
             (element, columns) => {
@@ -585,6 +588,7 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
                 const cells = [...row.querySelectorAll<HTMLElement>(':scope > [role="gridcell"]')];
                 const name = row.querySelector<HTMLElement>('[data-testid="capi-tree-name"]');
                 const button = row.querySelector<HTMLElement>('[data-testid="capi-tree-name-button"]');
+                const version = row.querySelector<HTMLElement>('[data-testid="capi-tree-version"]');
                 const cutBy = [name, button].filter(
                   (part): part is HTMLElement => part !== null && part.scrollWidth > part.clientWidth + 0.5,
                 );
@@ -645,12 +649,18 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
                             Number.parseFloat(getComputedStyle(cells[column]).minWidth),
                       )
                       .map((column) => String(column)),
+                    // One version alone: two, or the one wanted beside the one reported, are longer than the column.
+                    versionCut:
+                      version !== null &&
+                      /^v[\d.]+$/.test((version.textContent ?? "").trim()) &&
+                      version.scrollWidth > version.clientWidth + 0.5,
+                    events: cells[6]?.getBoundingClientRect().width ?? -1,
                   },
                 ]);
               }
               return found;
             },
-            [3, 4, 5, 6],
+            [3, 4, 5],
           );
 
         for (const [id, row] of await readLayout()) layout.set(id, row);
@@ -684,9 +694,20 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
           if (row.narrow.length > 0) {
             lineFaults.push(`${id}: the columns of state ${row.narrow.join(", ")} under their minimum width`);
           }
+          if (row.versionCut) lineFaults.push(`${id}: a version cut`);
+          if (row.events !== 0) lineFaults.push(`${id}: a cell Events ${row.events} px wide, which is not drawn there`);
           if (row.cut && !row.ellipsis) lineFaults.push(`${id}: a name cut with no ellipsis`);
         }
         expect(lineFaults).toEqual([]);
+        expect(
+          await tree
+            .locator('[role="columnheader"]')
+            .evaluateAll((heads) =>
+              heads
+                .filter((head) => head.getBoundingClientRect().width > 0)
+                .map((head) => (head.textContent ?? "").trim()),
+            ),
+        ).toEqual(TITLES.filter((title) => title !== "Events"));
         // A name that its cell cuts is whole in its tooltip, with the role of an object of a provider.
         for (const row of rows) {
           if (layout.get(`capi-tree-row-${row.id}`)?.cut !== true) continue;

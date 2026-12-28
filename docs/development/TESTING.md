@@ -1082,6 +1082,18 @@ through CDP, from a navigation to the overview to the end of the first pass of
 its evaluation, and the same for the page of the Clusters on the same namespace,
 for the notes of SPEC-0006 (the facts that no probe reached, 3).
 
+Then it measures the page of the Machines on the same set (SPEC-0008, "Notes and
+deviations"), on the stores that the overview loaded, which the page loads
+again: the same three numbers from the navigation until the header of the list
+counts the 2,200 Machines and the rows drawn show no spinner. It reads every row
+that the header counts by scrolling the list, as the readers of `list-page.ts`
+do, and compares their names with those of the set; and it records the three
+numbers again for the filter by one Cluster, applied by its address to the page
+as it stands, until the list holds the eleven Machines of that Cluster alone.
+The case fails on what the case of the overview fails on, a time over the two
+minutes of a view or an error of the app: a limit of its own waits for the
+numbers of its first run in CI.
+
 ### The session of the Machines
 
 The session of the Machines, `integration/__tests__/machines.tests.ts`, walks
@@ -2696,7 +2708,9 @@ those of "Safety" what it writes; here is what each one checks.
   the rows of `rolling-out` on one line, read from the lines that the browser
   gives each text of their cells and not from the scroll height of a cell, which
   a mark of state exceeds on one line, with their names whole or cut with an
-  ellipsis and whole in their tooltip; the expansion at first and the counts of
+  ellipsis and whole in their tooltip, a version alone in its cell whole, and no
+  column Events, whose head and cells are not drawn there (SPEC-0017, "Notes and
+  deviations"); the expansion at first and the counts of
   `healthy`, `rolling-out` and `deleting`, with the first rows drawn, which an
   observer of the DOM records in the frame, once the answers to the lists of the
   page have arrived, read from the resource timing of the frame; the ways in
@@ -2740,13 +2754,14 @@ those of "Safety" what it writes; here is what each one checks.
   Freelens, on the definitions and the fixtures"), at 1280 by 900 CSS pixels,
   on the cluster of the definitions with the namespaces of every state
   selected, against `overview-expectations.ts`, whose expectations of each
-  state it adds up: the root entry and its children, the overview active,
-  its title and the namespace filter of the host, whose choice the requests of
-  the frame show, with no watch that waits with no answer and one watch over the
-  whole cluster for each kind of the list, which it checks again before the
-  write below (SPEC-0004, P19, "Notes and deviations"), and no row of its list
-  drawn while the counts of its filter wait, which an observer of the DOM
-  records; the numbers as charts, each badge
+  state it adds up: the entries under the root entry and under each of its
+  groups, the overview active, the tabs of the host over the page, its title and
+  the namespace filter of the host, whose choice the requests of the frame show,
+  with no watch that waits with no answer and one watch over the whole cluster
+  for each kind of the list, which it checks again before the write below
+  (SPEC-0004, P19, "Notes and deviations"), and no row of its list drawn while
+  the counts of its filter wait, which an observer of the DOM records; the
+  numbers as charts, each badge
   of a legend in the value of the token of its group, and as cards, picked in
   the preferences of the root frame by the tile `overview-style-cards` with no
   load of the frame, Charts again at its end, and 1024 px wide in fewer
@@ -2784,10 +2799,12 @@ those of "Safety" what it writes; here is what each one checks.
   after the step of the tests, in the full scope alone: it makes through the
   scripts, in `freelens-capi-overview-large`, 200 Clusters and 2,200 Machines of
   `large-management-cluster.ts`, records the time, the CPU and the long tasks
-  of the overview and of the page of the Clusters on them through CDP, checks
-  the numbers, a list of 200 that draws far fewer rows, and a status written on
-  one worker that the numbers, the list and "Why" follow, and deletes the
-  namespace at its end, also when a step failed, and checks that it is gone.
+  of the overview, of the page of the Clusters and of that of the Machines on
+  them through CDP, the last also with the filter by one Cluster, checks the
+  numbers, a list of 200 that draws far fewer rows, every row of the list of the
+  Machines, and a status written on one worker that the numbers, the list and
+  "Why" follow, and deletes the namespace at its end, also when a step failed,
+  and checks that it is gone.
 - `machines.tests.ts` is the session of the Machines (SPEC-0008, "Tests", "In
   Freelens, on the definitions and the fixtures"), at 1280 by 900 CSS pixels,
   which `pnpm test:integration` leaves out and `pnpm test:integration:machines`
@@ -3492,13 +3509,14 @@ alone:
   on the demo cluster (SPEC-0007, P5 to P11): it waits once for the health of
   each Cluster of the demo in its row, `freelens-capi-md` Healthy and
   `freelens-capi-mp` Degraded, four minutes at most, and says what it found;
-  opens every entry of the demo of the catalog, the sidebar, the page of the
-  Clusters in `default`, the details and the panel of both Clusters, the
-  overview in `default`, the trees of both Clusters as they open and with every
-  node expanded, and the details of one node of each kind of each tree, the
-  object of that kind that belongs to the control plane, by its role in the
-  tree, or the first of a kind of which the control plane has none, the same
-  object in every run; and, of the Machines (SPEC-0008), their entry of the
+  opens every entry of the demo of the catalog, the sidebar with its three
+  groups (SPEC-0008, P10), the page of the Clusters in `default`, the details
+  and the panel of both Clusters, the overview in `default`, the trees of both
+  Clusters as they open and with every node expanded, and the details of one
+  node of each kind of each tree, the object of that kind that belongs to the
+  control plane, by its role in the tree, or the first of a kind of which the
+  control plane has none, the same object in every run; and, of the Machines
+  (SPEC-0008), their entry of the
   sidebar, the page in `default`, the filter of P2 on `freelens-capi-md`, the
   details of a worker of each Cluster and of the control plane Machine of
   `freelens-capi-md`, and the panel of that Machine in the details of the host,

@@ -567,6 +567,22 @@ export const MACHINE_DEPLOYMENT_DETAIL_WORDS = {
   noneRemediatesPaused: "No MachineSet is the current one, and so none remediates until the rollouts resume.",
 } as const;
 
+// The door of a panel of the overview to the list of its kind (SPEC-0006, P4 and "Notes and deviations"): its words, and
+// its accessible name, which holds them, with the plural of the kind.
+export const LIST_DOOR_WORDS = {
+  open: "Open the list",
+  openOf: (plural: string) => `Open the list of the ${plural}`,
+} as const;
+
+// What the links "n Machines" of the details of a Cluster open, their tooltip and their accessible name (SPEC-0008, P2
+// and "Notes and deviations"): the list of the whole Cluster, which holds more than the link of a part counts, or the
+// Machines of the control plane alone.
+export const MACHINES_LINK_WORDS = {
+  workers: (cluster: string) => `Open the Machines of Cluster ${cluster}, those of its control plane included`,
+  controlPlane: (cluster: string) => `Open the Machines of Cluster ${cluster}, those of its workers included`,
+  owned: (kind: string, name: string) => `Open the Machines of ${kind} ${name}`,
+} as const;
+
 // The words of the details of a MachineSet (SPEC-0009, "Words", "The details"; DESIGN.md, "Words"): what its counters
 // count (fact 4); what follows from its pause (fact 9); what a change of its template does, by who writes it (fact 5);
 // and which remediation its label gives it, with whose bound (fact 8). Its owner and its revision have the words of the

@@ -2457,6 +2457,9 @@ second, and reads `src/common/parsers/` too.
   236-247), so the MachineSet reads Healthy on counters that may be stale, as
   P9 says to the letter. Whether a `MachinesReady` `Unknown` with
   `InternalError` should make such an owner Unknown is left to that review.
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: it stays Healthy. The state lasts while the controller cannot read
+  its own cache, and the details show the condition with its message.
 - Decided while implementing the third pull request: the cases on the
   fixtures, `src/common/status/fixtures.test.ts`, read each set with the YAML
   reader of the scripts and build the context of each object from the same
@@ -2625,6 +2628,10 @@ second, and reads `src/common/parsers/` too.
   to Remediating, and its owners through it, until its threshold ends.
   Whether a Machine that has been `Available` once is still Provisioning is
   left to that review.
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: it is, until its threshold ends. The object keeps no history that
+  says that it was available, and the threshold ends 600 seconds after its
+  creation, or with the first 30 minutes of its Cluster.
 - Decided while applying the reviews of the third pull request: the cases
   assert the issues of every row, whatever the word of its health, since the
   details list them for an Unhealthy object too (above), and the rows say

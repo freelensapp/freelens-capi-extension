@@ -77,6 +77,7 @@ import {
 import { cleanLine } from "../../e2e/scripts/pre-review-report.mts";
 import { SET_STATES } from "../../e2e/scripts/sets.mts";
 import { PROVIDERS_PAGE_WORDS } from "../../src/common/views/words";
+import { ROOT_MENU, SIDEBAR_ENTRIES } from "../../src/renderer/pages/page-ids";
 import {
   CLUSTER_CLASS_DRAWER,
   CLUSTER_CLASS_LIST,
@@ -106,7 +107,7 @@ import {
   openExtensionPage,
   selectNamespaces,
 } from "./extension-helpers";
-import { CLUSTER_SIDEBAR, entryBeforeOpening, ROOT_ENTRY } from "./extension-pages";
+import { CLUSTER_SIDEBAR, parentsOf, sidebarItemOf } from "./extension-pages";
 import {
   DRAIN_RULE_DRAWER,
   DRAIN_RULE_LIST,
@@ -1518,17 +1519,7 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
       await left(frame);
       await navigateCluster(frame, healthChecksAddress(HEALTH_CHECK_LIST, { details: `${row.namespace}/${row.name}` }));
     } else if ("expandParent" in step) {
-      // The host draws the children of an entry of the sidebar while it is expanded, which its storage of the sidebar
-      // keeps and a click on the entry toggles (freelens:packages/core/src/renderer/components/layout/sidebar-item.tsx:
-      // 36-66, 86-92): the entry is clicked only while its child is not drawn, so that the step never closes it. The
-      // test ids are those that the host makes from the name of the extension and the id of each entry.
-      const prefix = (entryBeforeOpening(extensionPageAddress("")) ?? "").slice(0, -ROOT_ENTRY.length);
-      const view = entry.view as { readonly id?: string; readonly parentId?: string };
-      const sidebar = frame.getByTestId(CLUSTER_SIDEBAR);
-      const child = sidebar.getByTestId(`${prefix}${view.id ?? ""}`);
-
-      if ((await child.count()) === 0) await sidebar.getByTestId(`link-for-${prefix}${view.parentId ?? ""}`).click();
-      await child.waitFor({ state: "visible", timeout: 60 * 1000 });
+      await showEntry(frame, (entry.view as { readonly id?: string }).id ?? "");
     } else if ("click" in step) {
       await rootOf(frame, entry)
         .getByRole(step.click.role as "button", { name: step.click.name, exact: true })
@@ -2727,21 +2718,32 @@ export async function checkKeyboard(
   return { problems, measured: keys.measured, read: controls.length };
 }
 
-// Expands the root entry of the sidebar, "Cluster API", at the start of a walk, before its first screenshot, so that
-// every screenshot shows the entry of the page that is open, which the host draws only while its parent is expanded,
-// and which a new profile does not keep, while its storage of the sidebar, one for each cluster, keeps it for the rest
-// of the walk (P12): the link of the root entry is clicked only while its first child is not drawn, and a click on an
-// entry with children toggles it and opens no page, since the host prevents the navigation of its link
-// (`sidebar-item.tsx` of Freelens 2.2.0, `onClick`). The restricted session expands it the same way in the frame of the
-// cluster of its identity, whose storage is its own.
-export async function expandRootEntry(frame: Frame): Promise<void> {
-  const root = entryBeforeOpening(extensionPageAddress("")) ?? "";
+// Draws an entry of the extension in the sidebar, in view, by its id. The host draws the children of an entry while it
+// is expanded, collapsed in a new profile, which its storage of the sidebar, one for each cluster, keeps, and which a
+// click on the entry toggles, opening no page (freelens:packages/core/src/renderer/components/layout/sidebar-item.tsx:
+// 36-117, at v2.2.0): each entry above it, the root entry and then its group (SPEC-0008, P10), is clicked only
+// while the one under it is not drawn, so that nothing is ever collapsed here.
+export async function showEntry(frame: Frame, id: string): Promise<void> {
   const sidebar = frame.getByTestId(CLUSTER_SIDEBAR);
-  const child = sidebar.getByTestId(`${root.slice(0, -ROOT_ENTRY.length)}overview`);
+  const parents = parentsOf(id);
 
-  await sidebar.getByTestId(root).waitFor({ state: "visible", timeout: 60 * 1000 });
-  if ((await child.count()) === 0) await sidebar.getByTestId(`link-for-${root}`).click();
-  await child.waitFor({ state: "visible", timeout: 60 * 1000 });
+  await sidebar.getByTestId(sidebarItemOf(ROOT_MENU)).waitFor({ state: "visible", timeout: 60 * 1000 });
+  for (const [index, parent] of parents.entries()) {
+    const child = sidebar.getByTestId(sidebarItemOf(parents[index + 1] ?? id));
+
+    if ((await child.count()) === 0) await sidebar.getByTestId(`link-for-${sidebarItemOf(parent)}`).click();
+    await child.waitFor({ state: "visible", timeout: 60 * 1000 });
+  }
+  await sidebar.getByTestId(`link-for-${sidebarItemOf(id)}`).scrollIntoViewIfNeeded();
+}
+
+// Expands the root entry of the sidebar, "Cluster API", and every group under it, at the start of a walk or of a session
+// that takes screenshots, before the first, so that the sidebar holds the entry of every page that is opened after it,
+// for the rest of the walk (P12), and ends with the root entry in view. The restricted session does it the same way in
+// the frame of the cluster of its identity, whose storage of the sidebar is its own.
+export async function showEntries(frame: Frame): Promise<void> {
+  for (const { id, pages } of SIDEBAR_ENTRIES) await showEntry(frame, pages?.[0].id ?? id);
+  await showEntry(frame, ROOT_MENU);
 }
 
 // The records of a walk under the command (P13): the file that `TEST_PRE_REVIEW_RECORDS` names, in the folder of the

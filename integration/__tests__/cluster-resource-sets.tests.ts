@@ -117,10 +117,10 @@ import {
   recordRequests,
   selectNamespaces,
 } from "./extension-helpers";
-import { CLUSTER_SIDEBAR, entryBeforeOpening, ROOT_ENTRY } from "./extension-pages";
+import { CLUSTER_SIDEBAR, sidebarItemOf } from "./extension-pages";
 import { searchList } from "./list-page";
 import { LIST_HEAD } from "./list-search";
-import { expandRootEntry } from "./pre-review-walk";
+import { showEntries, showEntry } from "./pre-review-walk";
 import { requestsBetween, requestsWithin } from "./request-checks";
 import { checkTheme, makeScreenshotsFolder, screenshotsFolder, settle, shoot } from "./theme-shots";
 import { openTree, TREE_PAGE, titleOf, tooltipLines, detailsOf as treeDetailsOf, until } from "./tree-page";
@@ -304,7 +304,7 @@ describe.skipIf(definitions === undefined)("the page of the ClusterResourceSets 
     showsSets();
     if (screenshotsFolder() !== undefined) makeScreenshotsFolder();
     // Once, before a drawer is open, so that no click on the sidebar is one outside a drawer.
-    await expandRootEntry(frame);
+    await showEntries(frame);
   }, 300 * 1000);
 
   afterAll(async () => {
@@ -364,11 +364,13 @@ describe.skipIf(definitions === undefined)("the page of the ClusterResourceSets 
     "step 1: the entry of the sidebar opens the page, whose list has a row for each ClusterResourceSet, in the default order, with its Clusters, Resources, Strategy, Activity, Condition and Status (P1, P2, P5, P6)",
     async () => {
       const { session, frame } = opened();
-      const root = entryBeforeOpening(extensionPageAddress(CLUSTER_RESOURCE_SETS_PAGE)) ?? "";
-      const entry = `${root.slice(0, -ROOT_ENTRY.length)}${CLUSTER_RESOURCE_SETS_PAGE}`;
-      const link = frame.getByTestId(CLUSTER_SIDEBAR).getByTestId(`link-for-${entry}`);
+      const link = frame
+        .getByTestId(CLUSTER_SIDEBAR)
+        .getByTestId(`link-for-${sidebarItemOf(CLUSTER_RESOURCE_SETS_PAGE)}`);
       const page = frame.getByTestId("capi-cluster-resource-sets-page");
 
+      // The page is one of the group Platform, which is expanded for its entry to be drawn (SPEC-0008, P10).
+      await showEntry(frame, CLUSTER_RESOURCE_SETS_PAGE);
       expect(await link.textContent()).toContain("Cluster Resource Sets");
       await link.click(viewTimeout);
       await page.locator(LIST_HEAD).waitFor(viewTimeout);

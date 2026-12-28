@@ -8,8 +8,9 @@
 // namespaces of every state selected in the filter of the page, the root page 1280 by 900 CSS pixels. It reads what it
 // expects from `overview-expectations.ts`, written by hand, added up over the states that it selects:
 //
-// 1. the entry and the page: the children of the root entry, text only, the overview first, marked active with
-//    the root entry; the title and the namespace filter of the host in the header, whose choice loads the list again
+// 1. the entry and the page: the entries under the root entry and under each group, text only, in the order of the table
+//    of the extension (SPEC-0008, P10), the overview first, marked active with the root entry, and the tabs of the host
+//    over the page, those of the entries under the root entry; the title and the namespace filter of the host in the header, whose choice loads the list again
 //    and brings the Cluster of the namespace that it adds, read from the requests of the frame and from the filter of
 //    the page; no watch of the frame waiting with no answer once it is quiet, each kind of the list with one watch
 //    over the whole cluster, the namespaces of every state being past the budget of the watches of a page (SPEC-0004,
@@ -76,6 +77,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDefinitions } from "../../e2e/scripts/commands.mts";
 import { fixtureResourcesOn } from "../../e2e/scripts/fixtures.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
+import {
+  CLUSTERS_PAGE,
+  MACHINES_PAGE,
+  OVERVIEW_PAGE,
+  ROOT_MENU,
+  SIDEBAR_ENTRIES,
+} from "../../src/renderer/pages/page-ids";
 import { ADD_ONS_DOOR, ADD_ONS_SECTION } from "./cluster-resource-sets-page";
 import {
   appReady,
@@ -94,7 +102,7 @@ import {
   selectNamespaces,
   untilQuiet,
 } from "./extension-helpers";
-import { entryBeforeOpening, extensionPageAddress, ROOT_ENTRY } from "./extension-pages";
+import { extensionPageAddress, sidebarItemOf } from "./extension-pages";
 import { listedRows, waitForRow, writeSearch } from "./list-search";
 import {
   blockedChanges,
@@ -108,6 +116,7 @@ import {
   whereLinesOfReasons,
   whereOfReasons,
 } from "./overview-expectations";
+import { showEntries } from "./pre-review-walk";
 import { DEFINITIONS_PROVIDER_TYPES, DEFINITIONS_PROVIDERS } from "./provider-expectations";
 import { openWatches, waitingWatches, watchedNamespaces } from "./request-checks";
 import { listPath, OVERVIEW_KINDS } from "./restricted-access";
@@ -143,59 +152,19 @@ const DRAWER_LEFT = 480;
 const LIST_ROWS = 20;
 
 const OVERVIEW = extensionPageAddress("overview");
-// The entries of the sidebar: the root entry of the extension and its children (P1; SPEC-0008, P10; SPEC-0009, "The pages
-// and their sidebar entries"; SPEC-0010, P10; SPEC-0011, P6; SPEC-0012, "The page and its sidebar entry"; SPEC-0013, P1;
-// SPEC-0014, P1; SPEC-0015, "Two pages"; SPEC-0016, P12).
-const ROOT_ITEM = entryBeforeOpening(OVERVIEW) as string;
-const OVERVIEW_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}overview`;
-const CLUSTERS_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}clusters`;
-// The third child of the root entry, the page of the Machines (SPEC-0008, P10).
-const MACHINES_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}machines`;
-// The fourth child of the root entry, the page of the MachineDeployments, with the order 40 (SPEC-0009, "The pages and
-// their sidebar entries").
-const MACHINE_DEPLOYMENTS_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}machine-deployments`;
-// The fifth child of the root entry, the page of the MachineSets, with the order 50 (SPEC-0009, "The pages and their
-// sidebar entries").
-const MACHINE_SETS_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}machine-sets`;
-// The sixth child of the root entry, the page of the MachinePools, with the order 60 (SPEC-0010, P10).
-const MACHINE_POOLS_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}machine-pools`;
-// The seventh child of the root entry, the page of the control planes, with the order 70 (SPEC-0011, P6).
-const CONTROL_PLANES_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}control-planes`;
-// The eighth child of the root entry, the page of the ClusterClasses, with the order 80 (SPEC-0012, "The page and its
-// sidebar entry").
-const CLUSTER_CLASSES_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}cluster-classes`;
-// The ninth child of the root entry, the page of the health checks, with the order 90 (SPEC-0013, P1).
-const MACHINE_HEALTH_CHECKS_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}machine-health-checks`;
-// The page of the drain rules, after that of the health checks, with the order 100 (SPEC-0013, P1).
-const MACHINE_DRAIN_RULES_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}machine-drain-rules`;
-// The page of the ClusterResourceSets, between those of the drain rules and of the IP addresses, with the order 110
-// (SPEC-0014, P1).
-const CLUSTER_RESOURCE_SETS_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}cluster-resource-sets`;
-// The page of the IP addresses, between those of the ClusterResourceSets and of the runtime extensions, with the order 120
-// (SPEC-0015, "Two pages").
-const IP_ADDRESSES_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}ip-addresses`;
-// The child of the root entry before the last, the page of the ExtensionConfigs, with the order 130 (SPEC-0015, "Two
-// pages").
-const RUNTIME_EXTENSIONS_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}runtime-extensions`;
-// The last child of the root entry, the page of the providers, with the order 140 (SPEC-0016, P12).
-const PROVIDERS_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}providers`;
-// The children with their titles, in the order of the sidebar.
-const CHILDREN: readonly (readonly [item: string, title: string])[] = [
-  [OVERVIEW_ITEM, "Management Cluster"],
-  [CLUSTERS_ITEM, "Workload Clusters"],
-  [MACHINES_ITEM, "Machines"],
-  [MACHINE_DEPLOYMENTS_ITEM, "Machine Deployments"],
-  [MACHINE_SETS_ITEM, "Machine Sets"],
-  [MACHINE_POOLS_ITEM, "Machine Pools"],
-  [CONTROL_PLANES_ITEM, "Control Planes"],
-  [CLUSTER_CLASSES_ITEM, "Cluster Classes"],
-  [MACHINE_HEALTH_CHECKS_ITEM, "Machine Health Checks"],
-  [MACHINE_DRAIN_RULES_ITEM, "Machine Drain Rules"],
-  [CLUSTER_RESOURCE_SETS_ITEM, "Cluster Resource Sets"],
-  [IP_ADDRESSES_ITEM, "IP Addresses"],
-  [RUNTIME_EXTENSIONS_ITEM, "Runtime Extensions"],
-  [PROVIDERS_ITEM, "Providers"],
-];
+// The entries of the sidebar that the session names: the root entry of the extension and the first two under it (P1;
+// SPEC-0008, P10).
+const ROOT_ITEM = sidebarItemOf(ROOT_MENU);
+const OVERVIEW_ITEM = sidebarItemOf(OVERVIEW_PAGE);
+const CLUSTERS_ITEM = sidebarItemOf(CLUSTERS_PAGE);
+// The entries under the root entry and under each group, by the parent, in the order of the sidebar, each with its title
+// (`SIDEBAR_ENTRIES`, which the registrations of the extension come from).
+const CHILDREN: readonly (readonly [parent: string, children: readonly (readonly [item: string, title: string])[]])[] =
+  [{ id: ROOT_MENU, pages: SIDEBAR_ENTRIES }, ...SIDEBAR_ENTRIES].flatMap(({ id, pages }) =>
+    pages === undefined
+      ? []
+      : [[sidebarItemOf(id), pages.map((page) => [sidebarItemOf(page.id), page.title] as const)] as const],
+  );
 
 // The panels of P4, by the kind in their test ids, with their nouns.
 const PANELS: readonly (readonly [kind: string, noun: string])[] = [
@@ -728,33 +697,43 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       let selected = false;
 
       try {
-        const children = () =>
+        const childrenOf = (item: string) =>
           frame.evaluate(
-            ({ root }) =>
-              [...document.querySelectorAll(`[data-testid="${root}"] [data-parent-id-test="${root}"]`)].map(
+            ({ parent }) =>
+              [...document.querySelectorAll(`[data-testid="${parent}"] [data-parent-id-test="${parent}"]`)].map(
                 (child) => ({
                   id: child.getAttribute("data-testid") ?? "",
                   text: (child.querySelector(":scope > a")?.textContent ?? "").trim(),
-                  // The icons of the entry, but the pin of the favorites, which the host gives every child.
+                  // The icons of the entry, but those that the host gives it: the pin of the favorites on a page, the
+                  // arrow on a group.
                   icons: [...child.querySelectorAll(":scope > a .Icon, :scope > a svg")].filter(
                     (icon) =>
-                      !(icon.closest("[data-testid]")?.getAttribute("data-testid") ?? "").startsWith("pin-icon-"),
+                      !/^(pin|expand)-icon-for-/.test(icon.closest("[data-testid]")?.getAttribute("data-testid") ?? ""),
                   ).length,
                   active: child.getAttribute("data-is-active-test"),
                 }),
               ),
-            { root: ROOT_ITEM },
+            { parent: item },
           );
 
-        // The children show while the root entry is expanded: a click on its link expands it, and navigates nowhere (H8).
-        if ((await children()).length === 0) {
-          await frame.evaluate((root) => {
-            document.querySelector<HTMLElement>(`[data-testid="link-for-${root}"]`)?.click();
-          }, ROOT_ITEM);
-          await until("the children of the root entry", async () => (await children()).length > 0);
+        // The children show while their parent is expanded, the root entry and each group: a click on its link expands it,
+        // and navigates nowhere (H8).
+        const before = frame.url();
+
+        await showEntries(frame);
+        expect(frame.url(), "the address of the frame once the entries are expanded").toBe(before);
+        for (const [parent, expected] of CHILDREN) {
+          const children = await childrenOf(parent);
+
+          expect(
+            children.map((child) => [child.id, child.text]),
+            `the entries under ${parent}`,
+          ).toEqual(expected);
+          expect(
+            children.map((child) => child.icons),
+            `the icons under ${parent}`,
+          ).toEqual(expected.map(() => 0));
         }
-        expect((await children()).map((child) => [child.id, child.text])).toEqual(CHILDREN);
-        expect((await children()).map((child) => child.icons)).toEqual(CHILDREN.map(() => 0));
 
         // An observer of the DOM records, from the click on, every list of rows that the overview draws, with whether the
         // counts of the filter show the spinner of the host meanwhile (P12).
@@ -805,14 +784,23 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
           `step 1: ${draws.length} mutations recorded from the click; with the spinner of the counts ${draws.filter((draw) => draw.spinner).length}, of the list ${draws.filter((draw) => draw.listSpinner).length}`,
         );
 
-        // The overview active, with the root entry, and the Clusters not.
+        // The overview active, with the root entry, and the Clusters and the three groups not.
         const active = await frame.evaluate(
           (ids) =>
             ids.map((id) => document.querySelector(`[data-testid="${id}"]`)?.getAttribute("data-is-active-test")),
-          [ROOT_ITEM, OVERVIEW_ITEM, CLUSTERS_ITEM],
+          [ROOT_ITEM, OVERVIEW_ITEM, CLUSTERS_ITEM, ...CHILDREN.slice(1).map(([group]) => group)],
         );
 
-        expect(active).toEqual(["true", "true", "false"]);
+        expect(active).toEqual(["true", "true", "false", "false", "false", "false"]);
+
+        // The host draws over the page a tab for each entry under the root entry, a group as one tab and its pages as none
+        // (freelens:packages/core/src/renderer/routes/sibling-tabs.injectable.ts:18-23, at v2.2.0; SPEC-0008, P10).
+        const tabs = await frame.locator('[data-testid^="tab-link-for-"]').allTextContents();
+
+        expect(
+          tabs.map((tab) => tab.trim()),
+          "the tabs over the page",
+        ).toEqual(SIDEBAR_ENTRIES.map(({ title }) => title));
 
         // The title and the namespace filter of the host in the header of the page (H4, H9).
         expect(((await overview.locator("h5").first().textContent()) ?? "").trim()).toBe("Management Cluster");
@@ -958,8 +946,13 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
           expect(read.failing, kind).toBe(failing === 0 ? "" : `${failing} failing`);
           expect(read.statuses, kind).toEqual(expected.map((group) => `${groupLabel(group)} ${group.count}`));
           expect(read.segments, kind).toEqual(expected.map((group) => tokenOf(group.words)));
-          // The card is one button, with no button inside it.
+          // The card is one button, with no button inside it: the door to the list of the kind is after it, inside the
+          // cell of the grid (P4, "Notes and deviations").
           expect(read.buttons, kind).toBe(0);
+          expect(
+            await card.evaluate((element) => element.nextElementSibling?.getAttribute("data-testid") ?? "none"),
+            kind,
+          ).toBe(`capi-overview-panel-${kind}-list`);
         }
         await shot("top-cards");
         await listOf(overview).scrollIntoViewIfNeeded();
@@ -1409,6 +1402,30 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       // The groups of "Why", every group shown, as the expectations of the states add up.
       expect([...(await reasonRows(overview))].sort((one, other) => one.localeCompare(other))).toEqual(groups);
 
+      // Under each ring the door to the list of its kind, which says the page that it opens, with no parameter; that of
+      // the Machines is pressed at the end of the step (P4, "Notes and deviations").
+      expect(
+        await overview
+          .getByTestId("capi-overview-panels")
+          .locator("[data-capi-opens]")
+          .evaluateAll((doors) =>
+            doors.map((door) => [
+              door.getAttribute("data-testid"),
+              door.getAttribute("data-capi-opens"),
+              (door.textContent ?? "").trim(),
+            ]),
+          ),
+      ).toEqual(
+        [
+          ["Cluster", "clusters"],
+          ["ControlPlane", "control-planes"],
+          ["MachineDeployment", "machine-deployments"],
+          ["MachinePool", "machine-pools"],
+          ["Machine", "machines"],
+          ["ClusterClass", "cluster-classes"],
+        ].map(([kind, page]) => [`capi-overview-panel-${kind}-list`, `page:${page}`, "Open the list"]),
+      );
+
       // The card of the Machines, here the title of their ring: the Clusters that hold a Machine that needs a look.
       await overview.getByTestId("capi-overview-panel-Machine-title").click();
       await expect.poll(showOf, viewTimeout).toBe("holds:Machine");
@@ -1511,11 +1528,14 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         await keyboard.press("Tab");
         order.push((await focused()).testId ?? "");
       }
-      expect(order.filter((testId) => testId.startsWith("capi-overview-panel-"))).toEqual(
-        ["Cluster", "ControlPlane", "MachineDeployment", "MachinePool", "Machine"].map(
-          (kind) => `capi-overview-panel-${kind}-title`,
-        ),
-      );
+      // After the title of each ring, the door to the list of its kind (P4, "Notes and deviations").
+      expect(order.filter((testId) => testId.startsWith("capi-overview-panel-"))).toEqual([
+        ...["Cluster", "ControlPlane", "MachineDeployment", "MachinePool"].flatMap((kind) => [
+          `capi-overview-panel-${kind}-title`,
+          `capi-overview-panel-${kind}-list`,
+        ]),
+        "capi-overview-panel-Machine-title",
+      ]);
       await keyboard.press("Enter");
       await expect.poll(showOf, viewTimeout).toBe("holds:Machine");
       await expect.poll(async () => (await focused()).filter, viewTimeout).toBe("holds:Machine");
@@ -1549,7 +1569,7 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       // and the count of its Clusters where it is counted.
       const ofProviders: string[] = [];
 
-      for (let press = 0; press < 150 && walked[walked.length - 1] !== "list"; press += 1) {
+      for (let press = 0; press < 160 && walked[walked.length - 1] !== "list"; press += 1) {
         await keyboard.press("Tab");
 
         const part = await partOf();
@@ -1572,6 +1592,18 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       expect(ofProviders.filter((door) => door === "capi-overview-provider-label")).toHaveLength(
         DEFINITIONS_PROVIDERS.length,
       );
+
+      // The door of the Machines to their list: the page of the Machines, with no parameter that holds a value, in the
+      // namespaces of the filter, which the page finds as the overview had it (P4, "Notes and deviations").
+      await (await openOverview()).getByTestId("capi-overview-panel-Machine-list").click();
+      await expect
+        .poll(() => {
+          const { pathname, searchParams } = new URL(frame.url());
+
+          return { pathname, set: [...searchParams].filter(([, value]) => value !== "") };
+        }, viewTimeout)
+        .toEqual({ pathname: extensionPageAddress(MACHINES_PAGE), set: [] });
+      await frame.getByTestId("capi-machines-page").getByTestId("capi-machine-name").first().waitFor(viewTimeout);
       expect(await session.errors()).toEqual([]);
     },
     stepTimeout,

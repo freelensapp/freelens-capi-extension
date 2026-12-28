@@ -108,13 +108,18 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   "What it takes and returns").
 - A list of a kind with a status shows state in three columns, after the
   columns of the domain: Activity, Condition and Status (SPEC-0004, P7). In a
-  narrow window the columns of the domain give their room first, the class and
-  the version before the others and the name last, through the classes of
-  their cells, whose stylesheet gives the columns of state a minimum width, as
-  small as cells of one line allow, and no shrink (SPEC-0004, P7, "Notes and
-  deviations"). The list of the Machines, which has ten columns, departs from
-  both, by what was measured in the app: every column but the Age shrinks, the
-  columns of state less than those of the domain and down to a minimum that
+  narrow window the columns of the domain give their room first, the namespace
+  and then the class before the others, the name last and the version never,
+  since `v1.36.4` and `v1.37.0` read the same once they are cut, through the
+  classes of their cells, whose stylesheet gives the columns of state a minimum
+  width, as small as cells of one line allow, and no shrink (SPEC-0004, P7,
+  "Notes and deviations"). In a window 1280 px wide the Activity of every list whose kind
+  can read Provisioning, the widest word of the closed set, holds it whole
+  before the ellipsis of its duration, its room from the namespace first, then
+  from the text that is cut already; at 1024 px the start of the word is enough
+  (SPEC-0004, "Notes and deviations"). The list of the Machines, which has ten
+  columns, departs from the minimum widths and from that order, by what was
+  measured in the app: every column but the Age shrinks, the columns of state less than those of the domain and down to a minimum that
   keeps the first word of their first mark, so that nothing scrolls sideways
   down to a window about 1010 px wide, and the domain gives its room in an
   order of its own, the namespace first, then the Node, then the name, the
@@ -134,7 +139,7 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   MachinePools do (SPEC-0009, "Notes and deviations", the widths of the list).
   The list of the MachineSets, of eleven columns, departs from both the same
   way, by a measure of its own in the app, and nothing scrolls sideways in a
-  window 1024 px wide: its MachineDeployment has the widest base, and its title,
+  window 1024 px wide: its MachineDeployment has the widest base of the domain, and its title,
   the longest of any list, is cut all the same; its Revision and its Replicas,
   whose values are short, give their room first after the namespace (SPEC-0009,
   "Notes and deviations", the widths of the list of the MachineSets).
@@ -2098,28 +2103,35 @@ variable (SPEC-0006, P4, P16).
   extension: original, monochrome, with no fill of its own, and no logo of the
   project, whose use is under a trademark policy (SPEC-0001, C3). It shows on
   every cluster, so that a page can say why a cluster has nothing to show
-  (SPEC-0004, P4). Its children are text only: the overview, "Management
-  Cluster", first, with the order 10, the page of the Clusters, "Workload
-  Clusters", second, with 20, and the page of the Machines, "Machines", third,
-  with 30; each kind that M2 gives a page takes the next child, by tens, in the
-  order of the rows of its roadmap, so that a page added between two needs no
-  renumbering of the others (SPEC-0008, P10). The page of the
-  MachineDeployments, "Machine Deployments", is the fourth, with 40, the page of
-  the MachineSets, "Machine Sets", the fifth, with 50 (SPEC-0009, "The pages and
-  their sidebar entries"), the page of the MachinePools, "Machine Pools", the
-  sixth, with 60 (SPEC-0010, P10), the page of the control planes, "Control
-  Planes", the seventh, with 70 (SPEC-0011, P6), the page of the
-  ClusterClasses, "Cluster Classes", the eighth, with 80 (SPEC-0012, P3). After
-  it come the page of the health checks, "Machine Health Checks", with 90
-  (SPEC-0013, P1), the page of the drain rules, "Machine Drain Rules", with 100
-  (SPEC-0013, P1), the page of the ClusterResourceSets, "Cluster Resource Sets",
-  with 110 (SPEC-0014, P1), the page of the IP addresses, "IP Addresses", with
-  120 (SPEC-0015, "Two pages"), the page of the runtime extensions, "Runtime
-  Extensions", with 130 (SPEC-0015, "Two pages"), and the page of the
-  providers, "Providers", the last, with 140 (SPEC-0016, P12). The target of the
-  root entry stays the page of the Clusters, which no user sees: a click on an
-  entry with children only expands or collapses it, and it is active while one
-  of its children is, whatever its target (SPEC-0006, P1).
+  (SPEC-0004, P4). Under it come text entries only: the four pages that an
+  operator opens every day, one click away, then three groups, so that the root
+  holds seven entries and not one for each kind (SPEC-0008, P10, as amended;
+  kit, `docs/design.md`, "Navigation"):
+
+  | Entry              | Order | Its pages, by their order                                                                                    |
+  | ------------------ | ----- | ------------------------------------------------------------------------------------------------------------ |
+  | Management Cluster | 10    | The overview                                                                                                 |
+  | Workload Clusters  | 20    | The page of the Clusters                                                                                     |
+  | Machines           | 30    | The page of the Machines                                                                                     |
+  | Control Planes     | 40    | The page of the control planes                                                                               |
+  | Workers            | 50    | Machine Deployments (10), Machine Sets (20), Machine Pools (30)                                              |
+  | Machine Rules      | 60    | Machine Health Checks (10), Machine Drain Rules (20)                                                         |
+  | Platform           | 70    | Cluster Classes (10), Cluster Resource Sets (20), IP Addresses (30), Runtime Extensions (40), Providers (50) |
+
+  Workers is the word of Cluster API for what is not the control plane; Machine
+  Rules holds the rules on the Machines of any role; Platform what one team keeps
+  for all the Clusters. The orders go by tens, so that a page added between two
+  needs no renumbering of the others. One table makes the entries,
+  `SIDEBAR_ENTRIES` of `src/renderer/pages/page-ids.ts`: a new page goes in the
+  group that its reader would open, and the root gains no entry for one more
+  kind. A click on an entry with children, the root entry or a group, only
+  expands or collapses it, collapsed at first and kept for each cluster, and it
+  is active while one of its children is, whatever its target (SPEC-0006, P1).
+  The target of the root entry stays the page of the Clusters, which no user
+  sees; that of a group is its first page, which a user does see: the tabs that
+  the host draws over a page are the entries under the root entry alone, so a
+  group is one tab, and a click on the tab opens its target. The pages of a
+  group are not among the tabs: they are in the sidebar, under their group.
 - **A page of a kind.** The list layout of the host, with no selection, no menu
   and no remove button of the host, whose details are those of the extension
   (SPEC-0001, A7; SPEC-0004, P19). Its rows keep an empty cell of the menu,
@@ -2934,8 +2946,12 @@ tree of a Cluster does (SPEC-0005):
   about an object that is no node of the tree is neither drawn nor counted. In a
   narrow window the column gives its room before Status, which gives none, down
   to the word "Warning", and the cell Condition gives the room of its counts,
-  down to its two marks; what is cut is whole in the tooltip (SPEC-0017, P9,
-  P10, P13).
+  down to its two marks; what is cut is whole in the tooltip. In a table narrower
+  than what a window 1100 px wide gives it, the column is not drawn, its head and
+  its cells together, by a container query on the element of the tree and never
+  by a listener of the window: its room goes to the name and to the version,
+  which is whole at every width, and the events of a node stay in its details
+  (SPEC-0017, P9, P10, P13, "Notes and deviations").
 - **A node.** Its indentation is one step of the spacing of the host for each
   level; a node with children has a button, with the icons `chevron_right` and
   `expand_more`, whose click stops at it; its kind and its name are a button

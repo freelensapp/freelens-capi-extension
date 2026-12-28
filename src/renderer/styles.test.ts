@@ -459,6 +459,106 @@ describe("the table of the MachineSets of a rollout in the details (SPEC-0009, P
   });
 });
 
+// The widths that the columns of a row take in the room that it has for them, in pixels, by the rules of a flex line
+// (CSS Flexible Box Layout, "Resolving Flexible Lengths"): what is left is shared by the grow factors, what is missing
+// by the shrink factors, each multiplied by its basis, and a column that would go under its minimum stays at it while the
+// others share again. For the lists that were measured it gives the measured widths, within the pixels of a rounding.
+function widthsIn(room: number, columns: ReturnType<typeof columnsOf>): Map<string, number> {
+  const parts = [...columns].map(([name, column]) => ({
+    name,
+    grow: column.grow,
+    shrink: column.shrink,
+    basis: pixelsOf(column.basis),
+    smallest: pixelsOf(column.minWidth),
+  }));
+  const sum = (widths: readonly number[]) => widths.reduce((total, width) => total + width, 0);
+  const grows = sum(parts.map(({ basis }) => basis)) < room;
+  const held = new Map<string, number>();
+
+  for (;;) {
+    const free = parts.filter(({ name }) => !held.has(name));
+    const left = room - sum([...held.values()]) - sum(free.map(({ basis }) => basis));
+    const weightOf = (part: (typeof parts)[number]) => (grows ? part.grow : part.shrink * part.basis);
+    const weights = sum(free.map(weightOf));
+    const widths = free.map((part) => ({
+      ...part,
+      width: part.basis + (weights === 0 ? 0 : (left * weightOf(part)) / weights),
+    }));
+    const under = widths.filter(({ width, smallest }) => width < smallest - 0.001);
+
+    if (under.length === 0) return new Map([...held, ...widths.map(({ name, width }) => [name, width] as const)]);
+    for (const { name, smallest } of under) held.set(name, smallest);
+  }
+}
+
+// What a row of a list has for its columns in a window 1280 px wide and in one 1024 px wide, as measured: beside the
+// menu cell of the host, and in the list of the providers, whose rows have none (SPEC-0008 and SPEC-0016, "Notes and
+// deviations", the widths of the list).
+const ROW_ROOM = { at1280: 886, at1024: 630 };
+const ROW_ROOM_OF_THE_PROVIDERS = { at1280: 958, at1024: 701 };
+
+describe("the columns of the lists whose kinds can read Provisioning (SPEC-0004, P7, Notes and deviations)", () => {
+  // The cell of "Provisioning" with its badge takes 108 px, and the ellipsis of the duration after it about 9 px more,
+  // which hid its last letter in 112 px (SPEC-0015, "Notes and deviations", the widths of the two lists).
+  const PROVISIONING = 108 + 9;
+  const lists = [
+    ["clusters", ROW_ROOM],
+    ["machines", ROW_ROOM],
+    ["control-planes", ROW_ROOM],
+    ["machine-deployments", ROW_ROOM],
+    ["machine-sets", ROW_ROOM],
+    ["machine-pools", ROW_ROOM],
+    ["ip-addresses", ROW_ROOM],
+    ["providers", ROW_ROOM_OF_THE_PROVIDERS],
+  ] as const;
+  const columnsOfList = (list: string) =>
+    columnsOf(readFileSync(join(RENDERER, "pages", `${list}-page.module.scss`), "utf8"));
+
+  it.each(lists)("hold the word whole in the Activity of the list of the %s in a window 1280 px wide", (list, room) => {
+    expect(widthsIn(room.at1280, columnsOfList(list)).get("activity")).toBeGreaterThanOrEqual(PROVISIONING);
+  });
+
+  // `v1.37.0` was whole from 62 px in the lists that measured it, and from 67, but for a rounding, in that of the
+  // Machines.
+  it.each(lists.filter(([list]) => list !== "ip-addresses"))(
+    "hold a version whole in the list of the %s in windows 1280 and 1024 px wide",
+    (list, room) => {
+      for (const width of [room.at1280, room.at1024]) {
+        expect(widthsIn(width, columnsOfList(list)).get("version"), `${width} px`).toBeGreaterThanOrEqual(66.5);
+      }
+    },
+  );
+
+  // The list of the Clusters, whose columns of state never shrink, scrolls sideways at 1024 px.
+  it.each(lists.filter(([list]) => list !== "clusters"))(
+    "fit in a row of the list of the %s: at their bases in a window 1280 px wide, and at their smallest in one 1024 px wide",
+    (list, room) => {
+      const columns = [...columnsOfList(list).values()];
+      const sumOf = (widths: number[]) => widths.reduce((sum, width) => sum + width, 0);
+
+      expect(sumOf(columns.map((column) => pixelsOf(column.basis)))).toBeLessThanOrEqual(room.at1280);
+      expect(sumOf(columns.map(smallestOf))).toBeLessThanOrEqual(room.at1024);
+    },
+  );
+
+  // The Condition at 84 px cut "Unknown", and at 88 px held it (SPEC-0009 and SPEC-0010, "Notes and deviations").
+  // The list of the IP addresses has 87.5 px there, by a measure of its own.
+  it.each(lists.filter(([list]) => list !== "ip-addresses"))(
+    "leave the Condition of the list of the %s the room of Unknown at 1024 px",
+    (list, room) => {
+      expect(widthsIn(room.at1024, columnsOfList(list)).get("condition")).toBeGreaterThanOrEqual(88);
+    },
+  );
+
+  it.each(lists)("take the room of the list of the %s from the namespace first", (list) => {
+    const columns = columnsOfList(list);
+
+    for (const [name, { shrink }] of columns) {
+      if (name !== "namespace") expect(columns.get("namespace")?.shrink, name).toBeGreaterThan(shrink);
+    }
+  });
+});
+
 describe("the columns of the list (P7)", () => {
   const columns = columnsOf(readFileSync(join(RENDERER, "pages", "clusters-page.module.scss"), "utf8"));
   const state = ["activity", "condition", "status"];
@@ -471,21 +571,21 @@ describe("the columns of the list (P7)", () => {
     }
   });
 
-  it("of the domain shrink, the class and the version the most", () => {
-    const shrinks = domain.map((name) => columns.get(name)?.shrink ?? 0);
-    const others = domain.filter((name) => name !== "version" && name !== "clusterClass");
+  it("of the domain shrink, the namespace the most, then the class", () => {
+    const shrinkOf = (name: string) => columns.get(name)?.shrink ?? 0;
 
-    expect(shrinks.every((shrink) => shrink > 0)).toBe(true);
-    for (const name of others) {
-      expect(columns.get("version")?.shrink).toBeGreaterThan(columns.get(name)?.shrink ?? 0);
-      expect(columns.get("clusterClass")?.shrink).toBeGreaterThan(columns.get(name)?.shrink ?? 0);
+    for (const name of domain) expect(shrinkOf(name), name).toBeGreaterThan(0);
+    expect(shrinkOf("namespace")).toBeGreaterThan(shrinkOf("clusterClass"));
+    for (const name of domain.filter((column) => column !== "namespace" && column !== "clusterClass")) {
+      expect(shrinkOf("clusterClass"), name).toBeGreaterThan(shrinkOf(name));
     }
   });
 
-  it("of the domain give their room before the name, the identity of the row, which shrinks the least", () => {
-    for (const name of domain.filter((column) => column !== "name")) {
+  it("of the domain give their room before the name, the identity of the row, but for the version, which is never cut", () => {
+    for (const name of domain.filter((column) => column !== "name" && column !== "version")) {
       expect(columns.get("name")?.shrink, name).toBeLessThan(columns.get(name)?.shrink ?? 0);
     }
+    expect(columns.get("version")).toEqual({ grow: 0.5, shrink: 0.25, basis: "5em", minWidth: "4.75em" });
   });
 });
 
@@ -554,23 +654,48 @@ describe("the tree of a Cluster (SPEC-0005, P9, P18; SPEC-0017, P10)", () => {
     expect(roomOf(columns.get("events")?.basis)).toBeGreaterThanOrEqual(MEASURED.warningOfTheHour);
   });
 
-  it("gives every column its basis in a window 1280 px wide, and never scrolls sideways from 1016 px up", () => {
-    const sum = (widths: readonly number[]) => widths.reduce((total, width) => total + width, 0);
+  // What a row has for its columns, beside the scrollbar of a long tree, in windows 1280, 1024 and 1016 px wide, as
+  // measured, and in one 1100 px wide, which is as much wider than that of 1024 px as its window. The table is wider
+  // than its rows by their padding and by that scrollbar, 16 px each.
+  const ROOM = { at1280: 973, at1100: 793, at1024: 717, at1016: 709 };
+  const BESIDE = 16 + 16;
+  // The width of the table up to which the column Events is not drawn.
+  const bound = /^@container \(max-width: ([\d.]+em)\) \{/m.exec(tree)?.[1];
+  const withoutEvents = new Map([...columns].filter(([name]) => name !== "events"));
+  const sum = (widths: readonly number[]) => widths.reduce((total, width) => total + width, 0);
 
-    // What a row has for its columns in such windows, beside the scrollbar of a long tree, as measured.
-    expect(sum([...columns.values()].map((column) => pixelsOf(column.basis)))).toBeLessThanOrEqual(973);
-    expect(sum([...columns.values()].map(smallestOf))).toBeLessThanOrEqual(709);
+  it("does not draw the column Events, its head and its cells by their one class, in a table narrower than what a window 1100 px wide gives it (SPEC-0017, P10, Notes and deviations)", () => {
+    expect(declarationsOf(tree, ".tree")).toMatch(/container-type: inline-size;/);
+    expect(blockOf(tree, `@container (max-width: ${bound})`)).toMatch(
+      /^\s*\.table :global\(\.TableCell\)\.events \{\s*display: none;\s*\}\s*$/,
+    );
+    expect(pixelsOf(bound)).toBeLessThan(ROOM.at1100 + BESIDE);
+    expect(pixelsOf(bound)).toBeGreaterThan(ROOM.at1100 + BESIDE - 1);
   });
 
-  it("shrinks the columns of the domain, Replicas and Version the most and the name the least", () => {
-    for (const name of domain) expect(columns.get(name)?.shrink, name).toBeGreaterThan(0);
-    for (const name of domain.filter((column) => column !== "replicas" && column !== "version")) {
-      expect(columns.get("replicas")?.shrink, name).toBeGreaterThan(columns.get(name)?.shrink ?? 0);
-      expect(columns.get("version")?.shrink, name).toBeGreaterThan(columns.get(name)?.shrink ?? 0);
+  it("gives every column its basis in a window 1280 px wide, and never scrolls sideways from 1016 px up, with the column Events where it is drawn", () => {
+    expect(sum([...columns.values()].map((column) => pixelsOf(column.basis)))).toBeLessThanOrEqual(ROOM.at1280);
+    expect(sum([...columns.values()].map(smallestOf))).toBeLessThanOrEqual(ROOM.at1100);
+    expect(sum([...withoutEvents.values()].map(smallestOf))).toBeLessThanOrEqual(ROOM.at1016);
+  });
+
+  it("holds a version whole at every width, and gives the name the room of the column Events at 1024 px", () => {
+    expect(pixelsOf(columns.get("version")?.minWidth)).toBeGreaterThanOrEqual(66.5);
+    // The name had 135 px there while the column was drawn, as measured.
+    expect(widthsIn(ROOM.at1024, withoutEvents).get("name")).toBeGreaterThanOrEqual(135 + 50);
+  });
+
+  it("shrinks the columns of the domain, Replicas the most, and the name less than all but the Version, which is never cut", () => {
+    const shrinkOf = (name: string) => columns.get(name)?.shrink ?? 0;
+
+    for (const name of domain) expect(shrinkOf(name), name).toBeGreaterThan(0);
+    for (const name of domain.filter((column) => column !== "replicas")) {
+      expect(shrinkOf("replicas"), name).toBeGreaterThan(shrinkOf(name));
     }
-    for (const name of domain.filter((column) => column !== "name")) {
-      expect(columns.get("name")?.shrink, name).toBeLessThan(columns.get(name)?.shrink ?? 0);
+    for (const name of domain.filter((column) => column !== "name" && column !== "version")) {
+      expect(shrinkOf("name"), name).toBeLessThan(shrinkOf(name));
     }
+    expect(shrinkOf("version")).toBeLessThan(shrinkOf("name"));
   });
 
   it("indents a node by the spacing of the host, once for each level of its depth", () => {

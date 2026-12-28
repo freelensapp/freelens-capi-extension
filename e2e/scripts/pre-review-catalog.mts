@@ -349,8 +349,9 @@ export type Step =
   // gives to its check (cluster-api-v1.15.1:exp/topology/desiredstate/desired_state.go:1686-1693), and which
   // holds a random suffix of its own in each demo cluster.
   | { readonly healthCheckOf: { readonly cluster: string } }
-  // The parent of an entry of the sidebar expanded, which the host draws closed in a new profile and which alone draws
-  // its children (freelens:packages/core/src/renderer/components/layout/sidebar-item.tsx:36-66).
+  // The parents of an entry of the sidebar expanded, the root entry and the group that holds it (SPEC-0008, P10), each of
+  // which the host draws closed in a new profile and which alone draws its children
+  // (freelens:packages/core/src/renderer/components/layout/sidebar-item.tsx:36-117, at v2.2.0).
   | { readonly expandParent: true };
 
 // What must be there, found once (P9): an element by its role and its name; an element whose text starts with words;
@@ -3853,6 +3854,47 @@ export const DEMO_ENTRIES: readonly Entry[] = [
   ),
 ];
 
+// The entry of a group of the sidebar on the demo cluster, by its id, its title and the id of its first page, which is
+// open so that the group is active; its parent, the root entry, expanded, and its pages drawn under it by the walk, which
+// expands every group at its start (SPEC-0008, P10).
+function sidebarGroup(
+  id: string,
+  title: string,
+  page: "machine-deployments" | "machine-health-checks" | "cluster-classes",
+  walkthrough: string,
+): Entry {
+  return demo({
+    view: { field: "clusterPageMenus", id, parentId: "cluster-api" },
+    place: "sidebar",
+    state: "demo",
+    way: { page },
+    namespaces: "demo",
+    steps: [{ expandParent: true }],
+    parts: [{ text: title }],
+    rules: [],
+    shots: [{ part: id, widths: BASE_WIDTH }],
+    judgment: [],
+    walkthrough,
+  });
+}
+
+// The three groups of the sidebar (SPEC-0008, P10), whose pages have the entries of their own specs.
+export const SIDEBAR_GROUPS_DEMO_ENTRIES: readonly Entry[] = [
+  sidebarGroup(
+    "workers",
+    "Workers",
+    "machine-deployments",
+    "Walk through the MachineDeployments and the MachineSets 1",
+  ),
+  sidebarGroup(
+    "machine-rules",
+    "Machine Rules",
+    "machine-health-checks",
+    "Walk through the health checks and the drain rules 1",
+  ),
+  sidebarGroup("platform", "Platform", "cluster-classes", "Walk through the ClusterClasses 1"),
+];
+
 const SIDEBAR_MACHINES: ViewRef = { field: "clusterPageMenus", id: "machines", parentId: "cluster-api" };
 const MD = DEMO_CLUSTERS["demo-md"] ?? "";
 const MP = DEMO_CLUSTERS["demo-mp"] ?? "";
@@ -3956,7 +3998,7 @@ function replicasDemoEntries(
 
   return [
     demo({
-      view: { field: "clusterPageMenus", id: of.list, parentId: "cluster-api" },
+      view: { field: "clusterPageMenus", id: of.list, parentId: "workers" },
       place: "sidebar",
       state: "demo",
       way: { page: of.list },
@@ -4023,7 +4065,7 @@ export const MACHINE_SETS_DEMO_ENTRIES: readonly Entry[] = replicasDemoEntries(
 // random, whose references the walk follows; the keyboard path on the page and on the details.
 export const MACHINE_POOLS_DEMO_ENTRIES: readonly Entry[] = [
   demo({
-    view: { field: "clusterPageMenus", id: "machine-pools", parentId: "cluster-api" },
+    view: { field: "clusterPageMenus", id: "machine-pools", parentId: "workers" },
     place: "sidebar",
     state: "demo",
     way: { page: "machine-pools" },
@@ -4130,7 +4172,7 @@ export const DEMO_CLUSTER_CLASS = `${DEMO_NAMESPACE}/quick-start`;
 // the keyboard path on the page and on the details.
 export const CLUSTER_CLASSES_DEMO_ENTRIES: readonly Entry[] = [
   demo({
-    view: { field: "clusterPageMenus", id: "cluster-classes", parentId: "cluster-api" },
+    view: { field: "clusterPageMenus", id: "cluster-classes", parentId: "platform" },
     place: "sidebar",
     state: "demo",
     way: { page: "cluster-classes" },
@@ -4183,7 +4225,7 @@ export const CLUSTER_CLASSES_DEMO_ENTRIES: readonly Entry[] = [
 // the infrastructure provider, whose references the walk follows; the keyboard path on the page and on the details.
 export const PROVIDERS_DEMO_ENTRIES: readonly Entry[] = [
   demo({
-    view: { field: "clusterPageMenus", id: "providers", parentId: "cluster-api" },
+    view: { field: "clusterPageMenus", id: "providers", parentId: "platform" },
     place: "sidebar",
     state: "demo",
     way: { page: "providers" },
@@ -4228,7 +4270,7 @@ const HEALTH_CHECKS_WALK = "Walk through the health checks and the drain rules";
 // The entry of the sidebar of one of the two kinds on the demo cluster, its parent expanded (SPEC-0013, P1).
 function checksSidebar(of: CheckKind, title: string, step: number): Entry {
   return demo({
-    view: { field: "clusterPageMenus", id: of.list, parentId: "cluster-api" },
+    view: { field: "clusterPageMenus", id: of.list, parentId: "machine-rules" },
     place: "sidebar",
     state: "demo",
     way: { page: of.list },
@@ -4305,7 +4347,7 @@ export const DEMO_CLUSTER_RESOURCE_SET = `${DEMO_NAMESPACE}/${NETWORK_ADD_ON}`;
 // keyboard path on the page and on the details.
 export const CLUSTER_RESOURCE_SETS_DEMO_ENTRIES: readonly Entry[] = [
   demo({
-    view: { field: "clusterPageMenus", id: "cluster-resource-sets", parentId: "cluster-api" },
+    view: { field: "clusterPageMenus", id: "cluster-resource-sets", parentId: "platform" },
     place: "sidebar",
     state: "demo",
     way: { page: "cluster-resource-sets" },
@@ -4363,7 +4405,7 @@ function emptyDemoEntries(of: {
 }): readonly Entry[] {
   return [
     demo({
-      view: { field: "clusterPageMenus", id: of.page, parentId: "cluster-api" },
+      view: { field: "clusterPageMenus", id: of.page, parentId: "platform" },
       place: "sidebar",
       state: "demo",
       way: { page: of.page },
@@ -4427,6 +4469,7 @@ export const CATALOG: readonly Entry[] = [
   ...IP_ADDRESSES_ENTRIES,
   ...RUNTIME_EXTENSIONS_ENTRIES,
   ...DEMO_ENTRIES,
+  ...SIDEBAR_GROUPS_DEMO_ENTRIES,
   ...MACHINES_DEMO_ENTRIES,
   ...MACHINE_DEPLOYMENTS_DEMO_ENTRIES,
   ...MACHINE_SETS_DEMO_ENTRIES,

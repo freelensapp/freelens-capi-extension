@@ -15,12 +15,13 @@ planes and providers, in [Freelens](https://freelens.app).
 
 It is in development and has no release yet. It reads, and writes nothing.
 
-In the sidebar of a cluster, the entry "Cluster API" has one child for each
-page, "Management Cluster", "Workload Clusters", "Machines", "Machine
-Deployments", "Machine Sets", "Machine Pools", "Control Planes", "Cluster
-Classes", "Machine Health Checks", "Machine Drain Rules",
-"Cluster Resource Sets", "IP Addresses",
-"Runtime Extensions" and "Providers".
+In the sidebar of a cluster, the entry "Cluster API" holds the pages: first
+"Management Cluster", "Workload Clusters", "Machines" and "Control Planes",
+then three groups, which a click expands. "Workers" holds "Machine
+Deployments", "Machine Sets" and "Machine Pools"; "Machine Rules" holds
+"Machine Health Checks" and "Machine Drain Rules"; "Platform" holds "Cluster
+Classes", "Cluster Resource Sets", "IP Addresses", "Runtime Extensions" and
+"Providers".
 
 "Management Cluster" is the overview of the management cluster, live, on one
 page. Under the namespace filter of its header it counts the Clusters, their

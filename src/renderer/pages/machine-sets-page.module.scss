@@ -32,8 +32,14 @@
   // columns they are 88, 57, 87, 122, 74, 71, 71, 92, 103, 74 and 63 px at 1280 px, and 56, 35, 53, 69, 46, 42, 67, 73,
   // 91, 53 and 63 px at 1024 px, which add up to the 902 px and, but for their rounding, to the 646 px of a list with
   // no scrollbar. Beside a scrollbar a row has for its eleven columns 886 px, 63.3em, and 630 px, 45em: the bases add
-  // up to 63em, so that each column is at its basis or a little over it at 1280 px, and the minimums to 44.25em, so
-  // that nothing scrolls sideways at 1024 px.
+  // up to 63.25em, so that each column is at its basis at 1280 px, and the minimums to 44.25em, so that nothing scrolls
+  // sideways at 1024 px.
+  //
+  // The measure had the Activity at 6.5em, which cut "Provisioning" at 1280 px: it took the room of that word from the
+  // Namespace, from the Name and from the MachineDeployment, cut at that width either way. By the rules of a flex line
+  // the columns now have, in their order and beside a scrollbar, 77, 46, 84, 112, 74, 70, 70, 119, 102, 70 and 63 px at
+  // 1280 px, and 56, 35, 52, 56, 46, 42, 66, 73, 88, 52 and 63 px at 1024 px. These widths are computed, and not measured
+  // in the app yet.
   //
   // At 1280 px every title is whole but "Namespace" and "MachineDeployment"; at 1024 px "Namespace", "Cluster",
   // "MachineDeployment", "Revision", "Replicas" and "Status" are cut.
@@ -48,14 +54,14 @@
     // The names of the MachineSets of one MachineDeployment share all but their last letters, and are cut at every
     // width, whole in their tooltip: the columns MachineDeployment and Revision tell the rows apart.
     &.name {
-      flex: 3 1 6em;
+      flex: 3 1 5.5em;
       min-width: 4em;
     }
 
     // It gives its room first, twice as fast as the name: the namespace filter of the host says which namespaces the
     // list reads.
     &.namespace {
-      flex: 1 2 4em;
+      flex: 1 2 3.25em;
       min-width: 2.5em;
     }
 
@@ -64,10 +70,10 @@
       min-width: 3.75em;
     }
 
-    // The widest basis of the list. Its title, the longest of any list of the extension, is cut at 1280 px all the
+    // The widest basis of the domain. Its title, the longest of any list of the extension, is cut at 1280 px all the
     // same, and so is a name longer than the column, each whole in its tooltip.
     &.machineDeployment {
-      flex: 2 1 8.5em;
+      flex: 2 1 8em;
       min-width: 4em;
     }
 
@@ -90,8 +96,11 @@
       min-width: 4.75em;
     }
 
+    // 8.5em, 119 px, holds "Provisioning", the widest word of the closed set, whole at 1280 px: 108 px with its badge and
+    // the padding of the cell, and about 9 for the ellipsis of the duration that follows it (SPEC-0015, "Notes and
+    // deviations", the widths of the two lists). At 1024 px it shows the start of the first word.
     &.activity {
-      flex: 1 0.5 6.5em;
+      flex: 1 0.75 8.5em;
       min-width: 4.75em;
     }
 

@@ -49,6 +49,13 @@
   // cut "Not recorded" and the names "infrastructure-docker" and "control-plane-kubeadm": the Name and Recorded by took
   // the room of those words from the Controller, which keeps that of "Not available", from the Condition and from the
   // Status, and the sum is the same (SPEC-0016, "Notes and deviations").
+  //
+  // They cut "Provisioning" there too, the activity of a provider that the operator is installing, which needs with the
+  // ellipsis of its duration about 117 px: the Activity took its room from the Namespace, then from the Version, whose
+  // values are still whole, from the Condition and from the Status, and the sum is the same. By the rules of a flex line,
+  // which give the widths measured, the columns now have, in their order, 161, 84, 63, 99, 73, 112, 119, 103, 81 and
+  // 63 px at 1280 px, and 101, 66, 35, 66, 42, 83, 97, 91, 56 and 63 px at 1024 px. These are computed, and not measured in
+  // the app yet.
   :global(.Table) :global(.TableCell) {
     white-space: nowrap;
     overflow: hidden;
@@ -59,12 +66,12 @@
     }
 
     &.version {
-      flex: 1 0.75 6em;
+      flex: 1 0.75 5.6em;
       min-width: 4.75em;
     }
 
     &.namespace {
-      flex: 1 2 5em;
+      flex: 1 2 4.1em;
       min-width: 2.5em;
     }
 
@@ -84,17 +91,17 @@
     }
 
     &.activity {
-      flex: 1 0.5 6.5em;
+      flex: 1 0.5 8.1em;
       min-width: 4.75em;
     }
 
     &.condition {
-      flex: 1 0.25 7.1em;
+      flex: 1 0.25 6.9em;
       min-width: 6.5em;
     }
 
     &.status {
-      flex: 3 0.5 4.6em;
+      flex: 3 0.5 4.5em;
       min-width: 4em;
     }
 

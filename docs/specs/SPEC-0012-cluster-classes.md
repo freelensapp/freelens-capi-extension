@@ -3295,6 +3295,9 @@ For the review of M2:
 - The filter by Cluster of the list of the classes, which is its search on
   the names of the Clusters that use a class, with no parameter `cluster`
   and no chip (P5).
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: it stays its search, since a Cluster names one class and a chip
+  would leave one row.
 - Whether M3 gains an action for two changes of a topology that are in no
   row of it: changing what a Cluster sets for a variable, and a rebase of a
   Cluster onto another class, which the webhooks check for compatibility
@@ -3305,10 +3308,19 @@ For the review of M2:
 - The tables of the Variables and of the Patches under their floor, which
   scroll sideways inside their own box (P16), with the table of the Members
   of a control plane (SPEC-0011, P10).
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: they stay so, as that table does.
 - The names of the classes in the column Applies to, which wrap where P16 cuts
   them (the notes of the third pull request, below).
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: they wrap, since a name that is cut before its first letter tells
+  nothing without the tooltip.
 - Whether the tree gains a door from the node of a class to the page of the
   class, which no approved rule gives it (P7).
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: it does not. The details of the node have the sections of the
+  class that its page shows, with the Cluster of the tree alone among those that
+  use it.
 
 Amended on 2026-12-23 (SPEC-0002, "Notes and deviations", which keeps the
 decision of the maintainer apart from what was decided while implementing it), as
@@ -3434,6 +3446,9 @@ delegation for M2:
   stand as read and empty, with no note. The other way, to read the
   MachinePools, their Machines and the health checks on this page too, stays
   open to the maintainer for the review of M2.
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: the count leaves them out. Three more kinds read and watched would
+  serve one tooltip, which says what it leaves out.
 - **The count by health is words, with no tone**, since the tone of a health
   comes from activities whose inputs this page does not read.
 - **A namespace of the Clusters held back.** A load that fails for one namespace

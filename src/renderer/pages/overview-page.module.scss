@@ -50,8 +50,24 @@
   background: var(--contentColor);
 }
 
-.card {
+// A card and, under it, the door to the list of its kind, in the cell of the grid that the card had alone: the card
+// takes the height that the row leaves, so that the doors of a row stand on one line.
+.cardPanel {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  gap: 0.5em;
+}
+
+.card {
+  flex: 1 0 auto;
+  min-width: 0;
+}
+
+// The door of a panel to the list of its kind, at the foot of the panel (P4, "Notes and deviations").
+.listDoor {
+  align-self: center;
+  margin-top: auto;
 }
 
 .panelTitle {
@@ -282,8 +298,9 @@
   cursor: pointer;
 }
 
-// A door of a part: the title of a ring and of the part of the providers, a count of Clusters, a part of the column
-// Through, the buttons that show more (P4, P8 to P10, P14), read as a link of the theme.
+// A door of a part: the title of a ring and of the part of the providers, the way from a panel to the list of its kind, a
+// count of Clusters, a part of the column Through, the buttons that show more (P4, P8 to P10, P14), read as a link of the
+// theme.
 .door {
   padding: 0;
   border: 0;

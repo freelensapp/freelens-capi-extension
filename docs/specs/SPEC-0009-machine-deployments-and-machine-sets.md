@@ -2677,7 +2677,10 @@ under the delegation for M2, each for the review of the milestone:
   deviations"), "Cluster" at 1024 px, "Replicas" and "Up to date" at 1280 px,
   and "Version" also at 1600 px, when the list is sorted by them. Up to date is
   the column that no other list has
-  (`src/renderer/pages/machine-deployments-page.module.scss`).
+  (`src/renderer/pages/machine-deployments-page.module.scss`). Amended on
+  2026-12-28: the Activity is wider, so that "Provisioning" is whole at 1280 px,
+  its room from the Namespace and from the Name (SPEC-0004, "Notes and
+  deviations").
 - **What the unit cases cannot show.** No fixture set holds a rollout with a
   Scaling up of the current MachineSet: in `scaling-up-held` the MachineSet has
   `ScalingUp` `True` and its MachineDeployment `RollingOut` `False`, and no
@@ -2886,7 +2889,10 @@ maintainer, under the delegation for M2, each for the review of the milestone:
   replicas but `N/A/1` are still whole, and so are Idle, and Healthy and Unknown
   in the Condition, where Unhealthy loses its last letters. Degraded, which
   needs 90.5 px, was in no row in view at that width
-  (`src/renderer/pages/machine-sets-page.module.scss`).
+  (`src/renderer/pages/machine-sets-page.module.scss`). Amended on 2026-12-28: the
+  Activity is wider, so that "Provisioning" is whole at 1280 px, its room from
+  the Namespace, from the Name and from the MachineDeployment, and the bases add
+  up to 63.25em (SPEC-0004, "Notes and deviations").
 - **What the unit cases cannot show.** The 41 MachineSets of the fixtures, in 28
   sets, read `<n> Current`, `<n> Old`, or N/A on the two stand-alone ones. None
   reads `N/A Old` or `N/A Current`, none has a revision that is no number, the
@@ -3476,11 +3482,16 @@ For the review of M2, three points that this spec does not settle:
   Scaling up, as the model already reads the Rolling out of a Cluster through
   its parts (`src/common/status/activity.ts:769-791`): whether SPEC-0003 gains
   it is for that review.
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: it does not. The message stays in the tooltip and in the Rollout
+  section, since the model reads no message (SPEC-0003, D4).
 - With these two pages the root entry has five children, and SPEC-0010 a sixth,
   and the specs that follow add more; the kit asks that, past a handful of
   resources, the root hold a few groups of the domain (kit, `docs/design.md`,
   "Navigation"). SPEC-0008, P10 stands until that review, or until the spec
   that passes the handful proposes the groups.
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: the root holds groups since that day (SPEC-0008, P10).
 
 Amended on 2026-12-23 (SPEC-0002, "Notes and deviations", which keeps the
 decision of the maintainer apart from what was decided while implementing it): the

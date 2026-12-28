@@ -706,6 +706,8 @@ Decided while drafting, under the delegation for M2:
 
 - Two pages, at the next two orders of SPEC-0008, P10. With those of SPEC-0014 to
   SPEC-0016 the root entry has fourteen children: groups are for the review of M2.
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: the root holds groups since that day (SPEC-0008, P10).
 - The list of the health checks has no Status column (P2), a departure from
   SPEC-0004, P7. A selector has one form (P7), in SPEC-0014 and SPEC-0015 too;
   SPEC-0009, "Words" shows the string of `status.selector` as written.

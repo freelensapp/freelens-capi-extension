@@ -33,7 +33,8 @@
 // (SPEC-0005, P20).
 //
 // The kinds that have a page of their own have a door to it, with the filter by the Cluster, in the row List: that of
-// the Machines in the Control plane and in the Workers (SPEC-0008, P2), and after it, in the Workers, those of the
+// the Machines in the Control plane, by the control plane that owns them where the page can list them so, and in the
+// Workers (SPEC-0008, P2 and "Notes and deviations"), and after it, in the Workers, those of the
 // MachineDeployments, of the MachineSets and of the MachinePools (SPEC-0009, P5; SPEC-0010, "The page and its sidebar
 // entry"), those of the health checks and of the drain rules (SPEC-0013, P12), and last that of the IPAddressClaims
 // (SPEC-0015, P13), these last two with no count, since the view reads neither. The details of the root of the tree
@@ -58,10 +59,11 @@ import { clusterPartsOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf, objectAddressOf } from "../../common/views/details-address";
 import { MANAGED_FIELDS_NOT_SHOWN, managersOf } from "../../common/views/managed-fields";
 import { nameOf, namespaceOf, versionOf } from "../../common/views/objects";
+import { ownerAddressOf } from "../../common/views/owner-address";
 import { providersLines } from "../../common/views/providers";
 import { TIME } from "../../common/views/read-state";
 import { TENANT_KIND, tenantWords } from "../../common/views/tenant";
-import { PROVIDER_DETAILS_WORDS, REPLICA_WORDS, TOPOLOGY_WORDS } from "../../common/views/words";
+import { MACHINES_LINK_WORDS, PROVIDER_DETAILS_WORDS, REPLICA_WORDS, TOPOLOGY_WORDS } from "../../common/views/words";
 import { Breakable } from "../components/breakable";
 import { Duration, Instant, MarkNote, MarkView, ReadOnce, TopologiesHeld } from "../components/marks";
 import { CLUSTER_VIEW_KINDS, ClusterNamespaceRead } from "../reads/cluster-namespace-read";
@@ -1163,7 +1165,7 @@ export function AnswerView({ answer, tone }: { answer: Answer; tone?: Tone }) {
 // Cluster (SPEC-0008, P2, "Changes to the approved specs"; SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry";
 // SPEC-0013, P12). The tree gives none: it shows the objects of its Cluster itself, and keeps its nodes (SPEC-0005,
 // P5).
-type PageDoors = Pick<ViewHost, "openMachine" | "openList">;
+type PageDoors = Pick<ViewHost, "openMachine" | "openList" | "openOwnedMachines">;
 
 // How many objects a door opens, in words: "<n> <objects>", "1 <object>", or the objects alone while the view does not
 // know how many it read.
@@ -1172,32 +1174,45 @@ function countedWords(count: number | undefined, one: string, many: string): str
   return count === 1 ? `1 ${one}` : `${count} ${many}`;
 }
 
-// The link of a part of a Cluster to the page of the Machines with the filter by the Cluster (SPEC-0008, P2): "n
-// Machines", or "Machines" while the view does not know how many it read; a button, never a link, as every reference
-// to a view of the extension is (SPEC-0004, P13). The doors to the pages of the other kinds, its children, follow it on
-// its line (SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry").
+// The link of a part of a Cluster to the page of the Machines (SPEC-0008, P2): "n Machines", or "Machines" while the
+// view does not know how many it read; a button, never a link, as every reference to a view of the extension is
+// (SPEC-0004, P13). It opens that page with the filter by the Cluster, or, given the control plane whose Machines it
+// counts, with that by their owner; its tooltip and its accessible name, `words`, say which (SPEC-0008, "Notes and
+// deviations"). The doors to the pages of the other kinds, its children, follow it on its line (SPEC-0009, P5;
+// SPEC-0010, "The page and its sidebar entry").
 function MachinesLinkRow({
   link,
+  owner,
+  words,
   testId,
-  openList,
+  doors,
   children,
 }: {
   link: MachinesLink;
+  owner?: OwnerAddress;
+  words: string;
   testId: string;
-  openList: ViewHost["openList"];
+  doors: PageDoors;
   children?: ReactNode;
 }) {
   const { namespace, cluster, count } = link;
 
   return (
     <DrawerItem name="List">
-      <TextButton
-        onOpen={() => openList("machines", namespace, cluster)}
-        opens={`machines:${detailsAddressOf(namespace, cluster)}`}
-        testId={testId}
-      >
-        {countedWords(count, "Machine", "Machines")}
-      </TextButton>
+      <WithTooltip tooltip={words} expandable={false}>
+        <TextButton
+          onOpen={() =>
+            owner === undefined ? doors.openList("machines", namespace, cluster) : doors.openOwnedMachines(owner)
+          }
+          opens={
+            owner === undefined ? `machines:${detailsAddressOf(namespace, cluster)}` : `owner:${ownerAddressOf(owner)}`
+          }
+          testId={testId}
+          label={words}
+        >
+          {countedWords(count, "Machine", "Machines")}
+        </TextButton>
+      </WithTooltip>
       {children}
     </DrawerItem>
   );
@@ -1379,8 +1394,14 @@ function ControlPlaneView({
       {machines === undefined ? null : (
         <MachinesLinkRow
           link={section.machinesLink}
+          owner={section.machinesLink.owner}
+          words={
+            section.machinesLink.owner === undefined
+              ? MACHINES_LINK_WORDS.controlPlane(section.machinesLink.cluster)
+              : MACHINES_LINK_WORDS.owned(section.machinesLink.owner.kind, section.machinesLink.owner.name)
+          }
           testId="capi-details-control-plane-machines-link"
-          openList={machines.openList}
+          doors={machines}
         />
       )}
       <VersionsRow
@@ -1420,8 +1441,9 @@ function WorkersView({
       {machines === undefined ? null : (
         <MachinesLinkRow
           link={section.machinesLink}
+          words={MACHINES_LINK_WORDS.workers(section.machinesLink.cluster)}
           testId="capi-details-workers-machines-link"
-          openList={machines.openList}
+          doors={machines}
         >
           {section.doors.map((door) => (
             <ListDoorView key={door.page} door={door} openList={machines.openList} />

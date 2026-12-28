@@ -3175,6 +3175,10 @@ that spec. Decided while implementing, each where the spec is silent:
   `machine:<namespace>/<name>` and `machines:<namespace>/<name>`, which its
   "Notes and deviations" record with how the walk judges them; P10 lists the
   four of this spec, for the review of M2.
+  Answered on 2026-12-28, after the approval of the milestone, under the
+  delegation: P10 stays as it is, and the list of all the words is the one of
+  the judge of the walk, `e2e/scripts/pre-review-checks.mts`, which the spec of
+  each view extends.
 - The sessions of SPEC-0008 bring the views of the Machines into the walk, as
   its "Changes to the approved specs" say: two places, the page of the Machines
   and the details of a Machine, with their entries on both clusters, the panel

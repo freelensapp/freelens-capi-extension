@@ -59,7 +59,7 @@ import {
   selectNamespaces,
 } from "./extension-helpers";
 import { searchList } from "./list-page";
-import { expandRootEntry } from "./pre-review-walk";
+import { showEntries } from "./pre-review-walk";
 import {
   DEFINITIONS_PROVIDERS,
   expectedProviders,
@@ -277,7 +277,7 @@ describe.skipIf(definitions === undefined)("the page of the providers (SPEC-0016
     from = Date.now();
     if (screenshotsFolder() !== undefined) makeScreenshotsFolder();
     // Once, before a drawer is open, so that no click on the sidebar is one outside a drawer.
-    await expandRootEntry(frame);
+    await showEntries(frame);
   }, 300 * 1000);
 
   // The errors that a case left unread as it failed are said with its failure, so that they fail no other case.

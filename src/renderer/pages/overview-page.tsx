@@ -65,6 +65,7 @@ import {
 import { providersVersion } from "../../common/views/providers";
 import { countReadOf, isListReady, listNotices, listOutcome } from "../../common/views/read-state";
 import { addressOf } from "../../common/views/tree-address";
+import { LIST_DOOR_WORDS } from "../../common/views/words";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { MarkView } from "../components/marks";
 import { NoticeView } from "../components/notice";
@@ -105,6 +106,7 @@ import type { ClusterObject } from "../../common/status/index";
 import type { Availability } from "../../common/views/availability";
 import type { RowCells } from "../../common/views/cluster-cells";
 import type { ClusterRow, ContextIndex, StatusMemo } from "../../common/views/context";
+import type { KindPage } from "../../common/views/kind-pages";
 import type { Show, ShowKind } from "../../common/views/overview-address";
 import type { OverviewCluster, WhereCell } from "../../common/views/overview-cells";
 import type { ChangeRow } from "../../common/views/overview-changes";
@@ -154,6 +156,17 @@ export const PANEL_NOUNS: Readonly<Record<PanelKind, string>> = {
   MachinePool: "MachinePools",
   Machine: "Machines",
   ClusterClass: "ClusterClasses",
+};
+
+// The page that the door of each panel to the list of its kind opens, and the plural of the kind in its accessible name
+// ("Notes and deviations", the doors of the cards).
+export const PANEL_LISTS: Readonly<Record<PanelKind, { readonly page: KindPage; readonly plural: string }>> = {
+  Cluster: { page: "clusters", plural: "Clusters" },
+  ControlPlane: { page: "control-planes", plural: "control planes" },
+  MachineDeployment: { page: "machine-deployments", plural: "MachineDeployments" },
+  MachinePool: { page: "machine-pools", plural: "MachinePools" },
+  Machine: { page: "machines", plural: "Machines" },
+  ClusterClass: { page: "cluster-classes", plural: "ClusterClasses" },
 };
 
 // The tokens of the groups of P4, by the variable that a card takes, for the value that the active theme gives a ring
@@ -632,9 +645,40 @@ function FilterView({
   );
 }
 
-// A panel of the numbers: the card of the host, or its ring under a title that is a button (P4).
+// The door of a panel to the list of its kind, under its card or its ring: the page of the kind with no parameter, in
+// the namespaces of the filter of the host, which every page shares ("Notes and deviations", the doors of the cards). It
+// says what it opens as the kinds of a provider do (SPEC-0016, P14).
+function ListDoorView({ kind, openPage }: { kind: PanelKind; openPage: ViewHost["openPage"] }) {
+  const { page, plural } = PANEL_LISTS[kind];
+
+  return (
+    <button
+      type="button"
+      className={`${styles.door} ${styles.listDoor}`}
+      onClick={() => openPage(page)}
+      aria-label={LIST_DOOR_WORDS.openOf(plural)}
+      data-capi-opens={`page:${page}`}
+      data-testid={`capi-overview-panel-${kind}-list`}
+    >
+      {LIST_DOOR_WORDS.open}
+    </button>
+  );
+}
+
+// A panel of the numbers: the card of the host, or its ring under a title that is a button (P4), and under either the
+// door to the list of the kind, there while the kind is counted, a count of 0 included.
 const PanelView = observer(
-  ({ panel, empty, open }: { panel: Panel; empty: string; open: (kind: ShowKind) => void }) => {
+  ({
+    panel,
+    empty,
+    open,
+    openPage,
+  }: {
+    panel: Panel;
+    empty: string;
+    open: (kind: ShowKind) => void;
+    openPage: ViewHost["openPage"];
+  }) => {
     const noun = PANEL_NOUNS[panel.kind];
     const testId = `capi-overview-panel-${panel.kind}`;
     const title = panel.state === "counted" && panel.inPart ? `${noun}, read in part` : noun;
@@ -662,20 +706,23 @@ const PanelView = observer(
 
     if (Common.App.Preferences.getOverviewStyle() === "cards") {
       return (
-        <StatusCard
-          title={title}
-          total={panel.total}
-          statuses={panel.groups.map((group) => ({
-            label: group.label,
-            count: group.count,
-            color: group.token,
-            tone: group.tone,
-          }))}
-          emptyText={empty}
-          onClick={() => open(panel.kind)}
-          className={styles.card}
-          data-testid={testId}
-        />
+        <div className={styles.cardPanel}>
+          <StatusCard
+            title={title}
+            total={panel.total}
+            statuses={panel.groups.map((group) => ({
+              label: group.label,
+              count: group.count,
+              color: group.token,
+              tone: group.tone,
+            }))}
+            emptyText={empty}
+            onClick={() => open(panel.kind)}
+            className={styles.card}
+            data-testid={testId}
+          />
+          <ListDoorView kind={panel.kind} openPage={openPage} />
+        </div>
       );
     }
 
@@ -714,6 +761,7 @@ const PanelView = observer(
         </button>
         <PieChart data={data} data-testid={`${testId}-chart`} />
         {panel.total === 0 ? <div className={styles.panelState}>{empty}</div> : null}
+        <ListDoorView kind={panel.kind} openPage={openPage} />
       </section>
     );
   },
@@ -1370,7 +1418,7 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
         ) : (
           <div className={styles.panels} data-testid="capi-overview-panels">
             {picture.panels.map((panel) => (
-              <PanelView key={panel.kind} panel={panel} empty={empty} open={openKind} />
+              <PanelView key={panel.kind} panel={panel} empty={empty} open={openKind} openPage={host.openPage} />
             ))}
           </div>
         )}

@@ -111,7 +111,7 @@ import {
 } from "./ip-addresses-page";
 import { cutCells, listBoxesIn, searchList } from "./list-page";
 import { machineDetailsOf } from "./machines-page";
-import { expandRootEntry } from "./pre-review-walk";
+import { showEntries } from "./pre-review-walk";
 import { requestsBetween } from "./request-checks";
 import {
   EXTENSION_CONFIG_COLUMNS,
@@ -452,7 +452,7 @@ describe.skipIf(definitions === undefined)(
       from = Date.now();
       if (screenshotsFolder() !== undefined) makeScreenshotsFolder();
       // Once, before a drawer is open, so that no click on the sidebar is one outside a drawer.
-      await expandRootEntry(frame);
+      await showEntries(frame);
     }, 300 * 1000);
 
     afterAll(async () => {

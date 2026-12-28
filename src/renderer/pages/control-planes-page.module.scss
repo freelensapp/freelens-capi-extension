@@ -36,6 +36,11 @@
   // flex line give with them, and what a cell shows by the widths of its words in the font of the list. For the first
   // numbers the two gave the rows as they were measured, to the pixel and to the letter.
   //
+  // Those numbers cut "Provisioning" in the 91 px that the Activity had at 1280 px. It took the room of that word from the
+  // Namespace, the Name, the Cluster and the Status, which still holds "Available". By the rules of a flex line the
+  // columns now have, in their order, 95, 46, 95, 74, 74, 70, 76, 119, 102, 74 and 63 px at 1280 px, and at 1024 px what
+  // they had. These widths are computed, and not measured in the app yet.
+  //
   // A cell shows about one character for each 7.2 px of its width, after 8 px of padding on each side, and the badge of
   // a mark adds about 15 px to its word. A row has for its columns the width of the table less 16 px for the scrollbar
   // of the list, 16 px of its own padding and the 55 px of the menu cell of the host: 886 px, 63.3em, in a window
@@ -50,25 +55,25 @@
     white-space: nowrap;
     overflow: hidden;
 
-    // 7.5em, 105 px at 1280 px, holds about 12 characters of a name; the name of a KubeadmControlPlane, such as
+    // 6.75em, 95 px at 1280 px, holds about 11 characters of a name; the name of a KubeadmControlPlane, such as
     // `freelens-capi-healthy-d2lgq`, is longer, and is cut, whole in its tooltip. At its minimum, 4.25em, 60 px at
-    // 1024 px, it shows about 5. It takes three parts of the room of a wide window, 177 px at 1600 px.
+    // 1024 px, it shows about 5. It takes three parts of the room of a wide window, 166 px at 1600 px.
     &.name {
-      flex: 3 1 7.5em;
+      flex: 3 1 6.75em;
       min-width: 4.25em;
     }
 
-    // 4em, 56 px, holds about 5 characters of a namespace. It gives its room first, twice as fast as the name, down to
+    // 3.25em, 46 px, holds about 4 characters of a namespace. It gives its room first, twice as fast as the name, down to
     // 2.5em, 35 px at 1024 px, about 2: the namespace filter of the host says which namespaces the list reads.
     &.namespace {
-      flex: 1 2 4em;
+      flex: 1 2 3.25em;
       min-width: 2.5em;
     }
 
-    // 7em, 98 px, holds about 11 characters of the name of a Cluster, such as `freelens-capi-healthy`; at its minimum,
+    // 6.75em, 95 px, holds about 11 characters of the name of a Cluster, such as `freelens-capi-healthy`; at its minimum,
     // 4.25em, 60 px at 1024 px, it shows about 5, its link cut with an ellipsis.
     &.cluster {
-      flex: 2 1 7em;
+      flex: 2 1 6.75em;
       min-width: 4.25em;
     }
 
@@ -104,11 +109,12 @@
       min-width: 3em;
     }
 
-    // 6.5em, 91 px, holds a mark such as "Idle" or "Unknown" whole and the start of a longer one, such as `Provisio` of
-    // "Provisioning"; the tooltip carries the marks of the cell all. It shrinks half as fast as the name: at 1024 px,
+    // 8.5em, 119 px, holds "Provisioning", the widest word of the closed set, whole at 1280 px: 108 px with its badge and
+    // the padding of the cell, and about 9 for the ellipsis of the duration that follows it (SPEC-0015, "Notes and
+    // deviations", the widths of the two lists); the tooltip carries the marks of the cell all. It shrinks half as fast as the name: at 1024 px,
     // 70 px, over its minimum, 4.75em, "Idle" is whole, and a longer mark shows its first 3 to 5 characters.
     &.activity {
-      flex: 1 0.5 6.5em;
+      flex: 1 0.5 8.5em;
       min-width: 4.75em;
     }
 
@@ -120,11 +126,11 @@
       min-width: 6.5em;
     }
 
-    // 5.5em, 77 px, holds the headline "Available" whole and the start of a longer one, such as `NotAvai` of
+    // 5.25em, 74 px, holds the headline "Available" whole and the start of a longer one, such as `NotAvai` of
     // "NotAvailable", whole in its tooltip; at its minimum, 4em, 56 px at 1024 px, it shows 3 to 5 characters. It takes
-    // three parts of the room of a wide window, as the name does, 149 px at 1600 px.
+    // three parts of the room of a wide window, as the name does, 146 px at 1600 px.
     &.status {
-      flex: 3 1 5.5em;
+      flex: 3 1 5.25em;
       min-width: 4em;
     }
 

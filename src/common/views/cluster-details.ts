@@ -27,7 +27,7 @@
 //
 // The Machines have the page of their kind (SPEC-0008, "Changes to the approved specs"): the Control plane and the
 // Workers each say how many Machines of the Cluster the view read, for the link that opens that page with the filter
-// by the Cluster (SPEC-0008, P2), and a reference to a Machine, a row of the parts or a name in a message, says that
+// by the control plane or by the Cluster (SPEC-0008, P2; `ownerOf`), and a reference to a Machine, a row of the parts or a name in a message, says that
 // it is one, so that the view opens it at its details on that page, where it is not the tree. The MachineDeployments,
 // the MachineSets and the MachinePools have theirs (SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry"): the
 // Workers say how many of each the view read, for the door to the page of the kind, by the rule that its filter by the
@@ -49,6 +49,7 @@ import { holdsOf } from "./cluster-view";
 import { inputStateOf } from "./context";
 import { roleOf } from "./machine-cells";
 import { countOf, fieldsOf, listOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
+import { controlledBy } from "./owner-address";
 import { namespaceRead } from "./read-state";
 import { contractReferenceOf, isClusterApiKind, targetReadOf } from "./references";
 import { isKamajiControlPlane, tenantRowOf } from "./tenant";
@@ -71,6 +72,7 @@ import type { ClusterAddOns } from "./cluster-add-ons";
 import type { ActivityCell, CountedUnit, HealthCell, Mark, Time, Tone, VersionCount } from "./cluster-cells";
 import type { Holds } from "./cluster-view";
 import type { ClusterParts, ContextIndex, InputState, MachinePart, Part, ProviderKindObjects } from "./context";
+import type { OwnerAddress } from "./owner-address";
 import type { KindDescriptor, ReadsState } from "./read-state";
 import type { TargetRead, UnreadReason } from "./references";
 import type { TenantRow } from "./tenant";
@@ -683,23 +685,56 @@ export interface MachinesLink {
   readonly count: number | undefined;
 }
 
+// That of the control plane, which opens the Machines of the object that the Cluster names, by the filter by owner of
+// that page, `owner` (SPEC-0011, P11); undefined where that list would not hold the Machines counted (`ownerOf`), and
+// the link then opens those of the whole Cluster (SPEC-0008, "Notes and deviations").
+export interface ControlPlaneMachinesLink extends MachinesLink {
+  readonly owner: OwnerAddress | undefined;
+}
+
+// The control plane whose Machines the link opens (SPEC-0008, "Notes and deviations"): the object of the reference, of
+// a kind that the page of the Machines takes, any but one of the core group (SPEC-0011, P11). None for a Cluster with no
+// reference; for an object that is not there, of which that page shows no row; and while a Machine is of the control
+// plane by its label and not by its controller, or the reverse, since the list would not be the one that the link counts.
+function ownerOf(
+  cluster: ClusterObject,
+  reference: ReferenceView | undefined,
+  machines: readonly KubeObjectData[],
+): OwnerAddress | undefined {
+  if (reference === undefined || reference.group === "cluster.x-k8s.io") return undefined;
+  if (reference.read.state === "unread" && reference.read.reason === "not-found") return undefined;
+
+  const { group, kind, name } = reference;
+  const owner = { group, kind, namespace: namespaceOf(cluster) ?? "", name };
+
+  return machines.every((machine) => isOfControlPlane(machine) === controlledBy(machine, owner)) ? owner : undefined;
+}
+
+function isOfControlPlane(machine: KubeObjectData): boolean {
+  return roleOf(machine) === MACHINE_WORDS.controlPlane;
+}
+
 function machinesLinksOf(
   index: ContextIndex,
   cluster: ClusterObject,
-): { readonly controlPlane: MachinesLink; readonly workers: MachinesLink } {
+  reference: ReferenceView | undefined,
+): { readonly controlPlane: ControlPlaneMachinesLink; readonly workers: MachinesLink } {
   const namespace = namespaceOf(cluster) ?? "";
   const name = nameOf(cluster) ?? "";
   const link = { namespace, cluster: name };
 
   if (inputStateOf(index.objects.reads, index.objects.machines.key, namespace) !== "given") {
-    return { controlPlane: { ...link, count: undefined }, workers: { ...link, count: undefined } };
+    return {
+      controlPlane: { ...link, count: undefined, owner: ownerOf(cluster, reference, []) },
+      workers: { ...link, count: undefined },
+    };
   }
 
   const machines = index.machinesByCluster.get(`${namespace}/${name}`) ?? [];
-  const controlPlane = machines.filter((machine) => roleOf(machine) === MACHINE_WORDS.controlPlane).length;
+  const controlPlane = machines.filter(isOfControlPlane).length;
 
   return {
-    controlPlane: { ...link, count: controlPlane },
+    controlPlane: { ...link, count: controlPlane, owner: ownerOf(cluster, reference, machines) },
     workers: { ...link, count: machines.length - controlPlane },
   };
 }
@@ -800,8 +835,8 @@ export interface ControlPlaneSection {
   readonly initialized: Answer;
   readonly initializedCondition: WeightedCondition | undefined;
   readonly endpoint: string | undefined;
-  // The control plane Machines of the Cluster on the page of the Machines (SPEC-0008, P2).
-  readonly machinesLink: MachinesLink;
+  // The control plane Machines of the Cluster on the page of the Machines (SPEC-0008, P2; SPEC-0011, P11).
+  readonly machinesLink: ControlPlaneMachinesLink;
 }
 
 export interface WorkersSection {
@@ -866,15 +901,9 @@ function controlPlaneSection(
   parts: ClusterParts,
   index: ContextIndex,
   conditions: ConditionsResult,
-  machinesLink: MachinesLink,
+  reference: ReferenceView | undefined,
+  machinesLink: ControlPlaneMachinesLink,
 ): ControlPlaneSection | undefined {
-  const reference = referenceView(
-    index.objects.reads,
-    cluster,
-    "controlPlaneRef",
-    index.objects.controlPlanes,
-    parts.controlPlane,
-  );
   const machines =
     parts.controlPlaneMachines === undefined ? undefined : rowsOf(parts.controlPlaneMachines, machineRow);
   const counters = countersOf(cluster, "controlPlane");
@@ -1030,7 +1059,14 @@ export function clusterDetailsOf(
 ): ClusterDetails {
   const { row } = parts;
   const { cluster } = row;
-  const machinesLinks = machinesLinksOf(index, cluster);
+  const controlPlaneReference = referenceView(
+    index.objects.reads,
+    cluster,
+    "controlPlaneRef",
+    index.objects.controlPlanes,
+    parts.controlPlane,
+  );
+  const machinesLinks = machinesLinksOf(index, cluster, controlPlaneReference);
 
   return {
     cluster,
@@ -1038,7 +1074,14 @@ export function clusterDetailsOf(
     readObjects: readObjectsOf(index, cluster),
     pending: row.pending,
     status: statusSection(cluster, row.status, row.conditions, failures, row.controllersReadOnce),
-    controlPlane: controlPlaneSection(cluster, parts, index, row.conditions, machinesLinks.controlPlane),
+    controlPlane: controlPlaneSection(
+      cluster,
+      parts,
+      index,
+      row.conditions,
+      controlPlaneReference,
+      machinesLinks.controlPlane,
+    ),
     workers: workersSection(cluster, parts, machinesLinks.workers, listDoorsOf(index, cluster)),
     infrastructure: infrastructureSection(cluster, parts, index),
     network: networkSection(cluster),

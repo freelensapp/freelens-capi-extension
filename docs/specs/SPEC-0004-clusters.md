@@ -555,8 +555,9 @@ two (kit, `docs/design.md`, "Status"); SPEC-0003 keeps the activities apart from
 the health, and the activity sets the tone of the health (SPEC-0003, D2, "How a
 view uses it"), so the two stand side by side and the tone of the health reads
 next to its cause. In a narrow window the columns of the domain give their room
-before those of state, the class and the version first, so that the state of
-every row stays in view (kit, `docs/design.md`, "Interaction and performance").
+before those of state, the namespace first, then the class, the name last and
+the version never (amended on 2026-12-28, "Notes and deviations"), so that the
+state of every row stays in view (kit, `docs/design.md`, "Interaction and performance").
 The host has no such rule: its layout hides columns only when a page makes it
 configurable, and then by a choice of the user, off by default
 (freelens:packages/core/src/renderer/components/item-object-list/list-layout.tsx:110-111,
@@ -564,7 +565,7 @@ configurable, and then by a choice of the user, off by default
 layout copies to the cells of each row (content.tsx:360-362;
 list-layout.tsx:154), and the stylesheet of the page gives the columns of state
 a minimum width and no shrink, and those of the domain a shrink, the largest for
-the class and the version. The user can still resize a column, as in any list
+the namespace and the class. The user can still resize a column, as in any list
 of the host (content.tsx:366-376, 517-520). It departs from the kit, and
 DESIGN.md records it.
 
@@ -3663,3 +3664,29 @@ seconds of its 1380, so its step has 2040, and the job of the full scope 265
 minutes, no longer 252. The step of a session has at least one and a half times
 what it took in the slowest of the full runs, by the table of TESTING.md, "What
 the steps take", which a unit test holds to the workflow.
+
+Amended on 2026-12-28, after the approval of milestone 2, under the delegation
+and not by the maintainer:
+
+- **What gives its room in the list of the Clusters** (P7). P7 had the class and
+  the version first and the name last, and at 1280 px the version was cut to
+  "v1.3...", so that `v1.36.4` and `v1.37.0` read the same. Now the namespace
+  gives its room first, then the class, then the counters, and the name last;
+  the version is never cut, with the numbers of the other lists, `0.5 0.25 5em`
+  and `4.75em`. The columns of state do not change. By the rules of a flex line
+  the ten columns have, in their order, 158, 65, 69, 57, 68, 63, 119, 140, 84 and
+  63 px at 1280 px. At 1024 px the version has 66.5 px, whole, and the list still
+  scrolls sideways, by 150 px in the place of 154, since its columns of state never
+  shrink; no other list does. These are computed, and not measured in the app yet.
+- **"Provisioning" is whole at 1280 px in every list whose kind can read it.** It
+  was cut in those of the Machines, of the MachineDeployments, of the
+  MachineSets, of the MachinePools, of the control planes and of the providers.
+  The word with its badge and the padding of its cell takes 108 px, and the
+  ellipsis of the duration after it about 9 more (SPEC-0015, "Notes and
+  deviations", the widths of the two lists), so the Activity has 8.5em there,
+  119 px, as in this list and in that of the IP addresses, and 119 px by its share
+  of the room in that of the providers. The room comes from the namespace first,
+  then from the text that is cut already. The widths that SPEC-0008 to SPEC-0011
+  and SPEC-0016 write are those of their measure; those of now are in the
+  stylesheet of each page, computed, and `src/renderer/styles.test.ts` holds
+  them. At 1024 px the Activity still shows the start of its first word.
