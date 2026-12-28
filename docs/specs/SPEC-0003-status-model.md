@@ -3021,3 +3021,16 @@ second, and reads `src/common/parsers/` too.
   of the fixtures, in no set (SPEC-0015, P15), and the table "The fixtures of
   SPEC-0002 give these results" stays that of the sets: it gains the two
   ClusterClasses of `ip-addresses`, both Healthy.
+- Amended by SPEC-0014, in its fourth pull request, as its "Changes to the
+  approved specs" says, for P27: the model gives the message of a condition of
+  every object cut by the first two rows of SPEC-0014, P12. A line that holds
+  "Failed to prepare spec.files:" ends at that colon, with "(the rest is not
+  shown: it can quote a file)", and the lines that belong to the same error go;
+  the message of a deprecated condition whose reason is
+  `DataSecretGenerationFailed` is "(not shown: it can quote a file)".
+  `shownMessage` makes the cut where the model reads the condition, before the
+  parser, so the headline, the children of the message and the issues hold
+  nothing of the rest, and the messages with neither are as the project wrote
+  them. With it `index.ts` exports `deprecatedConditionsOf`, which gives the
+  deprecated conditions of an object with their messages cut, for the views that
+  show them. No health, activity, note or tone changes.

@@ -4291,3 +4291,15 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
   where the lines of the table tell the five states of SPEC-0014, P5. The reads
   of the tree do not change. The sections of the bootstrap nodes come with the
   fourth pull request of SPEC-0014.
+- Amended by SPEC-0014, in its fourth pull request, as its "Changes to the
+  approved specs" says:
+  - for P17, the details of the node of a KubeadmConfig have the section
+    Bootstrap data after the Status, and those of the nodes of a KubeadmConfig
+    and of a KubeadmConfigTemplate the section Kubeadm configuration after the
+    facts and before the Conditions (SPEC-0014, P10, P11). A node that was not
+    read has neither (P12). The outline of the tree does not change;
+  - for "What the tree reads", P6 and "Safety", the models still type no field
+    of the specs of the two kinds, and the tree now reads them, through the
+    function of SPEC-0014, P10 alone, `kubeadmConfigSummaryOf`, which gives
+    numbers, booleans and words of a closed set and no text that it read. The
+    lists of the tree do not change, nor does what they return.

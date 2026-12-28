@@ -1311,7 +1311,7 @@ MachineDeployment and of a MachineSet.
 **P11.** Proposed: the bootstrap config of a pool is a link by the kind of its
 target. A KubeadmConfig opens its node in the tree of the Cluster of the pool,
 with its details there (SPEC-0005, P5, P7), from every view, and never the
-details of the host, until SPEC-0014 gives the kind a page of its own; this
+details of the host, and SPEC-0014 gives the kind no page (SPEC-0014, P9); this
 page lists no KubeadmConfig, and the link is shown with no read of its target,
 whether or not the object exists, the tree saying there when it is not found
 (SPEC-0005, P12). The reference gives the kind and the name, the pool its
@@ -2509,19 +2509,20 @@ for the TenantControlPlanes of SPEC-0028, P16; nothing wider.
 
 Decided by the maintainer on 2026-12-08: a KubeadmConfig, the bootstrap object
 of a Machine or of a MachinePool, opens its node in the tree of its Cluster
-from every view, and never the details of the host, until SPEC-0014 gives the
-kind a page of its own; the page of the Machines and the details of a Machine
+from every view, and never the details of the host, and SPEC-0014 gives the kind
+no page (SPEC-0014, P9); the page of the Machines and the details of a Machine
 no longer list the KubeadmConfigs, and the link is shown with no read of its
 target. P11 applies it to a pool, and a pull request of its own corrects
 SPEC-0008 by it.
 
 Departures from the kit: one, the link of a KubeadmConfig, whose target the page
 and the panel do not read (kit, `docs/design.md`, "Details"), as the maintainer
-decided on 2026-12-08 (P11), until SPEC-0014. From AGENTS.md: the `KubeApi` and
-`KubeObjectStore` subclasses of the model are never instantiated there, and the
-stores of the details outside the filter, as those of SPEC-0004, P31 and of
-SPEC-0008, P7, instantiate the `KubeObjectStore` of the model with the API that
-the host registered, under the same rules.
+decided on 2026-12-08 (P11), which stays, since SPEC-0014 gives the kind no page
+(SPEC-0014, P9). From AGENTS.md: the `KubeApi` and `KubeObjectStore` subclasses
+of the model are never instantiated there, and the stores of the details outside
+the filter, as those of SPEC-0004, P31 and of SPEC-0008, P7, instantiate the
+`KubeObjectStore` of the model with the API that the host registered, under the
+same rules.
 
 For a later spec or the review of M2:
 
@@ -3466,3 +3467,10 @@ Amended by SPEC-0011, with its ninth pull request, whose "Notes and deviations"
 say why: the session of the control planes follows that of the MachinePools on
 the same apply, before that of the ClusterClasses; the places of the walk,
 sixteen now, share 1160 seconds; and the job of the full scope has 212 minutes.
+
+Amended by SPEC-0014, in its fourth pull request, as its "Changes to the
+approved specs" says: for P11, the words "until SPEC-0014" go, since that spec
+gives the KubeadmConfig no page; and for P15, the message of the deprecated
+`BootstrapReady` of a pool is no longer as written when its reason is
+`DataSecretGenerationFailed`: "(not shown: it can quote a file)" stands in its
+place, on the page, in the details and in the tree (SPEC-0014, P12).

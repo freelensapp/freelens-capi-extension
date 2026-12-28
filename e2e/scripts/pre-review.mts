@@ -124,18 +124,17 @@ const MACHINE = {
 // 55e2f0a and the first two runs of the workflow of the pass in CI (F7), each at least one and a half times the slowest
 // of them: a start of Freelens dev, 15 minutes for at most 10 seconds; the build, 5 minutes for under a second on the
 // workstation; the apply of the fixtures of every state, 10 minutes for 206 seconds at most; the sessions of a walk on
-// the cluster of the definitions, 25 minutes for 688 seconds at most (the walk 256, the restricted session 397, the
-// session of the two extensions 35), and on the demo cluster 40 minutes for 370 at most (the walk 324, the two sessions
-// of the real tier 17 and 29). In the full run of the integration tests of 2026-12-27 the walk on the definitions took
-// 413 seconds and the restricted session 467, 915 in all with the 35 of the session of the two extensions, still within
-// the factor. What came after that run should add 271 to the walk, for the entries of SPEC-0009, SPEC-0011, SPEC-0014
-// and SPEC-0016, and 220 to 280 to the restricted session, for its cases 34 to 46 and 48 to 50: with these estimates
-// the sessions take 1406 to 1466 seconds, and the 25 minutes are 1.02 to 1.07 times that and no longer one and a half
-// times, until a full run measures them (SPEC-0009 and SPEC-0014, "Notes and deviations").
+// the cluster of the definitions, 40 minutes, no longer the 25 that 688 seconds gave them (the walk 256, the restricted
+// session 397, the session of the two extensions 35), and on the demo cluster 40 minutes for 370 at most (the walk 324,
+// the two sessions of the real tier 17 and 29). In the full run of the integration tests of the evening of 2026-12-27
+// the walk on the definitions took 611 seconds and the restricted session 637, 1283 in all with the 35 of the session
+// of the two extensions: 25 minutes are 1.17 times that, 40 are 1.87 times, and hold one and a half times with 317
+// seconds more, of which case 56 and the four nodes of the bootstrap kinds should take about 22 (SPEC-0014, "Notes and
+// deviations").
 const START_LIMIT = 15 * 60 * 1000;
 const BUILD_LIMIT = 5 * 60 * 1000;
 const APPLY_LIMIT = 10 * 60 * 1000;
-const SESSION_LIMITS: Readonly<Record<WalkCluster, number>> = { definitions: 25 * 60 * 1000, demo: 40 * 60 * 1000 };
+const SESSION_LIMITS: Readonly<Record<WalkCluster, number>> = { definitions: 40 * 60 * 1000, demo: 40 * 60 * 1000 };
 
 // A failure of the environment of the command: exit 2, with what failed (P16).
 class EnvironmentStop extends Error {

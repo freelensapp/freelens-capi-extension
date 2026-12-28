@@ -448,11 +448,11 @@ the text in quotes reads "(not shown)": there the library repeats a piece of the
 address that it refused.
 
 The function comes with the first pull request, of the four specs, that needs a
-row, and the others add theirs. Built so far: the row of an Event, with the
-first pull request of SPEC-0017, and, of the third row, the kinds of the
-operator, with the second of SPEC-0016, and the ExtensionConfig, with the fourth
-of SPEC-0015. It departs from SPEC-0003, P27, which
-shows a message as the project wrote it.
+row, and the others add theirs. Every row is built: that of an Event with the
+first pull request of SPEC-0017; of the third row, the kinds of the operator
+with the second of SPEC-0016 and the ExtensionConfig with the fourth of
+SPEC-0015; and the first two with the fourth of this spec. It departs from
+SPEC-0003, P27, which shows a message as the project wrote it.
 
 ### The states that are not the happy one
 
@@ -981,3 +981,120 @@ Decided while implementing the third pull request, under the delegation for M2:
   in 15. The details of eleven sets and the section Add-ons of three Clusters
   were looked at in photographs, in the dark and in the light theme. The step on
   the real project and the entries of the walk on the demo cluster were not run.
+
+Decided while implementing the fourth pull request, under the delegation for M2:
+
+- **Which conditions the second row of P12 is about.** The conditions of
+  `status.deprecated.v1beta1.conditions`, whatever their object, and not every
+  condition with the reason `DataSecretGenerationFailed`: another provider can
+  write a reason of that name in its own `status.conditions`, which the row does
+  not name. The first row is about the message of every condition of every
+  object, a deprecated one with another reason and those of the operator and of
+  an ExtensionConfig included; there the file is cut first, then the addresses.
+- **The lines that go leave nothing in their place** (P12): the words stand
+  once, at the end of the line that is cut.
+- **A line of the error that holds an asterisk and a space** (P12), as a path
+  can, gets no bullet from the project, which indents it two spaces more than
+  the others (`cluster-api:util/conditions/merge_strategies.go:571-590`), and it
+  can be the line that has the words, with the rest of its error less indented
+  than it. So, when the words open their line, the lines that go are those
+  deeper than the line above it, where the table says no less indented than
+  their own. A line with nothing in it ends no error.
+- **The check of the status model** (`src/common/status/purity.test.ts`), which
+  lets no module there name `files`, leaves out the words that the cut looks for,
+  "Failed to prepare spec.files:", and lets `shown-message.ts` alone hold them
+  (P12, "Safety").
+- **A refusal that a topology repeats is not cut** (P12), and the choice is the
+  maintainer's. The topology controller writes the text of its error in the
+  `TopologyReconciled` of the Cluster, with the reason `ReconcileFailed`
+  (`core/reconcilers/topology/cluster/status.go:124-130` at both releases). When
+  the patches of a ClusterClass make a KubeadmConfigTemplate that the webhook
+  refuses, that error holds the causes of the refusal
+  (`cluster-api-v1.15.1:core/reconcilers/topology/cluster/reconcile_state.go:1167-1170,
+  1321-1343`), and the webhook gives as the value refused the whole file, for
+  two files with one path or for one with both `content` and `contentFrom`, or
+  the whole user, for one with both `passwd` and `passwdFrom`, or that of the
+  file of a discovery, for one with both `authProvider` and `exec`
+  (`cluster-api-v1.15.1:bootstrap/kubeadm/webhooks/admission/kubeadmconfig.go:98-104,
+  147-157, 181-190, 202-212`), as in the events of SPEC-0017, E10. So the content
+  of a file or the password hash of a user can show in the row Reconciled, in the
+  conditions of that Cluster and in its `Available`, which sums that condition
+  up. The table of P12 does not name the case, SPEC-0012 has the message shown
+  as written, and this pull request adds no cut: the README and DESIGN.md say
+  what can show, and a unit case holds it. Read in the sources, not seen on a
+  cluster; how the library writes the value is not in the pinned sources. A row
+  that would close it: of a condition `TopologyReconciled` with the reason
+  `ReconcileFailed`, and of what sums it up, a message that holds an invalid
+  value of the kubeadm configuration, cut from that value on.
+- **The deprecated `failureMessage` of a KubeadmConfig is not a condition**
+  (P12), and stays as it is, with its label. No controller of the bootstrap
+  provider writes it, in `v1.14.4` or in `v1.15.1`: outside the tests and the
+  generated code, the type alone names it
+  (`cluster-api-v1.15.1:api/bootstrap/kubeadm/v1beta2/kubeadmconfig_types.go:244`).
+- **Data Secret created** (P11) reads No for `false` too, which the controller
+  does not write, as the other fields of a contract do in the tree, and Unknown
+  with no status or with a value that is no boolean. Its tooltip is of its own,
+  since that of the other rows of the kind speaks of a Cluster.
+- **The words of P6 under it** say "reported <age>", as the row Last failure of
+  a set does, and send to no log. A reason outside the table gives no line,
+  since the model gives no note.
+- **The order in the drawer** (P10, P11): Metadata, Place, Status, Bootstrap
+  data, the facts of the kind, Kubeadm configuration, Conditions, Events. So a
+  template keeps "Its kind has no status." and Named by before its
+  configuration.
+- **What counts as empty** (P10). A kubeadm section that is an empty object is
+  not listed; a list with no entry, and three empty lists of commands, hide
+  their row; so do an `ntp` with neither `enabled` nor a server, and an
+  `ignition` with neither an additional configuration nor `strict`. A file or a
+  user takes from a Secret when `contentFrom` or `passwdFrom` is there: nothing
+  inside them is read.
+- **The tooltip of P9** takes the place of "This kind has no view yet." in the
+  details of a class, on its page, in the panel and in the tree.
+- **Case 4 is a step of the session of the ClusterResourceSets**, before its
+  last one, "Safety". It reads the set `bootstrap-content` that an apply before
+  it left, so it needs no apply of its own and no moment of the window of the
+  marks. It reads the node of the KubeadmConfig of the MachinePool too, the
+  fourth of the set, and those of the Machine and of the MachinePool that repeat
+  an error. The numbers and the words that it expects are worked out from the
+  files of the set, never from the views; of the age after "reported" it checks
+  the form alone, since it does not know when the fixtures were applied.
+- **One case of the restricted session**, 56, in the frame and with the access
+  of case 6, which refuses the KubeadmConfigs in one namespace: the node of a
+  KubeadmConfig that was not read has neither section, and that of the
+  KubeadmConfigTemplate, which the identity may read, has its own. It does not
+  wait for a refusal of its own: the frame need not ask again for the list whose
+  refusal case 6 checks.
+- **The pass gains four entries**, on the cluster of the definitions: the nodes
+  that case 4 names, those of the three KubeadmConfigs of the Machines and that
+  of the template, at the 2.2 seconds of the details of a node. With them the
+  233 entries of the walk take 896.7 seconds at the slowest rate, and 1.25 times
+  that is 1121 of the 1135 at which the last place ends. The room of 3 seconds
+  that the entry of the third pull request found came from a rounding: the end
+  of a place was rounded down to a second, and the first place lost the one that
+  it needs. It is rounded to the nearest now, still inside the window. Less than
+  6 seconds of entries are left before the first place falls short again, and 11
+  in all: the sessions of SPEC-0013 and of SPEC-0015 need a walk in two steps or
+  one more apply of the fixtures.
+- **The seconds of the walk stay as they are written**, though the full run of
+  the evening of 2026-12-27 measured the places that were estimates. That run
+  was quick, 0.68 of the seconds written for the places measured before it, and
+  at the pace of a slow one those ten ask about 200 seconds in all, where 201
+  are written. One by one, the details of a MachineDeployment ask about 37
+  where 17 are written and the page of the MachineSets 39 where 28: the end of a
+  place counts from the start of the walk, so the two still have about 155
+  seconds to spare at that pace, and to raise them alone would pass the window.
+  The slowest of several runs gives the seconds of all ten together.
+- **The sessions of a walk of the pass on the cluster of the definitions have 40
+  minutes**, no longer 25 (SPEC-0007, P2). In the full run of the integration
+  tests of the evening of 2026-12-27 the walk took 611 seconds and the
+  restricted session 637, 1283 in all with about 35 for the session of the two
+  extensions: the 25 minutes were 1.17 times that, where the limit asks one and
+  a half, and case 56 adds about 13. In the workflow of the pass the step of a
+  walk on that cluster has 45 minutes, no longer 30, and that of the first form
+  140, no longer 110, above the 137 of the limits of the command, with 115 and
+  180 for their jobs.
+- **What is not measured.** The session with its case on the nodes, estimated at
+  about 20 seconds more than the 23 that it took in that run, with the limit of
+  its step at 300; case 56; the four entries of the walk. Each number is an
+  estimate until a full run in CI. On a real KubeadmConfig the webhook of the
+  project writes defaults, so its node can show rows that no fixture has.

@@ -391,13 +391,15 @@ export function deprecatedFailureOf(rule: KindRule, object: KubeObjectData): Not
     : [{ code: "deprecated-failure", ...failure }];
 }
 
-// The conditions under `status.deprecated.v1beta1`, none when they are not there or cannot be read.
+// The conditions under `status.deprecated.v1beta1`, none when they are not there or cannot be read. Their messages are
+// those of deprecated conditions, one of which holds the error of a file alone, told by its reason (SPEC-0014, P12).
 export function deprecatedConditionsOf(object: KubeObjectData): readonly WeightedCondition[] {
   const v1beta1 = readFields(fieldOf(readFields(fieldOf(readFields(object.status), "deprecated")), "v1beta1"));
   const conditions = weighConditions(fieldOf(v1beta1, "conditions"), undefined, {
     kind: undefined,
     gates: new Map(),
     upgradeSettled: false,
+    messages: "deprecated-condition",
   });
 
   return conditions === undefined || conditions === UNREADABLE ? [] : conditions;

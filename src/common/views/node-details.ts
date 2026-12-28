@@ -33,13 +33,17 @@
 //
 // An IPAddressClaim and an IPAddress have, in the place of facts, the sections Pool and Address that their details
 // share with them (SPEC-0015, P7; `ip-address-details.ts`): the pool is a link by the definition of its kind, which the
-// tree reads, and never the pool. The node of a ClusterClass has no fact of its own: its variables and its patches are
-// in the sections that every view of a class shares, with nothing of them but what SPEC-0012, P1 lists.
+// tree reads, and never the pool. A KubeadmConfig has the section Bootstrap data after its Status, and it and a
+// KubeadmConfigTemplate have Kubeadm configuration after the facts of a template and before the conditions
+// (SPEC-0014, P10, P11; `bootstrap-details.ts`): numbers and closed words, with no text of their specs. The node of a
+// ClusterClass has no fact of its own: its variables and its patches are in the sections that every view of a class
+// shares, with nothing of them but what SPEC-0012, P1 lists.
 
 import { parseTime } from "../parsers/time";
-import { conditionsOf, readContractReady, readyFieldsOf } from "../status/index";
+import { deprecatedConditionsOf, readContractReady, readyFieldsOf } from "../status/index";
 import { clustersOfSet } from "./add-on-reach";
 import { annotationsOf } from "./annotations";
+import { bootstrapDataOf, kubeadmConfigRowsOf } from "./bootstrap-details";
 import { activityCell, conditionOf, healthCell } from "./cluster-cells";
 import { conditionViews, messageLines, noteWords, parsedTimeOf, subjectKindsOf, toneSourceOf } from "./cluster-details";
 import { lastFailureOf } from "./cluster-resource-set-cells";
@@ -59,6 +63,8 @@ import {
   contractReferenceOf,
   controlPlaneTemplateOf,
   isClusterApiKind,
+  isKubeadmConfig,
+  isKubeadmConfigTemplate,
   isKubeadmControlPlane,
 } from "./references";
 import { replicasStatusCell } from "./replica-cells";
@@ -91,6 +97,7 @@ import type {
   ObjectStatus,
 } from "../status/index";
 import type { ShownAnnotations } from "./annotations";
+import type { BootstrapDataSection, KubeadmConfigRow } from "./bootstrap-details";
 import type { ActivityCell, HealthCell, Mark, Time } from "./cluster-cells";
 import type { Answer, ConditionView, MessageLineView, ToneSource } from "./cluster-details";
 import type { ClusterTree, NodeStatus, ObjectNode, Placement, ReferenceNode, TreeNode } from "./cluster-tree";
@@ -279,6 +286,11 @@ export interface NodeDetails {
   // For the node of an IPAddressClaim or of an IPAddress that the tree read: the sections Pool and Address, in the place
   // of its facts (SPEC-0015, P7), whose Status and Place stay those of the node.
   readonly ipam?: IpamOfNode;
+  // For the node of a KubeadmConfig that the tree read: the section Bootstrap data, after its Status (SPEC-0014, P11).
+  readonly bootstrapData?: BootstrapDataSection;
+  // For that node and for the node of a KubeadmConfigTemplate that the tree read: the rows of the section Kubeadm
+  // configuration, after the facts of its kind (SPEC-0014, P10).
+  readonly kubeadmConfiguration?: readonly KubeadmConfigRow[];
   // For the node of a control plane of any provider that the tree read and evaluated, in the same place (SPEC-0011, P5,
   // P14).
   readonly controlPlane?: ControlPlaneOfNode;
@@ -763,13 +775,10 @@ export function extensionConfigStatusSection(row: ExtensionConfigRow): NodeStatu
 // (SPEC-0010, fact 9).
 const SUMMED_BY_READY = ["BootstrapReady", "InfrastructureReady", "ReplicasReady"];
 
-// Those of the three that are `False`, read as the model reads the conditions of an object, from the deprecated block
-// of its status alone (SPEC-0010, P15; SPEC-0001, A2).
-function deprecatedConditionsOf(pool: MachinePoolObject): readonly ConditionView[] {
-  const { conditions } = fieldsOf(fieldsOf(fieldsOf(pool.status)?.deprecated)?.v1beta1) ?? {};
-  const { apiVersion, kind, metadata } = pool;
-  const read = conditionsOf({ apiVersion, kind, metadata, status: { conditions } }, { now: 0 });
-  const views = conditionViews(read) ?? [];
+// Those of the three that are `False`, as the model reads the deprecated block of the status, their messages cut as those
+// of deprecated conditions (SPEC-0010, P15; SPEC-0001, A2; SPEC-0014, P12).
+function falseSummedByReady(pool: MachinePoolObject): readonly ConditionView[] {
+  const views = conditionViews({ state: "read", conditions: deprecatedConditionsOf(pool), notes: [] }) ?? [];
 
   return SUMMED_BY_READY.flatMap((type) =>
     views.filter(({ condition }) => condition.type === type && condition.status === "False"),
@@ -810,7 +819,7 @@ export function machinePoolStatusSection(row: MachinePoolRow, answer: MachineKin
     { status, pending: row.pending },
     restsOnOf(cell),
   );
-  const deprecated = deprecatedConditionsOf(pool);
+  const deprecated = falseSummedByReady(pool);
   const others = status.notes.filter((note) => note.code !== "no-machine").flatMap((note) => noteWords(note) ?? []);
 
   return {
@@ -1334,7 +1343,9 @@ function factsOf(tree: ClusterTree, node: ObjectNode, status: ObjectStatus | und
   // MachineDeployment or a MachineSet, by the same rule (SPEC-0011, P5; SPEC-0009, P7), nor the control plane of
   // another provider, whose role the reference of the Cluster gives (SPEC-0011, P14), nor an IPAddressClaim or an
   // IPAddress, whose pool and address are in the two that they share with their details (SPEC-0015, P7), nor a
-  // ClusterResourceSet, whose selector and Clusters are in its own (SPEC-0014, "The details of a ClusterResourceSet").
+  // ClusterResourceSet, whose selector and Clusters are in its own (SPEC-0014, "The details of a ClusterResourceSet"). A
+  // KubeadmConfig has none, and a KubeadmConfigTemplate those of a template: what their specs hold is in the sections of
+  // `bootstrap-details.ts` (SPEC-0014, P10, P11).
   if (node.role !== undefined && node.role !== "control-plane") {
     facts.push(...readyFact(node));
     if (node.role === "infrastructure-machine") facts.push(...text("Provider ID", textOf(spec?.providerID)));
@@ -1509,6 +1520,13 @@ export function nodeDetailsOf(
     // plane of another provider, which the reference of the Cluster gives its own (SPEC-0011, P14).
     ...((isKubeadmControlPlane(node.group, node.kind) || node.role === "control-plane") && given !== undefined
       ? { controlPlane: controlPlaneOfNode(tree, node, given.status, given.conditions, inputs) }
+      : {}),
+    // Of the bootstrap provider of kubeadm, whose configurations and templates only the tree shows (SPEC-0014, P10, P11).
+    ...(isKubeadmConfig(node.group, node.kind)
+      ? { bootstrapData: bootstrapDataOf(node.object, inputs.status?.status) }
+      : {}),
+    ...(isKubeadmConfig(node.group, node.kind) || isKubeadmConfigTemplate(node.group, node.kind)
+      ? { kubeadmConfiguration: kubeadmConfigRowsOf(node.object) }
       : {}),
     // Of the group of the add-ons, and of no Cluster of its own.
     ...(node.group === ADDONS && node.kind === "ClusterResourceSet" && given !== undefined

@@ -1283,8 +1283,9 @@ kind, which the view tells from the group and the kind of the reference
   the reference names, over the details of the extension, when the view read
   it (P13), and text with why otherwise (SPEC-0001, A6; SPEC-0004, P18;
   SPEC-0008, P8).
-- A KubeadmConfigTemplate: text, the kind and the name, with the tooltip that
-  the kind has no view yet and that SPEC-0014 gives it one. It is a kind of
+- A KubeadmConfigTemplate: text, the kind and the name, with the tooltip "It has
+  no view of its own: the tree of a Cluster shows the templates that the parts
+  of that Cluster name." (SPEC-0014, P9). It is a kind of
   Cluster API, so it never gets the link to the details of the host, which
   hold its edit, its delete and its whole content (SPEC-0001, A7, R3.36), and
   no page lists it, by the rule that the maintainer decided on 2026-12-08 for
@@ -3104,8 +3105,8 @@ point is stated once, in the spec that owns it, and cited by the other:
   button in the place of the text, is P8 here, and its class, from its owner
   reference, is a button by P9 here. The eighth pull request of SPEC-0011
   brings both buttons, after the third of this spec. The text stays for the
-  KubeadmConfigTemplate, until SPEC-0014. The templates that only a class
-  names stay out of the tree (SPEC-0005, P8; P8).
+  KubeadmConfigTemplate, which SPEC-0014 gives no page (SPEC-0014, P9). The
+  templates that only a class names stay out of the tree (SPEC-0005, P8; P8).
 - The words of `data-capi-opens`: `cluster-class` and `class` here
   ("Keyboard and focus"), `control-plane` there (SPEC-0011, P7), each a row
   of the table of SPEC-0009, P10, in its form.
@@ -3985,3 +3986,10 @@ its limit still ends inside the 25 minutes of the marks. The places of the walk,
 twenty now, keep their 1160 seconds, and the end of each is at least 1.3 times
 what the entries up to it take, no longer one and a half times; those of the
 demo share 1280.
+
+Amended by SPEC-0014, in its fourth pull request, as its "Changes to the
+approved specs" says, for P8: the tooltip of a KubeadmConfigTemplate that a
+class names, on the page, in the panel and in the tree, says that it has no view
+of its own and that the tree of a Cluster shows the templates that the parts of
+that Cluster name, in the place of "This kind has no view yet.". A template that
+only a class names is a node of no tree, and so has no view (SPEC-0014, P9).

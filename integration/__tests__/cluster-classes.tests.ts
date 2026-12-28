@@ -18,7 +18,8 @@
 //    Space, and back: a link to another page or filter, a removal that is no entry of the history, a focus lost with the
 //    chip (P4);
 // 5. the templates of the class of `healthy`: the DevClusterTemplate, whose link opens the details of the host over those
-//    of the extension, and the KubeadmConfigTemplate, text that says that its kind has no view yet (P8, P13);
+//    of the extension, and the KubeadmConfigTemplate, text that says that it has no view of its own (P8, P13;
+//    SPEC-0014, P9);
 // 6. the two tables of `topology-full`, cell by cell, and their boxes at the width at which the drawer of the host opens,
 //    down to their floors, which are the measured ones, and at the least width of the drawer, which its handle sets: a
 //    word cut that never is, as those of a line of Applies to, which wraps, a column that gives way before its turn, a
@@ -709,7 +710,7 @@ describe.skipIf(definitions === undefined)("the page of the ClusterClasses", () 
       await hostDetails.waitFor({ state: "detached", ...viewTimeout });
       await until("the details of the class on top again", async () => (await drawerOnTop()) === "extension");
 
-      // The bootstrap template of its first class of workers, whose kind has no view yet: text, with no control.
+      // The bootstrap template of its first class of workers, which has no view of its own: text, with no control.
       const bootstrap = view.getByTestId("capi-class-details-worker-bootstrap").first();
 
       expect((await bootstrap.getByTestId("capi-class-details-template").textContent())?.trim()).toMatch(
@@ -720,7 +721,9 @@ describe.skipIf(definitions === undefined)("the page of the ClusterClasses", () 
       );
       expect(
         await tooltipLines(frame, session.window, bootstrap.getByTestId("capi-class-details-template-text")),
-      ).toContain("This kind has no view yet.");
+      ).toContain(
+        "It has no view of its own: the tree of a Cluster shows the templates that the parts of that Cluster name.",
+      );
       expect(await opened().session.newErrors()).toEqual([]);
     },
     240 * 1000,

@@ -3601,3 +3601,14 @@ delegation for M2, and not by the maintainer:
   (SPEC-0012, P8). It answers the question that SPEC-0008, "Notes and
   deviations" kept for the review of the milestone, and is for that review as
   the others.
+
+Amended by SPEC-0014, in its fourth pull request, as its "Changes to the
+approved specs" says, for "Safety": the check of R3.36 lets one module,
+`src/common/views/kubeadm-config-summary.ts`, name `files`, `users`,
+`initConfiguration` and `joinConfiguration`, and fails on every other module of
+a view that names one of them or, from this pull request on,
+`clusterConfiguration`, `bootCommands`, `preKubeadmCommands`,
+`postKubeadmCommands` or `ignition`. `kubeadmConfigSpec` stays denied
+everywhere, that module included, and a denylist fails on it when its code names
+a member that holds a text (SPEC-0014, P10, "Safety", 2). The reads of the views
+do not change.

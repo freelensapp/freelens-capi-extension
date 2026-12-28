@@ -201,7 +201,7 @@ describe("the screenshots of the restricted session that keep an element in view
 });
 
 describe("the cases of the restricted session", () => {
-  it("have each a number of its own, from 1 on, in whatever order they run, but the second part of case 14, which has that of the first, and none left out but those that the sessions of other specs take, 34 to 47, before the three of the details of a ClusterResourceSet", () => {
+  it("have each a number of its own, from 1 on, in whatever order they run, but the second part of case 14, which has that of the first, and none left out but those that the sessions of other specs take, 47 and 51 to 55", () => {
     const session = readFileSync(
       join(import.meta.dirname, "..", "integration", "__tests__", "clusters-restricted.tests.ts"),
       "utf8",
@@ -216,9 +216,10 @@ describe("the cases of the restricted session", () => {
     expect(numbered(true)).toEqual([14]);
     expect(numbered(false).length).toBeGreaterThanOrEqual(29);
 
-    // The number kept for a case, 47, which none has taken. Once a case takes it, it stands here twice, and this case
-    // fails until the number leaves the list.
-    const kept = [47];
+    // The numbers kept for a case that none has taken: 47, and 51 to 55, those of the sessions of SPEC-0013 and
+    // SPEC-0015, written at the same time as case 56. Once a case takes one, it stands here twice, and this case fails
+    // until the number leaves the list.
+    const kept = [47, 51, 52, 53, 54, 55];
     const numbers = [...numbered(false), ...kept].sort((one, other) => one - other);
 
     expect(numbers).toEqual(numbers.map((_, place) => place + 1));

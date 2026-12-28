@@ -32,6 +32,10 @@
 //    namespace, Restricted in the place of the tree; the KubeadmConfigs, the Machines and the
 //    ClusterResourceSetBindings refused there, Partial, the notice of each kind and the tree that
 //    `tree-expectations.ts` writes for it, with the words of P12 in the cells of the nodes that cannot be read;
+// 56. after case 6, with the access that it leaves and in its frame, the details of two nodes of the bootstrap kinds in
+//    that tree (SPEC-0014, P10, P11): of the KubeadmConfig of a worker, not read, the words with the message of the
+//    answer and neither of its two sections; and of the KubeadmConfigTemplate of its MachineDeployment, which the
+//    identity may read, the summary of its configuration;
 // 16. and 17. the page of the Machines (SPEC-0008, "Tests", the restricted identity): the Machines refused in the
 //    namespace of `healthy`, said once, over the Machines of `paused` and in the place of the rows; the owners of a
 //    Machine and the MachineHealthChecks refused there, then its Clusters too: each row with its Role and its Condition
@@ -140,11 +144,11 @@
 // again with the same refusal, and case 14 last. A new case of a page that refuses no definition goes before case 10,
 // as 16, 17, 20 to 22, 25 to 27, 30 to 36, 39 to 42 and 48 to 50 do, or after case 15, as 19, 24, 29 and 38 do; one
 // that needs a frame that may not list the definitions, among cases 9 to 11. One that needs the access that another
-// case leaves goes after it, with no load of the frame of its own, as 44, 45 and 46 do after cases 1, 2 and 10. With
-// TEST_PLANT_MACHINES_GRANTED each of cases 16 to 19 takes its access with nothing refused, so that its first check
-// fails with its words, with TEST_PLANT_MACHINE_POOLS_GRANTED each of cases 20 to 24 does, so that its first check of
-// what a refusal shows fails so, with TEST_PLANT_CLUSTER_CLASSES_GRANTED each of cases 25 to 27 and 29 does, while case
-// 28, which refuses nothing that its page reads, takes its access without the DevClusterTemplates, with
+// case leaves goes after it, with no load of the frame of its own, as 44, 45, 46 and 56 do after cases 1, 2, 10 and 6.
+// With TEST_PLANT_MACHINES_GRANTED each of cases 16 to 19 takes its access with nothing refused, so that its first
+// check fails with its words, with TEST_PLANT_MACHINE_POOLS_GRANTED each of cases 20 to 24 does, so that its first
+// check of what a refusal shows fails so, with TEST_PLANT_CLUSTER_CLASSES_GRANTED each of cases 25 to 27 and 29 does,
+// while case 28, which refuses nothing that its page reads, takes its access without the DevClusterTemplates, with
 // TEST_PLANT_EVENTS_GRANTED case 30 takes its accesses with nothing refused, so that its first check, that of the
 // notice of the section Events, fails with its words, with TEST_PLANT_CLUSTER_RESOURCE_SETS_GRANTED each of cases 31 to
 // 33, 48 and 49 does, so that its first notice never comes, with TEST_PLANT_CLUSTER_RESOURCE_SETS_IN_FILTER case 50
@@ -152,28 +156,30 @@
 // TEST_PLANT_MACHINE_DEPLOYMENTS_GRANTED each of cases 34 to 38 does, so that its first check of what a refusal shows
 // fails with its words, with TEST_PLANT_CONTROL_PLANES_GRANTED each of cases 39 to 43 does, so that its first wait for
 // what a refusal shows ends with its words, and with TEST_PLANT_PROVIDERS_GRANTED each of cases 44 to 46 does, with the
-// read of the providers over the whole cluster; with TEST_PLANT_KUBEADM_CONFIG_READ case 18 lists the KubeadmConfigs of
-// `healthy` from the frame while it shows the page of the Machines, which its check of the requests sees. Case 17 opens
-// the page with the filter of P2 by the Cluster of `healthy` under its refusals, and case 19 the panel of a Machine in
-// the details of the host, the two places of the Machines that the session walks beside the page and its details
-// (SPEC-0008, "Changes to the approved specs", SPEC-0007); with TEST_PLANT_MACHINES_WALK case 17 opens the page with no
-// filter and case 19 the details of the host of a Cluster, so that the check of the chip and that of the panel fail
-// with their words. The filter by owner of case 17, the filters by Cluster of cases 35 and 36 and the panels of case 38
-// are those of the MachineDeployments and of the MachineSets (SPEC-0009, "Changes to the approved specs", SPEC-0007):
-// with TEST_PLANT_MACHINE_DEPLOYMENTS_WALK the pages open with no filter and case 38 opens the details of the host of a
-// Cluster, so that the check of each chip and that of the panel fail with their words. After a load of the frame the
-// session opens the page itself, since the frame may start on the start page of the host. With TEST_SCREENSHOTS_DIR
-// set, case 1 takes the screenshots of Partial and of Restricted on the page of the Clusters, and cases 5 and 6 those
-// of Restricted and Partial on the tree, for the check of the themes, through the helper that the walk of the pass
-// shares (SPEC-0005, "Manual verification"; SPEC-0007, P8), and cases 1, 2, 10, 11, 12 and 14 those of the overview and
-// of the details (SPEC-0006, "Manual verification", and the notes of its fourth pull request), and cases 16 to 19 those
-// of the page of the Machines and of the details of a Machine (SPEC-0008), cases 20 to 24 those of the page of the
-// MachinePools and of the details of a pool (SPEC-0010), cases 25 to 29 those of the page of the ClusterClasses and of
-// the details of a class (SPEC-0012), case 30 those of the two notices of the section Events (SPEC-0017), cases 31 to
-// 33 and 48 to 50 those of the page of the ClusterResourceSets and of the details of a set (SPEC-0014), cases 34 to 38
-// those of the pages of the MachineDeployments and of the MachineSets and of the details of both (SPEC-0009), cases 39
-// to 43 those of the page of the control planes, of the details of one and of its template (SPEC-0011), and cases 44 to
-// 46 those of the page of the providers (SPEC-0016).
+// read of the providers over the whole cluster; with TEST_PLANT_BOOTSTRAP_GRANTED case 56 grants the KubeadmConfigs
+// that case 6 refused, so that the node of the worker is read and its first wait ends; with
+// TEST_PLANT_KUBEADM_CONFIG_READ case 18 lists the KubeadmConfigs of `healthy` from the frame while it shows the page
+// of the Machines, which its check of the requests sees. Case 17 opens the page with the filter of P2 by the Cluster of
+// `healthy` under its refusals, and case 19 the panel of a Machine in the details of the host, the two places of the
+// Machines that the session walks beside the page and its details (SPEC-0008, "Changes to the approved specs",
+// SPEC-0007); with TEST_PLANT_MACHINES_WALK case 17 opens the page with no filter and case 19 the details of the host
+// of a Cluster, so that the check of the chip and that of the panel fail with their words. The filter by owner of case
+// 17, the filters by Cluster of cases 35 and 36 and the panels of case 38 are those of the MachineDeployments and of
+// the MachineSets (SPEC-0009, "Changes to the approved specs", SPEC-0007): with TEST_PLANT_MACHINE_DEPLOYMENTS_WALK the
+// pages open with no filter and case 38 opens the details of the host of a Cluster, so that the check of each chip and
+// that of the panel fail with their words. After a load of the frame the session opens the page itself, since the frame
+// may start on the start page of the host. With TEST_SCREENSHOTS_DIR set, case 1 takes the screenshots of Partial and
+// of Restricted on the page of the Clusters, and cases 5 and 6 those of Restricted and Partial on the tree, for the
+// check of the themes, through the helper that the walk of the pass shares (SPEC-0005, "Manual verification";
+// SPEC-0007, P8), and cases 1, 2, 10, 11, 12 and 14 those of the overview and of the details (SPEC-0006, "Manual
+// verification", and the notes of its fourth pull request), and cases 16 to 19 those of the page of the Machines and of
+// the details of a Machine (SPEC-0008), cases 20 to 24 those of the page of the MachinePools and of the details of a
+// pool (SPEC-0010), cases 25 to 29 those of the page of the ClusterClasses and of the details of a class (SPEC-0012),
+// case 30 those of the two notices of the section Events (SPEC-0017), cases 31 to 33 and 48 to 50 those of the page of
+// the ClusterResourceSets and of the details of a set (SPEC-0014), cases 34 to 38 those of the pages of the
+// MachineDeployments and of the MachineSets and of the details of both (SPEC-0009), cases 39 to 43 those of the page of
+// the control planes, of the details of one and of its template (SPEC-0011), and cases 44 to 46 those of the page of
+// the providers (SPEC-0016).
 //
 // The identity is a ServiceAccount in a namespace of its own, with a token from a TokenRequest, which the session
 // writes, with the API server and the authority of the kubeconfig of the scripts, into a kubeconfig file in the folder
@@ -184,9 +190,9 @@
 // status and its address, the frame that sent it and the page that frame shows, a watch only by the field selector
 // of a read of the Events; any other refusal, and any other error, fails the session; each case that leaves out
 // refusals of its own checks that they arrived, but cases 10, 12, 13, 14 and 46, whose refusals are those of the read of
-// the providers, left out for the whole session, and the list of the namespaces, which a frame need not send again. Its
-// end, also when a case failed, deletes the files, every object of RBAC, the ServiceAccount and its namespace, and
-// checks that they are gone. The token is never logged.
+// the providers, left out for the whole session, case 56, which case 6 checks for it in the same frame, and the list of
+// the namespaces, which a frame need not send again. Its end, also when a case failed, deletes the files, every object
+// of RBAC, the ServiceAccount and its namespace, and checks that they are gone. The token is never logged.
 
 import { existsSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
@@ -196,6 +202,7 @@ import { FIXTURES_FOLDER, readFixtureSet } from "../../e2e/scripts/fixtures.mts"
 import { rowCountProblems } from "../../e2e/scripts/pre-review-checks.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
 import { isInside } from "../../e2e/scripts/state.mts";
+import { bootstrapNodeOf, bootstrapNodeProblems, expectedBootstrapNodes, readBootstrapNode } from "./bootstrap-nodes";
 import { EXPECTED_CLUSTER_CLASSES } from "./cluster-class-expectations";
 import { definitionRequestsByName, kubeadmTemplateRequests } from "./cluster-classes-checks";
 import {
@@ -658,6 +665,21 @@ const HEALTHY_DEPLOYMENT = replicasOfFiles("MachineDeployment", "healthy");
 const PAUSED_DEPLOYMENT = replicasOfFiles("MachineDeployment", "paused");
 const HEALTHY_MACHINE_SET = replicasOfFiles("MachineSet", "healthy");
 const HEALTHY_FILES = readFixtureSet(path.join(repository, FIXTURES_FOLDER, "healthy"));
+
+// The bootstrap kinds of the workers of a set, from its files (SPEC-0014, P10, P11): the name of the KubeadmConfig of
+// the first of them, which the annotations of the project say to be made from a template, and what the node of that
+// template must show.
+function workerBootstrapOf(objects: typeof HEALTHY_FILES) {
+  const templates = expectedBootstrapNodes(objects).filter((node) => node.kind === "KubeadmConfigTemplate");
+
+  for (const { kind, metadata } of objects) {
+    const from = metadata.annotations?.["cluster.x-k8s.io/cloned-from-name"];
+    const template = templates.find((node) => node.name === from);
+
+    if (kind === "KubeadmConfig" && template !== undefined) return { config: metadata.name, template };
+  }
+  throw new Error("No KubeadmConfig of the set was made from a KubeadmConfigTemplate of the set");
+}
 
 // The addresses of every object of a kind of the fixtures, `<namespace>/<name>`, from their files, sorted.
 function addressesOfKind(kind: string): string[] {
@@ -2042,6 +2064,58 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await shot("tree-partial");
         await leaveTree();
         expectRefusalsSeen([listPath(kindOf("kubeadmconfigs"), HEALTHY)], leftOutBefore);
+        expect(await session.newErrors()).toEqual([]);
+      } finally {
+        stop();
+      }
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 56: the KubeadmConfigs refused as case 6 leaves them, the details of the node of the KubeadmConfig of a worker say that it is not read, with the message of the answer, and show neither its bootstrap data nor its configuration, and those of the KubeadmConfigTemplate, which the identity may read, the summary of its configuration with Content not shown (SPEC-0014, P10, P11; SPEC-0005, P12)",
+    async () => {
+      const { session, frame } = opened();
+      const stop = expectRefusals(refusedLists(KUBEADMCONFIGS_IN_HEALTHY, [HEALTHY]), { page: TREE_PAGE });
+      const { config, template } = workerBootstrapOf(HEALTHY_FILES);
+      const details = detailsOf(frame);
+
+      try {
+        if (process.env.TEST_PLANT_BOOTSTRAP_GRANTED) await grant(grantedWhole(KUBEADMCONFIGS_IN_HEALTHY));
+
+        // The node of the KubeadmConfig, which its Machine names: not read, with why, and nothing of its object.
+        await openTree(frame, HEALTHY, HEALTHY_CLUSTER, {
+          details: bootstrapNodeOf({ kind: "KubeadmConfig", name: config }),
+        });
+        await until(
+          `the details of the KubeadmConfig ${config}`,
+          async () => (await titleOf(details)) === `KubeadmConfig: ${config}`,
+        );
+
+        const unread = details.getByTestId("capi-node-unread");
+
+        await unread.waitFor(viewTimeout);
+
+        const words = (await unread.textContent()) ?? "";
+
+        expect(words).toContain(KIND_NOT_READ);
+        expect(words).toContain(refusalMessage(listPath(kindOf("kubeadmconfigs"), HEALTHY)));
+        for (const section of ["bootstrap-data", "kubeadm-configuration"]) {
+          expect(await details.getByTestId(`capi-node-section-${section}`).count(), section).toBe(0);
+        }
+
+        // The node of the template, whose kind the identity may read.
+        await openTree(frame, HEALTHY, HEALTHY_CLUSTER, { details: bootstrapNodeOf(template) });
+
+        const what = `the details of the KubeadmConfigTemplate ${template.name}`;
+
+        await until(what, async () => (await titleOf(details)) === `KubeadmConfigTemplate: ${template.name}`);
+
+        const read = await readBootstrapNode(details, what);
+
+        expect(bootstrapNodeProblems(read, template)).toEqual([]);
+        expect(read.configuration.at(-1)).toBe("Content: not shown");
+        await leaveTree();
         expect(await session.newErrors()).toEqual([]);
       } finally {
         stop();

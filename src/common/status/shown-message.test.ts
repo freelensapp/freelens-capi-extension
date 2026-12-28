@@ -229,6 +229,20 @@ describe("the message of a condition of a kind of the operator (SPEC-0014, P12; 
   );
 });
 
+// The limit of the rule that SPEC-0014 ("Notes and deviations", "A refusal that a topology repeats is not cut"), the
+// README and DESIGN.md declare: a row of P12 that cuts it changes what they say. The message is composed from the sources
+// and was not seen on a cluster (cluster-api-v1.15.1:core/reconcilers/topology/cluster/reconcile_state.go:1321-1343).
+describe("the refusal of a kubeadm configuration in the condition of a topology (SPEC-0014, P12)", () => {
+  it("shows as written, with the file that it holds", () => {
+    const refusal =
+      "failed to create KubeadmConfigTemplate.bootstrap.cluster.x-k8s.io: FieldValueInvalid: " +
+      'spec.template.spec.files[1].path: Invalid value: {"path":"/etc/demo","content":"made-up"}: ' +
+      "path property must be unique among all files";
+
+    expect(shownMessage({ of: "condition" }, refusal)).toBe(refusal);
+  });
+});
+
 // The error that the HTTP client of the release writes of the URL that it called, after the words of the controller and
 // of its client (SPEC-0015, fact 9; cluster-api-v1.15.1:pkg/runtimesdk/client/client.go:196, 692-695;
 // core/reconcilers/extensionconfig/extensionconfig_controller.go:274-283): a password alone is replaced by `***`.
@@ -268,5 +282,136 @@ describe("the message of a condition of an ExtensionConfig (SPEC-0014, P12; SPEC
     const message = discovery("handler name create.extra is not valid: must not contain dots");
 
     expect(shown(message)).toBe(message);
+  });
+});
+
+// The error of a file of a kubeadm configuration (SPEC-0014, P12, fact 16), as the bootstrap provider writes it and as the
+// project composes it into the message of what sums it up (cluster-api:util/conditions/merge_strategies.go:374-379,
+// 559-596). What the error quotes is made up.
+describe("a line that holds the error of a file (SPEC-0014, P12, the first row)", () => {
+  const shown = (...lines: readonly string[]) => shownMessage({ of: "condition" }, lines.join("\n")).split("\n");
+  const REST = "Failed to prepare spec.files: (the rest is not shown: it can quote a file)";
+
+  it("is cut after the colon", () => {
+    expect(
+      shown("Failed to prepare spec.files: failed to resolve file source: secret not found: demo/made-up"),
+    ).toEqual([REST]);
+  });
+
+  it("takes with it every line after it, when its words open a line with no indentation", () => {
+    expect(shown('Failed to prepare spec.files: file "/etc/made-up', '": template: made-up', "", "made-up")).toEqual([
+      REST,
+    ]);
+  });
+
+  it("takes with it the lines no less indented, when its words open a bullet, and leaves the first less indented", () => {
+    expect(
+      shown(
+        "* DataSecretAvailable:",
+        "  * Failed to prepare spec.files: made-up",
+        "  * :1:40: made-up",
+        "      made-up",
+        "* CertificatesAvailable: Please check",
+        "  * more of it",
+      ),
+    ).toEqual(["* DataSecretAvailable:", `  * ${REST}`, "* CertificatesAvailable: Please check", "  * more of it"]);
+  });
+
+  it("takes with it the lines more indented alone, when its words follow others in the line", () => {
+    expect(
+      shown(
+        "* DataSecretAvailable: Failed to prepare spec.files: made-up",
+        "  * made-up",
+        "* CertificatesAvailable: Please check",
+      ),
+    ).toEqual([`* DataSecretAvailable: ${REST}`, "* CertificatesAvailable: Please check"]);
+  });
+
+  it("is cut each time that the message holds it", () => {
+    expect(
+      shown(
+        "* Machine demo-a:",
+        "  * BootstrapConfigReady: Failed to prepare spec.files: made-up",
+        "* Machine demo-b:",
+        "  * BootstrapConfigReady:",
+        "    * Failed to prepare spec.files: made-up",
+        "    * made-up",
+        "  * NodeHealthy: waiting",
+      ),
+    ).toEqual([
+      "* Machine demo-a:",
+      `  * BootstrapConfigReady: ${REST}`,
+      "* Machine demo-b:",
+      "  * BootstrapConfigReady:",
+      `    * ${REST}`,
+      "  * NodeHealthy: waiting",
+    ]);
+  });
+
+  // The project gives no bullet to a line that holds a `* `, as a path can, and four spaces in the place of two when
+  // another line of the same message has none.
+  it("takes with it a line less indented than itself that the project wrote for the same error, and no line of another", () => {
+    expect(
+      shown(
+        "* DataSecretAvailable:",
+        "    Failed to prepare spec.files: file /etc/a* b",
+        "  * :1:40: made-up",
+        "* CertificatesAvailable: Please check",
+      ),
+    ).toEqual(["* DataSecretAvailable:", `    ${REST}`, "* CertificatesAvailable: Please check"]);
+    expect(
+      shown(
+        "* DataSecretAvailable:",
+        "  Failed to prepare spec.files: file /etc/a* b",
+        "* CertificatesAvailable: wait",
+      ),
+    ).toEqual(["* DataSecretAvailable:", `  ${REST}`, "* CertificatesAvailable: wait"]);
+  });
+
+  it("does not end at a line with nothing in it", () => {
+    expect(shown("* A:", "  * Failed to prepare spec.files: made-up", "", "  * made-up", "* B: wait")).toEqual([
+      "* A:",
+      `  * ${REST}`,
+      "* B: wait",
+    ]);
+  });
+
+  it("changes nothing of a message without the words, whatever its lines", () => {
+    const message = "* A: failed to prepare spec.files\n\n  * Failed to prepare: https://demo.example/path\r\n";
+
+    expect(shownMessage({ of: "condition" }, message)).toBe(message);
+  });
+});
+
+describe("a deprecated condition (SPEC-0014, P12, the second row)", () => {
+  const ERROR = "failed to resolve file source: secret not found: demo/made-up";
+
+  it("is not shown at all under the reason DataSecretGenerationFailed, whose message is the error alone", () => {
+    expect(shownMessage({ of: "deprecated-condition", reason: "DataSecretGenerationFailed" }, ERROR)).toBe(
+      "(not shown: it can quote a file)",
+    );
+  });
+
+  it.each([["CertificatesCorrupted"], ["datasecretgenerationfailed"], [undefined]])(
+    "is shown under the reason %s, but for the error of a file that its words name",
+    (reason) => {
+      expect(shownMessage({ of: "deprecated-condition", reason }, ERROR)).toBe(ERROR);
+      expect(shownMessage({ of: "deprecated-condition", reason }, `Failed to prepare spec.files: ${ERROR}`)).toBe(
+        "Failed to prepare spec.files: (the rest is not shown: it can quote a file)",
+      );
+    },
+  );
+});
+
+describe("the error of a file in the message of a kind that also cuts addresses", () => {
+  it.each([{ of: "operator" }, { of: "extension-config" }] as const)("is cut too, for $of", (source) => {
+    expect(
+      shownMessage(
+        source,
+        "* A: https://user:made-up@demo.example/made-up\n* B: Failed to prepare spec.files: made-up",
+      ),
+    ).toBe(
+      "* A: https://demo.example\n* B: Failed to prepare spec.files: (the rest is not shown: it can quote a file)",
+    );
   });
 });

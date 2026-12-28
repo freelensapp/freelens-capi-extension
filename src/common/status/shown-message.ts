@@ -13,11 +13,15 @@
 // What a message is of: an Event of Kubernetes, with its reason (SPEC-0017, P4); a condition of a kind of the Cluster API
 // Operator, whose error can repeat an address of its `fetchConfig` (SPEC-0016, P7, fact 9); or a condition of an
 // ExtensionConfig, whose `Discovered` repeats the URL that the discovery called, with its user, its path and its query
-// (SPEC-0015, P14, fact 9).
+// (SPEC-0015, P14, fact 9); a condition of any other object, a line of which can repeat the error of a file of a kubeadm
+// configuration; or a deprecated condition of `status.deprecated.v1beta1`, with its reason, whose message can be that
+// error alone (SPEC-0014, fact 16).
 export type MessageSource =
   | { readonly of: "event"; readonly reason: string | undefined }
   | { readonly of: "operator" }
-  | { readonly of: "extension-config" };
+  | { readonly of: "extension-config" }
+  | { readonly of: "condition" }
+  | { readonly of: "deprecated-condition"; readonly reason: string | undefined };
 
 // The reasons of the events that can repeat the kubeadm configuration of a control plane: the control plane writes under
 // them the refusal of the KubeadmConfig that it makes from its own configuration, and the webhook of the project puts in
@@ -140,13 +144,74 @@ function withAddressesCut(message: string): string {
   return shown + message.slice(from);
 }
 
-// The message as a view shows it: as written, or the words that say why it is not shown.
+// The words under which the bootstrap provider writes the error of a file of a kubeadm configuration, which holds the path
+// of the file, the names of its Secret or a word of its content, and what stands in the place of that error.
+// No row of the table is about the refusal of an object of the kubeadm kinds, which the `TopologyReconciled` of a Cluster
+// can repeat with a whole file or a whole user in it: that one shows as written (SPEC-0014, "Notes and deviations", "A
+// refusal that a topology repeats is not cut").
+const FILE_ERROR = "Failed to prepare spec.files:";
+const FILE_REST = " (the rest is not shown: it can quote a file)";
+
+// The reason of the deprecated condition that holds that error alone, with none of the words above it, and what stands in
+// the place of its message (SPEC-0014, fact 16).
+const FILE_REASON = "DataSecretGenerationFailed";
+const FILE_NOT_SHOWN = "(not shown: it can quote a file)";
+
+function indentationOf(line: string): number {
+  return line.length - line.trimStart().length;
+}
+
+// The message with each line that holds the words cut after their colon, and with none of the lines that go on with the
+// same error (SPEC-0014, P12): those more indented than it, or, when the words open the line or its bullet, those no less
+// indented, since the project makes a bullet of each line of the error, all at one indentation. A line with nothing in it
+// ends no error.
+//
+// One line of such an error can be deeper than the others, that of the words too: the project gives no bullet to a line
+// that holds a `* ` of its own, as a path can, and indents it by two spaces more
+// (cluster-api:util/conditions/merge_strategies.go:571-590). So the lines
+// of an error that its own line opens are all those deeper than the line above it, the bullet of its condition or of its
+// object, when that one is less indented.
+function withFilesCut(message: string): string {
+  if (!message.includes(FILE_ERROR)) return message;
+
+  const shown: string[] = [];
+  // The indentation from which a line belongs to the error above it; undefined outside an error.
+  let from: number | undefined;
+  let above = -1;
+
+  for (const line of message.split("\n")) {
+    const indentation = indentationOf(line);
+
+    if (from !== undefined && (line.trim() === "" || indentation >= from)) continue;
+
+    const at = line.indexOf(FILE_ERROR);
+
+    if (at < 0) {
+      from = undefined;
+      shown.push(line);
+    } else {
+      const opensLine = /^\s*(?:\*\s+)?$/.test(line.slice(0, at));
+
+      from = opensLine ? Math.min(indentation, above + 1) : indentation + 1;
+      shown.push(`${line.slice(0, at + FILE_ERROR.length)}${FILE_REST}`);
+    }
+    above = indentation;
+  }
+  return shown.join("\n");
+}
+
+// The message as a view shows it: as written, cut where it can repeat a text that a user wrote, or the words that say why
+// it is not shown.
 export function shownMessage(source: MessageSource, message: string): string {
   switch (source.of) {
     case "event":
       return source.reason !== undefined && KUBEADM_REASONS.includes(source.reason) ? KUBEADM_NOT_SHOWN : message;
     case "operator":
     case "extension-config":
-      return withAddressesCut(message);
+      return withAddressesCut(withFilesCut(message));
+    case "condition":
+      return withFilesCut(message);
+    case "deprecated-condition":
+      return source.reason === FILE_REASON ? FILE_NOT_SHOWN : withFilesCut(message);
   }
 }

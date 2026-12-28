@@ -25,6 +25,7 @@ import { viewHostOfMocks } from "../../../test/view-host";
 import { hostObjects, keyOf, objectsOfStates, RESOLVED, sourceOf } from "../../../test/view-sources";
 import { parseConditionMessage } from "../../common/parsers/condition-message";
 import { conditionsOf } from "../../common/status/index";
+import { shownMessage } from "../../common/status/shown-message";
 import { messageLines } from "../../common/views/cluster-details";
 import { clusterPartsOf, indexContext, StatusMemo } from "../../common/views/context";
 import { reduceReads } from "../../common/views/read-state";
@@ -2758,7 +2759,7 @@ describe("the lines of a message (SPEC-0003, P27; DESIGN.md, Words)", () => {
   }
 
   it.each(STATES)(
-    "show every line of each condition of %s as the project wrote it, nested as the parser gives it",
+    "show every line of each condition of %s as the project wrote it, nested as the parser gives it, but for the error of a file (SPEC-0014, P12)",
     (state) => {
       const objects = objectsOfStates([state]);
       const conditions =
@@ -2774,8 +2775,13 @@ describe("the lines of a message (SPEC-0003, P27; DESIGN.md, Words)", () => {
           (element) => element.querySelector("[data-drawer-item-name]")?.textContent === condition.type,
         ) as HTMLElement;
 
-        expect(shownLines(row), `${state}: ${condition.type}`).toEqual(writtenLines(condition.message ?? ""));
+        expect(shownLines(row), `${state}: ${condition.type}`).toEqual(
+          writtenLines(shownMessage({ of: "condition" }, condition.message ?? "")),
+        );
       }
+      // The one set whose Cluster sums up such an error, with a mark in it.
+      expect(JSON.stringify(conditions).includes("never-shown-"), state).toBe(state === "bootstrap-content");
+      expect(document.documentElement.outerHTML, state).not.toContain("never-shown-");
     },
   );
 });

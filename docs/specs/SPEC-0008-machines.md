@@ -1765,7 +1765,8 @@ Decided by the maintainer on 2026-12-08, after the second pull request:
 - **A KubeadmConfig opens its node in the tree of its Cluster.** The
   KubeadmConfig, the bootstrap object of a Machine or of a MachinePool, opens
   its node in the tree of its Cluster from every view, and never the details of
-  the host, until SPEC-0014 gives the kind a page of its own; with it, the page
+  the host, and SPEC-0014 gives the kind no page (SPEC-0014, P9); by this
+  decision the page
   of the Machines and the details of a Machine no longer list the
   KubeadmConfigs, and the link is shown with no read of its target. The reason:
   the details of the host of a KubeadmConfig hold its edit, its delete and its
@@ -2435,3 +2436,12 @@ in a light theme; the others ran after it ("The planted runs", above).
   details of a ClusterResourceSet, and the section Add-ons of the details of a
   Cluster, come under the check of `src/renderer/read-only.test.ts` too, with
   the same refusals as the modules of the page (SPEC-0014, "Safety", 1).
+- Amended by SPEC-0014, in its fourth pull request, as its "Changes to the
+  approved specs" says: the node of a KubeadmConfig in the tree, to which the
+  bootstrap object of a Machine leads, says whether its bootstrap data were
+  made, why not, and what its kubeadm configuration sets (SPEC-0014, P10, P11);
+  the kind gets no page, and the words "until SPEC-0014" above go. The message
+  of `BootstrapConfigReady` that repeats the error of a file is cut by the
+  model, in the list, in the details and in the search (P12). For "Safety",
+  check 2 gains the names of SPEC-0014, "Safety", 2, and one module alone,
+  `src/common/views/kubeadm-config-summary.ts`, may name them.

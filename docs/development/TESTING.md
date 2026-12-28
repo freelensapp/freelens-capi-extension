@@ -790,7 +790,7 @@ A KubeadmConfigTemplate in the format `ignition` is named by the
 MachineDeployment and by a ClusterClass that no Cluster names. The free texts of
 the kubeadm configurations, and of the messages that repeat one, hold marks that
 start with `never-shown-`, each with the name of its place, which no view may
-show once the last pull request of SPEC-0014 is in (SPEC-0014, "Safety"). A file
+show (SPEC-0014, "Safety"). A file
 that takes its content from a Secret, and a user that takes a password from one,
 name it and nothing more, and the set holds no Secret. Its statuses are those
 that `v1.15.1` writes. Its README names the lines of the sources that write each
@@ -1476,10 +1476,11 @@ The session of the ClusterResourceSets,
 `integration/__tests__/cluster-resource-sets.tests.ts`, reads the page of the
 ClusterResourceSets (SPEC-0014, "Tests", "In Freelens", 1 and 2) on the objects
 of `add-on-states`, which it applies itself, since they are no set of the
-fixtures ("On the first tier"). What it expects of each set comes from
-`integration/__tests__/add-on-objects.ts` and is worked out by
-`integration/__tests__/cluster-resource-sets-checks.ts`, not by the code under
-test; the readers of the page are in
+fixtures ("On the first tier"), and the nodes of the bootstrap kinds in the tree
+of the Cluster of `bootstrap-content` (4), a set of the fixtures. What it
+expects of each set comes from `integration/__tests__/add-on-objects.ts` and is
+worked out by `integration/__tests__/cluster-resource-sets-checks.ts`, not by
+the code under test; the readers of the page are in
 `integration/__tests__/cluster-resource-sets-page.ts`. Its cases:
 
 - **The list**, on that namespace alone: the entry of the sidebar opens the
@@ -1502,6 +1503,16 @@ test; the readers of the page are in
 - **The panel** in the details of the host has the sections of the details but
   the metadata and the events, from stores of its own, while the filter of the
   host does not select the namespace of the set.
+- **The nodes of the bootstrap kinds**, in the tree of the Cluster of
+  `bootstrap-content`: those of its KubeadmConfigs and of its
+  KubeadmConfigTemplate, each with whether its bootstrap data were made, why
+  they were not and the summary of its kubeadm configuration, against what
+  `integration/__tests__/bootstrap-nodes.ts` works out from the files of the
+  set, with nothing of the views; the tooltips of the name of a Secret and of
+  the row Content; and those of the Machine and of the MachinePool that repeat
+  the error of a file, with the words that stand in its place. With the details
+  of each open, the text of the whole frame holds no text marked with
+  `never-shown-` (SPEC-0014, "Safety", 4).
 - **"Safety"**, last: the frame sent no request but a GET, to any group, read no
   Secret and no ConfigMap, whose names the sets hold, and asked for nothing at
   `v1beta1`, nor, while it shows the page or a set in the details of the host,
@@ -1513,11 +1524,14 @@ It is no part of `pnpm test:integration`. It runs through
 `vitest.integration-cluster-resource-sets.config.ts`, with
 `pnpm test:integration:cluster-resource-sets`, in a step of its own of the full
 scope, after the session of the events. It reads no mark of the fixtures that
-holds for a time only, so it needs no apply before it. The short scope leaves it
-out. Its step has `timeout 300`. In CI it took 17 seconds in the full run of
-2026-12-27 (run 52138775549), before the cases of the whole details and of the
-filter from a Cluster; with them it should take about a minute, an estimate
-until a run in CI measures it.
+holds for a time only, so it needs no new apply before it, but
+`bootstrap-content` must be there, of whichever apply, and its case fails,
+saying so, when it is not. The short scope leaves it out. Its step has
+`timeout 300`. In CI it took 17 seconds in the full run of 2026-12-27 (run
+52138775549), before the cases of the whole details and of the filter from a
+Cluster, and 23 with them in that of the evening of the same day (run
+52169758781); the case of the nodes should add about 20, an estimate until a run
+in CI measures it.
 
 Its planted runs are variables, as those of the session of the Machines.
 `TEST_PLANT_SETS_ROW` expects another strategy in a row, which the case of the
@@ -1525,16 +1539,20 @@ list sees. `TEST_PLANT_SETS_DETAILS` expects that **apply-failed** is not
 applied in the other Cluster, which the case of the details sees;
 `TEST_PLANT_SETS_TREE` every Cluster at the node of the tree;
 `TEST_PLANT_SETS_ADD_ONS` one set more behind the button of the section Add-ons;
-and `TEST_PLANT_SETS_PANEL` the metadata in the panel, each seen by the case of
-its name. The others are for "Safety", which sees each: `TEST_PLANT_WRITE`, a
-label that the frame patches on a set; `TEST_PLANT_SECRET_READ` and
+`TEST_PLANT_SETS_PANEL` the metadata in the panel; and
+`TEST_PLANT_BOOTSTRAP_NODE` one file more in the first KubeadmConfig, each seen
+by the case of its name. `TEST_PLANT_BOOTSTRAP_MARK` writes a marked text into
+the details of the first node before they are read, which the same case must
+find. The others are for "Safety", which sees each: `TEST_PLANT_WRITE`, a label
+that the frame patches on a set; `TEST_PLANT_SECRET_READ` and
 `TEST_PLANT_CONFIG_MAP_READ`, a list of the Secrets and one of the ConfigMaps of
 the namespace; `TEST_PLANT_V1BETA1_READ`, a list of its sets at `v1beta1`; and
 `TEST_PLANT_CONFIG_READ`, one of its KubeadmConfigs. With `TEST_SCREENSHOTS_DIR`
 it takes screenshots of the list, the chip, two drawers, the section Add-ons of
-a Cluster, the node of a set in the tree and the panel, and with `TEST_THEME`
-and `TEST_THEME_VARIANT` it checks the theme of the profile: a dark and a light
-theme are two runs.
+a Cluster, the node of a set in the tree, the panel, the node of the
+KubeadmConfig whose data could not be built and that of the template, and with
+`TEST_THEME` and `TEST_THEME_VARIANT` it checks the theme of the profile: a dark
+and a light theme are two runs.
 
 ## Tests of the real tier
 
@@ -2036,8 +2054,12 @@ outside the window. P12 lists those screenshots.
   the details of the sets of `healthy`, of `paused` and of `provisioning`, of
   one that is not found and of an address that names none; the panel in the
   details of the host; and a set as a node of the tree. The entries that open
-  the details of a Cluster wait for the section Add-ons too. On the demo
-  cluster: the entry of the sidebar, the page in `default` and the details of
+  the details of a Cluster wait for the section Add-ons too. The fourth added,
+  to the details of the nodes, those of the three KubeadmConfigs of the Machines
+  of `bootstrap-content` and of its KubeadmConfigTemplate, and every entry of a
+  KubeadmConfig, on the demo cluster too, waits for the sections Bootstrap data
+  and Kubeadm configuration. On the demo cluster: the entry of the sidebar, the
+  page in `default` and the details of
   `cni-kindnet`. The page and its entry of the sidebar are no longer listed as
   pending. The pages of the health checks, of the drain rules, of the IP
   addresses and of the runtime extensions, each with its entry of the sidebar,
@@ -2134,15 +2156,18 @@ outside the window. P12 lists those screenshots.
   the panel (SPEC-0009 and SPEC-0011, "Notes and deviations"), the two places of
   the providers (SPEC-0016, "Notes and deviations") and the two of the
   ClusterResourceSets, at those of the ClusterClasses (SPEC-0014, "Notes and
-  deviations"). The end of a place is at least 1.25 times what the entries up to
-  it take at that rate, which a unit test holds: one and a half times, as at
-  first, asks more seconds than the window leaves (SPEC-0009 and SPEC-0014,
-  "Notes and deviations"). The first three runs with the entries of the
-  ClusterClasses, 156 in all, took 597, 362 and 359 seconds for the places
+  deviations"). The four nodes of the bootstrap kinds count at the 2.2 seconds
+  of the details of a node, and with them the 233 entries take 896.7. The end of
+  a place, rounded to the nearest second, is at least 1.25 times what the
+  entries up to it take at that rate, which a unit test holds: one and a half
+  times, as at first, asks more seconds than the window leaves (SPEC-0009 and
+  SPEC-0014, "Notes and deviations"). The first three runs with the entries of
+  the ClusterClasses, 156 in all, took 597, 362 and 359 seconds for the places
   (SPEC-0012, "Notes and deviations"). In the full run of 2026-12-27 the step of
   the walk took 413 seconds, with 162 entries; the 67 of SPEC-0009, SPEC-0011,
-  SPEC-0014 and SPEC-0016 add 271 at most at that rate, an estimate until a run
-  in CI measures them. While each place had a limit of its own, the first run
+  SPEC-0014 and SPEC-0016 add 271 at most at that rate, and that of the evening
+  of the same day took 612 for all 229, 604 of them for the places. While each
+  place had a limit of its own, the first run
   with the entries of the MachinePools, 137 in all, did not open the last entry
   of two places, and used 489 seconds of the 900 that they shared (SPEC-0010,
   "Notes and deviations"). A place opens no entry after its end, names those
@@ -2524,12 +2549,12 @@ keeps the limits that the next section gives, and 217 minutes for its job.
   ClusterClasses and the details of a ClusterClass (SPEC-0012, "Tests"), in its
   case 30, the events in the details of a Machine and in that tree (SPEC-0017,
   "Tests"), in its cases 31 to 33 and 48 to 50, the page of the
-  ClusterResourceSets, and in the last three the details of a set
-  (SPEC-0014, "Tests"), in its cases 39 to 43, the page of the control planes
-  and the details of a control plane and of a template (SPEC-0011, "Tests"),
-  and, in its cases 44 to 46, with steps of its cases 10, 11 and 14, the page of
-  the providers (SPEC-0016, "Tests"), and deletes it at its end ("Safety"). The
-  session of the
+  ClusterResourceSets, and in the last three the details of a set, in its case
+  56 the nodes of the bootstrap kinds in that tree (SPEC-0014, "Tests"), in its
+  cases 39 to 43, the page of the control planes and the details of a control
+  plane and of a template (SPEC-0011, "Tests"), and, in its cases 44 to 46, with
+  steps of its cases 10, 11 and 14, the page of the providers (SPEC-0016,
+  "Tests"), and deletes it at its end ("Safety"). The session of the
   controllers, `integration/__tests__/controllers.tests.ts`, makes through the
   scripts, in a namespace of its own, `freelens-capi-controllers`, three
   Deployments that pull no image, one of `cluster-api` whose Pod no node takes,
@@ -2670,11 +2695,12 @@ keeps the limits that the next section gives, and 217 minutes for its job.
   of the frame, add about 75, and the filters and the panels of SPEC-0009 that
   it opens under a refusal about 25; its cases 39 to 43 about 60, at the 12
   seconds or so of one of its cases; its cases 44 to 46, which load no frame of
-  their own, less than that; and its cases 48 to 50 about 60, estimates all
-  until a run in CI measures them. The walk went with the entries of the
-  ClusterClasses, since one and a half times what its entries take was then more
-  than those 900 seconds, and the limit of the step of the tests stayed
-  (SPEC-0012, "Pull requests", "Notes and
+  their own, less than that; and its cases 48 to 50 about 60, estimates all:
+  with them, 50 cases in all, it took 638 seconds in the full run of the evening
+  of that day (run 52169758781). Its case 56, which loads no frame of its own,
+  should add about 13, an estimate until a run in CI measures it. The walk went with the entries of the ClusterClasses, since one and a
+  half times what its entries take was then more than those 900 seconds, and the
+  limit of the step of the tests stayed (SPEC-0012, "Pull requests", "Notes and
   deviations"). In that run of 2026-12-26 the step of the tests took 968
   seconds, of its 1500, 501 of them the walk, 489 its places, the session of the
   Machines 65, of its 900, that of the MachinePools 47, of its 600, and the
@@ -2759,11 +2785,10 @@ keeps the limits that the next section gives, and 217 minutes for its job.
   artifact `pre-review-<commit>`, kept 30 days, and is red on 1 and on 2, and on
   3 unless the report says "Incomplete by request". The limits are those of
   SPEC-0007, P2, revised from the durations of three runs, each at least one
-  and a half times the slowest (F7): a step of a walk has 30 minutes on the
-  cluster of the definitions and 45 on the demo cluster, above the 25 and the
-  40 minutes of the sessions of its walk, and the step of the first form 110,
-  above the 107 that the limits of its two themes add up to, so that the command
-  reaches its own limit first and closes its records.
+  and a half times the slowest (F7): a step of a walk has 45 minutes, above the
+  40 of the sessions of its walk on either cluster, and the step of the first
+  form 140, above the 137 that the limits of its two themes add up to, so that
+  the command reaches its own limit first and closes its records.
 - `test-environment.yaml`: its job of the fixtures on every push to `main`, on a
   pull request that changes one of its paths, at night and by hand, and its job
   of the real project at night and by hand alone (SPEC-0004, P33, "Notes and
@@ -3565,7 +3590,8 @@ folder, with the target checked before every request, never on the current
 context and never from the frame (SPEC-0014, "Tests"). It applies the objects of
 `add-on-states` in `freelens-capi-add-on-states`, three Clusters, the
 ClusterResourceSets and their bindings, and no Secret and no ConfigMap, whose
-names alone the sets hold. One set is being deleted, held by its finalizer. Its
+names alone the sets hold. One set is being deleted, held by its finalizer. It
+reads `bootstrap-content` of the fixtures too, and writes nothing to it. Its
 end, also when a case failed, takes the finalizers off its objects, deletes the
 namespace with them and checks that it is gone. The label of `TEST_PLANT_WRITE`
 is on an object of that namespace and goes with it.
@@ -3789,10 +3815,18 @@ it, and it follows these rules:
   namespace of `healthy` and none over the whole cluster (SPEC-0014, P4). The
   first two fail under the same variable, and case 50 under
   `TEST_PLANT_CLUSTER_RESOURCE_SETS_IN_FILTER`, which leaves the namespace of
-  `healthy` in the filter. Cases 34 to 38 open the pages of the
-  MachineDeployments and of the MachineSets (SPEC-0009, "Tests"), with the
-  objects of `healthy` and of `paused`. Their identity may read the kinds of the
-  two pages, the Clusters, the MachineDeployments, the MachineSets, the
+  `healthy` in the filter. Case 56 stands right after case 6, in its frame and
+  with its access, the KubeadmConfigs refused in the namespace of `healthy`, and
+  opens the details of two nodes of the tree: that of the KubeadmConfig of the
+  worker, which was not read, says why with the message of the cluster and has
+  neither Bootstrap data nor Kubeadm configuration, and that of the
+  KubeadmConfigTemplate, which the identity may read, has its Kubeadm
+  configuration with "Content", "not shown" (SPEC-0014, "The states that are not
+  the happy one"). Under `TEST_PLANT_BOOTSTRAP_GRANTED` nothing is refused, so
+  that the first node is read and the case fails. Cases 34 to 38 open the pages
+  of the MachineDeployments and of the MachineSets (SPEC-0009, "Tests"), with
+  the objects of `healthy` and of `paused`. Their identity may read the kinds of
+  the two pages, the Clusters, the MachineDeployments, the MachineSets, the
   Machines, the MachineHealthChecks and the DevMachineTemplates, beside those of
   the other pages, and never the KubeadmConfigTemplates
   (`MACHINE_DEPLOYMENTS_ACCESSES` of `restricted-access.ts`). What each of the

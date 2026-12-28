@@ -879,6 +879,23 @@ export function clusterResourceSetAddressOf(state: string): string {
   return `${clusterAddressOf(state).split("/")[0]}/${NETWORK_ADD_ON}`;
 }
 
+// The nodes of the bootstrap kinds that the walk opens in the tree of the Cluster of `bootstrap-content`, those of case
+// 4 of SPEC-0014, by the part of their screenshots: the KubeadmConfig that made its data, the one whose files cannot be
+// prepared, the one that waits, each of a Machine, and the KubeadmConfigTemplate. The names are those of the files of
+// the set: a unit case finds each there, in the state that its part says.
+export const BOOTSTRAP_NODES = {
+  "kubeadmconfig-ready": {
+    kind: "KubeadmConfig",
+    name: "freelens-capi-bootstrap-content-control-plane-n4k7d",
+  },
+  "kubeadmconfig-failed": {
+    kind: "KubeadmConfig",
+    name: "freelens-capi-bootstrap-content-md-0-x6v2r-q8wzt",
+  },
+  "kubeadmconfig-waiting": { kind: "KubeadmConfig", name: "freelens-capi-bootstrap-content-worker-1" },
+  kubeadmconfigtemplate: { kind: "KubeadmConfigTemplate", name: "bootstrap-content-worker" },
+} as const;
+
 // The states whose Cluster the walk opens for the section Topology of its details, a part of their entry: that of
 // `upgrading`, and those of the sets of P15 (SPEC-0012, "The pass of SPEC-0007"). The Clusters of other states have a
 // topology too, whose section the same rules read and no part names.
@@ -1057,7 +1074,9 @@ export function nodeByRole(rows: readonly TreeRowPlace[], kind: string): string 
 // with the row of its kubeadm configuration (SPEC-0011, P4, P5, P10), and the Clusters for every class (SPEC-0012, P7);
 // that of a ClusterResourceSet the sections of its page too, of which the Clusters are there for each (SPEC-0014, P5);
 // that of a KamajiControlPlane the sections of a control plane of another provider, of which the Contract is there for
-// each (SPEC-0011, P14); and all of them end with the events of their object (SPEC-0017, P1).
+// each (SPEC-0011, P14); that of a KubeadmConfig its Bootstrap data, and with that of a KubeadmConfigTemplate its
+// Kubeadm configuration, both there for each (SPEC-0014, P10, P11); and all of them end with the events of their object
+// (SPEC-0017, P1).
 export function nodePartsOf(kind: string): readonly Part[] {
   if (kind === "Cluster") {
     return [{ testId: "capi-details-section-metadata" }, { testId: "capi-details-section-status" }, EVENTS_SECTION];
@@ -1082,6 +1101,21 @@ export function nodePartsOf(kind: string): readonly Part[] {
   }
   if (kind === "ClusterResourceSet") {
     return [{ testId: "capi-node-section-metadata" }, { testId: "capi-details-section-clusters" }, EVENTS_SECTION];
+  }
+  if (kind === "KubeadmConfig") {
+    return [
+      { testId: "capi-node-section-metadata" },
+      { testId: "capi-node-section-bootstrap-data" },
+      { testId: "capi-node-section-kubeadm-configuration" },
+      EVENTS_SECTION,
+    ];
+  }
+  if (kind === "KubeadmConfigTemplate") {
+    return [
+      { testId: "capi-node-section-metadata" },
+      { testId: "capi-node-section-kubeadm-configuration" },
+      EVENTS_SECTION,
+    ];
   }
   return [{ testId: "capi-node-section-metadata" }, EVENTS_SECTION];
 }
@@ -1109,6 +1143,37 @@ function nodeDetails(state: string, step: Step, part: string, marks: boolean): E
     ],
     window: true,
     expects: [],
+    shots: [{ part, widths: BASE_WIDTH, keep: { selector: SELECTED_NODE, by: "page" } }],
+    judgment: [WORDS],
+  };
+}
+
+// The details of a node of a bootstrap kind of `bootstrap-content`, by the address of the tree that names it
+// (SPEC-0014, P10, P11), with the marks of its status, but for the template, whose kind has none (`MARKLESS_KINDS`).
+function bootstrapNodeDetails(part: keyof typeof BOOTSTRAP_NODES): Entry {
+  const state = "bootstrap-content";
+  const { kind, name } = BOOTSTRAP_NODES[part];
+
+  return {
+    view: TREE_PAGE,
+    place: "node-details",
+    state,
+    cluster: "definitions",
+    way: {
+      page: "cluster-tree",
+      cluster: clusterAddressOf(state),
+      details: `bootstrap.cluster.x-k8s.io/${kind}/${name}`,
+    },
+    namespaces: "of-state",
+    steps: [],
+    parts: nodePartsOf(kind),
+    rules:
+      kind === "KubeadmConfigTemplate"
+        ? ["nested-links", "empty-rows", "raw-digits", "overlap"]
+        : machineDetailsRules(state),
+    window: true,
+    expects: [],
+    // Kept in view by the page of the tree, as the node of the Machine above (P12).
     shots: [{ part, widths: BASE_WIDTH, keep: { selector: SELECTED_NODE, by: "page" } }],
     judgment: [WORDS],
   };
@@ -2655,6 +2720,12 @@ export const CLUSTER_RESOURCE_SETS_ENTRIES: readonly Entry[] = [
     shots: [{ part: "cluster-resource-set", widths: BASE_WIDTH, keep: { selector: SELECTED_NODE, by: "page" } }],
     judgment: [WORDS],
   },
+  // The nodes of the bootstrap kinds, after the views of the ClusterResourceSets, the other kind of SPEC-0014 ("In
+  // Freelens", 5).
+  bootstrapNodeDetails("kubeadmconfig-ready"),
+  bootstrapNodeDetails("kubeadmconfig-failed"),
+  bootstrapNodeDetails("kubeadmconfig-waiting"),
+  bootstrapNodeDetails("kubeadmconfigtemplate"),
 ];
 
 // The namespace of the Clusters of the demo, and their addresses by the state that the entries of the demo give them
@@ -3439,7 +3510,9 @@ export const EVERY_STATE_PLACES: readonly Place[] = [
 // of the providers takes what that of the ClusterClasses does, which draws more rows, and their details what those of a
 // Cluster do. The page of the ClusterResourceSets and their details take what those of the ClusterClasses do, whose
 // page has one column more and whose details have more sections, and their panel and their node in the tree what the
-// other entries of the panel and of the details of a node do, estimates too (SPEC-0014, "Notes and deviations").
+// other entries of the panel and of the details of a node do, estimates too (SPEC-0014, "Notes and deviations"). The
+// four nodes of the bootstrap kinds count as the other details of a node, 2.2 seconds each, where the 15 that the full
+// run of the evening of 27 December 2026 opened took 1.9: a tree of 20 rows and one drawer.
 export const DEFINITIONS_ENTRY_SECONDS: Readonly<Partial<Record<Place, number>>> = {
   clusters: 6.6,
   "cluster-details": 3.4,
@@ -3468,7 +3541,9 @@ export const DEFINITIONS_ENTRY_SECONDS: Readonly<Partial<Record<Place, number>>>
 // The second of a walk until which each place opens its entries, counted from the start of the walk (P4; F7): the
 // seconds that the places share, less those that the last entry may take, divided by the seconds that the entries of each
 // take, one place after the other. So a place has its own share and what the places before it left of theirs, and none can
-// take the share of one after it. With a limit for each alone, two places did not open their last entry in a walk that
+// take the share of one after it. Each end is that of the nearest second: rounded down, the first place, whose share is
+// the smallest, lost up to a second of it, and with it the least that the unit case asks of every place (SPEC-0014,
+// "Notes and deviations"). With a limit for each alone, two places did not open their last entry in a walk that
 // used 489 seconds of its 900: what a place takes changes from run to run, 64 seconds and 115 for the details of a Cluster
 // in two of one day. A share by the number of the entries gives a page with few entries, each slow, less than it takes: it
 // is that of the walk on the demo cluster, whose entries were measured by place and not each, and whose details of the
@@ -3495,7 +3570,7 @@ export function placeEnds(
     [...taken].map(([place, seconds]) => {
       upTo += seconds;
 
-      return [place, Math.floor(((shared - lastEntry) * upTo) / total)];
+      return [place, Math.round(((shared - lastEntry) * upTo) / total)];
     }),
   );
 }

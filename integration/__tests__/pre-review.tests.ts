@@ -89,10 +89,13 @@ const WINDOW_MINUTES = 25;
 // entries take, after those of the places before it, whose rest it has too (`placeEnds`): the end of a place is at
 // least 1.25 times what the entries up to it take at the seconds of `DEFINITIONS_ENTRY_SECONDS`, measured in the full
 // runs in CI of 26 December 2026 but for those of the entries that came after them, estimates, which a unit case holds.
-// One and a half times, as before the entries of the MachineDeployments and of the MachineSets, asks 1376 seconds with
-// those of the ClusterResourceSets, and the window leaves 1166 after that apply and that start (SPEC-0009 and
-// SPEC-0014, "Notes and deviations"). The first three with the places of the ClusterClasses took 597, 362 and 359
-// seconds for the places (SPEC-0012, "Notes and deviations").
+// With the four nodes of the bootstrap kinds (SPEC-0014, "Pull requests", 4) the entries take 896.7 of these seconds,
+// and 1.25 times that is 1121 of the 1135 that the places end at: about 11 seconds of entries more fit, and about 5 by
+// the first place, whose end is rounded to a second. One and a half times, as before the entries of the
+// MachineDeployments and of the MachineSets, asks 1376 seconds with them, and the window leaves 1166 after that apply
+// and that start (SPEC-0009 and SPEC-0014, "Notes and deviations"). In the full run of the evening of 27 December 2026
+// the 229 entries of then took 604. The first three with the places of the ClusterClasses took 597, 362 and 359 seconds
+// for the places (SPEC-0012, "Notes and deviations").
 const PLACES_SECONDS = 1165;
 
 // The seconds that the last entry of the walk may still take once its place stops opening entries: the longest wait of

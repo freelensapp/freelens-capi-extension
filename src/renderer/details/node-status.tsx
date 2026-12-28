@@ -38,7 +38,7 @@ import {
   Since,
   ToneRow,
 } from "./cluster-details-v1beta2";
-import { Age } from "./reference-sections";
+import { ReportedFailure } from "./reference-sections";
 
 import type { ReactNode } from "react";
 
@@ -268,13 +268,7 @@ export function NodeStatusView({
           (SPEC-0014, P6). */}
       {status.pending || status.lastFailure === undefined ? null : (
         <DrawerItem name="Last failure" data-testid="capi-details-last-failure">
-          <div>{status.lastFailure.words}</div>
-          {status.lastFailure.since === undefined ? null : (
-            <div>
-              {`${ADD_ON_DETAIL_WORDS.failureReported} `}
-              <Age since={status.lastFailure.since} />
-            </div>
-          )}
+          <ReportedFailure failure={status.lastFailure} />
           <p className={styles.remark}>{ADD_ON_DETAIL_WORDS.failureLogs}</p>
         </DrawerItem>
       )}

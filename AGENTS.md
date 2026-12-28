@@ -329,6 +329,8 @@ src/
                                  #   whose sections Pool and Address alone the tree shares,
                                  #   those of an ExtensionConfig (extension-config-details.tsx,
                                  #   extension-config-details-drawer.tsx; SPEC-0015, P11), which the tree does not have,
+                                 #   the two sections that the nodes of a KubeadmConfig and of its template add in the
+                                 #   tree, the one view of the two kinds (bootstrap-details.tsx; SPEC-0014, P10, P11),
                                  #   and of a ClusterClass (cluster-class-details.tsx; SPEC-0012, P7) the same way, over
                                  #   what they share with those of a Machine, the metadata of the host, the Cluster of
                                  #   an object, a reference, a copy control and a disclosure (reference-sections.tsx),
@@ -418,7 +420,10 @@ src/
                                  #   (drain-rule-machines.ts; P10), its cells (drain-rule-cells.ts; P9) and its details
                                  #   (drain-rule-details.ts; P10), the cells of a ClusterResourceSet
                                  #   (cluster-resource-set-cells.ts; SPEC-0014, P2) and the data of its details
-                                 #   (cluster-resource-set-details.ts; SPEC-0014, P5 to P8), what a cell says of a kind
+                                 #   (cluster-resource-set-details.ts; SPEC-0014, P5 to P8), the summary of a kubeadm
+                                 #   configuration, which this module alone reads (kubeadm-config-summary.ts; P10), and
+                                 #   the two sections of the nodes of the bootstrap kinds (bootstrap-details.ts; P10,
+                                 #   P11), what a cell says of a kind
                                  #   that its row joins and that was not read (joined-kinds.ts), how a claim, its
                                  #   IPAddress, its owner and its Machine find each other (ip-addresses.ts; SPEC-0015,
                                  #   P5, P8, P9) with the cells of a claim (ip-address-cells.ts; SPEC-0015, P2) and the
@@ -519,6 +524,8 @@ test/events-objects.test.ts      # Unit tests of the Events that the session of 
 test/events-checks.test.ts       # Unit tests of what the session of the events decides of what it reads (SPEC-0017)
 test/cluster-resource-sets-checks.test.ts # Unit tests of what the session of the ClusterResourceSets expects of its
                                  #   objects and decides of what it reads (SPEC-0014)
+test/bootstrap-nodes.test.ts     # Unit tests of what that session expects of the nodes of the bootstrap kinds, and
+                                 #   decides of what it reads there (SPEC-0014, "In Freelens", 4)
 test/provider-objects.test.ts    # Unit tests of the objects that the session of the providers applies (SPEC-0016)
 test/provider-expectations.test.ts # Unit tests of what that session expects of each provider, against the rows and the
                                  #   sections that the views make of the same objects (SPEC-0016, P2, P7)
@@ -1413,8 +1420,19 @@ A new kind, or a new version of a kind, takes the same set of files as
      typed, and of a KubeadmControlPlane every field is but `kubeadmConfigSpec`,
      the kubeadm configuration, left out whole, whatever the fields inside it;
      the model of the KubeadmControlPlaneTemplate leaves out the same field
-     (SPEC-0011, P3, P4; SPEC-0004, "Safety"). No model
-     types a field that holds what a variable is set to, the model of a
+     (SPEC-0011, P3, P4; SPEC-0004, "Safety"). For the tree, one module of
+     `src/common/views/`, `kubeadm-config-summary.ts`, reads the spec of a
+     KubeadmConfig and of its template as an unknown value, and returns numbers,
+     booleans and words of a closed set, never a text that it read, as the
+     maintainer decided on 2026-12-25 (SPEC-0014, P10). `read-only.test.ts`
+     fails on any other module of a view that names `files`, `users`,
+     `ignition`, `clusterConfiguration`, `initConfiguration`,
+     `joinConfiguration`, `bootCommands`, `preKubeadmCommands` or
+     `postKubeadmCommands` as a member, read or declared, a key of `words.ts`
+     included, and on `kubeadmConfigSpec` everywhere; and it holds a denylist
+     over the code of that one module, of the members that hold a text, as
+     `content`, `path`, `name` and `secret`. No model types a field that holds
+     what a variable is set to, the model of a
      Cluster included: the variables of a topology and the overrides of its
      parts, and the variables and the patches of a ClusterClass. One module of
      `src/common/views/`, `variable-names.ts`, reads their names, for the
@@ -1774,7 +1792,10 @@ address.
     but the permission, which the notices of a tree say too (`EVENTS_PERMISSION` of `src/common/views/read-state.ts`),
     and the component decides nothing. The message of an event reaches a view through `shownMessage` of
     `src/common/status/shown-message.ts` alone, which keeps back those that can repeat the configuration of a control
-    plane (SPEC-0017, P4). The status model calls it too, where it reads a condition (SPEC-0014, P12).
+    plane (SPEC-0017, P4). The status model calls it too, for the message of every condition, before the parser: it cuts
+    the error of a file of a kubeadm configuration, and keeps back that of a deprecated condition that holds it alone
+    (SPEC-0014, P12). So a view takes the message of a condition from the outcome of the model, and those of
+    `status.deprecated.v1beta1` from `deprecatedConditionsOf` of `src/common/status/index.ts`, never from the object.
   - The read is `ObjectEventsRead` of `src/renderer/reads/events-read.ts`: a store and an API of its own, built with the
     `KubeApi` of the extension API and `autoRegister` false, as those of the Deployments of the providers, with own
     properties `getWatchUrl`, which gives the field selector to the watch, and `watch`, which sees the refusal that the
@@ -2589,7 +2610,12 @@ logged by either process:
   Restricted in the place of the tree; the KubeadmConfigs, the Machines and the
   ClusterResourceSetBindings refused there, Partial, with the notice of each
   kind and the tree that `tree-expectations.ts` writes for it, every node
-  expanded; and, after S2, in its frame, the definition of the DevMachines
+  expanded; in the frame of the KubeadmConfigs refused, case 56, the details of
+  the node of one of them, which have why it was not read and neither Bootstrap
+  data nor Kubeadm configuration, and those of the KubeadmConfigTemplate, which
+  have the second, or, with `TEST_PLANT_BOOTSTRAP_GRANTED`, both read, so that
+  it fails (SPEC-0014); and, after S2, in its frame, the definition of the
+  DevMachines
   refused, their nodes not read and the node of their kind, then given, their
   rows. The refusals of these cases are left out on the page of the tree alone.
   The read of the providers, which every view makes over the whole cluster and,
@@ -3349,12 +3375,12 @@ logged by either process:
   case of "Safety". With `TEST_SCREENSHOTS_DIR` it takes the screenshots of the
   list and of the details of three providers.
 - `cluster-resource-sets.tests.ts` is the session of the ClusterResourceSets
-  (SPEC-0014, "Tests", "In Freelens", 1, 2), which
-  `pnpm test:integration` leaves out and
-  `pnpm test:integration:cluster-resource-sets` runs, through
+  (SPEC-0014, "Tests", "In Freelens", 1, 2, 4), which `pnpm test:integration`
+  leaves out and `pnpm test:integration:cluster-resource-sets` runs, through
   `vitest.integration-cluster-resource-sets.config.ts`, in a step of its own of
-  the workflow after that of the events, in the full scope alone. It uses no
-  state of the fixtures: it applies through the scripts, with `applyObjects`, in
+  the workflow after that of the events, in the full scope alone. Of the
+  fixtures it reads `bootstrap-content` alone, as any apply left it: it applies
+  through the scripts, with `applyObjects`, in
   `freelens-capi-add-on-states`, the objects of `add-on-objects.ts`. It checks
   the entry of the sidebar and every row in the default order, cell by cell,
   against what `cluster-resource-sets-checks.ts` works out from those objects
@@ -3364,18 +3390,24 @@ logged by either process:
   tooltips; from a fifth, the details of a Cluster and the node of the set in
   its tree, with the row of that Cluster alone; the button of the section
   Add-ons of a Cluster, whose number is that of the rows of the page that it
-  opens; the panel in the details of the host, from stores of its own; and last
-  "Safety": no write of the frame to any group, no read of a Secret, of a
+  opens; the panel in the details of the host, from stores of its own; the nodes
+  of the KubeadmConfigs and of the KubeadmConfigTemplate of `bootstrap-content`
+  in the tree, against what `bootstrap-nodes.ts` works out from its files, and
+  those of the Machine and of the MachinePool that repeat the error of a file,
+  with no text marked with `never-shown-` in the whole frame; and last "Safety":
+  no write of the frame to any group, no read of a Secret, of a
   ConfigMap or of a KubeadmConfig, nothing at `v1beta1`, and neither the message
   of a deprecated condition nor the hash of a binding in what its cases read.
   Its end, also when a step failed, takes the finalizers off its objects,
   deletes the namespace and checks that it is gone. Its planted runs:
   `TEST_PLANT_SETS_ROW` expects another strategy in a row,
   `TEST_PLANT_SETS_DETAILS`, `TEST_PLANT_SETS_TREE`, `TEST_PLANT_SETS_ADD_ONS`
-  and `TEST_PLANT_SETS_PANEL` something else in the case of each, and
-  `TEST_PLANT_WRITE`, `TEST_PLANT_SECRET_READ`, `TEST_PLANT_CONFIG_MAP_READ`,
-  `TEST_PLANT_V1BETA1_READ` and `TEST_PLANT_CONFIG_READ` are branches of the
-  case of "Safety". With `TEST_SCREENSHOTS_DIR` it takes seven screenshots.
+  `TEST_PLANT_SETS_PANEL` and `TEST_PLANT_BOOTSTRAP_NODE` something else in the
+  case of each, `TEST_PLANT_BOOTSTRAP_MARK` writes a marked text into the
+  details of a node, and `TEST_PLANT_WRITE`, `TEST_PLANT_SECRET_READ`,
+  `TEST_PLANT_CONFIG_MAP_READ`, `TEST_PLANT_V1BETA1_READ` and
+  `TEST_PLANT_CONFIG_READ` are branches of the case of "Safety". With
+  `TEST_SCREENSHOTS_DIR` it takes nine screenshots.
 - `clusters-kamaji.tests.ts` is the session of the two extensions together
   (SPEC-0028, P18), on the cluster of the definitions with the fixtures of
   `kamaji-healthy`, its namespace alone in the filter: it installs the Kamaji
@@ -3997,6 +4029,8 @@ the unit tests read too (SPEC-0014, "The fixtures"); that session works out what
 it expects of them, and decides of what it reads, with
 `cluster-resource-sets-checks.ts`, and shares with the restricted session
 `cluster-resource-sets-page.ts`, the readers of the page and of its drawer.
+`bootstrap-nodes.ts` reads the nodes of the bootstrap kinds and works out what
+they must show from the files of `bootstrap-content`.
 `provider-objects.ts` makes the objects of the session of the providers,
 `provider-expectations.ts` what it expects of them, with the list of the
 providers of the definitions that the sessions of the overview and of the
