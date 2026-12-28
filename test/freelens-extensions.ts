@@ -1345,23 +1345,51 @@ function Button(props: {
 }
 
 // The field of the host (freelens:packages/core/src/renderer/components/input/input.tsx, at v2.2.0): it gives the value
-// before the event, and leaves the focus at an Enter unless `blurOnEnter` is false.
+// before the event, leaves the focus at an Enter unless `blurOnEnter` is false, and selects what it holds as it takes the
+// focus with `autoSelectOnFocus`.
 function Input(props: {
   value?: string;
   blurOnEnter?: boolean;
+  autoSelectOnFocus?: boolean;
   onChange?: (value: string, event: unknown) => void;
   [attribute: string]: unknown;
 }) {
-  const { value, blurOnEnter = true, onChange, ...rest } = props;
+  const { value, blurOnEnter = true, autoSelectOnFocus = false, onChange, ...rest } = props;
 
   return React.createElement("input", {
     ...rest,
     value: value ?? "",
     onChange: (event: React.ChangeEvent<HTMLInputElement>) => onChange?.(event.target.value, event),
+    onFocus: (event: React.FocusEvent<HTMLInputElement>) => {
+      if (autoSelectOnFocus) event.currentTarget.select();
+    },
     onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
       if (blurOnEnter && event.key === "Enter") event.currentTarget.blur();
     },
   });
+}
+
+// The tooltip of an element, by its id (freelens:packages/ui-components/tooltip/src/tooltip.tsx, at v2.2.0): it follows
+// the pointer over the element alone, unless `visible` says that it shows, and is drawn in the body.
+function Tooltip(props: { targetId: string; visible?: boolean; children?: React.ReactNode }) {
+  const [hovered, setHovered] = React.useState(false);
+
+  React.useEffect(() => {
+    const target = document.getElementById(props.targetId);
+    const enter = () => setHovered(true);
+    const leave = () => setHovered(false);
+
+    target?.addEventListener("mouseenter", enter);
+    target?.addEventListener("mouseleave", leave);
+    return () => {
+      target?.removeEventListener("mouseenter", enter);
+      target?.removeEventListener("mouseleave", leave);
+    };
+  }, []);
+
+  return (props.visible ?? hovered)
+    ? createPortal(React.createElement("div", { role: "tooltip" }, props.children), document.body)
+    : null;
 }
 
 const notify = (kind: "ok" | "error" | "info") => (message: unknown) => {
@@ -1659,6 +1687,7 @@ export const Renderer = {
     TableCell,
     TableHead,
     TableRow,
+    Tooltip,
     WithTooltip: Labelled,
   },
   // The active theme, a computed of the host (SPEC-0006, H6).

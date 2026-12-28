@@ -24,6 +24,7 @@ import { machineDeploymentDetailsOf } from "../../common/views/machine-deploymen
 import { nodeDetailsOf } from "../../common/views/node-details";
 import { mountedPageSource, publishPageSource } from "../reads/cluster-source";
 import { clustersKind, machineDeploymentsKind, machineSetsKind, machinesKind } from "../reads/page-stores";
+import { closeAction, openedAction } from "../writes/action-state";
 import styles from "./cluster-details.module.scss";
 import {
   MachineDeploymentPanel,
@@ -399,7 +400,7 @@ describe("the sections of the details of a MachineDeployment (SPEC-0009, The det
 
     expect(sectionIds()).toEqual(Object.values(SECTIONS).filter((id) => id !== SECTIONS.conditions));
     expect(rows("place").map((row) => row.split(":")[0])).toEqual(["Cluster", "Topology"]);
-    expect(rows("replicas").slice(0, 2)).toEqual(["Desired: 2 Machines", "Current: N/A, not written yet"]);
+    expect(rows("replicas").slice(0, 2)).toEqual(["Desired: 2 Machines Scale", "Current: N/A, not written yet"]);
     expect(rows("rollout")).toEqual([
       "Strategy: RollingUpdatemax surge 1, max unavailable 0",
       "MachineSets: No MachineSets yet",
@@ -1154,6 +1155,137 @@ describe("the shared sections in the page, a view with stores of its own, the pa
     expect(kinds).not.toContain("KubeadmConfigTemplate");
     expect(kinds).not.toContain("MachinePool");
     expect(targetsIn("template")[0]).toBe(`node:${BOOTSTRAP_NODE}`);
+  });
+});
+
+// The button Scale of the view, "on", or why it is off, which is its description; undefined where there is none.
+function scaleSays(): string | undefined {
+  const button = screen.queryByTestId("capi-scale");
+
+  if (button === null) return undefined;
+  if (button.getAttribute("aria-disabled") !== "true") return "on";
+  return document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent ?? "";
+}
+
+// What the confirmation that the button opens says that happens then, for a number typed.
+function thenOf(typed: string): readonly string[] | undefined {
+  fireEvent.click(screen.getByTestId("capi-scale"));
+  onTestFinished(() => act(() => closeAction()));
+  return openedAction()?.action.plan(typed).then;
+}
+
+// The same view, whose tree computed one activity for the control plane of the Cluster.
+function withControlPlane(view: View, name: "Provisioning" | "Upgrading"): View {
+  const statuses = [...view.statuses].map(([node, result]): [string, NodeStatus] => {
+    if (!node.includes("/KubeadmControlPlane/")) return [node, result];
+
+    const activities = { state: "read", activities: [{ name }] } as unknown as NodeStatus["status"]["activities"];
+
+    return [node, { ...result, status: { ...result.status, activities } }];
+  });
+
+  expect(statuses).not.toEqual([...view.statuses]);
+  return { ...view, statuses: new Map(statuses) };
+}
+
+describe("the button Scale (SPEC-0018, P1, P2, P4)", () => {
+  const FREE = "freelens-capi-without-topology-md-0";
+  const free = (change?: Change) => viewOf("without-topology", change);
+
+  it("ends the row Desired of the page, of the panel and of the tree, on for a MachineDeployment that no topology sizes", async () => {
+    const view = free();
+
+    published(sourceOf(view));
+    for (const show of [() => page(view), () => panelOf(view, viewHostOfMocks()), () => inTree(view)]) {
+      const { unmount } = show();
+
+      await settle();
+
+      const button = screen.getByRole("button", { name: `Scale MachineDeployment ${FREE}` });
+
+      expect(scaleSays()).toBe("on");
+      expect(button.closest('[data-testid="capi-machine-deployment-counter-desired"] .value')?.lastElementChild).toBe(
+        button,
+      );
+      unmount();
+    }
+  });
+
+  it("is in none of the three where the topology of its Cluster sets the number", async () => {
+    const view = viewOf("rolling-out");
+
+    published(sourceOf(view));
+    for (const show of [() => page(view), () => panelOf(view, viewHostOfMocks()), () => inTree(view)]) {
+      const { unmount } = show();
+
+      await settle();
+      expect(rows("replicas")[0]).toBe("Desired: 2 Machines, set by the topology of its Cluster");
+      expect(scaleSays()).toBeUndefined();
+      unmount();
+    }
+  });
+
+  it("is on in the three for one whose topology leaves the number unset, and says so in the confirmation", async () => {
+    const view = viewOf("scaling-up-held");
+
+    published(sourceOf(view));
+    for (const show of [() => page(view), () => panelOf(view, viewHostOfMocks()), () => inTree(view)]) {
+      const { unmount } = show();
+
+      await settle();
+      expect(scaleSays()).toBe("on");
+      unmount();
+    }
+    page(view);
+    thenOf("9");
+    expect(openedAction()?.action.plan("9").others).toContain(
+      "The topology of the Cluster leaves this number unset, and does not put it back.",
+    );
+  });
+
+  it("is off while the MachineDeployment is being deleted, and while the Cluster that may size it was not read", () => {
+    const deleting = page(
+      free((_objects, deployment) => {
+        deployment.metadata.deletionTimestamp = at(-60);
+      }),
+    );
+
+    expect(scaleSays()).toBe("The MachineDeployment is being deleted.");
+    deleting.unmount();
+    page(viewOf("rolling-out", undefined, { failures: { [`${CORE}/Cluster`]: [FORBIDDEN] } }));
+    expect(scaleSays()).toBe("Its Cluster was not read, so who sets this number is not known.");
+  });
+
+  it("goes off once the MachineDeployment is not there any more", () => {
+    const view = free();
+    const source = sourceOf(view);
+    const of = (reads: MachineDeploymentSource) => (
+      <MachineDeploymentView
+        source={reads}
+        namespace={view.namespace}
+        name={view.name}
+        host={viewHostOfMocks()}
+        metadata={true}
+      />
+    );
+    const { rerender } = render(of(source));
+
+    expect(scaleSays()).toBe("on");
+    rerender(of({ ...source, machineDeployments: () => ({ ...source.machineDeployments(), items: [] }) }));
+    expect(screen.getByTestId("capi-details-gone")).toBeDefined();
+    expect(scaleSays()).toBe("The MachineDeployment is not there any more.");
+  });
+
+  it("says in the tree alone, which reads the control plane, that new Machines can wait for it", () => {
+    const view = withControlPlane(free(), "Upgrading");
+    const waits = "The control plane is upgrading: new Machines can wait until it is done.";
+    const { unmount } = inTree(view);
+
+    expect(thenOf("9")).toContain(waits);
+    unmount();
+    page(view);
+    expect(thenOf("9")).not.toContain(waits);
+    expect(thenOf("9")).not.toEqual([]);
   });
 });
 

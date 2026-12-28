@@ -114,6 +114,34 @@ describe("who sets the replicas (SPEC-0009, P8; SPEC-0010, P2)", () => {
     ]);
     expect(screen.queryByRole("button")).toBeNull();
   });
+
+  it("end the row Desired, and no other, with the button that scales the object where the caller gives it, outside what the row says (SPEC-0018, P2)", () => {
+    const object = { kind: "MachineSet", namespace: "a", name: "set", cluster: "a" } as const;
+
+    render(
+      <ReplicasSectionView
+        counters={[...counters, { label: "Current", text: "2 Machines", pending: false, tooltip: [] }]}
+        setBy={{ ...setBy, bounds: { text: "Autoscaler bounds: 1 to 5", tooltip: "why" } }}
+        targets={{}}
+        scale={{ state: "off", object, why: "Why.", gone: false }}
+        testIds="capi-machine-set"
+      />,
+    );
+
+    const button = screen.getByRole("button", { name: "Scale MachineSet set" });
+
+    expect(button.closest("[data-drawer-item]")).toBe(screen.getByTestId("capi-machine-set-counter-desired"));
+    // The sessions read the words of the row by these.
+    expect(
+      ["counter-desired-value", "set-by", "autoscaler-bounds"].map(
+        (id) => screen.getByTestId(`capi-machine-set-${id}`).textContent,
+      ),
+    ).toEqual(["3 Machines", "set by its MachineDeployment", "Autoscaler bounds: 1 to 5"]);
+    expect(
+      screen.getByTestId("capi-machine-set-autoscaler-bounds").compareDocumentPosition(button) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
 });
 
 describe("the versions reported (SPEC-0010, P5; SPEC-0028, P11)", () => {

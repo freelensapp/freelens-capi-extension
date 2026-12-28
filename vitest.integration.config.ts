@@ -6,7 +6,7 @@ import type { TestSpecification } from "vitest/node";
 // The sessions of the real tier, which run on the cluster of the real project, in its job of test-environment.yaml,
 // through vitest.integration-real-project.config.ts (docs/development/TESTING.md, "Continuous integration"), in the
 // order that Vitest gives them but for the one that makes the objects of the IP addresses and of the runtime extensions and
-// the four that write a state of the project, which run last (`realProjectOrder`).
+// the five that write a state of the project, which run last (`realProjectOrder`).
 export const REAL_PROJECT_SESSIONS = [
   "integration/__tests__/clusters-real.tests.ts",
   "integration/__tests__/clusters-sveltos.tests.ts",
@@ -33,34 +33,41 @@ export const REAL_PROJECT_SESSIONS = [
   "integration/__tests__/providers-real.tests.ts",
   // The IP addresses that the IPAM provider of the real project gives, and its runtime extension (SPEC-0015, P16).
   "integration/__tests__/ip-addresses-real.tests.ts",
+  // The scaling of a MachineDeployment and of a MachineSet of its own from their views (SPEC-0018, "Tests", R2).
+  "integration/__tests__/actions-real.tests.ts",
 ];
 
-// The session of the real tier that runs after all but the last four (`LAST_BUT_THREE_REAL_PROJECT_SESSION`): the one that
+// The session of the real tier that runs after all but the last five (`LAST_BUT_FOUR_REAL_PROJECT_SESSION`): the one that
 // makes a pool, two claims and two ExtensionConfigs in a namespace of its own, and removes them. The sessions of the
 // providers and of the walk ask that the project has none, and an end of this one that failed must not reach them; it
 // touches no Cluster, so it runs before those that write one (SPEC-0015, P16).
-export const LAST_BUT_FOUR_REAL_PROJECT_SESSION = "ip-addresses-real.tests.ts";
+export const LAST_BUT_FIVE_REAL_PROJECT_SESSION = "ip-addresses-real.tests.ts";
 
-// The session of the real tier that runs after all but the last three (`LAST_BUT_TWO_REAL_PROJECT_SESSION`): the one that
+// The session of the real tier that runs after all but the last four (`LAST_BUT_THREE_REAL_PROJECT_SESSION`): the one that
 // asks for the remediation of a worker of the real project, which its MachineSet replaces (SPEC-0013, "With the real
 // project").
-export const LAST_BUT_THREE_REAL_PROJECT_SESSION = "machine-health-checks-real.tests.ts";
+export const LAST_BUT_FOUR_REAL_PROJECT_SESSION = "machine-health-checks-real.tests.ts";
 
-// The session of the real tier that runs after all but the last two (`LAST_BUT_ONE_REAL_PROJECT_SESSION`): the one that
+// The session of the real tier that runs after all but the last three (`LAST_BUT_TWO_REAL_PROJECT_SESSION`): the one that
 // starts a rollout of the MachineDeployment of the real project and waits for its end, which replaces the workers and the
 // MachineSet that the sessions before it read (SPEC-0009, "With the real project").
-export const LAST_BUT_TWO_REAL_PROJECT_SESSION = "machine-deployments-real.tests.ts";
+export const LAST_BUT_THREE_REAL_PROJECT_SESSION = "machine-deployments-real.tests.ts";
 
-// The session of the real tier that runs after all but the last (`LAST_REAL_PROJECT_SESSION`): the one that scales the
+// The session of the real tier that runs after all but the last two (`LAST_BUT_ONE_REAL_PROJECT_SESSION`): the one that scales the
 // MachinePool of the real project and back, whose instances change the network of the machine as they come and go
 // (SPEC-0010, "With the real project").
-export const LAST_BUT_ONE_REAL_PROJECT_SESSION = "machine-pools-real.tests.ts";
+export const LAST_BUT_TWO_REAL_PROJECT_SESSION = "machine-pools-real.tests.ts";
 
-// The session of the real tier that runs after the others: the one that deletes a worker of the real project, whose
+// The session of the real tier that runs after all but the last (`LAST_REAL_PROJECT_SESSION`): the one that deletes a worker of the real project, whose
 // MachineDeployment replaces it. With no results of an earlier run Vitest runs the larger files first, and that session
 // is the largest: first, a case of it that failed early would leave the deletion and the replacement, which change the
 // network of the machine and scale the Cluster up, under the sessions after it.
-export const LAST_REAL_PROJECT_SESSION = "machines-real.tests.ts";
+export const LAST_BUT_ONE_REAL_PROJECT_SESSION = "machines-real.tests.ts";
+
+// The session of the real tier that runs after the others: the one that makes a MachineDeployment and a MachineSet of its
+// own in a Cluster of the real project and scales them from their views (SPEC-0018, "Tests", R2). The sessions before it
+// count the MachineDeployments and the Machines of that Cluster, and its own check needs those of no other session.
+export const LAST_REAL_PROJECT_SESSION = "actions-real.tests.ts";
 
 // The sessions in the order given, with the one whose file has this name moved to the start or to the end.
 export function withSessionAt<File extends { readonly moduleId: string }>(
@@ -76,9 +83,10 @@ export function withSessionAt<File extends { readonly moduleId: string }>(
 
 // The sessions of the real tier in the order in which they run: that of the IP addresses and of the runtime extensions,
 // then those that write a state of the real project, last, that of the health checks, that of the MachineDeployments, that
-// of the MachinePools and then that of the Machines, the others in the order given.
+// of the MachinePools, that of the Machines and then that of the actions, the others in the order given.
 export function realProjectOrder<File extends { readonly moduleId: string }>(files: readonly File[]): File[] {
   return [
+    LAST_BUT_FIVE_REAL_PROJECT_SESSION,
     LAST_BUT_FOUR_REAL_PROJECT_SESSION,
     LAST_BUT_THREE_REAL_PROJECT_SESSION,
     LAST_BUT_TWO_REAL_PROJECT_SESSION,
@@ -148,6 +156,11 @@ export const PROVIDERS_SESSIONS = ["integration/__tests__/providers.tests.ts"];
 // claim that names no Cluster changes its tone ten minutes after its creation.
 export const IP_ADDRESSES_SESSIONS = ["integration/__tests__/ip-addresses.tests.ts"];
 
+// The session of the actions (SPEC-0018, "Tests", "In Freelens, on the definitions"), which runs on the cluster of the
+// definitions in a step of its own of the full scope of the integration workflow, right after that of the health checks,
+// through vitest.integration-actions.config.ts: its frame writes, on objects of a namespace of its own.
+export const ACTIONS_SESSIONS = ["integration/__tests__/actions.tests.ts"];
+
 // The session of the overview reads the fixtures of every state as they are at the capture, which holds until the
 // deletions of `deleting` and `kamaji-deleting` pass their 15 minutes, about 14 minutes and 47 seconds after the apply:
 // it runs first, in the order that Vitest gives the others (SPEC-0006, "Notes and deviations", the fourth pull request).
@@ -180,6 +193,7 @@ export default defineConfig({
       ...HEALTH_CHECKS_SESSIONS,
       ...PROVIDERS_SESSIONS,
       ...IP_ADDRESSES_SESSIONS,
+      ...ACTIONS_SESSIONS,
     ],
     // One app, one session at a time: each session installs the extension in
     // it, and the session of the fixtures opens its cluster.

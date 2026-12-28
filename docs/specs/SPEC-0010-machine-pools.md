@@ -3513,3 +3513,11 @@ whole milestone in Freelens 2.2.0:
   of `src/renderer/pages/kind-list.tsx`, for the overview and for every page
   with a list. "Replicas" and "Nodes" at 1280 px are whole while the list is not
   sorted by them, and cut when it is.
+
+Amended by SPEC-0018, in its second pull request, for "Goal" and P7: that the
+view only reads stays true of what this spec specifies. The row Desired of the
+section Replicas, in the page, in the panel and in the tree, ends with the button
+Scale when the topology of the Cluster does not set the number (SPEC-0018, P2,
+P4), a pool that is set outside Cluster API included: its confirmation says that
+what sets it can write the number again. The words of the row do not change. The
+scale subresource is still never requested.

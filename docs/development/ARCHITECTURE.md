@@ -654,8 +654,17 @@ kubeconfig actions, which hand it only to the user who asked.
   for the frame in `clusterFrameComponents`, outside the pages, so that an
   outcome is told also when the page that asked is gone. The check of Safety,
   `src/renderer/read-only.test.ts`, holds that module to its list and to rules
-  of its own, and fails on a write in any other. No view opens an action yet
-  (SPEC-0018, G1, G2, G4, G7, G8).
+  of its own, and finds no write in any other. The one
+  action is the scaling of a MachineDeployment, of a MachineSet and of a
+  MachinePool. Who may be scaled, what is written and what the confirmation says
+  are pure functions, `scalingOf` and `scalePlanOf` of
+  `src/common/views/scaling.ts`, over the answers that the row Desired has
+  already, so that the row and the action never disagree. The button and its form
+  are `ScaleButton` of `src/renderer/details/scale-button.tsx`, which
+  `ReplicasSectionView` draws in the row Desired of the three places that share
+  it, for the kinds that give it a `Scaling`. The mounted button hands the object
+  of each render to the open confirmation, which so follows the live value
+  (SPEC-0018, G1, G2, G4, G7, G8, P1 to P5).
 - **Secrets.** The content of a Secret, of bootstrap data, and the fields of
   KubeadmConfig and KubeadmControlPlane that hold a join token, a password
   or the content of a file are never shown and never logged. What the tree says

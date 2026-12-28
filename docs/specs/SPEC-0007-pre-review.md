@@ -5339,6 +5339,16 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   that remediates and one that rolls out, scroll sideways at no width from 1280 to 1024 px. The walk still takes an
   overflow of that list at 1024 px as a measure and no problem, until it has measured the trees of every state: once a
   walk gives no such measure, `overflowProblems` takes the rule of 1280 px there too.
+- Amended by SPEC-0018, in its second pull request, for P2 and P17: the catalog has one entry of a new place, the
+  confirmation of an action, on the cluster of the definitions. It opens the details of the MachineDeployment of
+  `without-topology`, presses Scale and looks at the dialog at rest. It types nothing, never presses the confirming
+  button, closes the dialog with Escape and checks that the dialog is gone and the drawer still open.
+- Amended by the same, for P11: the button Scale, on or off, is a stop of Tab that the extension gives, so
+  `keyboardControlsOf` names it for each place that shows the details of a kind that has it.
+- Amended by the same, for P9, "No write": opening that dialog asks the API server what the user may do, a POST to
+  `/apis/authorization.k8s.io/v1/selfsubjectaccessreviews` that stores nothing. The walk leaves out that method on that
+  path alone, and counts it: one at most for each time that the entry opens the dialog. The check of the other sessions
+  has no such exception.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

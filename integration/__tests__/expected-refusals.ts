@@ -8,11 +8,11 @@
 // the Events (SPEC-0017, "In Freelens", 4), the 404 of the get of one object that is not there (SPEC-0011, "The states
 // that are not the happy one"), that of the metrics of the host on a cluster that serves none (SPEC-0016, "Notes and
 // deviations"), the requests of the modules of Freelens dev that Chromium refuses for lack of resources (SPEC-0005,
-// "Notes and deviations"), and the watches of the frame of a cluster that Chromium aborts as the network of the machine
-// changes under a session that expects it (SPEC-0008, "With the real project"), as pure data and functions, which their
-// unit test checks with no app. The error collector of the sessions, in `extension-helpers.ts`, leaves out of the
-// errors what a step expects, and counts every other. Its name does not match `*.tests.ts`, so Vitest does not collect
-// it as a session.
+// "Notes and deviations"), the watches of the frame of a cluster that Chromium aborts as the network of the machine
+// changes under a session that expects it (SPEC-0008, "With the real project"), and the refusal of a write that a step
+// makes (SPEC-0018, "Tests"), as pure data and functions, which their unit test checks with no app. The error collector
+// of the sessions, in `extension-helpers.ts`, leaves out of the errors what a step expects, and counts every other. Its
+// name does not match `*.tests.ts`, so Vitest does not collect it as a session.
 
 // The prefix under which a frame of a cluster sends the requests of the API of the cluster, on its own origin
 // (freelens:packages/core/src/common/vars.ts:16).
@@ -139,6 +139,42 @@ export function isExpectedNotFound(expected: readonly ExpectedNotFound[], respon
   );
 }
 
+/**
+ * An answer to a write that is no success, which one step of a session expects (SPEC-0018, "Tests", D3 to D5): that of a
+ * request that is no GET, by its method, its path, which is that of the request alone, and its status, from the frame of
+ * one cluster. No page is named: a step presses a button of the page that it opened itself.
+ */
+export interface ExpectedWriteAnswer {
+  /** The host of the frame of the cluster, `<id>.renderer.freelens.app` with its port. */
+  readonly frameHost: string;
+  readonly method: "PATCH" | "POST";
+  /** The path of the request in the API of the cluster. */
+  readonly path: string;
+  /** The status of the answer, such as `422`. */
+  readonly status: string;
+}
+
+/**
+ * Whether a failed response is the answer to a write that one of the expectations names: its status, at its path with no
+ * query, from its frame, where the frame sent that method and no other but a GET. The GET is the one that the module of
+ * the writes sends to the same address after a 422 (SPEC-0018, G2): Chromium does not say the method of a failure.
+ */
+export function isExpectedWriteAnswer(expected: readonly ExpectedWriteAnswer[], response: FailedResponse): boolean {
+  if (!URL.canParse(response.url)) return false;
+
+  const { host, pathname, search } = new URL(response.url);
+
+  return expected.some(
+    ({ frameHost, method, path, status }) =>
+      status === response.status &&
+      frameHost === host &&
+      search === "" &&
+      pathname === `${API_KUBE_PREFIX}${path}` &&
+      response.methods.includes(method) &&
+      response.methods.every((each) => each === method || each === "GET"),
+  );
+}
+
 // The group of the metrics of the pods and of the nodes, which the host alone reads: the details of a Deployment ask for
 // those of its pods as they open (freelens:packages/core/src/renderer/components/workloads-pods/pod-details-list.tsx:60),
 // and a cluster with no metrics server does not serve the group.
@@ -215,15 +251,18 @@ function keptUntil<Expected>(kept: Set<readonly Expected[]>, expected: readonly 
 /**
  * What the steps of a session expect of the answers that are not a success, each while it runs, and the answers left out
  * of its errors for it, each by its status and its address: the 404 of an object that is not there in a list of its own,
- * never among the refusals, so that a check of the refusals keeps its meaning (SPEC-0011, "Notes and deviations").
+ * never among the refusals, so that a check of the refusals keeps its meaning (SPEC-0011, "Notes and deviations"), and
+ * those to a write in another.
  */
 export class ExpectedAnswers {
   readonly #refusals = new Set<readonly ExpectedRefusal[]>();
   readonly #throttling = new Set<readonly ExpectedThrottling[]>();
   readonly #notFound = new Set<readonly ExpectedNotFound[]>();
   readonly #noMetrics = new Set<readonly string[]>();
+  readonly #writeAnswers = new Set<readonly ExpectedWriteAnswer[]>();
   readonly #refusalsLeftOut: string[] = [];
   readonly #notFoundLeftOut: string[] = [];
+  readonly #writeAnswersLeftOut: string[] = [];
 
   expectRefusals(refusals: readonly ExpectedRefusal[]): () => void {
     return keptUntil(this.#refusals, refusals);
@@ -242,6 +281,11 @@ export class ExpectedAnswers {
     return keptUntil(this.#noMetrics, [frameHost]);
   }
 
+  /** For one step alone, which calls the returned function at its end (SPEC-0018, "Tests"). */
+  expectWriteAnswers(expected: readonly ExpectedWriteAnswer[]): () => void {
+    return keptUntil(this.#writeAnswers, expected);
+  }
+
   /** Whether a step expects a failed response now, which is then left out, by the address that its message gives. */
   leavesOut(response: FailedResponse, url: string): boolean {
     const leftOut =
@@ -251,7 +295,9 @@ export class ExpectedAnswers {
         : isExpectedRefusal([...this.#refusals].flat(), response) ||
             isExpectedThrottling([...this.#throttling].flat(), response)
           ? this.#refusalsLeftOut
-          : undefined;
+          : isExpectedWriteAnswer([...this.#writeAnswers].flat(), response)
+            ? this.#writeAnswersLeftOut
+            : undefined;
 
     leftOut?.push(`${response.status} ${url}`);
     return leftOut !== undefined;
@@ -265,6 +311,11 @@ export class ExpectedAnswers {
   /** The 404s left out, in the order in which they came. */
   get notFoundLeftOut(): readonly string[] {
     return this.#notFoundLeftOut;
+  }
+
+  /** The answers to a write left out, in the order in which they came. */
+  get writeAnswersLeftOut(): readonly string[] {
+    return this.#writeAnswersLeftOut;
   }
 }
 

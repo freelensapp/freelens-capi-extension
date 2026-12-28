@@ -211,6 +211,7 @@ import { parseDocuments, plainAllowed, stringifyDocuments } from "../e2e/scripts
 import { CONTROLLERS_NAMESPACE } from "../integration/__tests__/controllers-deployments";
 import { IP_ADDRESSES_WINDOW_SECONDS } from "../integration/__tests__/ip-address-expectations";
 import integrationConfig, {
+  ACTIONS_SESSIONS,
   CLUSTER_CLASSES_SESSIONS,
   CLUSTER_RESOURCE_SETS_SESSIONS,
   CONTROL_PLANES_SESSIONS,
@@ -222,6 +223,7 @@ import integrationConfig, {
   PROVIDERS_SESSIONS,
   REAL_PROJECT_SESSIONS,
 } from "../vitest.integration.config";
+import actionsConfig from "../vitest.integration-actions.config";
 import clusterClassesConfig from "../vitest.integration-cluster-classes.config";
 import clusterResourceSetsConfig from "../vitest.integration-cluster-resource-sets.config";
 import controlPlanesConfig from "../vitest.integration-control-planes.config";
@@ -8824,17 +8826,20 @@ const FIXTURE_WINDOW_SECONDS = 25 * 60;
 const SLOWEST_APPLY_SECONDS = 341;
 
 // The steps of the full scope that run sessions, by their names in the workflow: the seconds that each took in the fastest
-// and in the slowest of the full runs that TESTING.md says, and its limit there ("What the steps take").
+// and in the slowest of the full runs that TESTING.md says, and its limit there ("What the steps take"). A step that no
+// full run has measured yet has dashes in their place, which are read as no number.
 const STEPS_TAKEN = new Map(
   [
     ...readFileSync(join(root, "docs/development/TESTING.md"), "utf8").matchAll(
-      /^\| (Run [^|]+?) +\| +\d+ \| +(\d+) \| +(\d+) \| +(\d+) \|$/gm,
+      /^\| (Run [^|]+?) +\| +\d+ \| +(\d+|-) \| +(\d+|-) \| +(\d+) \|$/gm,
     ),
   ].map(([, name, fastest, slowest, limit]) => [
     name,
     { fastest: Number(fastest), slowest: Number(slowest), limit: Number(limit) },
   ]),
 );
+// The steps that no full run has measured, the ones that the table may have with dashes.
+const NOT_MEASURED_YET: readonly string[] = [];
 const slowestOf = (name: string) => STEPS_TAKEN.get(name)?.slowest ?? Number.NaN;
 
 // The minutes that the job of the full scope has beside the limits of its sessions: its three applies of the fixtures of
@@ -8868,6 +8873,7 @@ function shortScopeProblems(text: string): string[] {
     "Run the session of the IP addresses and of the runtime extensions",
     "Run the session of the ClusterResourceSets",
     "Run the session of the health checks",
+    "Run the session of the actions",
     "Run the session of the large management cluster",
   ]) {
     if (steps.get(name)?.get("if")?.value !== `\${{ !cancelled() && ${full} }}`) {
@@ -8892,7 +8898,7 @@ function shortScopeProblems(text: string): string[] {
     "Run integration tests",
     "Run the session of the Machines",
   ].reduce((sum, name) => sum + limitOf(name), 0);
-  const minutes = /^ {4}timeout-minutes: \$\{\{ needs\.night\.outputs\.scope == 'full' && 265 \|\| (\d+) \}\}$/m.exec(
+  const minutes = /^ {4}timeout-minutes: \$\{\{ needs\.night\.outputs\.scope == 'full' && 275 \|\| (\d+) \}\}$/m.exec(
     job.join("\n"),
   );
 
@@ -9277,7 +9283,7 @@ describe("the workflows of the long suites", () => {
   const prose = (words: string) => words.replace(/\s+(?:# )?/g, " ");
   const testing = prose(readFileSync(join(root, "docs/development/TESTING.md"), "utf8"));
 
-  it("keep the last session of the short scope inside the window of the fixtures, with no walk, no session of the health checks, no session of the MachineDeployments, no session of the MachinePools, no session of the control planes, no session of the ClusterClasses, no restricted session, no session of the events, no session of the providers, no session of the ClusterResourceSets and no large management cluster", () => {
+  it("keep the last session of the short scope inside the window of the fixtures, with no walk, no session of the health checks, no session of the MachineDeployments, no session of the MachinePools, no session of the control planes, no session of the ClusterClasses, no restricted session, no session of the events, no session of the providers, no session of the ClusterResourceSets, no session of the actions and no large management cluster", () => {
     expect(shortScopeProblems(integration)).toEqual([]);
   });
 
@@ -9366,7 +9372,7 @@ describe("the workflows of the long suites", () => {
     );
   });
 
-  it("run, after the step of the tests, each lap of the walk of the pass inside the window of an apply of its own, the sessions of the Machines, of the MachineDeployments, of the MachinePools, of the control planes and of the ClusterClasses inside that of one more, then the restricted session, that of the events, that of the providers, that of the IP addresses and of the runtime extensions after an apply of its set alone, that of the ClusterResourceSets, that of the health checks and of the drain rules and that of the large management cluster, the job with the minutes of them all, which its comment and TESTING.md say (SPEC-0007, P4; SPEC-0009, Tests; SPEC-0010, Tests; SPEC-0011, Tests; SPEC-0012, Tests; SPEC-0013, Tests; SPEC-0014, Tests; SPEC-0015, Tests; SPEC-0016, Tests; SPEC-0017, Tests)", () => {
+  it("run, after the step of the tests, each lap of the walk of the pass inside the window of an apply of its own, the sessions of the Machines, of the MachineDeployments, of the MachinePools, of the control planes and of the ClusterClasses inside that of one more, then the restricted session, that of the events, that of the providers, that of the IP addresses and of the runtime extensions after an apply of its set alone, that of the ClusterResourceSets, that of the health checks and of the drain rules, that of the actions and that of the large management cluster, the job with the minutes of them all, which its comment and TESTING.md say (SPEC-0007, P4; SPEC-0009, Tests; SPEC-0010, Tests; SPEC-0011, Tests; SPEC-0012, Tests; SPEC-0013, Tests; SPEC-0014, Tests; SPEC-0015, Tests; SPEC-0016, Tests; SPEC-0017, Tests; SPEC-0018, Tests)", () => {
     const { job, steps } = sessionSteps();
     const names = steps.map(({ name }) => name);
     const first = names.indexOf("Run integration tests");
@@ -9390,10 +9396,11 @@ describe("the workflows of the long suites", () => {
       "Run the session of the IP addresses and of the runtime extensions",
       "Run the session of the ClusterResourceSets",
       "Run the session of the health checks",
+      "Run the session of the actions",
       "Run the session of the large management cluster",
     ];
 
-    expect(names.slice(first, first + 18)).toEqual([
+    expect(names.slice(first, first + 19)).toEqual([
       "Run integration tests",
       "Apply the fixtures of every state for the walk",
       "Run the walk of the pass",
@@ -9411,6 +9418,7 @@ describe("the workflows of the long suites", () => {
       "Run the session of the IP addresses and of the runtime extensions",
       "Run the session of the ClusterResourceSets",
       "Run the session of the health checks",
+      "Run the session of the actions",
       "Run the session of the large management cluster",
     ]);
     // Each of the two applies brings every state, since the walk and the sessions after it read the marks of them all.
@@ -9459,11 +9467,11 @@ describe("the workflows of the long suites", () => {
     );
     expect(testing).toContain(`and ${minutes} minutes for its job.`);
     expect(testing).toContain(
-      `The job of the full scope has ${minutes} minutes, room for the fourteen steps, whose limits add up to ${together}, and ${beside} more`,
+      `The job of the full scope has ${minutes} minutes, room for the fifteen steps, whose limits add up to ${together}, and ${beside} more`,
     );
   });
 
-  it("give each step that runs a session one and a half times what it took in the slowest of the full runs that TESTING.md says, where a table names every such step with its limit (TESTING.md, What the steps take)", () => {
+  it("give each step that runs a session one and a half times what it took in the slowest of the full runs that TESTING.md says, where a table names every such step with its limit, and with dashes for one that no run has measured (TESTING.md, What the steps take)", () => {
     const { steps } = sessionSteps();
     const limits = steps.flatMap(({ name, step }) => {
       const script = scriptOf(step);
@@ -9473,7 +9481,14 @@ describe("the workflows of the long suites", () => {
     });
 
     expect([...STEPS_TAKEN].map(([name, { limit }]) => `${name}: ${limit}`)).toEqual(limits);
+    expect(
+      [...STEPS_TAKEN]
+        .filter(([, { fastest, slowest }]) => Number.isNaN(fastest) || Number.isNaN(slowest))
+        .map(([name]) => name),
+      "the steps that the table has with no measure",
+    ).toEqual(NOT_MEASURED_YET);
     for (const [name, { fastest, slowest, limit }] of STEPS_TAKEN) {
+      if (NOT_MEASURED_YET.includes(name)) continue;
       expect(slowest, `the slowest of ${name}`).toBeGreaterThanOrEqual(fastest);
       expect(limit, `the limit of ${name}`).toBeGreaterThanOrEqual(1.5 * slowest);
     }
@@ -9604,6 +9619,28 @@ describe("the workflows of the long suites", () => {
     expect(integrationConfig.test?.exclude).toEqual(expect.arrayContaining(HEALTH_CHECKS_SESSIONS));
   });
 
+  it("run the session of the actions through a config of its own, which that of the step of the tests leaves out with the session of the real project, right after that of the health checks, with no apply before it and the variables of the step before it (SPEC-0018, Tests)", () => {
+    const { steps } = sessionSteps();
+    const at = steps.findIndex(({ name }) => name === "Run the session of the actions");
+    const scripts = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts as Record<string, string>;
+    // Without the comment that follows each step.
+    const variables = (step: (typeof steps)[number] | undefined) =>
+      step?.step.get("env")?.block.filter((line) => /^ {10}[A-Z_]+: /.test(line));
+
+    expect(steps[at - 1]?.name).toBe("Run the session of the health checks");
+    expect(scriptOf(steps[at]?.step)).toMatch(
+      /^timeout \d+ pnpm --color=always test:integration:actions --reporter=verbose /,
+    );
+    expect(variables(steps[at])).toHaveLength(3);
+    expect(variables(steps[at])).toEqual(variables(steps[at - 1]));
+    expect(scripts["test:integration:actions"]).toBe("vitest run --config vitest.integration-actions.config.ts");
+    expect(actionsConfig.test?.include).toEqual(ACTIONS_SESSIONS);
+    expect(REAL_PROJECT_SESSIONS).toContain("integration/__tests__/actions-real.tests.ts");
+    expect(integrationConfig.test?.exclude).toEqual(
+      expect.arrayContaining([...ACTIONS_SESSIONS, "integration/__tests__/actions-real.tests.ts"]),
+    );
+  });
+
   it("give the steps of the pass that walk the cluster of the definitions more minutes than the command gives its sessions there (SPEC-0007, P2)", () => {
     const command = readFileSync(join(root, "e2e/scripts/pre-review.mts"), "utf8");
     const sessions = Number(
@@ -9644,7 +9681,7 @@ describe("the workflows of the long suites", () => {
     ],
     [
       "a shorter job",
-      (text: string) => text.replace("'full' && 265 || 30 }}", "'full' && 265 || 20 }}"),
+      (text: string) => text.replace("'full' && 275 || 30 }}", "'full' && 275 || 20 }}"),
       /the job of the short scope ends too early/,
     ],
     [
@@ -9759,6 +9796,15 @@ describe("the workflows of the long suites", () => {
           "- name: Run the session of the health checks\n        if: ${{ !cancelled() }}",
         ),
       /the short scope runs the step Run the session of the health checks/,
+    ],
+    [
+      "the session of the actions",
+      (text: string) =>
+        text.replace(
+          "- name: Run the session of the actions\n        if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}",
+          "- name: Run the session of the actions\n        if: ${{ !cancelled() }}",
+        ),
+      /^the short scope runs the step Run the session of the actions$/,
     ],
   ])("are refused with %s in the short scope", (_case, change, error) => {
     const changed = change(integration);

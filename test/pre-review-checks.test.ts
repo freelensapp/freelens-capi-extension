@@ -1965,16 +1965,19 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
       .split(", ")
       .sort();
   const EVENTS = ['[data-testid="capi-events-more"]', '[data-testid="capi-events-newest-warning"]'];
+  const SCALE = '[data-testid="capi-scale"]';
 
   it("hold the two buttons of the events in the details of every object, beside the buttons that say what they open, which those two do not (SPEC-0017, P4)", () => {
     // With the boxes of the tables of the details of a Cluster, stops of Tab too, on its page, in the panel of the host
     // and at the root of its tree (SPEC-0004, "Notes and deviations").
+    // The panel and a node of the tree can be of a kind with the button Scale, a stop of Tab on or off (SPEC-0018, P4).
     for (const place of ["cluster-details", "host-details", "node-details"] as const) {
       expect(controlsOf(place), place).toEqual([
         '[data-testid="capi-details-control-plane-machines"]',
         '[data-testid="capi-details-topology-parts"]',
         '[data-testid="capi-details-workers"]',
         ...EVENTS,
+        ...(place === "cluster-details" ? [] : [SCALE]),
         "button[data-capi-opens]",
       ]);
     }
@@ -1989,6 +1992,7 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
       '[data-testid="capi-machine-pool-node-names-copy"]',
       '[data-testid="capi-machine-pool-node-names-more"]',
       '[data-testid="capi-machine-pool-show-provider-ids"]',
+      SCALE,
       "button[data-capi-opens]",
     ]);
     // The box of the table of the MachineSets of a MachineDeployment is a stop of Tab too, and a MachineSet has no
@@ -1996,9 +2000,10 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
     expect(controlsOf("machine-deployment-details")).toEqual([
       ...EVENTS,
       '[data-testid="capi-machine-deployment-table-box"]',
+      SCALE,
       "button[data-capi-opens]",
     ]);
-    expect(controlsOf("machine-set-details")).toEqual([...EVENTS, "button[data-capi-opens]"]);
+    expect(controlsOf("machine-set-details")).toEqual([...EVENTS, SCALE, "button[data-capi-opens]"]);
     // The box of the Members of a control plane is a stop of Tab only while it scrolls (SPEC-0011, P10).
     expect(controlsOf("control-plane-details")).toEqual([
       '[data-testid="capi-control-plane-members-box"][tabindex="0"]',

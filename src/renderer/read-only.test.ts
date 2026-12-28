@@ -152,8 +152,10 @@ const MAIN_ENTRY = [
 // hand, so that a line more in the module fails until somebody writes it here too, with the spec that asks for it.
 const WRITES_MODULE = join("renderer", "writes", "cluster-writes.ts");
 const LISTED_WRITES = [
-  // SPEC-0018, P1: the replicas of a MachineDeployment that no topology sets.
+  // SPEC-0018, P1: the replicas of a MachineDeployment, of a MachineSet and of a MachinePool that no topology sets.
   { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/replicas" },
+  { verb: "patch", group: "cluster.x-k8s.io", resource: "machinesets", path: "/spec/replicas" },
+  { verb: "patch", group: "cluster.x-k8s.io", resource: "machinepools", path: "/spec/replicas" },
 ];
 // The client of any path, which one module may ask of the host (H1): `forCluster`, and `forRemoteCluster` beside it,
 // which takes an address and a token, and which none may name.

@@ -258,6 +258,61 @@ export const REPLICA_WORDS = {
   deleting: (kind: string) => `No health: the ${kind} is deleting`,
 } as const;
 
+// The words of the button Scale, of its form and of its confirmation (SPEC-0018, "Who owns the number", "What the form
+// refuses", "What the confirmation says"; DESIGN.md, "Actions"). `of` is a count in the unit of the object, "2 Machines";
+// `unit` that unit alone, in the number of its count.
+export const SCALE_WORDS = {
+  button: "Scale",
+  title: (kind: string, name: string) => `Scale ${kind} ${name}`,
+  field: "Replicas",
+  now: (count: number) => `${count} now`,
+  notSetNow: "not set now",
+  confirm: (count: number) => `Scale to ${count}`,
+  // Why the button is off (P4).
+  setBackByOwner: "Its MachineDeployment sets this number back. Scale the MachineDeployment.",
+  deleting: (kind: string) => `The ${kind} is being deleted.`,
+  clusterDeleting: "Its Cluster is being deleted.",
+  clusterLoading: "Its Cluster is still loading.",
+  clusterNotRead: "Its Cluster was not read, so who sets this number is not known.",
+  noTopologyEntry: "The topology of its Cluster has no entry for it.",
+  gone: (kind: string) => `The ${kind} is not there any more.`,
+  // What the open confirmation says of an object whose topology began to set the number meanwhile.
+  setByTopologyNow: "The topology of the Cluster sets this number now.",
+  // What the form refuses (P5).
+  notWhole: "Write a whole number, 0 or more.",
+  unchanged: "It is the number of now.",
+  // Who else writes the number (G3).
+  unsetByTopology: "The topology of the Cluster leaves this number unset, and does not put it back.",
+  autoscaler: (bounds: string) => `${bounds}. An autoscaler that runs can change it again.`,
+  outsideBounds: (count: number) => `${count} is outside its bounds.`,
+  setOutside: (value: string) => `It is marked as set outside Cluster API: ${value}, which can write it again.`,
+  setOutsideUnnamed: "It is marked as set outside Cluster API, and what sets it can write it again.",
+  lastManager: (manager: string) => `${manager} wrote this number last, and can write it again.`,
+  // What happens then (P7).
+  created: (count: number, unit: string) =>
+    count === 1 ? `1 more ${unit} is created.` : `${count} more ${unit} are created, all together.`,
+  deleted: (count: number, unit: string, order: string) =>
+    `${count === 1 ? `1 ${unit} is deleted` : `${count} ${unit} are deleted, all together`}: first those marked to go first, then those updating in place, then the unhealthy ones, then by the order ${order}.`,
+  poolAdds: (of: string) => `The infrastructure provider adds ${of}.`,
+  poolRemoves: (of: string) => `The infrastructure provider removes ${of}, and chooses which.`,
+  drained: (limit: string) => `The Node of each is drained first, for ${limit} at most.`,
+  drainedWithNoLimit: "The Node of each is drained first, with no limit of time.",
+  controlPlaneHolds: (activity: string) => `The control plane is ${activity}: new Machines can wait until it is done.`,
+  underMaxUnavailable: "This can leave fewer Machines available than maxUnavailable allows.",
+  nothingLeft: (kind: string) => `Nothing is left of this ${kind}: its workloads have no Node of it to run on.`,
+  paused: (kind: string) =>
+    `The ${kind} is paused, by itself or with its Cluster: the number is written, and nothing moves until the pause ends.`,
+  rollingOut: "A rollout is on, and goes on with the new number.",
+  rolloutPaused: "Its rollout is paused. Its scaling is not.",
+  notUndone: (units: string) =>
+    `A higher number later makes new ${units}: one that is being deleted does not come back.`,
+  // The notification (G7).
+  accepted: (of: string, kind: string, name: string) =>
+    `Asked for ${of} for ${kind} ${name}. Its details show how far it is.`,
+  acceptedLate: (of: string, kind: string, name: string, count: number) =>
+    `The cluster has the number: ${of} ${count === 1 ? "is" : "are"} asked for ${kind} ${name}.`,
+} as const;
+
 // The words of the section Topology of the details of a Cluster (SPEC-0012, P11, P12, "Words"; DESIGN.md, "Words"): why
 // its class was not read, next to those of a class below; the versions that the class allows; the headline of an
 // upgrade that the model does not report, and an empty plan; the step and the concurrency; what a part says of its

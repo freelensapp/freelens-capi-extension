@@ -496,10 +496,10 @@ that draws the row Desired in its three places, and in Parts, where who sizes a
 Cluster sees its parts side by side. An entry of Parts with no object, a passing
 state, has no title, no name to type and nothing to check (P4).
 
-The button is a `TextButton` as those beside it, "Scale", with "Scale
-MachineDeployment md-md-0-x7k2p" as its accessible name. When off it keeps its
-place and its stop of Tab, with `aria-disabled`, and its tooltip is its
-description (H8).
+The button is "Scale", with "Scale MachineDeployment md-md-0-x7k2p" as its
+accessible name, in a frame, which tells it from the text buttons beside it that
+only open something. When off it keeps its place and its stop of Tab, with
+`aria-disabled` and a dashed frame, and its tooltip is its description (H8).
 
 ### Who owns the number
 
@@ -896,3 +896,94 @@ by the maintainer:
   its line of `ALLOWED_WRITES`, in the fourth pull request, and the lookup of an
   item of a list by its name with its own, in the third, with the outcome `moved`
   and the words for an entry of the topology that is gone.
+
+Measured on 2026-12-28, for the second pull request, on the same project and by
+hand too:
+
+- **"Scaling up" is short** (P9): the condition of a MachineDeployment is True
+  only until the Machine object exists, about 3 seconds, and the Machine is
+  Available about 55 seconds after the write. Until then the counters and
+  `Available` say that it is not done. "Scaling down" lasts until the Machine is
+  gone, about 16 seconds. The session R2 waits for the counters.
+- **A number written on an object whose topology sets it** (F8) is put back in 1
+  to 3 seconds, and not without harm: from 1 to 0, the one worker was deleted all
+  the same, and its Cluster had none for 40 seconds.
+- **`managedFields`** (G3): a write through `scale` leaves an entry with the
+  subresource `scale` and no `time`; the controller of a MachineDeployment writes
+  its MachineSets as `capi-machinedeployment`, and the topology as
+  `capi-topology`. The API server names a manager after the `User-Agent` up to
+  its first `/`, and the proxy of the host sends that of the renderer as
+  `Freelens` (`freelens:core/main/freelens-proxy/user-agent.ts:13-29`), so a
+  write of this extension is not named as another writer.
+- **Nothing looks at the bounds of an autoscaler** on a MachineDeployment with no
+  topology: with 1 to 3 asked for, 7 is accepted by a dry run. The line "7 is
+  outside its bounds." is the only word of it.
+
+Decided while implementing the second pull request, under the delegation and not
+by the maintainer:
+
+- **An object whose topology sets the number has no button**, not one that is
+  off: the row says who sets it, and its link opens the Cluster. One that its
+  topology leaves unset has the button. This is asked before all the rest, so
+  that an object with no button gains none by being deleted or gone.
+- **Words that this spec does not give**, for a button that is off: "The
+  <kind> is being deleted.", "Its Cluster is being deleted.", "Its Cluster is
+  still loading." and, for an object that the details still show after it went,
+  "The <kind> is not there any more." And, in a confirmation that was open when
+  the topology began to set the number, "The topology of the Cluster sets this
+  number now."
+- **The control plane that holds new Machines back** ("What the confirmation
+  says") is named in the tree alone, the one of the three places that reads it. No
+  read is added for the page and the panel.
+- **What holds the number**, a pause, a rollout or the control plane, is said in
+  "What happens then"; "Who else writes this number" has the writers alone.
+- **The lines of a rollout** are for the MachineDeployment alone. The strategy
+  OnDelete, which has no `maxUnavailable`, gives none: the status model reports no
+  rollout under it (SPEC-0003, P4), and nothing here reads the strategy. A
+  MachinePool says nothing of a drain.
+- **Paused, and a rollout on or paused**: the table of "What the confirmation
+  says" has a row for each and does not say what holds when both do. The pause of
+  the object or of its Cluster silences "A rollout is on, and goes on with the new
+  number." and "Its rollout is paused. Its scaling is not.", since it stops both
+  (F13). The line on `maxUnavailable` stays: it holds once the pause ends.
+- **What is not undone** is said in the word of what the object counts too: "makes
+  new replicas" for a MachinePool that counts replicas.
+- **The limit of a drain** is said in whole minutes when it is one, "10 minutes",
+  else in seconds. Not set and 0 are both "with no limit of time.", as the project
+  reads them.
+- **`replicas-managed-by` with an empty value** reads "It is marked as set outside
+  Cluster API, and what sets it can write it again."
+- **An entry of `managedFields` with no time**, or with one that does not parse,
+  counts as older than any that has one; among several with none, or with the same
+  time, the last of the list counts. When the last writer is one that G3 leaves
+  out, no writer before it is named.
+- **A number that is not set** counts from 0 in "What happens then", and going
+  from it to 0 takes nothing away: no Machine is said deleted, nothing is said not
+  undone, and no name is typed.
+- **The open confirmation follows the object** through its button, which hands it
+  the object of each render. When the view goes away the last value stays, and the
+  `test` of the uid and of the value decides.
+- **The words under the field** (P5) appear after the first change: the form
+  starts at the number of now, and the confirming button is off from the start.
+- **The walk of SPEC-0007** presses Scale and Escape and nothing else, and allows
+  the POST of the access review in its own check alone, where it counts it.
+- **The button has a frame**, and is no text button as those beside it. Seen in
+  Freelens on 2026-12-28: a text button with no underline, as it was built first
+  for one that is off, read as one more word of the row, "set by its
+  MachineDeployment Scale", and one that is on as a link to somewhere.
+- **D5 is in the restricted session**, which has the identity that reads alone,
+  and not in the session `actions`.
+- **The reason of a button that is off** is shown on focus by the
+  extension, since the `Tooltip` of the host follows the pointer alone.
+- **A request held on its way** ("Tried before the code") is held by the Fetch
+  domain of the DevTools protocol, on one path, and not by a route of Playwright,
+  which holds a request before it leaves and no later, while a 500 after a write
+  that was applied needs the answer. The first run of the session showed both
+  (52340193072, on 2026-12-28).
+- **The session `actions`** runs after that of the health checks, with a limit of
+  600 seconds, and its first run took 97, so the job of the full scope goes from
+  265 to 275 minutes. The limit of the sessions of the real tier goes from 85
+  to 95 minutes, and its job from 135 to 145, for the 12 minutes that R2 takes at
+  worst (TESTING.md, "The workflows").
+- **R2** gives each of its two objects a selector of its own, so that neither
+  counts a Machine of the other, and deletes both at its end.

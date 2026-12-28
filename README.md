@@ -13,7 +13,10 @@ The Freelens extension for [Cluster API](https://cluster-api.sigs.k8s.io/):
 the clusters that a management cluster manages, with their machines, control
 planes and providers, in [Freelens](https://freelens.app).
 
-It is in development and has no release yet. It reads, and writes nothing.
+It is in development and has no release yet. It changes an object only when the
+user confirms an action, and has one action: scaling a MachineDeployment, a
+MachineSet or a MachinePool whose number of replicas no topology sets
+([Permissions](#permissions)).
 
 In the sidebar of a cluster, the entry "Cluster API" holds the pages: first
 "Management Cluster", "Workload Clusters", "Machines" and "Control Planes",
@@ -286,13 +289,38 @@ definitions holds the objects of every state that the views tell apart
 
 ## Permissions
 
-The extension writes nothing: it sends no request that creates, changes or
-deletes an object, and offers none of the actions of Freelens that would, such
-as the removal of the selected rows. Its code holds a confirmation, and one
-module that can send a change of the replicas of a MachineDeployment alone;
-nothing in the interface opens that confirmation, so neither sends a request. It
-reads through the connection of Freelens, with the permissions of the user of
-the cluster, and asks for none.
+The extension changes an object of the cluster only when the user confirms an
+action, and only as the table "Write" says. It sends no deletion, but Cluster
+API deletes Machines, or the infrastructure provider removes them, when the
+number that it writes is lower. Its pages offer none of the actions of Freelens
+that would write, such as the removal of the selected rows. It reads and writes
+through the connection of Freelens, with the permissions of the user of the
+cluster, and grants none.
+
+| Write                     | Group              | Resource             | Verb    | Field           | When it is sent                                   |
+| ------------------------- | ------------------ | -------------------- | ------- | --------------- | ------------------------------------------------- |
+| Scale a MachineDeployment | `cluster.x-k8s.io` | `machinedeployments` | `patch` | `spec.replicas` | At the click, or the Enter, that confirms "Scale" |
+| Scale a MachineSet        | `cluster.x-k8s.io` | `machinesets`        | `patch` | `spec.replicas` | The same                                          |
+| Scale a MachinePool       | `cluster.x-k8s.io` | `machinepools`       | `patch` | `spec.replicas` | The same                                          |
+
+Each is needed in the namespace of the object, and by who scales it alone:
+without it every view works as before. The button "Scale" is in the section
+Replicas of the details of the object. It is not there when the topology of the
+Cluster sets the number, and it is off, with the reason, when a MachineDeployment
+sets the number of a MachineSet, when the object or its Cluster is being deleted,
+when the object is gone, when the topology of its Cluster has no entry for it, or
+when that Cluster was not read. Its confirmation says what is written, with the
+number before and after, what happens then and who else writes the number; going
+down to 0 asks for the name of the object too. The change is refused, and nothing
+is written, when the number is no longer the one that the confirmation showed.
+The `scale` subresource is never requested.
+
+Two more requests go with a confirmation, and change nothing. As it opens, it
+asks the API server whether the user may do this: a `create` of a
+`selfsubjectaccessreviews` of `authorization.k8s.io`, which the default roles of
+Kubernetes let every user send, and which is not stored. After an answer that
+does not say whether the change was written, or a 422, which does not say whether
+the number had changed, it reads the object once, with `get`.
 
 These are the requests that the page of the Clusters and the overview send, in
 the namespaces that the namespace filter selects, or over the whole cluster when
@@ -1193,7 +1221,9 @@ Without Freelens dev or the cluster the tests are skipped. The session of the
 tree writes to the cluster of the definitions through the scripts of the test
 environment: an annotation, a Machine and a condition of the objects of
 `healthy`, which it undoes, and a Cluster of 300 Machines in a namespace of its
-own, which it deletes.
+own, which it deletes. The session of the actions, `pnpm
+test:integration:actions`, scales objects of its own in a namespace that it
+deletes at its end.
 
 Optional variables:
 

@@ -32,8 +32,8 @@ export const LAST = "\uffff";
 // The label that a topology gives what it owns (SPEC-0001, R4.50 to R4.52), and the two annotations of the bounds of an
 // autoscaler (api/core/v1beta2/common_types.go:33, 195, 205).
 export const TOPOLOGY_OWNED = "topology.cluster.x-k8s.io/owned";
-const AUTOSCALER_MIN = "cluster.x-k8s.io/cluster-api-autoscaler-node-group-min-size";
-const AUTOSCALER_MAX = "cluster.x-k8s.io/cluster-api-autoscaler-node-group-max-size";
+export const AUTOSCALER_MIN = "cluster.x-k8s.io/cluster-api-autoscaler-node-group-min-size";
+export const AUTOSCALER_MAX = "cluster.x-k8s.io/cluster-api-autoscaler-node-group-max-size";
 
 // Who sets the replicas (SPEC-0009, P8; SPEC-0010, P7)
 

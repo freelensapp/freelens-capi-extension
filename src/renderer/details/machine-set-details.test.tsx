@@ -25,6 +25,7 @@ import { nodeDetailsOf } from "../../common/views/node-details";
 import { MACHINE_SET_DETAIL_WORDS } from "../../common/views/words";
 import { publishPageSource } from "../reads/cluster-source";
 import { clustersKind, machineDeploymentsKind, machineSetsKind, machinesKind } from "../reads/page-stores";
+import { closeAction, openedAction } from "../writes/action-state";
 import { MachineSetPanel, MachineSetView, SourcedMachineSetView } from "./machine-set-details";
 import { MachineSetDetailsDrawer } from "./machine-set-details-drawer";
 import { ObjectDetails } from "./object-details";
@@ -298,6 +299,8 @@ const DOOR = `machine-deployment:${ROLLING}/${DEPLOYMENT}`;
 // The one of the fixtures that a Cluster owns, with no MachineDeployment and no label of one.
 const WITHOUT_NODE = "freelens-capi-without-node";
 const STAND_ALONE = `${WITHOUT_NODE}-without-node`;
+// Why the button Scale of a MachineSet that a MachineDeployment controls is off.
+const SET_BACK = "Its MachineDeployment sets this number back. Scale the MachineDeployment.";
 
 // The view of the MachineSet that the rollout of `rolling-out` makes the current one.
 function currentView(change?: Change, options?: TreeSourceOptions): View {
@@ -452,7 +455,7 @@ describe("the sections of the details of a MachineSet (SPEC-0009, The details)",
       "Revision: 2 Current",
     ]);
     expect(rows("replicas")).toEqual([
-      "Desired: 1 Machine, set by its MachineDeployment",
+      "Desired: 1 Machine, set by its MachineDeployment Scale",
       "Current: 1 Machine",
       "Ready: 0 Machines",
       "Available: 0 Machines",
@@ -515,7 +518,7 @@ describe("the sections of the details of a MachineSet (SPEC-0009, The details)",
 
     expect(rows("place")[1]).toBe("MachineDeployment: Stand-alone");
     expect(tooltip("capi-machine-set-controller")).toBe("No MachineDeployment controls it: its Cluster owns it.");
-    expect(rows("replicas")[0]).toMatch(/^Desired: \d+ Machines?$/);
+    expect(rows("replicas")[0]).toMatch(/^Desired: \d+ Machines? Scale$/);
     expect(screen.getByTestId("capi-machine-set-template-change").textContent).toBe(
       MACHINE_SET_DETAIL_WORDS.templateChange,
     );
@@ -819,7 +822,7 @@ describe("the MachineDeployment that controls a MachineSet (SPEC-0009, P4, P8, P
     expect(rows("place")[1]).toBe(`MachineDeployment: ${DEPLOYMENT}${refusal}`);
     expect(tooltip("capi-machine-set-controller")).toBe(`${DEPLOYMENT}${held}`);
     expect(rows("place").at(-1)).toBe("Revision: 2");
-    expect(rows("replicas")[0]).toBe("Desired: 1 Machine, set by its MachineDeployment");
+    expect(rows("replicas")[0]).toBe("Desired: 1 Machine, set by its MachineDeployment Scale");
     expect(tooltip("capi-machine-set-set-by")).toBe(held);
     expect(screen.getByTestId("capi-machine-set-template-written-by-unread").textContent).toBe(held);
     expect(rows("remediation")).toEqual([`In flight: Not read. ${held}${refusal}`]);
@@ -957,7 +960,9 @@ describe("the shared sections in the page, a view with stores of its own, the pa
       template: [`node:${BOOTSTRAP_NODE}`, hostAddress("DevMachineTemplate", ROLLING, INFRASTRUCTURE), DOOR],
     });
     // The panel opens them with the ways that the registration gives it.
-    fireEvent.click(within(screen.getByTestId(SECTIONS.replicas)).getByRole("button"));
+    fireEvent.click(
+      within(screen.getByTestId(SECTIONS.replicas)).getByRole("button", { name: "set by its MachineDeployment" }),
+    );
     expect(viewHost.openMachineDeployment.mock.calls).toEqual([[ROLLING, DEPLOYMENT]]);
     fireEvent.click(within(screen.getByTestId(SECTIONS.machines)).getByRole("button"));
     expect(viewHost.openOwnedMachines.mock.calls).toEqual([
@@ -981,7 +986,9 @@ describe("the shared sections in the page, a view with stores of its own, the pa
     // The count is words there (P7).
     expect(rows("machines")).toEqual(["Count: 1 Machine: 1 Unhealthy"]);
     expect(within(screen.getByTestId(SECTIONS.machines)).queryByRole("button")).toBeNull();
-    fireEvent.click(within(screen.getByTestId(SECTIONS.replicas)).getByRole("button"));
+    fireEvent.click(
+      within(screen.getByTestId(SECTIONS.replicas)).getByRole("button", { name: "set by its MachineDeployment" }),
+    );
     expect(openNode.mock.calls).toEqual([[node]]);
   });
 
@@ -1031,6 +1038,93 @@ describe("the shared sections in the page, a view with stores of its own, the pa
     expect(kinds).not.toContain("KubeadmConfigTemplate");
     expect(kinds).not.toContain("MachinePool");
     expect(targetsIn("template")[0]).toBe(`node:${BOOTSTRAP_NODE}`);
+  });
+});
+
+// The button Scale of the view, "on", or why it is off, which is its description; undefined where there is none.
+function scaleSays(): string | undefined {
+  const button = screen.queryByTestId("capi-scale");
+
+  if (button === null) return undefined;
+  if (button.getAttribute("aria-disabled") !== "true") return "on";
+  return document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent ?? "";
+}
+
+// What the confirmation that the button opens says that happens then, for a number typed.
+function thenOf(typed: string): readonly string[] | undefined {
+  fireEvent.click(screen.getByTestId("capi-scale"));
+  onTestFinished(() => act(() => closeAction()));
+  return openedAction()?.action.plan(typed).then;
+}
+
+// The same view, whose tree computed one activity for the control plane of the Cluster.
+function withControlPlane(view: View, name: "Provisioning" | "Upgrading"): View {
+  const statuses = [...view.statuses].map(([node, result]): [string, NodeStatus] => {
+    if (!node.includes("/KubeadmControlPlane/")) return [node, result];
+
+    const activities = { state: "read", activities: [{ name }] } as unknown as NodeStatus["status"]["activities"];
+
+    return [node, { ...result, status: { ...result.status, activities } }];
+  });
+
+  expect(statuses).not.toEqual([...view.statuses]);
+  return { ...view, statuses: new Map(statuses) };
+}
+
+describe("the button Scale (SPEC-0018, P1, P2, P4)", () => {
+  const alone = () => viewOf("machine-without-node", undefined, {}, STAND_ALONE);
+
+  it.each([
+    ["on for one that no MachineDeployment controls", alone, "on"],
+    ["off, with the MachineDeployment to scale in its place, for one that it controls", currentView, SET_BACK],
+  ])("ends the row Desired of the page, of the panel and of the tree, %s", async (_what, viewOfCase, says) => {
+    const view = viewOfCase();
+
+    published(sourceOf(view));
+    for (const show of [() => page(view), () => panelOf(view, viewHostOfMocks()), () => inTree(view)]) {
+      const { unmount } = show();
+
+      await settle();
+
+      const button = screen.getByRole("button", { name: `Scale MachineSet ${view.name}` });
+      const row = button.closest('[data-testid="capi-machine-set-counter-desired"] .value');
+
+      expect(scaleSays()).toBe(says);
+      // Nothing that is seen comes after it.
+      expect([...(row?.children ?? [])].filter((element) => !element.hasAttribute("hidden")).at(-1)).toBe(button);
+      unmount();
+    }
+  });
+
+  it("goes off once the MachineSet is not there any more", () => {
+    const view = alone();
+    const source = sourceOf(view);
+    const of = (reads: MachineSetSource) => (
+      <MachineSetView
+        source={reads}
+        namespace={view.namespace}
+        name={view.name}
+        host={viewHostOfMocks()}
+        metadata={true}
+      />
+    );
+    const { rerender } = render(of(source));
+
+    expect(scaleSays()).toBe("on");
+    rerender(of({ ...source, machineSets: () => ({ ...source.machineSets(), items: [] }) }));
+    expect(scaleSays()).toBe("The MachineSet is not there any more.");
+  });
+
+  it("says in the tree alone, which reads the control plane, that new Machines can wait for it", () => {
+    const view = withControlPlane(alone(), "Provisioning");
+    const waits = "The control plane is provisioning: new Machines can wait until it is done.";
+    const { unmount } = inTree(view);
+
+    expect(thenOf("9")).toContain(waits);
+    unmount();
+    page(view);
+    expect(thenOf("9")).not.toContain(waits);
+    expect(thenOf("9")).not.toEqual([]);
   });
 });
 
@@ -1156,7 +1250,12 @@ describe("the states of a view of one MachineSet (SPEC-0009, The states that are
     expect(screen.getByTestId("capi-details-gone").textContent).toBe(
       "This MachineSet is not there any more: what it showed is kept until the details close.",
     );
-    expect(sharedWords(container)).toEqual(shown);
+    // What it showed, but the reason of its button, which is off for another one now (SPEC-0018, P4).
+    expect(sharedWords(container)).toEqual({
+      ...shown,
+      [SECTIONS.replicas]: shown[SECTIONS.replicas].replace(SET_BACK, "The MachineSet is not there any more."),
+    });
+    expect(shown[SECTIONS.replicas]).toContain(SET_BACK);
 
     rerender(of(withoutIt(source), "no-such"));
     expect(screen.getByTestId("capi-details-not-found").textContent).toBe(

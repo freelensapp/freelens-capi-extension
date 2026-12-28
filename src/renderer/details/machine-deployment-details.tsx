@@ -33,6 +33,7 @@ import { detailsAddressOf } from "../../common/views/details-address";
 import { deploymentSubjectTarget, machineDeploymentDetailsOf } from "../../common/views/machine-deployment-details";
 import { versionOf } from "../../common/views/objects";
 import { clusterCell } from "../../common/views/replica-cells";
+import { scalingOf } from "../../common/views/scaling";
 import { addressOf } from "../../common/views/tree-address";
 import { MACHINE_DEPLOYMENT_DETAIL_WORDS, MACHINE_DEPLOYMENT_WORDS, REPLICA_WORDS } from "../../common/views/words";
 import { Instant } from "../components/marks";
@@ -57,7 +58,14 @@ import {
   replicaViewsOf,
   SelectorItem,
 } from "./replica-details";
-import { MachineCountsView, ReplicasSectionView, TopologyItem, VersionsSectionView, Words } from "./replica-sections";
+import {
+  controlPlaneStatusOf,
+  MachineCountsView,
+  ReplicasSectionView,
+  TopologyItem,
+  VersionsSectionView,
+  Words,
+} from "./replica-sections";
 import { TableBox } from "./table-box";
 
 import type { ReactElement } from "react";
@@ -350,6 +358,10 @@ export interface MachineDeploymentSectionsProps {
   readonly providers: ProvidersOfNode;
   // The refresh of the MachineDeployments that failed and left this one as it was last read (SPEC-0004, P25, P26).
   readonly reads?: readonly ReadFailureView[];
+  // What the tree computed for the control plane of its Cluster, which the page and the panel do not read, and whether
+  // the namespace no longer holds the object: both for its button Scale (SPEC-0018, P4, P7).
+  readonly controlPlane?: ObjectStatus;
+  readonly gone?: boolean;
 }
 
 // The sections of the details that are the object's, one content wherever they open (P7), each inside an error boundary
@@ -362,6 +374,8 @@ export function MachineDeploymentSections({
   place,
   providers,
   reads,
+  controlPlane,
+  gone = false,
 }: MachineDeploymentSectionsProps): ReactElement {
   const { replicas, remediation, conditions } = details;
   const { cluster } = details.place;
@@ -369,6 +383,11 @@ export function MachineDeploymentSections({
   const resetKey = versionOf(details.deployment);
   // The Rollout draws its MachineSets too, which change while the MachineDeployment does not.
   const setsKey = [resetKey, ...(sets.state === "rows" ? sets.rows.map(({ set }) => versionOf(set)) : [])].join(" ");
+  const scale = scalingOf(
+    details.deployment,
+    { kind: "MachineDeployment", status: row.status, setBy: replicas.setBy, unit: "Machines", controlPlane, gone },
+    row.cluster,
+  );
   const section = (children: ReactElement, key = resetKey) => <Section resetKey={key}>{children}</Section>;
 
   return (
@@ -388,6 +407,7 @@ export function MachineDeploymentSections({
           counters={replicas.counters}
           setBy={replicas.setBy}
           targets={{ cluster: links.cluster(cluster.namespace, cluster.name) }}
+          scale={scale}
           testIds={TEST_IDS}
         />,
       )}
@@ -477,7 +497,14 @@ export const NodeMachineDeploymentSections = observer(
           <TopologyItem topology={place.topology} testIds={TEST_IDS} />
           <SelectorItem selector={place.selector} testIds={TEST_IDS} />
         </Section>
-        <MachineDeploymentSections details={details} row={row} links={nodeLinks} place={false} providers={providers} />
+        <MachineDeploymentSections
+          details={details}
+          row={row}
+          links={nodeLinks}
+          place={false}
+          providers={providers}
+          controlPlane={controlPlaneStatusOf(row.cluster, statusOf)}
+        />
       </>
     );
   },

@@ -1,0 +1,23 @@
+// The form of the confirmation of the button Scale (SPEC-0018, "What the form refuses"). Every color is a token of the
+// theme.
+
+.number {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em;
+
+  // The words of the check of the host, "Invalid number", stand under its field: those of the form say it (P5).
+  :global(.input-info) {
+    display: none;
+  }
+}
+
+.field {
+  flex: none;
+  width: 10em;
+}
+
+.problem {
+  margin: 0.25em 0 0;
+}

@@ -10,11 +10,12 @@ name: Integration tests
 # MachinePools, that of the control planes, that of the ClusterClasses, the
 # restricted session, that of the events, that of the providers, that of the IP
 # addresses and of the runtime extensions, that of the ClusterResourceSets, that
-# of the health checks and of the drain rules and that of the large management
-# cluster too, about half an hour before the sessions of the MachineDeployments,
-# of the MachinePools, of the control planes, of the ClusterClasses, of the
-# events, of the providers, of the IP addresses and of the runtime extensions,
-# of the ClusterResourceSets and of the health checks came.
+# of the health checks and of the drain rules, that of the actions and that of
+# the large management cluster too, about half an hour before the sessions of
+# the MachineDeployments, of the MachinePools, of the control planes, of the
+# ClusterClasses, of the events, of the providers, of the IP addresses and of
+# the runtime extensions, of the ClusterResourceSets, of the health checks and
+# of the actions came.
 # It stays off the pull requests because the repositories of the organization
 # share the hosted runners, twenty jobs at a time. A run started by hand takes
 # the full scope unless its input asks for the short one.
@@ -130,9 +131,10 @@ jobs:
     # (SPEC-0012), of the restricted session 34 (SPEC-0008), of that of the
     # events 10 (SPEC-0017), of that of the providers 7 (SPEC-0016), of that of
     # the IP addresses and of the runtime extensions 8 (SPEC-0015), of that of
-    # the ClusterResourceSets 5 (SPEC-0014) and of that of the health checks 10
-    # (SPEC-0013): with the 25 of the step of the
-    # tests, 230 minutes of limits, which the 265 of the job leave 35 beside, 17
+    # the ClusterResourceSets 5 (SPEC-0014), of that of the health checks 10
+    # (SPEC-0013) and of that of the actions 10 (SPEC-0018), which no run has
+    # measured yet: with the 25 of the step of the
+    # tests, 240 minutes of limits, which the 275 of the job leave 35 beside, 17
     # of them for the three applies of the fixtures of every state that are
     # steps, which took 341 s at most each in CI (a fourth is inside the limit
     # of the walk), and the others for the apply of one set alone, a few
@@ -140,7 +142,7 @@ jobs:
     # hangs reaches its own limit, not that of the job. The full scope took 35
     # to 53 minutes in its first runs, in December 2026, with fewer sessions,
     # and 57 to 84 in the three full runs of 2026-12-28, the first with every
-    # session and with the two laps of the walk, on machines that are not
+    # session but that of the actions and with the two laps of the walk, on machines that are not
     # equally fast. What each step took there is in docs/development/TESTING.md,
     # "What the steps take".
     #
@@ -153,7 +155,7 @@ jobs:
     # left, and about 8 in the runs whose every step was faster, until a run
     # measures the scope.
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: ${{ needs.night.outputs.scope == 'full' && 265 || 30 }}
+    timeout-minutes: ${{ needs.night.outputs.scope == 'full' && 275 || 30 }}
 
     env:
       DO_NOT_TRACK: "1"
@@ -803,6 +805,22 @@ jobs:
       - name: Run the session of the health checks
         if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
         run: timeout 600 pnpm --color=always test:integration:health-checks --reporter=verbose --reporter=github-actions --includeTaskLocation
+        env:
+          FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
+          TEST_KIND_CLUSTER_NAME: freelens-capi-definitions
+          KUBECONFIG: ${{ runner.temp }}/freelens-capi-definitions.kubeconfig
+
+      # The session of the actions (SPEC-0018, "Tests", "In Freelens, on the
+      # definitions"), in the full scope alone, right after that of the health
+      # checks: the one session there whose frame changes objects, on the
+      # definitions, where no controller and no webhook of the project runs. It
+      # makes its objects in a namespace of its own through the scripts, with a
+      # policy that refuses one number there, and deletes them at its end, so it
+      # needs no apply and reads no state of the fixtures. Its first run took 97 s
+      # (docs/development/TESTING.md, "What the steps take").
+      - name: Run the session of the actions
+        if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
+        run: timeout 600 pnpm --color=always test:integration:actions --reporter=verbose --reporter=github-actions --includeTaskLocation
         env:
           FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
           TEST_KIND_CLUSTER_NAME: freelens-capi-definitions

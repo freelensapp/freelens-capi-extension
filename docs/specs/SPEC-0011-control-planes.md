@@ -4265,3 +4265,11 @@ milestone:
   pending. The control plane removes it when it next reconciles, and until then
   the row of that member shows the reason and the message as written, with no
   state, since the status model reads no remediation there (SPEC-0003, P21).
+
+Amended by SPEC-0018, in its second pull request, for P4: one function more reads
+`managedFields`, `lastManagerOfReplicas` of `src/common/views/managed-fields.ts`.
+It follows the keys to `f:replicas` of the spec alone and gives the name of its
+last manager, for the confirmation of a scaling: no other key leaves it, and it
+is asked for no kind of this spec. The section Replicas of a control plane, which
+the kinds of workers share, has no button, and its scale subresource is still
+never requested.

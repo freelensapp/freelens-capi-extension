@@ -1686,7 +1686,11 @@ describe("the details of a node (P15, P17)", () => {
 
       expect(within(reference).getByRole("button").getAttribute("data-capi-opens")).toMatch(/^node:/);
     }
-    fireEvent.click(within(within(details).getByTestId("capi-machine-set-section-replicas")).getByRole("button"));
+    fireEvent.click(
+      within(within(details).getByTestId("capi-machine-set-section-replicas")).getByRole("button", {
+        name: "set by its MachineDeployment",
+      }),
+    );
     expect(params.details.get()).toBe(DEPLOYMENT);
     expect(host.navigate).not.toHaveBeenCalled();
   });

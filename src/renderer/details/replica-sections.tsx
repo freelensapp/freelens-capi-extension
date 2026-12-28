@@ -14,17 +14,23 @@
 import { Renderer } from "@freelensapp/extensions";
 import { Fragment } from "react";
 import { ownerAddressOf } from "../../common/views/owner-address";
+import { contractReferenceOf } from "../../common/views/references";
 import { answerTexts } from "../../common/views/replica-cells";
+import { addressOf } from "../../common/views/tree-address";
 import styles from "./cluster-details.module.scss";
 import { Deprecated, Pending, TextButton } from "./cluster-details-v1beta2";
 import { Refusal } from "./reference-sections";
+import { ScaleButton } from "./scale-button";
 
 import type { ReactElement, ReactNode } from "react";
 
+import type { ObjectStatus } from "../../common/status/index";
+import type { MachineClusterInput } from "../../common/views/context";
 import type { MachineCounts } from "../../common/views/machine-counts";
 import type { OwnerAddress } from "../../common/views/owner-address";
 import type { ReplicasAnswer, ReplicasSetBy } from "../../common/views/replica-cells";
 import type { CounterRow, TemplateRow, TopologyRow, VersionRows } from "../../common/views/replica-sections";
+import type { Scaling } from "../../common/views/scaling";
 import type { Opens, ViewHost } from "./cluster-details-v1beta2";
 import type { DetailsKind } from "./reference-sections";
 
@@ -126,17 +132,20 @@ export function TopologyItem({ topology, testIds }: { topology: TopologyRow; tes
 
 // Replicas: a row for each counter, with the word of what it counts and, in its tooltip, what the project counts in it
 // for this object, the spinner of the host in the place of both while the read that gives them is pending (SPEC-0010,
-// P4); who sets the replicas after the first, Desired.
+// P4); who sets the replicas after the first, Desired, and at its end, for a kind that has it, the button that scales the
+// object (SPEC-0018, P2).
 export function ReplicasSectionView({
   counters,
   setBy,
   targets,
+  scale,
   testIds,
   children,
 }: {
   counters: readonly CounterRow[];
   setBy: ReplicasSetBy;
   targets: ReplicasTargets;
+  scale?: Scaling;
   testIds: string;
   children?: ReactNode;
 }) {
@@ -156,12 +165,27 @@ export function ReplicasSectionView({
               </>
             ) : null}
             {index === 0 ? <SetBy setBy={setBy} targets={targets} testIds={testIds} /> : null}
+            {index === 0 && scale !== undefined ? <ScaleButton scaling={scale} /> : null}
           </DrawerItem>
         );
       })}
       {children}
     </div>
   );
+}
+
+// What the tree computed for the control plane that a Cluster names, by the node of its reference: while it moves, new
+// Machines can wait for it (SPEC-0018, "What the confirmation says"). The page and the panel read no control plane.
+export function controlPlaneStatusOf(
+  cluster: MachineClusterInput,
+  statusOf: (node: string) => { readonly status: ObjectStatus } | undefined,
+): ObjectStatus | undefined {
+  if (typeof cluster === "string") return undefined;
+
+  const reference = contractReferenceOf(cluster.object.spec?.controlPlaneRef);
+
+  if (reference === undefined) return undefined;
+  return statusOf(addressOf(reference.apiGroup, reference.kind, reference.name))?.status;
 }
 
 // Versions: the one wanted, and each reported with its count, in the order of the status (SPEC-0010, P5); N/A with why

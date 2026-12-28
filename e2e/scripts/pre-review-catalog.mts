@@ -69,7 +69,8 @@ export type Place =
   | "ip-addresses"
   | "ip-address-details"
   | "runtime-extensions"
-  | "extension-config-details";
+  | "extension-config-details"
+  | "action";
 
 // The cluster that an entry is opened on: the demo cluster of `pnpm demo:up`, or the cluster of the definitions with
 // the fixtures of every state (P7).
@@ -92,7 +93,7 @@ export const SILENT_FIELDS: Readonly<Record<string, string>> = {
   customResources:
     "It lists the models whose kinds the host leaves out of its tree of custom resources, and draws nothing (R7)",
   clusterFrameComponents:
-    "The confirmation of the actions draws nothing until an action opens it, and no view opens one yet (SPEC-0018)",
+    "The confirmation of the actions draws nothing until an action opens it, from the view that holds its button: the entry of the place action is one of that view (SPEC-0018)",
 };
 
 // The registration that an entry belongs to, by its field and what a registration of that field holds (P5).
@@ -354,7 +355,10 @@ export type Step =
   // The parents of an entry of the sidebar expanded, the root entry and the group that holds it (SPEC-0008, P10), each of
   // which the host draws closed in a new profile and which alone draws its children
   // (freelens:packages/core/src/renderer/components/layout/sidebar-item.tsx:36-117, at v2.2.0).
-  | { readonly expandParent: true };
+  | { readonly expandParent: true }
+  // The button Scale of the details that the way of the entry opens, which opens the confirmation (SPEC-0018, P2). The
+  // walk types nothing there and never confirms: it leaves with Escape (`leaveEntry`).
+  | { readonly scale: true };
 
 // What must be there, found once (P9): an element by its role and its name; an element whose text starts with words;
 // an element by the test id that the sessions of the views read for it (R13); or the titles of the columns of a list,
@@ -4451,10 +4455,37 @@ export const RUNTIME_EXTENSIONS_DEMO_ENTRIES: readonly Entry[] = emptyDemoEntrie
   walkthrough: "Walk through the runtime extensions",
 });
 
+// The confirmation of an action as it opens (SPEC-0018, "The confirmation"; P17): that of the button Scale in the details
+// of the MachineDeployment of `without-topology`, whose number nothing else sets, over the page of its kind. Its parts
+// are its title, the field with the number of now beside it, and its two buttons; it draws no mark of state.
+export const ACTION_ENTRIES: readonly Entry[] = [
+  {
+    view: MACHINE_DEPLOYMENTS.page,
+    place: "action",
+    state: "without-topology",
+    cluster: "definitions",
+    way: { page: "machine-deployments", details: machineDeploymentAddressOf("without-topology", "deployment") },
+    namespaces: "of-state",
+    steps: [{ scale: true }],
+    parts: [
+      { text: `Scale MachineDeployment ${machineDeploymentAddressOf("without-topology", "deployment").split("/")[1]}` },
+      { testId: "capi-scale-replicas" },
+      { testId: "capi-scale-now" },
+      { testId: "capi-action-cancel" },
+      { testId: "capi-action-confirm" },
+    ],
+    rules: ["nested-links", "empty-rows", "raw-digits", "overlap"],
+    window: false,
+    expects: [],
+    shots: [{ part: "scale", widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
+];
+
 // Every entry of the catalog: those of the cluster of the definitions, the overview, the Machines, the
 // MachineDeployments, the MachineSets, the MachinePools, the control planes, the ClusterClasses, the health checks, the
-// drain rules, the providers, the ClusterResourceSets, the IP addresses and the runtime extensions among them, then those
-// of the demo cluster (P7).
+// drain rules, the providers, the ClusterResourceSets, the IP addresses, the runtime extensions and the confirmation of
+// an action among them, then those of the demo cluster (P7).
 export const CATALOG: readonly Entry[] = [
   ...DEFINITIONS_ENTRIES,
   ...OVERVIEW_ENTRIES,
@@ -4470,6 +4501,7 @@ export const CATALOG: readonly Entry[] = [
   ...CLUSTER_RESOURCE_SETS_ENTRIES,
   ...IP_ADDRESSES_ENTRIES,
   ...RUNTIME_EXTENSIONS_ENTRIES,
+  ...ACTION_ENTRIES,
   ...DEMO_ENTRIES,
   ...SIDEBAR_GROUPS_DEMO_ENTRIES,
   ...MACHINES_DEMO_ENTRIES,
@@ -4531,7 +4563,8 @@ export const EVERY_STATE_PLACES: readonly Place[] = [
 // 28 December 2026 in the same way: the twenty-two places before them took 0.96 of their seconds there. The page of the
 // health checks took 29.5 seconds for 5 entries and their details 6.8 for 11, the page of the drain rules 5.4 for 4 and
 // their details 3.2 for 7, the page of the IP addresses 17.2 for 4 and their details 23.0 for 5, and the page of the
-// runtime extensions 4.9 for 2 and their details 3.6 for 4.
+// runtime extensions 4.9 for 2 and their details 3.6 for 4. The confirmation of an action is not measured yet: it has
+// the seconds of the page of the MachineDeployments, which it opens, and three more for the details and the dialog.
 export const DEFINITIONS_ENTRY_SECONDS: Readonly<Partial<Record<Place, number>>> = {
   clusters: 6.6,
   "cluster-details": 3.4,
@@ -4563,6 +4596,7 @@ export const DEFINITIONS_ENTRY_SECONDS: Readonly<Partial<Record<Place, number>>>
   "ip-address-details": 4.8,
   "runtime-extensions": 2.6,
   "extension-config-details": 1,
+  action: 10,
 };
 
 // The place that begins the second lap of the walk on the cluster of the definitions: the places from it on open after

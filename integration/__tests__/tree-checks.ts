@@ -13,6 +13,8 @@
 // Each returns what differs, empty when nothing does, so that a session reports every difference of a step at once.
 // Its name does not match `*.tests.ts`, so Vitest does not collect it as a session.
 
+import { ACCESS_REVIEWS } from "./actions-page";
+import { API_KUBE_PREFIX } from "./expected-refusals";
 import { activityTones, outlineRows } from "./tree-expectations";
 import { outlineOfRows, outlineTextOf } from "./tree-outline";
 
@@ -626,6 +628,20 @@ export function writesOfAnyGroup(requests: readonly Sent[]): Sent[] {
   return requests.filter(
     (request) => request.method !== "GET" && !(request.method === "POST" && pathOf(request.url) === METRICS_ROUTE),
   );
+}
+
+// The same for the walk of the pass alone, which opens a confirmation and leaves it without confirming: a confirmation
+// asks the API server once, as it opens, whether the user may do its write, which writes nothing (SPEC-0018, G6). So many
+// questions as the walk opened confirmations are left out, by their method and their whole path; one more is counted as
+// any other request, and so is every write.
+export function writesOfTheWalk(requests: readonly Sent[], confirmations: number): Sent[] {
+  let left = confirmations;
+
+  return writesOfAnyGroup(requests).filter((request) => {
+    if (request.method !== "POST" || pathOf(request.url) !== `${API_KUBE_PREFIX}${ACCESS_REVIEWS}`) return true;
+    left -= 1;
+    return left < 0;
+  });
 }
 
 // The lists and the gets of the tree of a Cluster of a namespace that the frame sent, by their addresses, to which no
