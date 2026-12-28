@@ -1250,9 +1250,10 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
   );
 
   // The row of a Cluster in the list, found once the search of the host keeps only the rows that match its name: until
-  // the search has filtered, a hover or a click lands where the whole list has the row (AGENTS.md, "Workflows"). The
-  // name of a Cluster of the fixtures may be in another, as `freelens-capi-scaling-up` in `freelens-capi-scaling-up-held`,
-  // or in the class of another, so the rows kept are those that hold the name, and the row is the one of the id.
+  // the search has filtered, a hover or a click lands where the whole list has the row (TESTING.md, "What each session
+  // checks"). The name of a Cluster of the fixtures may be in another, as `freelens-capi-scaling-up` in
+  // `freelens-capi-scaling-up-held`, or in the class of another, so the rows kept are those that hold the name, and the
+  // row is the one of the id.
   async function rowOfCluster(overview: Locator, id: string): Promise<Locator> {
     await search(overview, id.slice(id.indexOf("/") + 1));
     await waitForRow(() => listedRows(listOf(overview), "data-capi-cluster"), id, CLASSES_ELSEWHERE);

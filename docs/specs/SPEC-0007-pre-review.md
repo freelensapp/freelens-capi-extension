@@ -3409,7 +3409,7 @@ readers, under the delegation for M1:
   through, where the reader took the nearest as opaque. White, the canvas of a
   frame, is under them when none is opaque; whether a theme leaves a frame with
   no opaque background is seen in the app alone.
-- AGENTS.md and TESTING.md say which checks the walk runs, each on the entries
+- TESTING.md says which checks the walk runs, each on the entries
   that the catalog gives it, one line and the tooltips among them, and what
   the test that the walk only reads fails on.
 - A value of a row of the details that a view leaves empty is a row with no
@@ -3881,7 +3881,7 @@ fixing it, each a commit of its own on its branch, before its join with
 - The case of every node is managed as a place is: one case drives the frame
   at a time, with a deadline of its own, and a failure of the environment
   ends the walk. It runs in every run of the walk, as P7 asks of the details
-  of every node, and AGENTS.md says so.
+  of every node, and TESTING.md says so.
 - The walk on the demo waits for the health of both Clusters before the
   entries of the demo as a whole, the sidebar and the page of the Clusters.
 - The limits of the walk on the demo fit in the step of the job of the real

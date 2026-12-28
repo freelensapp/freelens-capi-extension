@@ -3,10 +3,11 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// The width of a drawer of the host, which the sessions of the ClusterClasses and of the control planes set by its handle
-// to read the boxes of the tables of the details (SPEC-0011, P10; SPEC-0012, P16). The host keeps the width in the storage
-// of its profile, so a session that sets one gives the first one back, also when a check failed. Its name does not match
-// `*.tests.ts`, so Vitest does not collect it as a session.
+// The width of a drawer of the host, which a session sets by its handle: those of the ClusterClasses and of the control
+// planes to read the boxes of the tables of the details (SPEC-0011, P10; SPEC-0012, P16), those of the health checks
+// and of the IP addresses to see that nothing scrolls the drawer sideways at its least width. The host keeps the width
+// in the storage of its profile, so a session that sets one gives the first one back, also when a check failed. Its
+// name does not match `*.tests.ts`, so Vitest does not collect it as a session.
 
 import { rendered, until } from "./tree-page";
 

@@ -2261,18 +2261,17 @@ follows with no load of the frame; and the requests of the frame, with the
 assertions of "Safety" and their six planted runs. The cases of the
 restricted identity are not in this file: they are cases of
 `clusters-restricted.tests.ts`, the session that makes that identity, its
-token and the kubeconfig of its folder and removes them at its end
-(AGENTS.md, "Workflows"; SPEC-0004, P23), each in a frame loaded again as
-its cases are: the Clusters refused, the KubeadmControlPlanes refused, the
-Machines refused, the definition of a control plane of another provider
-refused and then given, the read of a KubeadmControlPlaneTemplate refused,
-each said as "The states that are not the happy one" says it.
-`control-planes.tests.ts` fails at its start, saying so,
-when the fixtures were applied longer ago than the window of its marks
-(SPEC-0028, "Notes and deviations"). It is no part of the step of the tests
-of the integration workflow, whose limit is that window and cannot grow: it
-runs as the session of the Machines does, in a step of its own, after an
-apply of the fixtures of its own (TESTING.md, "The session of the Machines",
+token and the kubeconfig of its folder and removes them at its end (TESTING.md,
+"What each session checks"; SPEC-0004, P23), each in a frame loaded again as its
+cases are: the Clusters refused, the KubeadmControlPlanes refused, the Machines
+refused, the definition of a control plane of another provider refused and then
+given, the read of a KubeadmControlPlaneTemplate refused, each said as "The
+states that are not the happy one" says it. `control-planes.tests.ts` fails at
+its start, saying so, when the fixtures were applied longer ago than the window
+of its marks (SPEC-0028, "Notes and deviations"). It is no part of the step of
+the tests of the integration workflow, whose limit is that window and cannot
+grow: it runs as the session of the Machines does, in a step of its own, after
+an apply of the fixtures of its own (TESTING.md, "The session of the Machines",
 "Continuous integration", as the third pull request of SPEC-0008 leaves
 them; "Pull requests").
 
@@ -2615,8 +2614,8 @@ the third pull request of SPEC-0008 on `main` before all of them:
    request, what the sessions of the tree read of those details, in
    `cluster-tree.tests.ts`, in `cluster-tree-real.tests.ts`, which reads the
    summary of the details of each node, and in the walk of the pass, which
-   opens the details of a node of each kind (AGENTS.md, "Workflows"). It
-   follows the first, and the second pull request of SPEC-0010.
+   opens the details of a node of each kind (TESTING.md, "What each session
+   checks"). It follows the first, and the second pull request of SPEC-0010.
 4. The Members (P10), with the parameter `owner` of the page of the Machines
    for the kinds of the control planes, where a reference to a control plane
    goes (P11), the word `control-plane` and the walk that judges it, and
@@ -2636,9 +2635,8 @@ the third pull request of SPEC-0008 on `main` before all of them:
    KamajiControlPlane in the tree change with it, so it moves, in the same
    pull request, what two sessions read there: the row Tenant as the text
    of an extension that is not enabled, in `cluster-tree.tests.ts`, and the
-   same row as a link, in `clusters-kamaji.tests.ts` (AGENTS.md,
-   "Workflows"), both now in the section Place of P14. It follows the
-   sixth.
+   same row as a link, in `clusters-kamaji.tests.ts` (TESTING.md, "What each
+   session checks"), both now in the section Place of P14. It follows the sixth.
 8. The model of the KubeadmControlPlaneTemplate (P3), its details in the
    drawer of the page, the read of one template, as the maintainer decided
    it on 2026-12-08, with the rule of the check of Safety that holds it to

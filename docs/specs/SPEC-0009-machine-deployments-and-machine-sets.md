@@ -1572,29 +1572,28 @@ and the filter by owner, and asserts that none is a write and none names a
 Secret, `v1beta1`, a `scale` subresource or the KubeadmConfigTemplates
 (SPEC-0004, "Tests", "Safety"). The session wires these checks anew, so each of
 its five assertions is seen failing once, in a planted run of the session, as
-the checks of the sessions of SPEC-0004 and of SPEC-0005 are (AGENTS.md,
-"Workflows"): the two that every session holds, with `TEST_PLANT_WRITE` set a
-patch of a label of the MachineDeployment of `healthy` from the frame, which
-the end of the session removes, also when a check failed, and with
+the checks of the sessions of SPEC-0004 and of SPEC-0005 are (TESTING.md, "What
+each session checks"): the two that every session holds, with `TEST_PLANT_WRITE`
+set a patch of a label of the MachineDeployment of `healthy` from the frame,
+which the end of the session removes, also when a check failed, and with
 `TEST_PLANT_SECRET_READ` a list of the Secrets of the namespace of `healthy`
 from the frame, as the sessions of the Clusters and of the tree plant theirs
 (`integration/__tests__/clusters.tests.ts:1767, 1806`;
 `integration/__tests__/cluster-tree.tests.ts:1594, 1638`); and the three that
-this view adds, with `TEST_PLANT_SCALE_READ` a GET of the `scale` subresource
-of a MachineDeployment from the frame, with `TEST_PLANT_V1BETA1_READ` a list of
-the MachineDeployments at `v1beta1`, and with `TEST_PLANT_TEMPLATE_READ` a list
-of the KubeadmConfigTemplates of a namespace while the frame shows a page of
-this spec. Each is a branch inside the case that it plants for, so that a run
-with none of them registers no planted case (SPEC-0007, P8), where those two
-sessions register theirs as cases of their own. The restricted identity of
-SPEC-0004, P23 holds no permission on Secrets, so a read of one would fail the
-session; and the check
-of Safety of the repository, `src/renderer/read-only.test.ts`, which matches the
-secret-bearing names of SPEC-0001, R3.36 wherever the extension reads or
-declares them, keeps failing on any of them in the views of the two kinds, and
-fails too when the modules of the two pages, of their kinds or of the stores of
-P13 name a KubeadmConfigTemplate kind for a list (P12), as it does for the
-KubeadmConfig in the view of the Machines once SPEC-0008 is corrected by the
+this view adds, with `TEST_PLANT_SCALE_READ` a GET of the `scale` subresource of
+a MachineDeployment from the frame, with `TEST_PLANT_V1BETA1_READ` a list of the
+MachineDeployments at `v1beta1`, and with `TEST_PLANT_TEMPLATE_READ` a list of
+the KubeadmConfigTemplates of a namespace while the frame shows a page of this
+spec. Each is a branch inside the case that it plants for, so that a run with
+none of them registers no planted case (SPEC-0007, P8), where those two sessions
+register theirs as cases of their own. The restricted identity of SPEC-0004, P23
+holds no permission on Secrets, so a read of one would fail the session; and the
+check of Safety of the repository, `src/renderer/read-only.test.ts`, which
+matches the secret-bearing names of SPEC-0001, R3.36 wherever the extension
+reads or declares them, keeps failing on any of them in the views of the two
+kinds, and fails too when the modules of the two pages, of their kinds or of the
+stores of P13 name a KubeadmConfigTemplate kind for a list (P12), as it does for
+the KubeadmConfig in the view of the Machines once SPEC-0008 is corrected by the
 decision of 2026-12-08.
 
 ## Tests
@@ -1789,26 +1788,26 @@ what the details show once the scripts delete the MachineDeployment; a label
 that the scripts set with a merge patch, which reaches a row and its details
 with no reload; the restricted identity, in cases of its own, which join
 `integration/__tests__/clusters-restricted.tests.ts`, where the restricted cases
-of SPEC-0004, SPEC-0005, SPEC-0006 and SPEC-0028 are (AGENTS.md, "Workflows"):
-the MachineDeployments refused in the namespace of `healthy`, the list said once
-with the permission; the MachineSets and the Machines refused, each row with its
-counters, its activity Unknown beside those of its conditions, and the sections
-Rollout and Machines that say what they could not read; the MachineDeployments
-refused on the page of the MachineSets, the owner as text and the revision with
-no word; the Clusters refused, the Cluster column as text, the row Desired of
-the MachineDeployment of `healthy`, which a topology manages, "Not read." (P8),
-and its KubeadmConfigTemplate text with the words of P11; the definitions
-refused, the infrastructure machine template as text with why (SPEC-0004, S2),
-and the KubeadmConfigTemplate still a link to its node, which needs no
-definition (P12); the read of the providers refused, the mark Not known;
-and, as case 4 of that session does on the page of the Clusters, every kind of
-the two pages granted over the whole cluster with no watch of every resource of
-the core group, every namespace selected: over each page, with its rows, the
-notice that the list was read once, at its time, over the whole cluster, and is
-not followed (SPEC-0004, P34; "The states that are not the happy one"). The
-session of the two pages records the requests of the frame: none a write, none a
-Secret, none `v1beta1`, none a `scale` subresource and none for the
-KubeadmConfigTemplates while no tree is open, with the five planted runs of
+of SPEC-0004, SPEC-0005, SPEC-0006 and SPEC-0028 are (TESTING.md, "What each
+session checks"): the MachineDeployments refused in the namespace of `healthy`,
+the list said once with the permission; the MachineSets and the Machines
+refused, each row with its counters, its activity Unknown beside those of its
+conditions, and the sections Rollout and Machines that say what they could not
+read; the MachineDeployments refused on the page of the MachineSets, the owner
+as text and the revision with no word; the Clusters refused, the Cluster column
+as text, the row Desired of the MachineDeployment of `healthy`, which a topology
+manages, "Not read." (P8), and its KubeadmConfigTemplate text with the words of
+P11; the definitions refused, the infrastructure machine template as text with
+why (SPEC-0004, S2), and the KubeadmConfigTemplate still a link to its node,
+which needs no definition (P12); the read of the providers refused, the mark Not
+known; and, as case 4 of that session does on the page of the Clusters, every
+kind of the two pages granted over the whole cluster with no watch of every
+resource of the core group, every namespace selected: over each page, with its
+rows, the notice that the list was read once, at its time, over the whole
+cluster, and is not followed (SPEC-0004, P34; "The states that are not the happy
+one"). The session of the two pages records the requests of the frame: none a
+write, none a Secret, none `v1beta1`, none a `scale` subresource and none for
+the KubeadmConfigTemplates while no tree is open, with the five planted runs of
 "Safety", each seen failing on its own assertion. A request for the
 KubeadmConfigTemplates is judged by the address of the frame when it was sent,
 as Playwright last saw it when it reported the request, as the sessions decide
