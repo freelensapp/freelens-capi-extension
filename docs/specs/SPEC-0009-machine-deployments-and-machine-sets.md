@@ -118,7 +118,7 @@ Included:
 - The documents that this view changes, in the same pull request (kit,
   `docs/process.md`, "The loop"): DESIGN.md ("Navigation", the children of the
   root entry and where the references to the two kinds go, and "Words", the
-  words of this view), AGENTS.md ("CRD KubeObject Pattern", the two models),
+  words of this view), ARCHITECTURE.md ("The models", the two models),
   ARCHITECTURE.md ("What it reads"), TESTING.md (the fixture set that this view
   adds, the writes of its sessions, and the durations and the limits of its
   sessions and of the walk with its entries) and TRY-IT.md (the walk through
@@ -1812,7 +1812,8 @@ the KubeadmConfigTemplates while no tree is open, with the five planted runs of
 KubeadmConfigTemplates is judged by the address of the frame when it was sent,
 as Playwright last saw it when it reported the request, as the sessions decide
 the repeated keys of the lists of the host on the address of the frame that
-logged them (AGENTS.md, "Workflows"): it counts unless that address is the page
+logged them (TESTING.md, "The keys that the host repeats"): it counts unless
+that address is the page
 of the tree; a watch that the tree started counts as sent with the tree open,
 whenever it ends, and any request sent once the frame has left the tree counts.
 So `TEST_PLANT_TEMPLATE_READ`, sent while the frame shows a page of this spec
@@ -1948,7 +1949,8 @@ the limit passes, so that a session after it never reads a rollout that this one
 left running. The duration of the rollout is measured once, on the runner of the
 job, before the pull request that brings the session: the limit of the wait is
 set from it, the limit of the step of the sessions of the real project, `timeout
-2400` today (AGENTS.md, "Workflows"), is raised if the session does not fit, and
+2400` today (TESTING.md, "The limits of the steps"), is raised if the session
+does not fit, and
 TESTING.md records the measure and both limits ("Continuous integration").
 
 ### Manual verification
@@ -2694,8 +2696,8 @@ under the delegation for M2, each for the review of the milestone:
   type-checked and not run before it: CI runs them. The walk of SPEC-0007, which
   now follows the door to the MachineDeployments from the details of the
   Clusters of `healthy` and of `deleting`, over their page and in the host, runs
-  in the full scope alone, at night or started by hand (TESTING.md, "What runs
-  when").
+  in the full scope alone, at night or started by hand (TESTING.md, "The long
+  suite").
 - **The documents.** The table "Supported APIs" of the README says "a page with
   their list and details", the details being the minimal drawer until the fourth
   pull request. Its "Permissions" says that the page never lists the
@@ -3116,7 +3118,8 @@ for the review of the milestone:
   registers. The sessions left a repeated key out on a list of the host alone.
   Since the session of the events (SPEC-0017), the first that opens this panel,
   they leave it out in the details of the host too, for a key that the
-  definition repeats in the version of the object (AGENTS.md, "Workflows"), so
+  definition repeats in the version of the object (TESTING.md, "The keys that
+  the host repeats"), so
   the session of the seventh pull request has nothing to add for it.
 - **What is not measured.** The table of the MachineSets in a drawer that is
   narrowed, where it scrolls in its box under its floor; and the widest of its
@@ -3503,8 +3506,8 @@ step of those sessions reads it in a run of the full scope of
 real project in a run of `test-environment.yaml` started the same way. A new
 session in Freelens goes to the short scope only if that scope stays within
 about ten minutes with it, and inside the window of its one apply; else it goes
-to the full scope (TESTING.md, "What runs when"). The other sentences of this
-spec stay as approved.
+to the full scope (TESTING.md, "What a pull request runs"). The other sentences
+of this spec stay as approved.
 
 Decided while implementing the move to Freelens 2.2 on 2026-12-25, under the
 delegation for M2, for the views that this spec still has to build: at `v2.2.0`

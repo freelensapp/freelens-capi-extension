@@ -428,7 +428,7 @@ Every new test is seen failing once on the rule that it holds.
 
 ### In Freelens, on the definitions
 
-The session `events`, in the full scope alone (TESTING.md, "What runs when"), in
+The session `events`, in the full scope alone (TESTING.md, "The long suite"), in
 a step of its own with no new apply of the fixtures. It uses no state of them: an
 Event names a uid, which exists only once its object is applied. As the session
 of the controllers (SPEC-0006, P21), it makes through the scripts, with

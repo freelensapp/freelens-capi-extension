@@ -5,8 +5,8 @@
 
 // The readers of the page of the runtime extensions and of the details of an ExtensionConfig (SPEC-0015, P10 to P12),
 // shared by their session, by the walk of the pass and by the restricted session. A cell of the page is found by its test
-// id, never by the class of its column (AGENTS.md, "Workflows"). Its name does not match `*.tests.ts`, so Vitest does not
-// collect it as a session.
+// id, never by the class of its column (TESTING.md, "How a session finds a cell"). Its name does not match
+// `*.tests.ts`, so Vitest does not collect it as a session.
 
 import { extensionPageAddress } from "./extension-helpers";
 import { settledSections } from "./ip-addresses-page";

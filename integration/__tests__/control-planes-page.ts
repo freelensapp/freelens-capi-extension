@@ -6,8 +6,8 @@
 // The readers of the page of the control planes and of the details of a control plane and of a KubeadmControlPlaneTemplate
 // (SPEC-0011), shared by the session of the control planes, the restricted session, the session of the real tier and the
 // walk of the pass: what `list-page.ts` shares, with the cells, the sections and the table of the Members. A cell of the
-// page is found by its test id, never by the class of its column (AGENTS.md, "Workflows"). Its name does not match
-// `*.tests.ts`, so Vitest does not collect it as a session.
+// page is found by its test id, never by the class of its column (TESTING.md, "How a session finds a cell"). Its name
+// does not match `*.tests.ts`, so Vitest does not collect it as a session.
 
 import { drawersScrollAround, settledView } from "./cluster-classes-page";
 import { extensionPageAddress } from "./extension-helpers";

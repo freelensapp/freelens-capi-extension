@@ -9,8 +9,8 @@
 // of the host draws by scrolling it, and reads the sections of the details by their test ids, each control that opens
 // something told by what it opens, with the cells, the sections and the stages of a Machine.
 // A cell of the page is found by what it holds, its test id, never by the class of its column, which the CSS module of
-// the page names (AGENTS.md, "Workflows"). They wait on content, never on a time, and change nothing. Its name does not
-// match `*.tests.ts`, so Vitest does not collect it as a session.
+// the page names (TESTING.md, "How a session finds a cell"). They wait on content, never on a time, and change nothing.
+// Its name does not match `*.tests.ts`, so Vitest does not collect it as a session.
 
 import { extensionPageAddress } from "./extension-helpers";
 import { drawerDetailsOf, everyRow, openListPage, rowBySearch, rowsOfList, sectionTexts } from "./list-page";

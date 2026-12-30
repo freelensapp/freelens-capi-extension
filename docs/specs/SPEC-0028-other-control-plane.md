@@ -213,9 +213,9 @@ Included:
   `docs/specs.md`, "Evidence"); and the row of the roadmap. In the pull requests
   of the implementation ("Notes and deviations"): TESTING.md, the states, the
   cluster of the captures and its commands, the pins, the jobs of CI, and its
-  sentence on what no workflow uploads (P7); AGENTS.md, "Common Commands" and
-  "Workflows", for the commands of the captures, the new session and the job of
-  the captures; ARCHITECTURE.md, "What it reads", and the README,
+  sentence on what no workflow uploads (P7); TESTING.md, "Commands" and "How the
+  sessions run", for the commands of the captures, the new session and the job
+  of the captures; ARCHITECTURE.md, "What it reads", and the README,
   "Permissions", for the TenantControlPlanes; TRY-IT.md, for the Kamaji
   Clusters; and the row of the roadmap again.
 
@@ -3012,7 +3012,7 @@ request updates the row of the roadmap (kit, `docs/specs.md`, "The roadmap").
    repository, no checksum but the fixed value of P6 and each file against the
    digests of its README, which come with the sets (2), and the case of the pin
    of the Kamaji extension, which comes with that pin (3); and what TESTING.md
-   and AGENTS.md say of them. The nine states are known to
+   says of them. The nine states are known to
    `pnpm e2e:fixtures:capture:kamaji` alone, in a list of their own, and not to
    `statesOf(["all"])` (`e2e/scripts/states.mts:995-1008`). It needs the
    definitions on the first tier because its reads name the kinds of Kamaji
@@ -3190,7 +3190,7 @@ item above, and these were decided while implementing it:
   kinds of another, which a unit case of a command could not see, the commands
   that need a cluster having none.
 - Decided while implementing: the kit stays cited at `v0.1.5`, the version at
-  which this spec read it, though AGENTS.md follows `v0.1.9` since.
+  which this spec read it, though AGENTS.md follows `v0.1.10` since.
 - Seen while implementing, on a machine at hand with Linux on amd64, where the
   machine shut its Linux down between two commands and its Docker started the
   node of the cluster of the captures again: the webhooks of Cluster API

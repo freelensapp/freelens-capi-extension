@@ -6,8 +6,8 @@
 // The readers of the page of the providers and of the details of a provider (SPEC-0016), shared by their session, by the
 // walk, by the restricted session and by the session of the real project. The page draws the plain table of the host, not
 // a list of objects, with every row at once, so the readers of `list-page.ts` do not serve it: its root is
-// PROVIDERS_LIST. A cell is found by its test id, never by the class of its column (AGENTS.md, "Workflows"). Its name does
-// not match `*.tests.ts`, so Vitest does not collect it as a session.
+// PROVIDERS_LIST. A cell is found by its test id, never by the class of its column (TESTING.md, "How a session finds a
+// cell"). Its name does not match `*.tests.ts`, so Vitest does not collect it as a session.
 
 import { extensionPageAddress, navigateCluster } from "./extension-helpers";
 import { writeSearch } from "./list-search";

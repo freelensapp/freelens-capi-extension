@@ -504,8 +504,8 @@ The same file holds two ClusterClasses of its own, in the namespace of `ip-addre
 ### In Freelens, and with the real project
 
 - On the definitions and the fixtures, one session for the two pages, in the full scope alone, in a step of its own
-  after an apply of the fixtures, since a claim that waits changes its tone with time (TESTING.md, "The scopes of the
-  integration tests"): the rows of P15 with their cells; the details of `fulfilled`, `waiting`, `exhausted`,
+  after an apply of the fixtures, since a claim that waits changes its tone with time (TESTING.md, "The long suite"):
+  the rows of P15 with their cells; the details of `fulfilled`, `waiting`, `exhausted`,
   `pool-not-ready`, `cluster-gone` and `other`; the pool opened in the host; the filter `cluster` from the details of
   the Cluster and back; the notice of P9 and an address found by the search in it; the shared sections of a claim
   equal in the tree; the rows and the details of the seven ExtensionConfigs, on the page and in the panel of the host;

@@ -60,8 +60,8 @@ Included:
   sections (P9 to P11), and what a message may quote of their files (P12).
 - The changes of SPEC-0003 that P6 and P12 need, and the documents that the
   view changes, in the pull request that changes them: DESIGN.md
-  ("Navigation", "Words", "What the details never show"), AGENTS.md ("CRD
-  KubeObject Pattern"), ARCHITECTURE.md ("What it reads"), TESTING.md,
+  ("Navigation", "Words", "What the details never show"), ARCHITECTURE.md ("The
+  models", "What it reads"), TESTING.md,
   TRY-IT.md, the README ("Supported APIs", what it reads and what it never
   shows), and the catalog of the pass of SPEC-0007.
 
@@ -570,7 +570,7 @@ own and removed at the end.
 ### In Freelens
 
 One session, on the cluster of the definitions, in the full scope alone
-(TESTING.md, "The scopes of the integration tests"), in a step of its own with
+(TESTING.md, "The long suite"), in a step of its own with
 no new apply of the fixtures, since nothing that it checks changes with time:
 
 1. The page on `add-on-states`: the rows with their cells, the sort by Clusters,

@@ -647,9 +647,9 @@ R2 makes one workload cluster more in the real tier, in the full scope alone.
   starts from; in G7, a spec may say that a message is not repeated outside the
   confirmation; the answer of a write is read by `getResponse`, whose use the
   check of Safety allows once; "Not known" can outlast a change of the input.
-- **AGENTS.md**: "Safety" and the rule "Never typed and never read" of the
-  variables name `variable-schemas.ts` as their second module, for a
-  ClusterClass and this form alone; "Architecture" gains the modules above.
+- **ARCHITECTURE.md**: "What no model types", the rule of the variables, names
+  `variable-schemas.ts` as their second module, for a ClusterClass and this form
+  alone; "The files" gains the modules above.
 - **ROADMAP.md**: the row of SPEC-0024 alone.
 
 ## Assumptions and decisions

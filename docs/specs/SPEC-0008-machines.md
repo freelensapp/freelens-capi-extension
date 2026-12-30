@@ -89,8 +89,8 @@ Included:
 - The documents that this view changes, in the same pull request (kit,
   `docs/process.md`, "The loop"): DESIGN.md ("Navigation", the children of the
   root entry, and where the objects of a Cluster other than the Cluster wait
-  for a page of their kind, and "Words", the words of this view), AGENTS.md
-  ("CRD KubeObject Pattern", the model of Machine, and the field of a
+  for a page of their kind, and "Words", the words of this view),
+  ARCHITECTURE.md ("The models", the model of Machine, and the field of a
   KubeadmControlPlane that P5 reads),
   ARCHITECTURE.md ("What it reads"), TESTING.md (the fixture set that this
   view adds) and TRY-IT.md (the walk through this view on the demo), the

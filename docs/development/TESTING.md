@@ -300,6 +300,29 @@ on the MachineDeployments of the fixtures, and in
 `src/renderer/details/rollouts-item.test.tsx`, the row with its button and its
 confirmation.
 
+### The stub of the host
+
+`test/freelens-extensions.ts` stands for the host in the unit tests (AGENTS.md,
+"Tests and tooling"). It does what the host does where a case rests on it:
+
+- Its `Renderer.Component.ErrorBoundary` catches what an inner part throws and
+  shows the message until its `resetKey` changes, as the one of the host, and
+  draws its children one commit late, as the host does, so an effect of the view
+  around it that reads their elements runs before they are drawn. The boundary
+  that the host puts around a registered component is the host's to test, and is
+  not in the stub.
+- A text with a tooltip, a badge, the badge of a namespace, the age of an object
+  and a spinner are blocks, as in the host, which HTML allows in no paragraph:
+  React writes such an error in the console alone, so `test/element-nesting.ts`
+  fails the unit case that draws one, as the sessions in Freelens do.
+- The stores of the stub and `FakeStore` of `test/host-stores.ts` have the
+  `loadErrors` of the host: a test makes the read of a watch fail, fail again
+  and work with `failReload`, `failReloadAgain` and `recoverReload`.
+- The stub of the SDK builds its `KubeApi` as the host does, a function that
+  returns an object of a class of its own, `StubKubeApi`, with a `getWatchUrl`
+  that builds the address as the host builds it, so that a unit case fails on a
+  selector given in a way that the host would not call.
+
 ## The test environment
 
 Two tiers, each a kind cluster of its own name, with the version of kind that
@@ -468,6 +491,33 @@ it. Run again, it uses the kind cluster that it created.
 
 ### Commands
 
+The commands with their arguments:
+
+```bash
+pnpm e2e:cluster:up               # The real project: Cluster API and two workload clusters on kind; resumes
+pnpm e2e:cluster:up:definitions   # The definitions of Cluster API and of Kamaji alone, on another kind cluster
+pnpm e2e:cluster:up:kamaji        # The cluster of the captures of Kamaji, on Linux on amd64 alone; resumes
+pnpm e2e:cluster:up:bare          # A kind cluster with no definition of Cluster API, for the overview where it is not installed
+pnpm e2e:cluster:down             # Deletes the kind clusters of the scripts and their workload clusters; gives the host its setting back
+pnpm e2e:pins:check               # Downloads every pinned file and checks it, with no cluster
+pnpm e2e:fixtures:capture <state> # Captures the fixtures of a state, or of every state that it captures, from the real project
+pnpm e2e:fixtures:capture:kamaji <state> # Captures a Kamaji state, or all, from the cluster of the captures
+pnpm e2e:fixtures:up <state>      # Applies the fixtures of a state, or of all, to the cluster of the definitions
+pnpm e2e:fixtures:down            # Removes the fixtures from the cluster of the definitions
+pnpm e2e:fixtures:check           # Applies each fixture set, reads it back and compares it with its files
+pnpm e2e:upgrade <step>           # A step of the upgrade of a workload cluster of its own on the real project, to follow in the app: start, defer, ask, resume, end
+pnpm demo:up                      # e2e:cluster:up, then how to open it in Freelens
+pnpm demo:fleet [<cluster>...]    # The five workload clusters of the demo, each in a state of its own, on the real project; again from their start
+pnpm demo:down                    # Alias for e2e:cluster:down
+pnpm pre-review                   # The pass before a milestone review: Freelens dev in each theme, the walks, the report (SPEC-0007)
+pnpm pre-review walk --attach <endpoint> --profile <folder> --theme <name>:<variant> --cluster <cluster> --output <folder> [--packaged <extension>] # One walk of an application that is up, the official Freelens with the package of the extension too
+pnpm pre-review report <folder>... [--output <folder>] [--theme <name>:<variant>]... [--cluster <cluster>]... [--walk-only] # One report from the folders of several walks, against the walks that the run asked
+pnpm screenshots [--freelens <program>] [--extension <name or package>] [<picture>...] # The pictures of the README, in the official Freelens, over the fleet of the demo
+pnpm screenshots:take             # The same in the Freelens that is up, at FREELENS_CDP_URL
+```
+
+And what each one does:
+
 | Command                                       | What it does                                                                                                                                                                                        |
 | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm e2e:cluster:up`                         | The real project, as above. Run again, it resumes                                                                                                                                                   |
@@ -592,6 +642,23 @@ sets, `upgrade.mts` the steps of `pnpm e2e:upgrade`, `fleet.mts` the fleet of th
 sets are in the repository, those of both,
 which the commands of the fixtures and the sessions take, `fixtures.mts` what a
 capture and an apply do to an object, and `yaml.mts` the YAML of the fixtures.
+
+Node runs `e2e/scripts/*.mts` as they are, stripping their types, so
+`e2e/scripts/tsconfig.json` checks them as Node runs them: `module: NodeNext`,
+which wants the extension of every relative import, `verbatimModuleSyntax`,
+which wants `import type` for a type that Node would otherwise look for at run
+time, and `erasableSyntaxOnly`, which refuses syntax that stripping cannot
+remove, such as an enum. Each of the three fails `pnpm type:check:scripts` on a
+mistake that the other programs accept and Node rejects.
+
+`environment.mts` is the entry that the scripts of `package.json` run, and the
+only module that runs anything when it is imported: the commands are in
+`commands.mts`, and what they check and decide is in modules of pure functions,
+or of functions that take what they act on, such as `fetch`, a folder or the
+operations of `down`. Their unit tests are in `test/environment.test.ts`, which
+imports them by their `.mts` names, so `src/tsconfig.json` has
+`allowImportingTsExtensions`, and Vitest includes `test/**/*.test.ts` next to
+the tests of the sources.
 
 ## The fixtures
 
@@ -2501,6 +2568,300 @@ Each skips with a warning when Freelens dev does not answer or the real project
 cannot be reached through the scripts; with `CI` set, as in the long suite, it
 fails instead. Run locally, S6 uninstalls any installation of the Sveltos
 extension that the profile of Freelens dev has, and leaves none.
+
+## How the sessions run
+
+How the sessions attach to Freelens dev, how they reach the app, what they count
+as an error and the variables that they read are in AGENTS.md, "Workflows", as
+in the template of the extensions. Here is what this extension adds to that;
+what each session checks is in "What each session checks", below.
+
+### The entries of the profile
+
+The workflow seeds a profile that holds the cluster of the definitions alone
+(AGENTS.md, "Workflows"). The long suite needs more entries in the profile: the
+folder of the restricted session, readable by your user alone, where that
+session writes the kubeconfig of a second identity and deletes it at its end
+(SPEC-0004, P23), the kubeconfig of the kind cluster with no definition of
+Cluster API, `freelens-capi-bare`, which `pnpm e2e:cluster:up:bare` makes
+(SPEC-0006, P18), and, for the real tier, that of the real project and the
+folder of the kubeconfig of a workload cluster ("The long suite"). The catalog
+lists those clusters, and the cluster of each identity while its file is there.
+
+### The limits of the steps
+
+The workflow and `pnpm test:long` run each step once, with a limit, and nothing
+retries a test (AGENTS.md, "Workflows"). On a pull request the apply of the
+fixtures has 180 seconds, the short scope 600 and the session of the Machines
+150, so that the last one ends inside the 25 minutes that the marks of that one
+apply hold.
+
+The steps of the long suite, their limits and why each has its place are in
+`e2e/scripts/long-suite-steps.mts`: a limit is at least one and a half times the
+slowest run of its step ("What the steps take"). A step that reaches its limit
+fails, as a case that reaches its own does, and loses the report of the sessions
+after it, which a run of one file gives again.
+
+### How a session reaches the app
+
+The sessions reach the app through its renderer alone (AGENTS.md, "Workflows").
+The steps of the kubeconfig of a workload cluster are the exception: they reach
+the main process by the inspector of its Node, for the dialog of the system
+alone, and count its requests in its log
+(`integration/__tests__/main-process.ts`; "The steps of the kubeconfig of a
+workload cluster").
+
+The sessions wait for the sidebar before they open a page. They open a page of
+the extension in the frame of a cluster once the sidebar of the frame shows the
+root entry of the extension: a frame that starts draws its sidebar before it
+loads the extensions, and the host takes the address of a page that it has not
+enabled yet to its start page (`entryBeforeOpening` of `extension-pages.ts`;
+SPEC-0005, "Notes and deviations").
+
+A session or a walk that needs an entry in view calls `showEntry` of
+`integration/__tests__/pre-review-walk.ts`, or `showEntries` for all of them,
+which expand the root entry and the group first: the host draws the children of
+an entry only while it is expanded, and collapses them in a new profile.
+
+### The loads of the frame that are made again
+
+A cluster frame that did not render is loaded again for a request that the dev
+file route of Freelens failed (AGENTS.md, "Workflows"), and for the requests
+that Chromium refuses. Chromium refuses a request with
+`net::ERR_INSUFFICIENT_RESOURCES` when it cannot have the 2 MiB of shared memory
+that it reserves for each answer, on Linux in `/dev/shm`. A load of the cluster
+frame asks the dev server for each module of the renderer, thousands of them,
+and can find that memory still held by the load before it ("The refused loads of
+a frame", with the measures and what is not known). Chromium logs
+`Failed to load resource: net::ERR_INSUFFICIENT_RESOURCES` for each module that
+it refused (`isRefusedModuleLoad` of `expected-refusals.ts` tells them), and the
+frame does not start. It then goes on refusing the requests of that host for
+some seconds, so a load made at once dies as well, with its modules refused or
+on the error page of Chromium, and the frame never starts (SPEC-0007, "Notes and
+deviations").
+
+So `reloadClusterFrame` asks the renderer to collect its garbage before the
+reload, for ten seconds at most and failing no case for it, and after a refusal
+it and `openKindCluster` wait until the host has answered a module through
+Chromium for ten seconds in a row, asked from the root window every second, a
+minute and a half at most (`untilHostAnswers` of `frame-recovery.ts`), then load
+the frame again, with the same collection before, by navigating it to its
+address, which also takes it off the error page, and do the same once more when
+Chromium refuses modules of that load too, three loads in all
+(`loadAgainAfterRefusals` of `extension-helpers.ts`); once it rendered, they
+leave out of the errors the refusals of the loads before and of the waits. A
+refusal of any other request, and one of a frame that rendered without another
+load, counts. Each load says in the log how much shared memory the machine of
+the tests had free at the least.
+
+### The errors of one case
+
+Each case of the restricted session and of that of the ClusterClasses reports
+the errors that no check before its own had (`newErrors`), and a hook reads
+those that a failed case left, so an error fails one case, or the end of the
+session, and not every case after it.
+
+### The keys that the host repeats
+
+The list of the host for a custom resource keys its columns by the names of the
+printer columns of the CRD, and the details of the host for one object key their
+rows by them, and at `v1beta2` the CRDs of MachineDeployment and
+KubeadmControlPlane of Cluster API name two columns `Available`, their condition
+and their count of available replicas. React logs the repeated key as an error
+at every render of their lists and of their details in Freelens dev
+(`Encountered two children with the same key`). The session decides each such
+error in the handler of its message, as it arrives, on the address of the frame
+that logged it, found by the host of the script that logged it, as Playwright
+last saw it: Playwright follows the navigations of a frame in order with its
+console messages, so that is the address the frame had when it logged the error.
+
+The error is left out only when that address is the list of the host for a
+custom resource, `/crd/<group>/<plural>`, with no details panel open (no
+`kube-details` in it), or has the details of an object of an API group open,
+over any page, and the key is one that this view gives two of its columns or
+rows, as the host makes them from the CRD (`keysRepeatedBy` of
+`integration/__tests__/definition-fields.ts`). For the list: the name, the
+namespace, the printer columns of the version it reads (the stored one when it
+is served, else the served one of the highest priority) without those of a
+priority above 0, and the age. For the details: the printer columns of the
+version of the object, whatever their priority, without the age. `hostLists`
+reads the CRD before it opens a list; for a list that the session finds open,
+such as one that Freelens restores when it opens the cluster, and for the
+details, it is read when the first message arrives, and that decision waits for
+the read, which counts the error, with its reason, when it fails.
+
+Any other repeated key counts, those of the extension's own views included, and
+so does one of a list under the details of another kind. The message names the
+key alone, so a section of the extension in the details of the host that repeats
+the same key goes unseen there. `errors()` and the teardown wait until no
+decision is pending, those that start meanwhile included.
+
+### How a session finds a cell
+
+The list layout of the host gives each cell of a row the class of the head of
+its column. The lists of the host name that class after the column, so
+`.TableCell.name` finds the cell of the name in a list of the host, as
+`hostLists` does. The cells of the list of the extension carry instead the class
+that the CSS module of its page exports for the column, whose name the build
+makes, such as `_name_` and a hash: a session finds a cell of the page by what
+it holds, the cell of the name by the test id of the name, never by the id of
+its column, which matches nothing there.
+
+### What the session of the fixtures opens
+
+The workflow applies the fixtures of every state, each in a namespace of its
+own, so that the sessions of the views read several states at once on the one
+cluster and the one app; the session of the fixtures opens the states that
+`TEST_FIXTURE_STATE` names.
+
+The session of the fixtures changes nothing on the cluster: it checks that the
+namespace of its state is there, connects the cluster, and opens the list of the
+host for each kind of the set by its address, `/crd/<group>/<plural>`, in the
+cluster frame. It selects the namespace of the state in the namespace filter of
+the list, unless the filter already shows it: a new cluster shows only
+`default`, and the app keeps the selection for every namespaced list of the
+cluster. Without it the list shows nothing, and every check fails on its
+timeout. It opens no other page of the host, whose requests can log errors of
+their own: the Pods page asks for pod metrics, and kind has no metrics server.
+
+### The end of a session
+
+What a session does at its end, whatever it checks, is in AGENTS.md,
+"Workflows".
+
+**The finalizer of a Cluster before its namespace.** Where no controller runs,
+as on the cluster of the definitions, a Cluster that has the finalizer
+`cluster.cluster.x-k8s.io` never goes, and the deletion of its namespace hangs.
+A session that deletes such a Cluster takes the finalizer away with `kubectl`
+first, in its `afterAll` too, then deletes the namespace. No code of the
+extension does (SPEC-0026, "In Freelens, on the definitions").
+
+### The variables of the sessions
+
+Five variables of the sessions are in AGENTS.md, "Workflows". Beside them,
+`TEST_SCREENSHOTS_DIR` names a folder where the walk of the pass under its
+command, the session of the overview, the session of the controllers, the
+restricted session, the session of the events, that of the providers, that of
+the ClusterResourceSets and the session of the two extensions together take the
+screenshots of the check of the themes, the session of the tree taking none
+since the walk takes its nine (SPEC-0007, P8), `TEST_THEME` and
+`TEST_THEME_VARIANT` the theme and the variant that the profile of the run
+names, which the sessions of the tree, of the overview, of the events, of the
+providers and of the ClusterResourceSets check, and the variables of the planted
+runs of a session plant them; a variable counts only when it holds a value.
+
+### What each session needs
+
+The session of the fixtures needs the cluster of the definitions with the
+fixtures of its state, and the sessions of the Clusters and of the tree those of
+every state, `pnpm e2e:cluster:up:definitions` and `pnpm e2e:fixtures:up all`,
+and the kubeconfig of the scripts in "Kubeconfig Syncs" and in `KUBECONFIG`;
+each skips with a warning when the namespace of the fixtures is not there.
+
+The times of the fixtures move to the moment of their apply, which the API
+server writes as the time of creation, and of deletion, of every object of the
+fixtures, and the marks of step 1 of the sessions of the Clusters and of the
+tree hold for 25 minutes after it, which the unit cases of their expectations
+read as such (SPEC-0028, "Notes and deviations"): each fails at its start,
+saying so, when the Clusters of the fixtures were created longer ago, and a
+local run applies them again first, `pnpm e2e:fixtures:up all`.
+
+The session of the Machines, `pnpm test:integration:machines`, needs the same,
+holds for the same 25 minutes, and a local run applies the fixtures again before
+it, as the long suite does; so do the sessions of the MachineDeployments and of
+the MachineSets, `pnpm test:integration:machine-deployments`, of the
+MachinePools, `pnpm test:integration:machine-pools`, of the control planes,
+`pnpm test:integration:control-planes`, and of the ClusterClasses,
+`pnpm test:integration:cluster-classes`, which the long suite runs after it on
+the same apply, in this order.
+
+- The session of the events, `pnpm test:integration:events`, needs the cluster
+  of the definitions and no fixtures, and makes and deletes
+  `freelens-capi-events`, through the scripts;
+- that of the providers, `pnpm test:integration:providers`, needs the fixtures
+  of every state, of any age, and makes and deletes `freelens-capi-providers`;
+- that of the IP addresses and of the runtime extensions,
+  `pnpm test:integration:ip-addresses`, needs the fixtures of every state and
+  the set `ip-addresses` applied again less than seven minutes before,
+  `pnpm e2e:fixtures:up ip-addresses`, and writes nothing;
+- that of the ClusterResourceSets,
+  `pnpm test:integration:cluster-resource-sets`, needs those of every state too,
+  and makes and deletes `freelens-capi-add-on-states`.
+- That of the health checks and of the drain rules,
+  `pnpm test:integration:health-checks`, needs the fixtures of every state, of
+  any age, and the cluster with no Cluster API for one of its cases, and writes
+  nothing.
+- The restricted session needs a folder outside every repository, readable by
+  you alone, added once in "Kubeconfig Syncs" and named in
+  `TEST_RESTRICTED_KUBECONFIG_FOLDER`, and skips with a warning without it; the
+  profile keeps the namespaces of the filter of the cluster of the identity,
+  which a run that was killed can leave on refused ones ("Safety").
+- The sessions of the real tier need the real project, `pnpm e2e:cluster:up`,
+  and its kubeconfig in "Kubeconfig Syncs", with `TEST_KIND_CLUSTER_NAME` set to
+  `freelens-capi-management`; S6 uninstalls any installation of the Sveltos
+  extension that the profile has, and leaves none.
+- The session of the two extensions together needs what the session of the
+  Clusters needs, and the network at its first run, for the package of the
+  Kamaji extension, which the scripts keep in their cache; it uninstalls any
+  installation of the Kamaji extension that the profile has, and leaves none.
+- The steps of the way from a Machine to its Node (SPEC-0023) are in modules of
+  their own, `node-visits*.ts`, which the sessions `actions` and `actions-real`
+  call in one line each ("The steps of the way to a Node"). They write the
+  annotations of the Node of the kind cluster and put them back; D2 needs the
+  folder of `TEST_RESTRICTED_KUBECONFIG_FOLDER`, and R1 and R2 that of
+  `TEST_WORKLOAD_KUBECONFIG_FOLDER`, which the profile syncs too. They count the
+  GETs of a press in the main log, which has them only when Freelens dev runs
+  with `LOG_LEVEL=debug`.
+
+The sessions of the Clusters, of the tree, of the Machines, of the
+MachineDeployments and of the MachineSets, of the MachinePools, of the control
+planes, of the ClusterClasses, of the events, of the providers and of the
+ClusterResourceSets and the restricted session fail at their start, saying so,
+when the profile holds the Kamaji extension.
+
+### What each session writes
+
+- The session of the tree writes to `healthy` and undoes it, and makes and
+  deletes the large Cluster in `freelens-capi-tree-large`, through the scripts;
+- the session of the Machines deletes the worker Machine of `deleting` and
+  applies that set again, through the scripts;
+- the session of the control planes writes the status of the Machine of
+  `control-plane-single` and puts it back, through the scripts; and
+- the session of the Machines on the real project deletes a worker of
+  `freelens-capi-md`, which its MachineDeployment replaces;
+- that of the health checks on the real project makes and deletes a
+  MachineDrainRule, and has a worker of `freelens-capi-md` remediated;
+- that of the IP addresses on the real project makes and deletes a pool, two
+  claims and two ExtensionConfigs, in a namespace of its own that holds no
+  Cluster;
+- the session of the MachineDeployments and of the MachineSets makes and deletes
+  a MachineDeployment in a namespace of its own, and that of the
+  MachineDeployments on the real project starts a rollout of the one of
+  `freelens-capi-md` and waits for its end;
+- the session of the MachinePools makes and deletes a MachinePool in a namespace
+  of its own, and that of the MachinePools on the real project scales the pool
+  of `freelens-capi-mp` to 2 replicas and back to 1.
+
+### The command of each session
+
+Each of these runs one session, or those of the real tier, alone.
+
+```bash
+pnpm test:real-project    # vitest, the tests of the real tier, on the real project (a step of the long suite)
+pnpm test:integration:real-project # vitest, the sessions of the real tier, against Freelens dev on the real project (a step of the long suite)
+pnpm test:integration:large # vitest, the session of the large management cluster, against Freelens dev (a step of the long suite)
+pnpm test:integration:machines # vitest, the session of the Machines, against Freelens dev (on a pull request too)
+pnpm test:integration:machine-deployments # vitest, the session of the MachineDeployments and of the MachineSets, against Freelens dev (a step of the long suite)
+pnpm test:integration:machine-pools # vitest, the session of the MachinePools, against Freelens dev (a step of the long suite)
+pnpm test:integration:control-planes # vitest, the session of the control planes, against Freelens dev (a step of the long suite)
+pnpm test:integration:cluster-classes # vitest, the session of the ClusterClasses, against Freelens dev (a step of the long suite)
+pnpm test:integration:events # vitest, the session of the events, against Freelens dev (a step of the long suite)
+pnpm test:integration:actions # vitest, the session of the actions, which write, against Freelens dev (a step of the long suite)
+pnpm test:integration:providers # vitest, the session of the providers, against Freelens dev (a step of the long suite)
+pnpm test:integration:ip-addresses # vitest, the session of the IP addresses and of the runtime extensions, against Freelens dev (a step of the long suite)
+pnpm test:integration:cluster-resource-sets # vitest, the session of the ClusterResourceSets, against Freelens dev (a step of the long suite)
+pnpm test:integration:health-checks # vitest, the session of the health checks and of the drain rules, against Freelens dev (a step of the long suite)
+```
 
 ## What each session checks
 
@@ -5186,6 +5547,13 @@ the tree.
 
 ### The command of the pass
 
+The pass before a milestone review, `pnpm pre-review`, runs on a workstation
+too: a walk for each theme and each cluster, with the sessions of the views, and
+one report of them all (SPEC-0007, P4). Run on the branch of a pull request that
+touches a view, with the themes that it needs, it is the check of the themes of
+that pull request, and on the branch of one that changes the command, the trial
+of that change.
+
 `pnpm pre-review` runs `e2e/scripts/pre-review.mts`, its entry; what it decides
 is in `e2e/scripts/pre-review-command.mts`, the report in
 `e2e/scripts/pre-review-report.mts`, the reporter that it gives Vitest in
@@ -5476,6 +5844,34 @@ state folder of the scripts, a kubeconfig, a Secret, a screenshot or any other
 file of a cluster: what they upload is the report of the tests, with the names of
 the cases, why one failed and what they wrote to the log of the job.
 
+### The entries of knip
+
+The two passes of knip and its settings are in AGENTS.md, "Knip". The page of
+the Clusters imports the entry points of the status model, which reach every
+module of `src/common/status/` and four of the parsers, and the details of a
+Cluster import the fifth, the parser of the list annotation, for the pending
+hooks of the topology.
+
+The entries of the three modules of the tree in `src/common/views/` went with
+the page of the tree of a Cluster, which imports them (SPEC-0005, "Notes and
+deviations"). The entry of `src/common/status/index.ts` went with the list of
+the Clusters of SPEC-0004, whose page imports the model, and that of
+`src/common/parsers/list-annotation.ts`, the one parser that the model does not
+import, with their details, which import it (SPEC-0003, "Notes and deviations").
+The entries of the modules of the functions of the overview in
+`src/common/views/` went with its page, which imports them (SPEC-0006, "Notes
+and deviations").
+
+The scripts of the test environment need no entry: knip finds
+`e2e/scripts/environment.mts` in the scripts of `package.json`, which run it
+with `node`, and the other scripts through its imports. `project` lists
+`e2e/scripts/**/*.mts`, so that a script that nothing reaches is reported, and
+`typescript.config` lists their program.
+
+A script of `package.json` that runs others by a pattern, as `knip:check`, `dev`
+and `clean:all` do, has no `|` in it: knip splits a script at each one, also
+inside quotes, and reports what follows as an unlisted binary.
+
 ### The report of the tests
 
 The job of `unit-tests.yaml` and each job of the matrix of
@@ -5596,10 +5992,10 @@ frame, and before they navigate it to its address to load it again
 button does); the second was not measured, since no load was refused in the runs
 with the first. The load does without it: a collection that fails, or that does
 not end in ten seconds, is said in the log and fails no case. A refused load is
-still made again (AGENTS.md, "Workflows"), for the loads that the collection
-does not reach and for a machine that has little shared memory for another
-reason. Each load, refused or not, says in the log of its session how much
-`/dev/shm` of the machine of the tests had free at the least
+still made again ("The loads of the frame that are made again"), for the loads
+that the collection does not reach and for a machine that has little shared
+memory for another reason. Each load, refused or not, says in the log of its
+session how much `/dev/shm` of the machine of the tests had free at the least
 (`SharedMemoryWatch` of `integration/__tests__/frame-recovery.ts`, read every
 250 ms): so the log of a run holds the measure of its runner, and shows a load
 that kept its buffers, whose pages, or the load after it, can meet refusals

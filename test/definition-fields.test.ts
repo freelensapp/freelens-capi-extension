@@ -88,7 +88,8 @@ describe("the fields of a definition that the columns of a list of the host come
   });
 });
 
-// The views of the host that repeat a key, whose errors the sessions leave out (AGENTS.md, "Workflows"): the definitions
+// The views of the host that repeat a key, whose errors the sessions leave out (docs/development/TESTING.md, "The keys
+// that the host repeats"): the definitions
 // are written for the purpose, one with the two columns `Available` of a MachineDeployment at `v1beta2`.
 describe("the view of the host that an address shows", () => {
   const frame = "https://0123.renderer.freelens.app:9080";

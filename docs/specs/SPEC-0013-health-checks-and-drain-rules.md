@@ -619,7 +619,7 @@ A selector that is not valid, which the webhook refuses, has unit cases alone.
 ### In Freelens, on the definitions and the fixtures
 
 In the full scope alone, in a step of its own after an apply of the fixtures
-(TESTING.md, "The scopes of the integration tests"), with the namespaces of
+(TESTING.md, "The long suite"), with the namespaces of
 every state selected:
 
 - The two lists: every row as the cells say, the default order, the search by
