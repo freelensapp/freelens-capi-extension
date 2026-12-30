@@ -7,6 +7,7 @@
 // SPEC-0028: the cluster of the captures, its pins and its providers, the commands, the nine states, the cleaning and
 // the README of their sets and the definitions of Kamaji on the first tier.
 
+import { once } from "node:events";
 import {
   existsSync,
   mkdirSync,
@@ -21,6 +22,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { Worker } from "node:worker_threads";
 import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { filesOfTarball, headerChecksum } from "../e2e/scripts/archives.mts";
@@ -64,6 +66,7 @@ import {
   TIER_RESOURCES,
   TIERS,
   takeDown,
+  workOnFixtures,
 } from "../e2e/scripts/commands.mts";
 import {
   everyPinnedFile,
@@ -210,13 +213,14 @@ import type {
   CapturesTier,
   DefinitionsSession,
   DownOperations,
+  FixturesWork,
   InventoryProvider,
   ProviderDeployment,
   Tier,
   Workload,
 } from "../e2e/scripts/commands.mts";
 import type { Fetch, PinnedFile } from "../e2e/scripts/downloads.mts";
-import type { KubeObject } from "../e2e/scripts/fixtures.mts";
+import type { KubeObject, SetFailure } from "../e2e/scripts/fixtures.mts";
 import type { ConntrackHost } from "../e2e/scripts/host.mts";
 import type { KamajiProject, KamajiState } from "../e2e/scripts/kamaji.mts";
 import type { FixtureState, RealProject } from "../e2e/scripts/states.mts";
@@ -2770,8 +2774,9 @@ describe("the apply of a fixture", () => {
 
   it("counts a set that failed once, however many failures it has, and says every failure", () => {
     const healthy = { set: "healthy", problems: ["one", "other", "removing it: refused"] };
+    const failed = "do not read back as their files, or could not be removed";
 
-    expect(setFailuresMessage([healthy], 26)).toBe(
+    expect(setFailuresMessage([healthy], 26, failed)).toBe(
       [
         "1 of 26 fixture sets do not read back as their files, or could not be removed:",
         "healthy:",
@@ -2780,7 +2785,7 @@ describe("the apply of a fixture", () => {
         "  removing it: refused",
       ].join("\n"),
     );
-    expect(setFailuresMessage([{ set: "paused", problems: ["refused"] }, healthy], 26).split("\n")).toEqual([
+    expect(setFailuresMessage([{ set: "paused", problems: ["refused"] }, healthy], 26, failed).split("\n")).toEqual([
       "2 of 26 fixture sets do not read back as their files, or could not be removed:",
       "paused:",
       "  refused",
@@ -2790,7 +2795,49 @@ describe("the apply of a fixture", () => {
       "  removing it: refused",
     ]);
     // The check makes its message before it knows whether it needs it.
-    expect(() => setFailuresMessage([], 26)).not.toThrow();
+    expect(() => setFailuresMessage([], 26, failed)).not.toThrow();
+  });
+});
+
+describe("the workers of a command of the fixtures", () => {
+  const workOn = (states: readonly string[]): FixturesWork => ({
+    command: "fixtures-up",
+    states,
+    taken: new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT),
+  });
+
+  it("take each state once between them, and go on after one that failed", () => {
+    const work = workOn(["healthy", "paused", "deleting", "upgrading"]);
+    const taken: string[] = [];
+    let second: SetFailure[] = [];
+
+    const first = workOnFixtures(work, (state) => {
+      taken.push(`first ${state.name}`);
+      if (state.name !== "healthy") return [];
+
+      // While the first worker is on its first state, the second takes the others.
+      second = workOnFixtures(work, (other) => {
+        taken.push(`second ${other.name}`);
+        if (other.name === "paused") throw new Error("refused");
+        return [];
+      });
+      return ["one", "other"];
+    });
+
+    expect(taken).toEqual(["first healthy", "second paused", "second deleting", "second upgrading"]);
+    expect(first).toEqual([{ set: "healthy", problems: ["one", "other"] }]);
+    expect(second).toEqual([{ set: "paused", problems: ["refused"] }]);
+  });
+
+  it("start from the file that the commands name, and send the states that failed", async () => {
+    const worker = new Worker(new URL("../e2e/scripts/fixtures-worker.mts", import.meta.url), {
+      workerData: workOn(["no-such-state"]),
+    });
+
+    // The name is refused before any run of kubectl.
+    await expect(once(worker, "message")).resolves.toEqual([
+      [{ set: "no-such-state", problems: [expect.stringContaining("no-such-state is not a state of the fixtures")] }],
+    ]);
   });
 });
 

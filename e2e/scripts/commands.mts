@@ -34,10 +34,12 @@
 // kubeconfig of the user, and check that a run left it as it was.
 
 import { spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { cpus, homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { Worker } from "node:worker_threads";
 import { filesOfTarball } from "./archives.mts";
 import { assertKindNode, assertLocalDocker, ensure, localApiServer, workloadContainerIds } from "./checks.mts";
 import {
@@ -2494,53 +2496,121 @@ export function removeObjects(session: Pick<TierSession, "kubectl">, namespace: 
   removeNamespaceObjects(session.kubectl, namespace);
 }
 
-function fixturesUp(states: readonly SetState[]): void {
-  verifyTarget(DEFINITIONS);
-  for (const state of states) applyFixtures(state);
+// The round trip of a fixture set, which returns every problem that it found: the set applied to the cluster of the
+// definitions, every object read back at the version of its file, cleaned as a capture is, and compared with its file;
+// the times of creation and of deletion, which only the API server writes, apart. The set is removed after its check.
+function checkFixtures(state: SetState): string[] {
+  const problems: string[] = [];
+
+  try {
+    const runAt = applyFixtures(state);
+    const read = readNamespace(definitions, state.namespace, DEFINITIONS_RESOURCES).map(
+      (object) => cleanObject(object, secondsBetween(runAt, CAPTURE_TIME)).object,
+    );
+    const extensions = extensionConfigsOf(state);
+
+    problems.push(
+      ...roundTripDifferences(readFixtureSet(folderOf(state)), read),
+      ...(extensions.length ? checkExtensionConfigs(definitions, extensions, runAt) : []),
+    );
+    if (!problems.length) console.log(`${state.name}: every object reads back as its file`);
+  } catch (error) {
+    problems.push(message(error));
+  } finally {
+    try {
+      removeFixtures(state);
+    } catch (error) {
+      problems.push(`removing it: ${message(error)}`);
+    }
+  }
+  return problems;
 }
 
-function fixturesDown(states: readonly SetState[]): void {
+// What each command of the fixtures does on one state: it returns the problems that it found, or throws.
+const ON_EACH_STATE = {
+  "fixtures-up": (state: SetState): string[] => {
+    applyFixtures(state);
+    return [];
+  },
+  "fixtures-down": (state: SetState): string[] => {
+    removeFixtures(state);
+    return [];
+  },
+  "fixtures-check": checkFixtures,
+};
+
+// What the workers of a command of the fixtures share: the command, the names of its states, and how many of these were
+// taken.
+export interface FixturesWork {
+  readonly command: keyof typeof ON_EACH_STATE;
+  readonly states: readonly string[];
+  readonly taken: SharedArrayBuffer;
+}
+
+// What one worker of a command of the fixtures does (`fixtures-worker.mts`): it takes the next state that no worker has
+// taken, until none is left, and returns those that failed. One that fails does not stop the others.
+export function workOnFixtures(
+  { command, states, taken }: FixturesWork,
+  onState: (state: SetState) => string[] = ON_EACH_STATE[command],
+): SetFailure[] {
+  const count = new Int32Array(taken);
+  const failures: SetFailure[] = [];
+
+  for (let index = Atomics.add(count, 0, 1); index < states.length; index = Atomics.add(count, 0, 1)) {
+    let problems: string[];
+
+    try {
+      problems = statesOf([states[index]]).flatMap(onState);
+    } catch (error) {
+      problems = [message(error)];
+    }
+    if (problems.length) failures.push({ set: states[index], problems });
+  }
+  return failures;
+}
+
+// How many states a command of the fixtures works on at a time, each in a namespace of its own. The time goes in the
+// runs of kubectl, which a worker waits for one by one, so there is a worker for each processor of a hosted runner.
+const STATES_AT_ONCE = 4;
+
+// Runs a command of the fixtures on its states, in workers of this process, which holds the lock of the state folder
+// for them. Every state that failed is reported after the others, and makes the command fail.
+async function onFixtures(command: FixturesWork["command"], states: readonly SetState[], failed: string) {
+  const work: FixturesWork = {
+    command,
+    states: states.map((state) => state.name),
+    taken: new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT),
+  };
+
   verifyTarget(DEFINITIONS);
-  for (const state of states) removeFixtures(state);
+
+  const workers = await Promise.allSettled(
+    Array.from({ length: Math.min(STATES_AT_ONCE, states.length) }, async (): Promise<SetFailure[]> => {
+      const worker = new Worker(new URL("./fixtures-worker.mts", import.meta.url), { workerData: work });
+
+      return (await once(worker, "message"))[0];
+    }),
+  );
+  const failures = workers.flatMap((worker) => {
+    if (worker.status === "rejected") throw worker.reason;
+    return worker.value;
+  });
+
+  failures.sort((a, b) => work.states.indexOf(a.set) - work.states.indexOf(b.set));
+  ensure(!failures.length, setFailuresMessage(failures, states.length, failed));
+}
+
+async function fixturesUp(states: readonly SetState[]): Promise<void> {
+  await onFixtures("fixtures-up", states, "could not be applied");
+}
+
+async function fixturesDown(states: readonly SetState[]): Promise<void> {
+  await onFixtures("fixtures-down", states, "could not be removed");
   console.log(`Removed the fixtures of ${states.map((state) => state.name).join(", ")} from ${DEFINITIONS.context}`);
 }
 
-// The round trip of the fixtures: each set applied to the cluster of the definitions, every object read back at
-// the version of its file, cleaned as a capture is, and compared with its file; the times of creation and of
-// deletion, which only the API server writes, apart. Each set is removed after its check. Every difference is
-// reported, and makes the command fail.
-function fixturesCheck(states: readonly SetState[]): void {
-  const failures: SetFailure[] = [];
-
-  verifyTarget(DEFINITIONS);
-  for (const state of states) {
-    const problems: string[] = [];
-
-    try {
-      const runAt = applyFixtures(state);
-      const read = readNamespace(definitions, state.namespace, DEFINITIONS_RESOURCES).map(
-        (object) => cleanObject(object, secondsBetween(runAt, CAPTURE_TIME)).object,
-      );
-      const extensions = extensionConfigsOf(state);
-      const found = [
-        ...roundTripDifferences(readFixtureSet(folderOf(state)), read),
-        ...(extensions.length ? checkExtensionConfigs(definitions, extensions, runAt) : []),
-      ];
-
-      if (found.length) problems.push(...found);
-      else console.log(`${state.name}: every object reads back as its file`);
-    } catch (error) {
-      problems.push(message(error));
-    } finally {
-      try {
-        removeFixtures(state);
-      } catch (error) {
-        problems.push(`removing it: ${message(error)}`);
-      }
-    }
-    if (problems.length) failures.push({ set: state.name, problems });
-  }
-  ensure(!failures.length, setFailuresMessage(failures, states.length));
+async function fixturesCheck(states: readonly SetState[]): Promise<void> {
+  await onFixtures("fixtures-check", states, "do not read back as their files, or could not be removed");
   console.log(`The ${states.length} fixture sets read back as their files`);
 }
 

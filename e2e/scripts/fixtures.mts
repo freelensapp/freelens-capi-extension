@@ -785,11 +785,11 @@ export interface SetFailure {
   readonly problems: readonly string[];
 }
 
-// What the check of the fixture sets says when it fails: how many of the sets that it checked failed, and every failure
-// of each under its name.
-export function setFailuresMessage(failures: readonly SetFailure[], checked: number): string {
+// What a command of the fixtures says when it fails: how many of its sets failed, in the words of the command, and every
+// failure of each under its name.
+export function setFailuresMessage(failures: readonly SetFailure[], sets: number, failed: string): string {
   return [
-    `${failures.length} of ${checked} fixture sets do not read back as their files, or could not be removed:`,
+    `${failures.length} of ${sets} fixture sets ${failed}:`,
     ...failures.flatMap(({ set, problems }) => [`${set}:`, ...problems.map((problem) => `  ${problem}`)]),
   ].join("\n");
 }
