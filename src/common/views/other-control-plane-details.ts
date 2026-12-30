@@ -63,7 +63,8 @@ export interface OtherControlPlaneDetails {
   readonly object: KubeObjectData;
   readonly status: NodeStatusSection;
   readonly place: OtherControlPlanePlace;
-  // Undefined for a control plane that keeps no replicas: neither `spec.replicas` nor a counter (P14, 4).
+  // Undefined for a control plane that keeps no replicas: neither `spec.replicas` nor a counter,
+  // nor a scale in its definition (P14, 4; SPEC-0018, P1).
   readonly replicas: ControlPlaneReplicas | undefined;
   readonly versions: VersionRows;
   readonly contract: OtherControlPlaneContract;

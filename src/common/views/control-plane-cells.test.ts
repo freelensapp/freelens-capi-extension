@@ -464,6 +464,11 @@ describe("the Replicas of a control plane (P8; SPEC-0028, P10)", () => {
       setByPending: false,
       sort: [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY],
     });
+    // A scale in its definition says that its kind keeps them too (SPEC-0018, P1).
+    expect(replicasCell({ ...rowOf("kamaji-provisioning", unset), scalesReplicas: true })).toMatchObject({
+      text: "N/A",
+      tooltip: expect.arrayContaining(["Desired: N/A, not written yet"]),
+    });
     // One counter, or the desired alone, is enough for a kind that keeps them.
     expect(replicasCell(rowOf("kamaji-healthy", unset)).text).toBe("1/N/A");
     expect(replicasCell(rowOf("no-status", unset))).toMatchObject({

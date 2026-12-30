@@ -86,7 +86,7 @@ export const ALLOWED_WRITES: readonly AllowedWrite[] = [
   { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/replicas" },
   { verb: "patch", group: "cluster.x-k8s.io", resource: "machinesets", path: "/spec/replicas" },
   { verb: "patch", group: "cluster.x-k8s.io", resource: "machinepools", path: "/spec/replicas" },
-  // The number in the topology of a Cluster, `<n>` the index of an entry found by its name (SPEC-0018, P1).
+  // The number in the topology of a Cluster, `<n>` the index of an entry found by its name (SPEC-0018, P3, G2).
   {
     verb: "patch",
     group: "cluster.x-k8s.io",

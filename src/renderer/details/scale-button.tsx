@@ -11,9 +11,10 @@
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
 import { useId, useState } from "react";
-import { numberOfNow, scalePlanOf } from "../../common/views/scaling";
+import { partNowOf } from "../../common/views/part-scaling";
+import { isOfSameObject, numberOfNow, scalePlanOf } from "../../common/views/scaling";
 import { SCALE_WORDS } from "../../common/views/words";
-import { ActionButton } from "./action-button";
+import { ActionButton, useFollowed } from "./action-button";
 import scaleStyles from "./scale-button.module.scss";
 
 import type { ComponentType, ReactElement } from "react";
@@ -21,7 +22,7 @@ import type { ComponentType, ReactElement } from "react";
 import type { PartScaling } from "../../common/views/part-scaling";
 import type { Scaling } from "../../common/views/scaling";
 import type { ActionFormProps } from "../writes/action-state";
-import type { DrawnAction } from "./action-button";
+import type { DrawnAction, Followed } from "./action-button";
 
 const {
   Component: { DrawerItem, Input },
@@ -48,21 +49,35 @@ export function ScaleButton({ scaling }: ScaleButtonProps): ReactElement {
       testId={SCALE_BUTTON}
       button={scaling.state === "none" ? undefined : buttonOf(scaling)}
       value={scaling}
-      isSame={isSame}
+      isSame={isOfSameObject}
     />
   );
 }
 
+/**
+ * Has the confirmation that a button of the table Parts opened follow its entry through every render of the table, also
+ * once the row of the entry, and its button with it, has left it (P4).
+ */
+export function useFollowedPart(scalings: readonly PartScaling[]): Followed<PartScaling> {
+  return useFollowed((opened) => partNowOf(opened, scalings));
+}
+
+export interface PartScaleButtonProps {
+  readonly scaling: PartScaling;
+  /** Of the table, by `useFollowedPart`. */
+  readonly followed: Followed<PartScaling>;
+}
+
 /** The button of an entry of the table Parts: that of its object, or off with why while it has none (P2, P4). */
-export function PartScaleButton({ scaling }: { readonly scaling: PartScaling }): ReactElement {
-  // One button for both, so that an object that is read again leaves its open confirmation where it was.
+export function PartScaleButton({ scaling, followed }: PartScaleButtonProps): ReactElement {
+  // One button for both, which keeps the focus while an object is read again.
   return (
     <ActionButton<PartScaling, string>
       label={SCALE_WORDS.button}
       testId={SCALE_BUTTON}
       button={partButtonOf(scaling)}
       value={scaling}
-      isSame={isSamePart}
+      followed={followed}
     />
   );
 }
@@ -86,7 +101,7 @@ function partButtonOf(part: PartScaling): DrawnAction<PartScaling, string> | und
 
   return {
     ...button,
-    // What it follows is of this object alone (`isSamePart`), so it is always one that was found.
+    // What it follows is of this object alone (`partNowOf`), so it is always one that was found.
     actionOf: (read) =>
       actionOf(() => {
         const now = read();
@@ -94,10 +109,6 @@ function partButtonOf(part: PartScaling): DrawnAction<PartScaling, string> | und
         return now.state === "of-object" ? now.scaling : scaling;
       }),
   };
-}
-
-function isSamePart(one: PartScaling, other: PartScaling): boolean {
-  return one.state === "of-object" && other.state === "of-object" && isSame(one.scaling, other.scaling);
 }
 
 function buttonOf(scaling: Exclude<Scaling, { readonly state: "none" }>): DrawnAction<Scaling, string> {
@@ -117,10 +128,6 @@ function buttonOf(scaling: Exclude<Scaling, { readonly state: "none" }>): DrawnA
   };
 }
 
-function isSame({ object: one }: Scaling, { object: other }: Scaling): boolean {
-  return one.kind === other.kind && one.namespace === other.namespace && one.name === other.name;
-}
-
 // The form of one action, made with it, so that it stays one component as long as its confirmation is open.
 function formOf(read: () => Scaling): ComponentType<ActionFormProps<string>> {
   return observer(({ input, change, problem, hint }: ActionFormProps<string>) => {
@@ -130,15 +137,13 @@ function formOf(read: () => Scaling): ComponentType<ActionFormProps<string>> {
     // The form opens with the number of now, which it refuses: it says so only of what somebody typed. A button that
     // went off meanwhile says why at once.
     const said = typed || scaling.state !== "offered" ? problem : undefined;
-    // What the form says of a number that it takes: no error, so the field stays valid (P5).
-    const hinted = problem === undefined ? hint : undefined;
     const nowId = `${id}-now`;
     const problemId = `${id}-problem`;
     const hintId = `${id}-hint`;
     const describedBy = [
       ...(scaling.state === "offered" ? [nowId] : []),
       ...(said === undefined ? [] : [problemId]),
-      ...(hinted === undefined ? [] : [hintId]),
+      ...(hint === undefined ? [] : [hintId]),
     ].join(" ");
 
     return (
@@ -175,9 +180,10 @@ function formOf(read: () => Scaling): ComponentType<ActionFormProps<string>> {
               {said}
             </p>
           )}
-          {hinted === undefined ? null : (
+          {hint === undefined ? null : (
+            // Of a number that the form takes: no error, so the field stays valid (P5).
             <p id={hintId} className={scaleStyles.problem} data-testid={SCALE_HINT}>
-              {hinted}
+              {hint}
             </p>
           )}
         </div>

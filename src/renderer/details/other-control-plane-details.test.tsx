@@ -53,6 +53,12 @@ const V1BETA1: TreeSourceOptions = {
   resolutions: { [KAMAJI]: { ...resolved(KAMAJI, "control-plane-kamaji"), contract: "v1beta1" } as ResolvedReference },
 };
 
+// Neither the desired nor a counter.
+const withNoReplicas: Change = (plane) => {
+  delete plane.spec.replicas;
+  for (const field of Object.keys(plane.status)) if (/replicas/i.test(field)) delete plane.status[field];
+};
+
 const opened = vi.fn<(what: string) => void>();
 const target = (opens: ReplicasTarget["opens"]): ReplicasTarget => ({ opens, open: () => opened(opens) });
 const PAGE_LINKS: ControlPlaneLinks = {
@@ -278,13 +284,25 @@ describe("the sections of a control plane of another provider (SPEC-0011, P14)",
     expect(screen.queryByTestId("capi-control-plane-externally-managed")).toBeNull();
   });
 
+  it("have the row Desired and its button for one with no number and no counter, once its definition gives it a scale (SPEC-0018, P1, F16)", () => {
+    const scales = { ...resolved(KAMAJI, "control-plane-kamaji"), scalesReplicas: true } as ResolvedReference;
+    const view = viewOf("kamaji-healthy", withNoReplicas, { resolutions: { [KAMAJI]: scales } });
+
+    onTestFinished(() => act(() => closeAction()));
+    for (const place of [view.onPage(), view.inTree()]) {
+      const { unmount } = render(place);
+
+      expect(screen.queryByTestId("capi-control-plane-no-replicas")).toBeNull();
+      expect(valueOf("capi-control-plane-counter-desired")).toBe("N/A, not written yet Scale");
+      fireEvent.click(screen.getByRole("button", { name: `Scale KamajiControlPlane ${NAME}` }));
+      expect(openedAction()?.action.plan("3").writes).toMatchObject([{ path: "/spec/replicas", from: null, to: 3 }]);
+      act(() => closeAction());
+      unmount();
+    }
+  });
+
   it("say N/A, with why, for a kind that keeps no replicas, with no counter and nothing of who sets them", () => {
-    render(
-      viewOf("kamaji-healthy", (plane) => {
-        delete plane.spec.replicas;
-        for (const field of Object.keys(plane.status)) if (/replicas/i.test(field)) delete plane.status[field];
-      }).onPage(),
-    );
+    render(viewOf("kamaji-healthy", withNoReplicas).onPage());
 
     const section = screen.getByTestId(REPLICAS);
 

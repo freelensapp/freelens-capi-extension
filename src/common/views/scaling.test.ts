@@ -205,6 +205,28 @@ describe("the button (P4, 'Who owns the number')", () => {
     });
   });
 
+  it.each(SET_BY_TOPOLOGY)(
+    "in %s for the %s %s, a confirmation that is open tells a Cluster that is gone from one that was not read",
+    (...of) => {
+      const opened = offeredIn(...of);
+      const gone = scalingIn(...of, { cluster: "not-found" });
+
+      expect(scalePlanOf(gone, "9", opened)).toMatchObject({ gone: "The Cluster is not there any more.", writes: [] });
+      // A button that is off from the start has no Cluster that it knew.
+      expect(scalePlanOf(gone, "9")).toMatchObject({ problem: NOT_READ });
+      for (const cluster of ["not-read", "held-back", "not-served"] as MachineClusterInput[]) {
+        const plan = scalePlanOf(scalingIn(...of, { cluster }), "9", opened);
+
+        expect(plan, String(cluster)).toMatchObject({ problem: NOT_READ, writes: [] });
+        expect(plan, String(cluster)).not.toHaveProperty("gone");
+      }
+      // The reason that comes first stays the one that is said.
+      expect(scalePlanOf(scalingIn(...of, { cluster: "not-found", row: { gone: true } }), "9", opened).gone).toBe(
+        `The ${of[1]} is not there any more.`,
+      );
+    },
+  );
+
   it.each(LEFT_UNSET)("is on in %s for the %s %s, whose topology leaves the number unset", (...of) => {
     expect(offeredIn(...of).facts.writers).toEqual([UNSET]);
   });
@@ -1151,6 +1173,34 @@ describe("a control plane (P1 to P8, F16)", () => {
     ).toMatchObject({ group: "controlplane.cluster.x-k8s.io", version: "v1beta9", resource: resolved.plural });
     // One with no button gains none by being gone.
     expect(controlPlaneIn("kamaji-healthy", { change: without, known: { gone: true } }).state).toBe("none");
+  });
+
+  it("has no button for one of another provider that no Cluster names, which can be no control plane (SPEC-0003, P15)", () => {
+    const objects = hostObjects(fixtureSet("kamaji-healthy"));
+    const index = sourceOf(objects).index();
+    const row = controlPlaneRowOf(index, listedControlPlanesOf(index)[0], CAPTURE, new StatusMemo());
+    const known = {
+      setBy: controlPlaneSetBy(row),
+      unit: "replicas",
+      clusterStatus: undefined,
+      resolution: RESOLVED.kamajiControlPlanes,
+      gone: false,
+    } as const;
+
+    expect(controlPlaneScalingOf(row, known).state).toBe("offered");
+    expect(controlPlaneScalingOf({ ...row, cluster: { state: "unnamed", label: undefined } }, known).state).toBe(
+      "none",
+    );
+  });
+
+  it("says in an open confirmation that the Cluster is gone, once none names a KubeadmControlPlane of a topology", () => {
+    const opened = offeredControlPlane("healthy");
+    const orphan = controlPlaneIn("healthy", {
+      change: ofCluster((cluster) => withMetadata(cluster, { namespace: "another" })),
+    });
+
+    expect(answerOf(orphan)).toBe(NOT_READ);
+    expect(scalePlanOf(orphan, "3", opened)).toMatchObject({ gone: "The Cluster is not there any more.", writes: [] });
   });
 
   it("is off with its reason, the first that holds (P4)", () => {

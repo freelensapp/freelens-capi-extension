@@ -4307,14 +4307,16 @@ whether it is one of the project, which the confirmation that takes a mark off
 says. No other key and no value leaves the module.
 
 Amended by SPEC-0018, with the scaling of the control planes, for "Goal", "Scope",
-P4 and P8: that the view only reads stays true of what this spec specifies.
+P4, P8 and P14: that the view only reads stays true of what this spec specifies.
 
 - P8: the row Desired of the section Replicas of a control plane, in the page, in
   the panel and in the tree, ends with the button Scale (SPEC-0018, P1, P2). It
   writes the number in the topology of the Cluster when that sets it, else on the
   control plane. A control plane of another provider has it when it holds a number
   in `spec.replicas`, or when the definition that the view read gives its version a
-  scale on that field. While the topology and the control plane hold two numbers,
+  scale on that field, and a Cluster names it. With that scale it is no kind "that
+  keeps no replicas", here, in the list and in P14, 4: a number that it has not
+  written is "not written yet", as for a KubeadmControlPlane. While the topology and the control plane hold two numbers,
   the row goes on with ", which asks for 5" (SPEC-0018, P9). The scale subresource
   is still never requested.
 - P4: the closed list of `managed-fields.ts` holds one field more, the number of the

@@ -15,7 +15,7 @@ import { openAction } from "../writes/action-state";
 import styles from "./cluster-details.module.scss";
 
 import type { IObservableValue } from "mobx";
-import type { MouseEvent, ReactElement } from "react";
+import type { MouseEvent, ReactElement, RefObject } from "react";
 
 import type { Action } from "../writes/action-state";
 
@@ -39,9 +39,29 @@ export interface ActionButtonProps<Value, Input> {
   readonly testId: string;
   /** Undefined where the object has none: nothing is drawn, and a confirmation that is open still follows the value. */
   readonly button: DrawnAction<Value, Input> | undefined;
-  /** What the action rests on, as the view has it at this render, and whether another value is of the same object. */
+  /** What the action rests on, as the view has it at this render. */
   readonly value: Value;
-  readonly isSame: (one: Value, other: Value) => boolean;
+  /** Whether another value is of the same object; else `followed`, of a view whose confirmation outlives the button. */
+  readonly isSame?: (one: Value, other: Value) => boolean;
+  readonly followed?: Followed<Value>;
+}
+
+/** What the confirmation that was opened last reads, and the value that it was opened with. */
+export type Followed<Value> = RefObject<
+  { readonly read: IObservableValue<Value>; readonly first: Value } | undefined | null
+>;
+
+/** Has the open confirmation read, after each render, what `nowOf` gives for the value it was opened with, if any. */
+export function useFollowed<Value>(nowOf: (first: Value) => Value | undefined): Followed<Value> {
+  const live: Followed<Value> = useRef(undefined);
+
+  useEffect(() => {
+    const opened = live.current;
+    const now = opened ? nowOf(opened.first) : undefined;
+
+    if (opened && now !== undefined) runInAction(() => opened.read.set(now));
+  });
+  return live;
 }
 
 /** The button. It opens nothing while it is off. */
@@ -51,19 +71,14 @@ export function ActionButton<Value, Input>({
   button,
   value,
   isSame,
+  followed,
 }: ActionButtonProps<Value, Input>): ReactElement | null {
   const id = useId();
   const [focused, setFocused] = useState(false);
-  // What the confirmation that this button opened last reads, and the value that it was opened with. Once the button has
-  // left the view it stays as it was, and the `test` operations of the request tell the rest (G2).
-  const live = useRef<{ readonly read: IObservableValue<Value>; readonly first: Value }>(undefined);
-
-  useEffect(() => {
-    const opened = live.current;
-
-    // The confirmation never passes to the object that the same place of the view shows next.
-    if (opened !== undefined && isSame(value, opened.first)) runInAction(() => opened.read.set(value));
-  });
+  // The confirmation never passes to the object that the same place of the view shows next. Once the button has left the
+  // view it stays as it was, and the `test` operations of the request tell the rest (G2).
+  const own = useFollowed<Value>((first) => (isSame?.(value, first) === true ? value : undefined));
+  const live = followed ?? own;
 
   if (button === undefined) return null;
 

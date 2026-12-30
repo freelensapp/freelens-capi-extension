@@ -386,8 +386,8 @@ export function mayWrite(request: WriteRequest, signal: AbortSignal): Promise<"a
 | `controlplane.cluster.x-k8s.io` | `kubeadmcontrolplanes`        | `/spec/replicas`                                         | 4                          |
 | Of another control plane        | Its resource                  | `/spec/replicas`                                         | 4                          |
 
-That the target of the last line is a control plane is held by `scalingOf`,
-which takes it from the reference of the Cluster alone (U3). The module refuses
+That the target of the last line is a control plane is held by
+`controlPlaneScalingOf`, which has it from the reference of the Cluster alone (U3). The module refuses
 there a group with no dot, `cluster.x-k8s.io`, `bootstrap.cluster.x-k8s.io`, and
 one that ends in `.k8s.io` but not in `.cluster.x-k8s.io`.
 
@@ -1203,7 +1203,19 @@ milestone 3 and not by the maintainer:
 - **An entry that is gone after a send** has words of its own, with its name: "The
   entry md-0 is not in the topology of the Cluster any more." While the confirmation
   is open, before a send, it is the reason of the button that is off, "The topology
-  of its Cluster has no entry for it."
+  of its Cluster has no entry for it.", from the details of the object and from Parts
+  alike.
+- **The confirmation of a part** follows its entry from the table and not from its
+  row, which goes with the entry, and its button with it. Without the entry, or while
+  the entry has no object, it has the words of P4 and writes nothing, until they are
+  back. When the entry has another object by now, that of the confirmation "is not
+  there any more".
+- **A Cluster that went while the confirmation was open** in the details of its
+  MachineDeployment, of its MachinePool or of its control plane is "The Cluster is not
+  there any more.", when the topology owns the object. The button beside it says as
+  for any Cluster that the view does not have, "Its Cluster was not read, so who sets
+  this number is not known." Of a control plane, it is said when no Cluster that was
+  read names it any more.
 - **Which of the outcomes a 422 is**, for an item of a list, is told by the read
   after it alone: a `test` that failed has the same bytes for another name and for an
   index past the end (measured). An entry that moved and has another number too is
@@ -1240,9 +1252,13 @@ milestone 3 and not by the maintainer:
   shows also while the object holds no number.
 - **The line of `ALLOWED_WRITES` for the number of another control plane** is a
   write on any group and any resource, under the limits of the rule on its group
-  ("The modules"). The guard of the kind is `controlPlaneScalingOf`, which is given
-  control planes alone: of a kind that a Cluster of the cluster names as its own,
-  also one that no Cluster names itself.
+  ("The modules"). The guard of the kind is `controlPlaneScalingOf`: one of another
+  provider has a button only when a Cluster that was read names it, since the
+  reference alone gives an object that role (SPEC-0003, P15). In the tree, another
+  object of the same kind has the same sections and no button.
+- **A control plane with a scale and no number yet** (P1) shows its counters, each
+  "N/A, not written yet", and the button at Desired, as a KubeadmControlPlane does. It
+  is no kind "that keeps no replicas", in the list too (SPEC-0011, P8 and P14).
 - **`ALLOWED_WRITES` gains five lines**: the numbers of the two lists of the workers,
   with `<n>` in the place of the index, that of the control plane in the topology,
   and `/spec/replicas` of `kubeadmcontrolplanes` and of another control plane. A path
@@ -1254,8 +1270,8 @@ milestone 3 and not by the maintainer:
   name, since every row has one.
   When none has that name any more, it is the first button Scale of the view.
 - **A part with no object** has a button named after its entry, "Scale md-0". The two
-  states of a part are one button, so that an open confirmation outlives a new read
-  of its object.
+  states of a part are one button, which keeps the focus over a new read of its
+  object.
 - **The hint of an even number** is there only while the form refuses nothing, and
   is tied to the field as a refusal is.
 - **The drawer of a MachineSet** is given no status of its Cluster: no topology sets
@@ -1271,7 +1287,8 @@ the focus of the button in Parts among it, is still to be seen in Freelens.
 - **D4** has beside the entry of a MachineDeployment one of the same name, with
   another number, in the list of the MachinePools, and reads that it is never
   written. An entry is taken away with its whole list, since the API server refuses
-  an empty one.
+  an empty one: under a confirmation that the details of the MachineDeployment
+  opened, under one of the table Parts, and while the PATCH is on its way.
 - **D7** is one policy with two validations, 5 members with the reason Invalid and 7
   with Forbidden. The identity that may patch the Clusters alone sees that it may
   confirm, and cancels: nothing is written in the restricted session.

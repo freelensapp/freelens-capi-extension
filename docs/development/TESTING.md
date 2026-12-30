@@ -4546,8 +4546,9 @@ back:
 - **The entry moves** (D4), while the confirmation is open, which follows it, and
   while the PATCH is on its way, which reads "Moved", and the next click writes the
   entry of that name. Its number changes, and "Use" takes the new one. It is taken
-  away, before the request and during it, and the entry of its name in the other
-  list is never written.
+  away, before the request, from the details of the MachineDeployment and from the
+  table Parts, and during it, and the entry of its name in the other list is never
+  written.
 - **A kubeadm control plane with no topology** (D6), from 3 to 1: one wrong letter
   keeps the button off, then the name, one PATCH of the object and no dry run.
 - **The check of a control plane** (D7): a ValidatingAdmissionPolicy refuses 5

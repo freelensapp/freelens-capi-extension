@@ -474,7 +474,7 @@ export const SCALE_WORDS = {
     `The ${kind} is paused, by itself or with its Cluster: the number is written, and nothing moves until the pause ends.`,
   rollingOut: "A rollout is on, and goes on with the new number.",
   rolloutPaused: "Its rollout is paused. Its scaling is not.",
-  // Of a kubeadm control plane (F1, F2).
+  // Of a kubeadm control plane (F2, F11).
   kubeadmAdds: (count: number, unit: string) =>
     count === 1
       ? `1 more ${unit} is created, once the others are healthy.`

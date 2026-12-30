@@ -13,6 +13,7 @@ import {
   SCALE_NOW,
   SCALE_PROBLEM,
   ScaleButton,
+  useFollowedPart,
 } from "./scale-button";
 
 import type { StubAnswer } from "../../../test/freelens-extensions";
@@ -513,17 +514,26 @@ describe("an open confirmation follows the object (SPEC-0018, G2)", () => {
 // A cell of the table Parts for each entry of a topology (SPEC-0018, P2, P4).
 describe("the button of an entry of the topology", () => {
   const partOf = (name: string, change: Partial<OfferedScaling> = {}): PartScaling => ({
+    entry: "MachineDeployment/md-0",
     state: "of-object",
     scaling: { ...OF_TOPOLOGY, object: { ...OBJECT, name }, ...change },
   });
-  const LOADING: PartScaling = { state: "no-object", name: "md-0", why: "Its object is still loading." };
-  // The entries, each drawn anew by another `drawn`.
+  const LOADING: PartScaling = {
+    entry: "MachineDeployment/md-0",
+    state: "no-object",
+    name: "md-0",
+    why: "Its object is still loading.",
+  };
+  // The entries as their table has them, each drawn anew by another `drawn`.
+  function Parts({ parts, drawn }: { parts: readonly PartScaling[]; drawn: string }) {
+    const followed = useFollowedPart(parts);
+
+    return parts.map((part, at) => <PartScaleButton key={`${drawn}-${at}`} scaling={part} followed={followed} />);
+  }
   const partsOf = (parts: readonly PartScaling[], drawn = "first") => (
     <>
       <ActionDialog />
-      {parts.map((part, at) => (
-        <PartScaleButton key={`${drawn}-${at}`} scaling={part} />
-      ))}
+      <Parts parts={parts} drawn={drawn} />
     </>
   );
 
@@ -550,7 +560,7 @@ describe("the button of an entry of the topology", () => {
   });
 
   it("is off with why and the name of the entry while it has no object, and opens nothing", async () => {
-    render(partsOf([{ state: "no-object", name: "md-0", why: "There is no object to scale yet." }]));
+    render(partsOf([{ ...LOADING, why: "There is no object to scale yet." }]));
 
     const off = screen.getByRole("button", { name: "Scale md-0" });
 
@@ -563,25 +573,51 @@ describe("the button of an entry of the topology", () => {
   });
 
   it("is not there for a control plane that has no number to write, and has no name but its word for an entry with none", () => {
-    render(partsOf([{ state: "of-object", scaling: NONE }]));
+    render(partsOf([{ entry: "control-plane", state: "of-object", scaling: NONE }]));
     expect(screen.queryByTestId(SCALE_BUTTON)).toBeNull();
     cleanup();
-    render(partsOf([{ state: "no-object", name: "", why: "Its object was not read." }]));
+    render(partsOf([{ entry: "control-plane", state: "no-object", name: "", why: "Its object was not read." }]));
     expect(button().getAttribute("aria-label")).toBe("Scale");
   });
 
-  it("leaves its open confirmation as it was while its object is read again, and has it follow the object after", async () => {
+  it("says in its open confirmation why the entry cannot be scaled while its object is read again, and follows the object after", async () => {
     const { rerender } = render(partsOf([partOf("md-md-0")]));
 
     await press();
     await type("5");
     await act(async () => rerender(partsOf([LOADING])));
-    expect([screen.getByTestId(SCALE_NOW).textContent, confirm().disabled]).toEqual(["3 now", false]);
+    expect([problem(), words().includes("What is written"), confirm().disabled]).toEqual([
+      "Its object is still loading.",
+      false,
+      true,
+    ]);
     await act(async () => rerender(partsOf([partOf("md-md-0", { from: 4 })])));
     expect([screen.getByTestId(SCALE_NOW).textContent, stateName()]).toEqual(["4 now", "changed"]);
-    // Never the object of the next entry that takes its place.
+    // Never another object that the entry has next.
     await act(async () => rerender(partsOf([partOf("md-md-1", { from: 9 })])));
-    expect(screen.getByTestId(SCALE_NOW).textContent).toBe("4 now");
+    expect([stateName(), confirm().disabled]).toEqual(["gone", true]);
+    expect(screen.getByTestId("capi-action-state").textContent).toBe("The MachineDeployment is not there any more.");
+  });
+
+  it("offers no write in its open confirmation once its row has left the table with its entry, and again once it is back", async () => {
+    const other: PartScaling = { ...partOf("md-md-1", { from: 9 }), entry: "MachineDeployment/md-1" };
+    const { rerender } = render(partsOf([partOf("md-md-0"), other]));
+
+    await act(async () => screen.getByRole("button", { name: "Scale MachineDeployment md-md-0" }).click());
+    await type("5");
+    // Of the first alone, whose place the other takes.
+    await act(async () => rerender(partsOf([other])));
+    expect([problem(), words().includes("What is written"), confirm().disabled]).toEqual([
+      "The topology of its Cluster has no entry for it.",
+      false,
+      true,
+    ]);
+    await act(async () => rerender(partsOf([other, partOf("md-md-0")])));
+    expect([problem(), screen.getByTestId(SCALE_NOW).textContent, confirm().disabled]).toEqual([
+      undefined,
+      "3 now",
+      false,
+    ]);
   });
 
   it("has the focus again among the others as its confirmation closes, also when the view drew them all anew", async () => {

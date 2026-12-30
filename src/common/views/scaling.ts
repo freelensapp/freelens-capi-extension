@@ -98,7 +98,7 @@ export interface OfferedScaling {
   /** `spec.replicas` as it is now, null for one that is not set. */
   readonly from: number | null;
   readonly facts: ScaleFacts;
-  /** Then `target` is the Cluster and `from` the number of the entry (P1). */
+  /** Then `target` is the Cluster and `from` the number of the entry (P3, G2). */
   readonly place?: ScalePlace;
   /** Undefined for the workers. */
   readonly controlPlane?: "kubeadm" | "other";
@@ -107,10 +107,17 @@ export interface OfferedScaling {
 }
 
 export type Scaling =
-  /** No button: a control plane whose kind has no number to write (P1). */
+  /** No button: a control plane whose kind has no number to write, or that no Cluster names (P1). */
   | { readonly state: "none"; readonly object: ScaledObject }
   /** The button is off, and says why (P4). */
-  | { readonly state: "off"; readonly object: ScaledObject; readonly why: string; readonly gone: boolean }
+  | {
+      readonly state: "off";
+      readonly object: ScaledObject;
+      readonly why: string;
+      readonly gone: boolean;
+      /** `why` is that the Cluster was not read, and the Clusters were: a confirmation that was open says it is gone. */
+      readonly clusterNotFound?: true;
+    }
   | OfferedScaling;
 
 /** What a scaling gives the confirmation: the members of `ActionPlan` that it fills, which the type check compares. */
@@ -197,7 +204,7 @@ export function scalingOf(object: KubeObjectData, row: ScaledRow, cluster: Machi
   const read = typeof cluster === "object" ? cluster.object : undefined;
   const why = whyOff(object, kind, row, read);
 
-  if (why !== undefined) return { state: "off", object: scaled, why, gone: row.gone };
+  if (why !== undefined) return offFor(scaled, why, row.gone, cluster === "not-found");
   if (!isSetByTopology(setBy)) {
     return {
       state: "offered",
@@ -229,6 +236,12 @@ export function scalingOf(object: KubeObjectData, row: ScaledRow, cluster: Machi
 
 function isSetByTopology(setBy: ReplicasSetBy): boolean {
   return setBy.answers.some(({ target }) => target === "cluster");
+}
+
+function offFor(object: ScaledObject, why: string, gone: boolean, isNotFound: boolean): Scaling {
+  const clusterNotFound = isNotFound && why === SCALE_WORDS.clusterNotRead;
+
+  return { state: "off", object, why, gone, ...(clusterNotFound ? { clusterNotFound } : {}) };
 }
 
 /** Why the button is off, the first case that holds (P4); `cluster` is undefined for one that was not read. */
@@ -263,6 +276,11 @@ export function controlPlaneScalingOf(row: ScaledControlPlaneRow, known: ScaledC
     name: nameOf(object) ?? "",
     cluster: cluster.state === "named" ? nameOf(cluster.object) : cluster.label,
   };
+
+  // The reference of a Cluster alone makes an object of another provider a control plane (SPEC-0003, P15): the tree
+  // holds also some that its Cluster does not name.
+  if (!isKubeadm && cluster.state === "unnamed") return { state: "none", object: scaled };
+
   const resolution = known.resolution?.state === "resolved" ? known.resolution : undefined;
   const target = controlPlaneTargetOf(object, isKubeadm, resolution);
   const from = countOf(fieldsOf(object.spec)?.replicas) ?? null;
@@ -274,7 +292,7 @@ export function controlPlaneScalingOf(row: ScaledControlPlaneRow, known: ScaledC
 
   const why = whyOff(object, kind, known, read);
 
-  if (why !== undefined) return { state: "off", object: scaled, why, gone: known.gone };
+  if (why !== undefined) return offFor(scaled, why, known.gone, cluster.state === "unnamed");
 
   const health = isKubeadm ? unhealthyWord(status) : undefined;
   const asked = read !== undefined && isSetByTopology(setBy) ? controlPlaneNumberOf(read) : undefined;
@@ -322,10 +340,16 @@ function unhealthyWord({ health: { health } }: ObjectStatus): string | undefined
   return health === "none" || health === "Healthy" ? undefined : health.toLowerCase();
 }
 
-/** What a view gives the button of an object that its store has no more; one with no button gains none. */
-export function goneScaling(scaling: Scaling): Scaling {
+/** Whether two scalings are of one object, by its address. */
+export function isOfSameObject({ object: one }: Scaling, { object: other }: Scaling): boolean {
+  return one.kind === other.kind && one.namespace === other.namespace && one.name === other.name;
+}
+
+/** What a view gives the button of an object that its store has no more, or whose Cluster, the `kind`, went; one with
+ *  no button gains none. */
+export function goneScaling(scaling: Scaling, kind = scaling.object.kind): Scaling {
   if (scaling.state === "none") return scaling;
-  return { state: "off", object: scaling.object, why: SCALE_WORDS.gone(scaling.object.kind), gone: true };
+  return { state: "off", object: scaling.object, why: SCALE_WORDS.gone(kind), gone: true };
 }
 
 function factsOf(
@@ -383,6 +407,10 @@ function writersOf(object: KubeObjectData, kind: string, setBy: ReplicasSetBy, l
  */
 export function scalePlanOf(scaling: Scaling, typed: string, opened: Scaling = scaling): ScalePlan {
   // It was offered as the confirmation opened, and is not any more.
+  if (scaling.state === "off" && scaling.clusterNotFound === true && opened.state === "offered") {
+    // It was there as the confirmation opened: a button that is off from the start says only that it was not read.
+    return emptyPlan({ gone: SCALE_WORDS.gone("Cluster") });
+  }
   if (scaling.state === "off") return emptyPlan(scaling.gone ? { gone: scaling.why } : { problem: scaling.why });
   if (scaling.state === "none") return emptyPlan({ problem: SCALE_WORDS.noNumberNow(scaling.object.kind) });
   if (opened.state === "offered" && opened.place?.label !== scaling.place?.label) {

@@ -10,7 +10,7 @@
 import { replicasSetBy as controlPlaneSetBy } from "./control-plane-cells";
 import { replicasSetBy as poolSetBy } from "./machine-pool-cells";
 import { MACHINE_DEPLOYMENT_WORKERS, MACHINE_POOL_WORKERS, replicasSetByTopology } from "./replica-cells";
-import { controlPlaneScalingOf, scalingOf } from "./scaling";
+import { controlPlaneScalingOf, goneScaling, isOfSameObject, scalingOf } from "./scaling";
 import { controlPlaneNodeUnit } from "./tree-cells";
 import { objectOfPart } from "./upgrading";
 import { SCALE_WORDS } from "./words";
@@ -20,29 +20,32 @@ import type { TopologyPart, TopologySection } from "./cluster-topology";
 import type { ClusterParts, ContextIndex, Part } from "./context";
 import type { Scaling } from "./scaling";
 
-/** The button of an entry: that of its object, or off with why and with nothing to open; undefined for none. */
-export type PartScaling =
+/** The button of an entry, of its key: that of its object, or off with why and with nothing to open. */
+export type PartScaling = { readonly entry: string } & (
   | { readonly state: "of-object"; readonly scaling: Scaling }
-  | { readonly state: "no-object"; readonly name: string; readonly why: string };
+  | { readonly state: "no-object"; readonly name: string; readonly why: string }
+);
 
-/**
- * One for each of `section.parts`, in its order; undefined for a control plane whose kind has no number. `gone`: the
- * store of the Cluster has it no more, so that every button is off and says so of the Cluster.
- */
+/** What tells an entry from the others, whatever its place and its object: two lists can have the same name. */
+export function entryOfPart({ role, kind, name }: Pick<TopologyPart, "role" | "kind" | "name">): string {
+  return role === "control-plane" ? role : `${kind}/${name}`;
+}
+
+/** One for each of `section.parts`, in its order. */
 export function partScalingsOf(
   section: TopologySection,
   details: ClusterDetails,
   parts: ClusterParts,
   index: ContextIndex,
-  gone: boolean,
-): readonly (PartScaling | undefined)[] {
+): readonly PartScaling[] {
   return section.parts.map((part) => {
+    const entry = entryOfPart(part);
     const found = objectOfPart(part, details, parts);
 
     if (found === undefined) {
-      const why = gone ? SCALE_WORDS.gone("Cluster") : (whyNoObject(part) ?? SCALE_WORDS.noObjectYet);
+      const why = whyNoObject(part) ?? SCALE_WORDS.noObjectYet;
 
-      return { state: "no-object", name: part.name ?? part.kind ?? "", why };
+      return { entry, state: "no-object", name: part.name ?? part.kind ?? "", why };
     }
 
     const scaling =
@@ -50,12 +53,37 @@ export function partScalingsOf(
         ? controlPlaneOf(found, details, parts, index)
         : workersOf(found, part.kind === MACHINE_POOL_WORKERS.kind ? "MachinePool" : "MachineDeployment", parts);
 
-    if (scaling.state === "none") return undefined;
-    return {
-      state: "of-object",
-      scaling: gone ? { state: "off", object: scaling.object, why: SCALE_WORDS.gone("Cluster"), gone: true } : scaling,
-    };
+    return { entry, state: "of-object", scaling };
   });
+}
+
+/** The same once the store of the Cluster has it no more: every button is off, and says so of the Cluster (P4). */
+export function goneParts(scalings: readonly PartScaling[]): readonly PartScaling[] {
+  return scalings.map((part) =>
+    part.state === "of-object"
+      ? { ...part, scaling: goneScaling(part.scaling, "Cluster") }
+      : { ...part, why: SCALE_WORDS.gone("Cluster") },
+  );
+}
+
+/**
+ * What the confirmation that an entry opened rests on now, found by the entry in `scalings`, those of the table of now:
+ * its button is off once the topology has the entry no more, or while the entry has no object (P4), and it never passes
+ * to another object, which the entry can have by now.
+ */
+export function partNowOf(opened: PartScaling, scalings: readonly PartScaling[]): PartScaling {
+  // An entry with no object opens nothing.
+  if (opened.state !== "of-object") return opened;
+
+  const now = scalings.find(({ entry }) => entry === opened.entry);
+  const { object } = opened.scaling;
+
+  if (now?.state !== "of-object") {
+    const why = now === undefined ? SCALE_WORDS.noTopologyEntry : now.why;
+
+    return { ...opened, scaling: { state: "off", object, why, gone: why === SCALE_WORDS.gone("Cluster") } };
+  }
+  return isOfSameObject(now.scaling, opened.scaling) ? now : { ...opened, scaling: goneScaling(opened.scaling) };
 }
 
 // As the drawer of the control plane has it, from the reference of the Cluster, which names it.

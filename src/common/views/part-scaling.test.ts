@@ -5,7 +5,7 @@ import { hostObjects, RESOLVED, sourceOf } from "../../../test/view-sources";
 import { clusterDetailsOf } from "./cluster-details";
 import { topologySectionOf } from "./cluster-topology";
 import { clusterPartsOf, indexContext, StatusMemo } from "./context";
-import { partScalingsOf, whyNoObject } from "./part-scaling";
+import { goneParts, partNowOf, partScalingsOf, whyNoObject } from "./part-scaling";
 import { scalePlanOf } from "./scaling";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
@@ -35,26 +35,27 @@ function partsIn(state: string, { change = (each) => each, source, gone = false 
   const details = clusterDetailsOf(parts, index, []);
   const section = topologySectionOf(details, parts, index);
 
-  return section === undefined
-    ? undefined
-    : { entries: section.parts, scalings: partScalingsOf(section, details, parts, index, gone) };
+  if (section === undefined) return undefined;
+
+  const scalings = partScalingsOf(section, details, parts, index);
+
+  return { entries: section.parts, scalings: gone ? goneParts(scalings) : scalings };
 }
 
-function scalingsIn(...given: Parameters<typeof partsIn>): readonly (PartScaling | undefined)[] {
+function scalingsIn(...given: Parameters<typeof partsIn>): readonly PartScaling[] {
   const parts = partsIn(...given);
 
   if (parts === undefined) throw new Error(`${given[0]} has no topology`);
   return parts.scalings;
 }
 
-function wordOf(part: PartScaling | undefined): string {
-  if (part === undefined) return "none";
+function wordOf(part: PartScaling): string {
   if (part.state === "no-object") return `${part.name}: ${part.why}`;
 
   const { scaling } = part;
 
   if (scaling.state === "off") return scaling.why;
-  if (scaling.state === "none") return "a scaling with no button";
+  if (scaling.state === "none") return "none";
   return `${scaling.from} of ${scaling.place?.label ?? "the object"}`;
 }
 
@@ -95,7 +96,7 @@ describe("the scalings of the entries of a topology", () => {
 
   it("write what the drawer of the object writes, with the check of the control plane", () => {
     const [controlPlane, workers] = scalingsIn("healthy").map(
-      (part) => (part?.state === "of-object" ? part.scaling : undefined) as OfferedScaling,
+      (part) => (part.state === "of-object" ? part.scaling : undefined) as OfferedScaling,
     );
 
     expect(scalePlanOf(workers, "3").writes).toMatchObject([
@@ -115,7 +116,7 @@ describe("the scalings of the entries of a topology", () => {
 
   it("have the states of the Cluster and of its control plane, from the reads of the details", () => {
     const [controlPlane, workers] = scalingsIn("upgrading").map(
-      (part) => (part?.state === "of-object" ? part.scaling : undefined) as OfferedScaling,
+      (part) => (part.state === "of-object" ? part.scaling : undefined) as OfferedScaling,
     );
 
     expect(workers.facts).toMatchObject({ controlPlane: "provisioning", topology: { upgrading: true } });
@@ -124,7 +125,7 @@ describe("the scalings of the entries of a topology", () => {
 
   it("count the replicas of a pool, whose infrastructure the details of a Cluster do not read", () => {
     const pool = scalingsIn("machine-pools").find(
-      (part) => part?.state === "of-object" && part.scaling.object.kind === "MachinePool",
+      (part) => part.state === "of-object" && part.scaling.object.kind === "MachinePool",
     );
 
     expect(pool).toMatchObject({ scaling: { facts: { unit: "replicas", controlPlane: undefined } } });
@@ -205,4 +206,47 @@ it("says why an entry has no object, and nothing of one that was found (P4)", ()
 
   expect(found?.object.state).toBe("found");
   expect(whyNoObject(found as NonNullable<typeof found>)).toBeUndefined();
+});
+
+// What a confirmation that is open rests on, by its entry and not by its row (P4, G2).
+describe("the scaling of now of an entry that opened a confirmation", () => {
+  const opened = scalingsIn("healthy")[1];
+  const nowIn = (...given: Parameters<typeof partsIn>) => partNowOf(opened, scalingsIn(...given));
+
+  it("is that of its entry, and no other, while the entry has the same object", () => {
+    const more = ofKind("MachineDeployment", (object) => withSpec(object, { replicas: 7 }));
+
+    expect(opened).toMatchObject({ entry: "MachineDeployment/md-0", scaling: { state: "offered" } });
+    const now = scalingsIn("healthy", { change: more });
+
+    expect(partNowOf(opened, now)).toBe(now[1]);
+    // Of the same name in the list of the pools.
+    expect(wordOf(partNowOf(opened, [{ ...opened, entry: "MachinePool/md-0" }]))).toBe(
+      "The topology of its Cluster has no entry for it.",
+    );
+  });
+
+  it("is off with the words of the button, and still of its object, once the entry or its object is not there", () => {
+    const { object } = (opened as Extract<PartScaling, { readonly state: "of-object" }>).scaling;
+    const off = (why: string, gone: boolean) => ({
+      entry: "MachineDeployment/md-0",
+      state: "of-object",
+      scaling: { state: "off", object, why, gone },
+    });
+    const noObject = { change: without("MachineDeployment") };
+
+    expect(partNowOf(opened, [])).toEqual(off("The topology of its Cluster has no entry for it.", false));
+    expect(nowIn("healthy", noObject)).toEqual(off("There is no object to scale yet.", false));
+    expect(nowIn("healthy", { source: { pending: ["machineDeployments"] } })).toEqual(
+      off("Its object is still loading.", false),
+    );
+    expect(nowIn("healthy", { gone: true })).toEqual(off(CLUSTER_GONE, true));
+    expect(nowIn("healthy", { ...noObject, gone: true })).toEqual(off(CLUSTER_GONE, true));
+  });
+
+  it("never passes to another object of the entry: its own is not there any more", () => {
+    const another = ofKind("MachineDeployment", (object) => withMetadata(object, { name: "another" }));
+
+    expect(wordOf(nowIn("healthy", { change: another }))).toBe("The MachineDeployment is not there any more.");
+  });
 });

@@ -137,10 +137,12 @@ export function versionsOf(row: ControlPlaneRow): ObjectVersions {
 }
 
 // Whether a control plane is of a kind that keeps no replicas: of another provider, with neither `spec.replicas` nor a
-// counter of its contract (P14, 4; fact 15).
-export function keepsNoReplicas({ group, kind, object, contract }: ControlPlaneRow): boolean {
+// counter of its contract (P14, 4; fact 15), and with no scale on that field in its definition (SPEC-0018, P1).
+export function keepsNoReplicas({ group, kind, object, contract, scalesReplicas }: ControlPlaneRow): boolean {
   return (
-    !isKubeadmControlPlane(group, kind) && replicaCounters(object, contract).every(({ count }) => count === undefined)
+    !isKubeadmControlPlane(group, kind) &&
+    scalesReplicas !== true &&
+    replicaCounters(object, contract).every(({ count }) => count === undefined)
   );
 }
 
@@ -148,8 +150,8 @@ export function keepsNoReplicas({ group, kind, object, contract }: ControlPlaneR
 // in the tooltip in the word of what it counts, Machines or replicas (SPEC-0028, P10), by the fields of its contract,
 // as the tree shows them; who sets the desired stands after it, on the first line, with why on the next. N/A alone,
 // with "a kind that keeps no replicas", for a control plane of another provider that writes neither `spec.replicas` nor
-// a counter (fact 15); a KubeadmControlPlane keeps them, so its numbers read "not written yet" (decided while
-// implementing, under the delegation for M2). It sorts by the available, then the desired, a number not written last
+// a counter (fact 15); a KubeadmControlPlane keeps them, and a kind whose definition gives it a scale (SPEC-0018, F16),
+// so their numbers read "not written yet" (decided while implementing, under the delegation for M2). It sorts by the available, then the desired, a number not written last
 // (SPEC-0004, P28).
 export interface ControlPlaneReplicasCell {
   readonly text: string;

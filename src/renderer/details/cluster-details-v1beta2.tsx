@@ -63,7 +63,7 @@ import { detailsAddressOf, objectAddressOf } from "../../common/views/details-ad
 import { MANAGED_FIELDS_NOT_SHOWN, managersOf } from "../../common/views/managed-fields";
 import { nameOf, namespaceOf, versionOf } from "../../common/views/objects";
 import { ownerAddressOf } from "../../common/views/owner-address";
-import { partScalingsOf } from "../../common/views/part-scaling";
+import { entryOfPart, goneParts, partScalingsOf } from "../../common/views/part-scaling";
 import { pauseInputOf } from "../../common/views/pause-reads";
 import { providersLines } from "../../common/views/providers";
 import { TIME } from "../../common/views/read-state";
@@ -79,7 +79,7 @@ import { AccessSection } from "./access-section";
 import styles from "./cluster-details.module.scss";
 import { ObjectEvents } from "./events-section";
 import { PausedObjectsRow, ResumeButton } from "./pause-button";
-import { PartScaleButton } from "./scale-button";
+import { PartScaleButton, useFollowedPart } from "./scale-button";
 import { TableBox } from "./table-box";
 import { UpgradeButton } from "./upgrade-button";
 
@@ -132,6 +132,7 @@ import type { TenantRow } from "../../common/views/tenant";
 import type { Upgrading } from "../../common/views/upgrading";
 import type { Cluster } from "../api/cluster/cluster-v1beta2";
 import type { ClusterSource } from "../reads/cluster-source";
+import type { Followed } from "./action-button";
 import type { PauseProps } from "./pause-button";
 
 const {
@@ -1798,10 +1799,13 @@ function TopologyPartsTable({
   openNode,
 }: {
   parts: readonly TopologyPart[];
-  scalings: readonly (PartScaling | undefined)[] | undefined;
+  scalings: readonly PartScaling[] | undefined;
   upgrading: boolean;
   openNode: (node: string) => void;
 }) {
+  // The confirmation of a part follows its entry from here, since the row of the entry can go while it is open.
+  const followed = useFollowedPart(scalings ?? []);
+
   return (
     <>
       <p className={styles.caption}>Parts</p>
@@ -1819,10 +1823,7 @@ function TopologyPartsTable({
             {upgrading ? <TableCell className={styles.partState}>State</TableCell> : null}
           </TableHead>
           {parts.map((part, at) => (
-            <TableRow
-              key={part.role === "control-plane" ? part.role : `${part.kind}/${part.name}`}
-              data-testid="capi-details-topology-part"
-            >
+            <TableRow key={entryOfPart(part)} data-testid="capi-details-topology-part">
               <TableCell className={styles.topologyPart}>
                 <TopologyPartName part={part} openNode={openNode} />
               </TableCell>
@@ -1837,7 +1838,7 @@ function TopologyPartsTable({
                   ))}
               </TableCell>
               <TableCell className={styles.partReplicas}>
-                <PartReplicas replicas={part.replicas} scaling={scalings?.[at]} />
+                <PartReplicas replicas={part.replicas} scaling={scalings?.[at]} followed={followed} />
               </TableCell>
               <TableCell className={styles.partVersions}>
                 <TopologyPartVersions part={part} />
@@ -1861,13 +1862,21 @@ function TopologyPartsTable({
 }
 
 // The number of an entry, and the button that scales its object (SPEC-0018, P2): the one table with an action in a cell.
-function PartReplicas({ replicas, scaling }: { replicas: number | undefined; scaling: PartScaling | undefined }) {
+function PartReplicas({
+  replicas,
+  scaling,
+  followed,
+}: {
+  replicas: number | undefined;
+  scaling: PartScaling | undefined;
+  followed: Followed<PartScaling>;
+}) {
   return (
     <div>
       <span data-testid="capi-details-topology-part-replicas">
         {replicas === undefined ? REPLICA_WORDS.notSetByTopology : String(replicas)}
       </span>
-      {scaling === undefined ? null : <PartScaleButton scaling={scaling} />}
+      {scaling === undefined ? null : <PartScaleButton scaling={scaling} followed={followed} />}
     </div>
   );
 }
@@ -1883,7 +1892,7 @@ export function TopologyView({
 }: {
   section: TopologySection;
   // The button Scale of each of its parts, in their order (SPEC-0018, P2, P4).
-  scalings?: readonly (PartScaling | undefined)[];
+  scalings?: readonly PartScaling[];
   // Whether another version may be asked from its row (SPEC-0025, P1). A Cluster that is deleted or gone has no button,
   // and is given all the same: the confirmation that the button opened follows the Cluster through it.
   upgrading?: Upgrading;
@@ -2226,7 +2235,7 @@ interface Shown {
   readonly details: ClusterDetails;
   readonly topology: TopologySection | undefined;
   readonly upgrading: Upgrading | undefined;
-  readonly scalings: readonly (PartScaling | undefined)[] | undefined;
+  readonly scalings: readonly PartScaling[] | undefined;
 }
 
 interface ContentProps extends ClusterViewProps {
@@ -2266,7 +2275,7 @@ function shownOf(
     details,
     topology,
     upgrading: topology === undefined ? undefined : upgradingOf(topology, details, parts, index, false),
-    scalings: topology === undefined ? undefined : partScalingsOf(topology, details, parts, index, false),
+    scalings: topology === undefined ? undefined : partScalingsOf(topology, details, parts, index),
   };
 }
 
@@ -2307,10 +2316,7 @@ const ClusterContent = observer((props: ContentProps) => {
       ? shown.upgrading
       : upgradingOf(topology, details, parts, source.index(), true);
   // Nor may a part of it be scaled (SPEC-0018, P4).
-  const scalings =
-    gone === undefined || topology === undefined
-      ? shown.scalings
-      : partScalingsOf(topology, details, parts, source.index(), true);
+  const scalings = gone === undefined || shown.scalings === undefined ? shown.scalings : goneParts(shown.scalings);
 
   // What the pause of the Cluster rests on, read again at each call: an open confirmation follows it (SPEC-0019).
   const pauseSource = useMemo<PauseSource>(

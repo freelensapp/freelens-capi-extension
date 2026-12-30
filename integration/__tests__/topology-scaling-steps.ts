@@ -783,7 +783,7 @@ export function topologyScalingSteps(inputs: UpgradeStepInputs): void {
     );
 
     it(
-      "D4: writes nothing for an entry that is taken away, while the confirmation is open or while the request is on its way, and leaves the entry of the same name in the other list as it is (G2, P4)",
+      "D4: writes nothing for an entry that is taken away, while the confirmation is open, from the details of its object or from the table Parts, or while the request is on its way, and leaves the entry of the same name in the other list as it is (G2, P4)",
       async () => {
         restore();
 
@@ -806,6 +806,26 @@ export function topologyScalingSteps(inputs: UpgradeStepInputs): void {
           await cancel(dialog);
           await untilScaleButton(view, object, NO_ENTRY);
           expect(numberAt(read(clusterOf(HEALTHY)), twin), "the entry of the pools").toBe(TWIN_REPLICAS);
+          return [reviewOf(clusterOf(HEALTHY))];
+        });
+
+        // From the table Parts, whose row goes with the entry, and its button with it.
+        restore();
+        await step(inputs, async () => {
+          const view = await partsOfFiles();
+          const dialog = await openScale(frame, view, object);
+
+          await type(dialog, 4);
+          await untilState(dialog, "ready");
+          removeEntry();
+          await untilState(dialog, "input-refused");
+          await expectSaid(dialog, NO_ENTRY);
+          expect(await dialog.getByTestId(ACTION_CONFIRM).isEnabled()).toBe(false);
+          await untilParts(
+            view,
+            partsOfHealthy(before).filter((part) => part !== `${DEPLOYMENT_ENTRY} 2`),
+          );
+          await cancel(dialog);
           return [reviewOf(clusterOf(HEALTHY))];
         });
 
@@ -833,7 +853,7 @@ export function topologyScalingSteps(inputs: UpgradeStepInputs): void {
           return [reviewOf(clusterOf(HEALTHY)), topologyScaleOf(before, placeOfDeployment(before), 2, 4)];
         }, [{ path: clusterPath, status: "422" }]);
       },
-      2 * stepTimeout,
+      3 * stepTimeout,
     );
 
     it(

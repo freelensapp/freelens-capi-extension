@@ -2920,6 +2920,39 @@ describe("the button Scale of each part of the topology", () => {
     expect(numbers()).toHaveLength(2);
   });
 
+  it.each<[string, string, (objects: HostObject[]) => HostObject[], string]>([
+    [
+      "its object is not there",
+      "Scale md-0",
+      (objects) => objects.filter(({ kind }) => kind !== "MachineDeployment"),
+      "There is no object to scale yet.",
+    ],
+    [
+      "the topology has its entry no more",
+      "",
+      () =>
+        variantOf("healthy", (cluster) => {
+          delete cluster.spec.topology.workers;
+        }),
+      "The topology of its Cluster has no entry for it.",
+    ],
+  ])(
+    "offers no write in the confirmation that it opened once %s, and says why (P4)",
+    async (_what, left, change, why) => {
+      const objects = objectsOfStates(["healthy"]);
+      const loaded = [clusterOf(objects).getNs() ?? ""];
+      const { rerender } = render(viewOfGone(sourceOf(objects, { loaded }), objects));
+
+      onTestFinished(() => act(() => closeAction()));
+      await act(async () => buttons()[1].click());
+      expect(openedAction()?.action.plan("9").writes).toHaveLength(1);
+
+      rerender(viewOfGone(sourceOf(change(objects), { loaded }), objects));
+      expect(names().slice(1).join()).toBe(left);
+      expect(openedAction()?.action.plan("9")).toMatchObject({ problem: why, writes: [] });
+    },
+  );
+
   it("goes off with the Cluster, and the confirmation that it opened says so", async () => {
     const objects = objectsOfStates(["healthy"]);
     const loaded = [clusterOf(objects).getNs() ?? ""];

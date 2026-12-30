@@ -755,7 +755,9 @@ whose one `broadcast` has no argument.
   row Desired of the three places that share it, for the kinds that give it a
   `Scaling`; `PartScaleButton` of the same module is that of a part. The mounted
   button hands the object of each render to the open confirmation, which so follows
-  the live value (SPEC-0018, P1 to P5).
+  the live value (SPEC-0018, P1 to P5). For a part the table does it, by
+  `useFollowedPart`, which finds the entry again by its kind and its name, since the
+  row of an entry goes with it.
 - **A write through a list** of an object names its item by its index, as a JSON
   patch does, and tests its name in the same request, so that an entry that moved
   is never written in the place of another (SPEC-0018, G2). `placeOfItem` of

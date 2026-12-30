@@ -569,7 +569,9 @@ export function resolveReference(reference: ContractReference, read: DefinitionR
 }
 
 // The scale of the version that a reference resolved to, in no member for one that writes no `spec.replicas`.
-function scaleOf(version: DefinitionVersion | undefined): Pick<DefinitionVersion, "scalesReplicas"> {
+export function scaleOf(
+  version: Pick<DefinitionVersion, "scalesReplicas"> | undefined,
+): Pick<DefinitionVersion, "scalesReplicas"> {
   return version?.scalesReplicas === true ? { scalesReplicas: true } : {};
 }
 

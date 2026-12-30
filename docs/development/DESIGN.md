@@ -944,9 +944,9 @@ variable (SPEC-0006, P4, P16).
   reports it, "externally managed: its instances are no Nodes of the workload
   cluster". Its Replicas cell counts in the word of the counters of a control
   plane, above, and reads N/A alone, with "a kind that keeps no replicas", for
-  one of another provider that writes neither the desired nor a counter; a
-  KubeadmControlPlane keeps them, so each of its numbers that is missing is "not
-  written yet". Its Version cell shows the version wanted alone, or "wanted <a>,
+  one of another provider that writes neither the desired nor a counter, and
+  whose definition gives it no scale; a KubeadmControlPlane keeps them, so each of
+  its numbers that is missing is "not written yet", as for one with that scale. Its Version cell shows the version wanted alone, or "wanted <a>,
   reported <b>", by the rule of the list of the MachinePools, with the count of
   each version in its tooltip; the version reported is that of `status.version`
   for one that writes no `status.versions`, with the label "deprecated" in the
@@ -1031,7 +1031,8 @@ variable (SPEC-0006, P4, P16).
   of the counters of a control plane, above, with no tooltip, since the contract
   says no more than their labels, but for Available at the contract `v1beta1`,
   which the view computes: "The desired less <n> unavailable.". For one that
-  keeps neither the desired nor a counter the section has one row, "Replicas",
+  keeps neither the desired nor a counter, and whose definition gives it no scale,
+  the section has one row, "Replicas",
   N/A, with "a kind that keeps no replicas". Its section Versions names the
   field of a version that is deprecated after it, as "<version>
   (status.version)", with the label "deprecated". Its section Contract has
@@ -3422,7 +3423,7 @@ MachinePool that counts them, and one is said in the singular.
 | The button that is off      | A MachineDeployment controls the MachineSet                                                          | "Its MachineDeployment sets this number back. Scale the MachineDeployment."                                                                              |
 | The same                    | The object, or its Cluster, is being deleted                                                         | "The MachineSet is being deleted.", "Its Cluster is being deleted."                                                                                      |
 | The same                    | The Cluster of an object of a topology is loading, or was not read                                   | "Its Cluster is still loading.", "Its Cluster was not read, so who sets this number is not known."                                                       |
-| The same                    | The topology has no entry for the object                                                             | "The topology of its Cluster has no entry for it."                                                                                                       |
+| The same                    | The topology has no entry for the object, also under the field while the confirmation is open        | "The topology of its Cluster has no entry for it."                                                                                                       |
 | The same                    | The details still show an object that went                                                           | "The MachineSet is not there any more."                                                                                                                  |
 | Under the field             | The topology began to set the number while the confirmation was open                                 | "The topology of the Cluster sets this number now."                                                                                                      |
 | Who else writes this number | The topology leaves the number unset                                                                 | "The topology of the Cluster leaves this number unset, and does not put it back."                                                                        |
@@ -3432,7 +3433,7 @@ MachinePool that counts them, and one is said in the singular.
 | What happens then           | Up; MachineDeployment, MachineSet                                                                    | "2 more Machines are created, all together."                                                                                                             |
 | The same                    | Down; MachineDeployment, MachineSet                                                                  | "2 Machines are deleted, all together: first those marked to go first, then those updating in place, then the unhealthy ones, then by the order Random." |
 | The same                    | The same, for the drain                                                                              | "The Node of each is drained first, for 10 minutes at most.", or "with no limit of time."                                                                |
-| The same                    | Up; MachineDeployment, MachineSet, in the tree, while the control plane is provisioning or upgrading | "The control plane is upgrading: new Machines can wait until it is done."                                                                                |
+| The same                    | Up, in the tree or in Parts; MachineDeployment, MachineSet; the control plane provisions or upgrades | "The control plane is upgrading: new Machines can wait until it is done."                                                                                |
 | The same                    | MachinePool, up and down                                                                             | "The infrastructure provider adds 2 Machines.", "The infrastructure provider removes 2 Machines, and chooses which."                                     |
 | The same                    | Down, while a MachineDeployment rolls out                                                            | "This can leave fewer Machines available than maxUnavailable allows."                                                                                    |
 | The same                    | To 0                                                                                                 | "Nothing is left of this MachineDeployment: its workloads have no Node of it to run on."                                                                 |
@@ -3450,6 +3451,7 @@ Those of a control plane, and of an object whose number the topology sets:
 | Under the field                       | 0, for a KubeadmControlPlane                                                     | "A kubeadm control plane has at least one Machine."                                                                                                                           |
 | The same, a hint that refuses nothing | An even number, for a KubeadmControlPlane                                        | "An even number is refused, unless this control plane uses an external etcd."                                                                                                 |
 | The same                              | The topology set the number as the confirmation opened, and does not any more    | "The topology of the Cluster does not set this number any more."                                                                                                              |
+| The state Gone                        | The Cluster went while the confirmation of an object of its topology was open    | "The Cluster is not there any more."                                                                                                                                          |
 | Who else writes this number           | The topology sets it                                                             | "The topology of the Cluster sets it, so it is written there, and the topology gives it to the MachineDeployment."                                                            |
 | What happens then                     | KubeadmControlPlane, up                                                          | "2 more Machines are created, one at a time, each once the others are healthy.", or "1 more Machine is created, once the others are healthy."                                 |
 | The same                              | KubeadmControlPlane, down                                                        | "2 members of the control plane are deleted, one at a time, while the others are healthy: first one marked to go first, else the oldest of the failure domain that has most." |
