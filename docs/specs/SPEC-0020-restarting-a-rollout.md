@@ -125,7 +125,7 @@ Read in the sources at `v1.15.1`; "inference" marks what no line says, and
   (`freelens:packages/utility-features/json-api/src/json-api.ts:452,466`). The
   cluster of the frame is of the same origin as the frame
   (`freelens:packages/core/src/renderer/k8s/cluster-api-address.injectable.ts:15-25`),
-  so its `Date` header can be read (inference; the session tries it). The answer of a dry
+  so its `Date` header can be read (measured by D1 at each run). The answer of a dry
   run of the PATCH has the time of the API server too, as the latest `time` of
   `managedFields` (measured).
 
@@ -476,9 +476,9 @@ only an order of size:
 - **A date on an object of a topology that sets none** (F7) was still there after
   the topology had written the object twice.
 
-Not measured yet: that the frame reads a `Date` of the API server (F14), which
-stays an inference until D1 has run; S10 at `v1.14.4`; a control plane of three; a
-worker with `maxSurge` 0.
+Measured since, by D1, with the clock of the frame ten minutes ahead: the frame
+reads the `Date` of the API server (F14), and writes that one. Not measured yet: S10
+at `v1.14.4`; a control plane of three; a worker with `maxSurge` 0.
 
 Decided while implementing the first pull request, under the delegation and not by
 the maintainer:
@@ -640,11 +640,20 @@ not by the maintainer:
 - **The row and its button are drawn again** at the first of the two dates that is
   still ahead, so that the button goes on when that of the topology passes too.
 
+Measured by R2 on 2026-12-30, on the real project at `v1.15.1`, with Freelens
+`v2.2.0` on a workstation:
+
+- **The date reaches the object**: the MachineDeployment had the one of the restart
+  1.8 seconds after the click, and every Machine was another one 118 seconds after
+  it, the one that the first rollout had made among them (F3, F7).
+- **The strategy of the class stays** (S10, F8), with a date in the entry and once the
+  date is out of it.
+- **A date taken out of the topology**, with the rollout over, was gone from the
+  MachineDeployment within 0.7 seconds, and no Machine and no MachineSet was made for
+  that. What it does halfway stays an inference (F5).
+
 Not tried yet:
 
-- a restart written in the topology of a real project, which R2 is to do, with S10 at
-  `v1.15.1` and what the project does when the date is taken out of the topology (F5,
-  an inference);
 - S10 at `v1.14.4`, with a class that has a strategy: the scripts install one version
   of the project, `v1.15.1`, so it takes a cluster made by hand. It rests on the
   sources alone (F8), and SPEC-0001 keeps it open;
@@ -652,5 +661,5 @@ Not tried yet:
   rollouts: no cluster of the scripts has either on the real project. The words and
   the names typed for them are held by unit cases.
 
-The last two are left to the checks by hand of the review of milestone 3. The row of
-the roadmap says that the two pull requests are there, and not that these were tried.
+The two are left to the checks by hand of the review of milestone 3. The row of the
+roadmap says that the two pull requests are there, and not that these were tried.

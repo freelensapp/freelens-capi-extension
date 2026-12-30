@@ -4130,7 +4130,8 @@ without a cluster.
   the topology, the MachineDeployment loses it too, and the Machines stay the same. Last
   the class loses the strategy again.
 
-No run has measured these steps yet, so what R2 is to prove is still to be seen.
+On a workstation, on 2026-12-30, that restart was over 118 seconds after the click,
+and the strategy of the class was as before (SPEC-0020, "Notes and deviations").
 
 ### The steps of the deletion of a Cluster
 
@@ -4732,8 +4733,8 @@ upgrade with one Machine of the control plane and one worker, 5.3 of them for on
 slow join: 16 minutes for the upgrade, and 20 for the workload cluster to be
 healthy, as in a capture. The containers come and go from the first step to the
 last, so the watches of the frame that a change of the network of the machine
-aborts are left out of the errors for that time. No run has measured these steps
-yet.
+aborts are left out of the errors for that time. On a workstation, on 2026-12-30, the
+workload cluster was healthy after 73 seconds and the upgrade took 135.
 
 ## The walk of the pass before a milestone review
 
@@ -5318,14 +5319,15 @@ itself: quit Freelens dev first ("The command of the pass").
 ### What the steps take
 
 The seconds of each step in the whole runs of 2026-12-28 and 2026-12-29 on the
-hosted runners, which the suite left after them: the fastest and the slowest,
-the runs of a step where a case failed left out, beside its limit. The same
-steps take up to twice as long from one machine to the next.
+hosted runners, and in that of 2026-12-30 on a workstation, which the suite left
+after them: the fastest and the slowest, the runs of a step where a case failed
+left out, beside its limit. The same steps take up to twice as long from one
+machine to the next.
 
 | Step                    | Fastest | Slowest | Limit |
 | ----------------------- | ------: | ------: | ----: |
 | `views`                 |     328 |     560 |  1500 |
-| `walk`                  |     990 |    1577 |  2520 |
+| `walk`                  |     928 |    1577 |  2520 |
 | `machines`              |      47 |      86 |   900 |
 | `machine-deployments`   |      74 |     132 |   600 |
 | `machine-pools`         |      32 |      61 |   600 |
@@ -5337,7 +5339,7 @@ steps take up to twice as long from one machine to the next.
 | `ip-addresses`          |      29 |      59 |   480 |
 | `cluster-resource-sets` |      28 |      51 |   300 |
 | `health-checks`         |      91 |     189 |   600 |
-| `actions`               |     674 |     812 |  1800 |
+| `actions`               |     674 |     891 |  1800 |
 | `large`                 |     140 |     300 |  2100 |
 | `tests`                 |     263 |     279 |   900 |
 | `sessions`              |    2846 |    2846 |  9000 |

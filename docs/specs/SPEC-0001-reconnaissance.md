@@ -4188,9 +4188,10 @@ healthy and rolling out, or unhealthy and provisioning.
   the control plane.
 - Corrected by SPEC-0020, in its second pull request, for A11 and S10, with no rule
   changed: the restart writes the date in the topology where that sets it, for the
-  control plane and for a MachineDeployment, as A11 asks. S10 is tried at `v1.15.1`
-  by the step R2 of that spec, on a class that it gives a strategy, and which has not
-  run yet: until it has, S10 stays open there. At `v1.14.4` it was not tried, and stays
-  open too. By the sources alone (SPEC-0020, F8), an entry
+  control plane and for a MachineDeployment, as A11 asks. S10 is answered at `v1.15.1`
+  by the step R2 of that spec, on 2026-12-30, on a class that it gives a strategy: the
+  MachineDeployment kept it, with a date in its entry and once the date was out of it.
+  At `v1.14.4` it was not tried, and stays open. By the sources alone (SPEC-0020, F8),
+  an entry
   that has a date already replaces the strategy of the class before any restart, and
   a new date changes no strategy.
