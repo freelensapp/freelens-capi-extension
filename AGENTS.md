@@ -622,7 +622,9 @@ src/
                                  #   confirmation says in scaling.ts (SPEC-0018, P1 to P8), with the same for each part
                                  #   of a topology in part-scaling.ts (P2, P4), the pause of a Cluster, what
                                  #   offers it, its requests and its words in pause.ts, over what each view reads of it in
-                                 #   pause-reads.ts (SPEC-0019), whether a rollout may be restarted, what that writes and
+                                 #   pause-reads.ts (SPEC-0019), the pause of the rollouts of a MachineDeployment, its
+                                 #   row, its requests and its words in rollout-pause.ts (SPEC-0019, P7), whether a
+                                 #   rollout may be restarted, what that writes and
                                  #   says, and the row Rollout after in restarting.ts (SPEC-0020, P1 to P8), the same of
                                  #   the upgrade of a Cluster in upgrading.ts, with the steps of its plan in
                                  #   upgrade-plan.ts (SPEC-0025, P1 to P9), what the actions share in action-facts.ts, the
@@ -1951,7 +1953,10 @@ address.
   Cluster takes its own from `partScalingsOf` (`src/common/views/part-scaling.ts`), which asks those two. Its `rolloutAfterOf`
   says whether `spec.rollout.after` of a KubeadmControlPlaneTemplate has passed (SPEC-0011, P13). The same row of a KubeadmControlPlane and of a
   MachineDeployment, with its count and its button, is `RolloutAfterItem` of `src/renderer/details/rollout-after.tsx`,
-  over `rolloutAfterRowOf` and `restartOf` of `src/common/views/restarting.ts` (SPEC-0020, P1, P7).
+  over `rolloutAfterRowOf` and `restartOf` of `src/common/views/restarting.ts` (SPEC-0020, P1, P7). The row Rollouts of a
+  MachineDeployment, always there, with "Pause rollouts" or "Resume rollouts", is `RolloutsItem` of
+  `src/renderer/details/rollouts-item.tsx`, over `src/common/views/rollout-pause.ts` (SPEC-0019, P7): never write "Pause"
+  alone for it, which is the pause of a whole Cluster.
 - The plan of an upgrade has two sources, and each has its place: the section Topology shows the steps that the project
   wrote in the status (`src/common/views/cluster-topology.ts`; SPEC-0012, P12), and `upgradePlanOf` of
   `src/common/views/upgrade-plan.ts` computes them for the confirmation of an upgrade alone, which says that it computed
