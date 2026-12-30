@@ -262,6 +262,14 @@ describe("the menu of the marks of a Machine (SPEC-0021, Where the controls are)
     expect(rule).toMatch(/outline: 2px solid var\(--primary\);/);
     expect(rule).toMatch(/outline-offset: -2px;/);
   });
+
+  // In the dark theme of the host the second color of the text is the lighter of the two.
+  it("draws the words of an item that is off fainter than those of one that is on, and its reason as it is", () => {
+    const off = blockOf(blockOf(menu, ".menu .item.item"), '  &[aria-disabled="true"]:not(:focus)');
+
+    expect(declarationsOf(off, "> :first-child")).toBe("opacity: 0.5;");
+    expect(off.match(/opacity/g)).toHaveLength(1);
+  });
 });
 
 describe("the labels that hold a long name in the details", () => {

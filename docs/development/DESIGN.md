@@ -3807,8 +3807,9 @@ an example.
   go first" into "Unmark as first to go", "Force remediation" into "Withdraw the
   remediation", "Skip remediation" into "Stop skipping remediation". A mark is
   set when its annotation is there, whatever its value, "false" included.
-- **An item that is off** has its reason in a second line, which is its
-  description for a screen reader, and `aria-disabled`, never `disabled`: the
+- **An item that is off** is as faint as one that Freelens disables, and has its
+  reason in a second line, which is not, and is its description for a screen
+  reader. It has `aria-disabled`, never `disabled`: the
   arrows reach it, and a click, Enter or Space on it does nothing and leaves the
   menu open. The first reason that holds is said, in the order of the table
   below, and while the confirmation is open it is its state. The reasons of the

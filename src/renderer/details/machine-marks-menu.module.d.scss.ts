@@ -1,7 +1,7 @@
 declare const classNames: {
-  readonly item: "item";
   readonly marksMenu: "marksMenu";
   readonly menu: "menu";
+  readonly item: "item";
   readonly reason: "reason";
 };
 export = classNames;

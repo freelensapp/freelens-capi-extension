@@ -32,8 +32,9 @@
     font-size: 0.9em;
   }
 
-  // Off, it has its reason and no answer to the pointer. Under the focus it has the colors that the host gives one that is
-  // on, so that the keyboard shows where it is.
+  // Off, it has its reason and no answer to the pointer, and its own words as faint as those of an item that the host
+  // disables: the color alone is not fainter than that of an item that is on in every theme. Under the focus it has the
+  // colors that the host gives one that is on, so that the keyboard shows where it is.
   &[aria-disabled="true"] {
     cursor: not-allowed;
   }
@@ -41,5 +42,9 @@
   &[aria-disabled="true"]:not(:focus) {
     background: transparent;
     color: var(--textColorSecondary);
+
+    > :first-child {
+      opacity: 0.5;
+    }
   }
 }
