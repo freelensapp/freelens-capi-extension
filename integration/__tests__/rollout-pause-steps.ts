@@ -14,7 +14,15 @@
 
 import { beforeAll, describe, expect, it } from "vitest";
 import { namedWrites, TOPOLOGY_DEPLOYMENT } from "./actions-objects";
-import { ACTION_CONFIRM, ACTION_NAME, ACTION_USE, cancel, confirmationOf, untilState } from "./actions-page";
+import {
+  ACTION_CONFIRM,
+  ACTION_NAME,
+  ACTION_USE,
+  cancel,
+  confirmationOf,
+  untilClosed,
+  untilState,
+} from "./actions-page";
 import { RESTART_NAMES } from "./actions-restart-checks";
 import { selectNamespaces, untilQuiet } from "./extension-helpers";
 import { MACHINE_DEPLOYMENT_LIST, openMachineDeploymentsPage, replicaDetailsOf } from "./machine-deployments-page";
@@ -173,7 +181,7 @@ export function rolloutPauseSteps(inputs: PauseStepInputs) {
       ).toEqual([]);
       expect(await dialog.getByTestId(ACTION_NAME).count(), "the field of a name").toBe(0);
       await page.confirm(dialog, LABELS[verb]);
-      await page.untilClosed(dialog);
+      await untilClosed(dialog);
       await expect
         .poll(() => page.notificationsOf(frame), { timeout: 10 * 1000, interval: 100, message: "what was told" })
         .toEqual([{ status: "ok", text: `Asked to ${verb} the rollouts of MachineDeployment ${name}.` }]);
