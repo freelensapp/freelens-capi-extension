@@ -23,7 +23,8 @@ down. Each view adds its walk here.
   `.github/workflows/integration-tests.yaml`: the scripts refuse another.
   kubectl within one minor version of the Kubernetes of the kind clusters,
   `managementKubernetes` in `e2e/environment/pins.json`.
-- Node.js of `.nvmrc`, with corepack for pnpm.
+- Node.js of `.nvmrc`, and any recent pnpm, which switches itself to the version
+  of `packageManager` in `package.json`.
 - Access to GitHub, for the files of the releases, which the scripts download
   once and check against `e2e/environment/pins.json`, and to the registries of
   the images that the manifests of the releases name: `registry.k8s.io`,
