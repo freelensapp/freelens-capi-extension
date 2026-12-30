@@ -377,7 +377,8 @@ the tree expands at its first load, not the order of the rows.
 core group in the namespace that they read (P2, P8), and the link of P4 needs
 `get`, whose refusal the host says in the details that it opens (E6; SPEC-0001,
 "Permissions", the row of the events). A tenant refused any of them keeps every
-other part of the view. The README states them with the others (SPEC-0001, A12).
+other part of the view. `docs/permissions.md` states them with the others
+(SPEC-0001, A12).
 
 ### What it costs
 

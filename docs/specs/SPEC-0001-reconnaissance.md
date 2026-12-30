@@ -3711,6 +3711,8 @@ the kubeadm kinds, all missing from the bases (R4.109 to R4.111).
   (A2); and the events. The kubeconfig actions need to read one Secret, which
   administers the workload cluster. The README of the extension says which
   permissions each part needs.
+  Amended by SPEC-0027: `docs/permissions.md` says it, and the README has the
+  writes and two roles ("Notes and deviations").
 - **A13. One Cluster, one namespace.** The objects of a Cluster live in its
   namespace, apart from its ClusterClass and the templates of the class
   (R3). A view of one Cluster loads them there, whatever namespaces the user
@@ -3972,7 +3974,8 @@ healthy and rolling out, or unhealthy and provisioning.
   once and is not followed. Every view works without those permissions: it gives
   the marks from what the read reached, and says, in the overview and in the
   details, that the availability of the other controllers is not known, with the
-  permission that covers the rest; the README says so (SPEC-0006, P3, P20).
+  permission that covers the rest; `docs/permissions.md` says so (SPEC-0006, P3,
+  P20).
 - Decided while implementing the move to Freelens 2.2 on 2026-12-25, under the
   delegation for M2, for A8 and R7.25:
   - `engines.freelens` is `^2.2.0`, `@freelensapp/extensions` is 2.2.0, and the
@@ -4195,3 +4198,10 @@ healthy and rolling out, or unhealthy and provisioning.
   an entry
   that has a date already replaces the strategy of the class before any restart, and
   a new date changes no strategy.
+- Amended by SPEC-0027 on 2026-12-30, for A12: what each view reads, with its
+  permissions, and what each action asks before it writes are in
+  `docs/permissions.md` and no longer in the README, of which npm keeps the
+  first 64 KiB. The README has the table "Write", a role that reads every view
+  and one for the actions. Where a spec says that a pull request changed
+  "Permissions" of the README, that text is in `docs/permissions.md` now, but
+  for the table.

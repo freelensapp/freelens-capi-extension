@@ -565,7 +565,8 @@ words of P5, P8, P10 and P12. Allowed and Not allowed are of SPEC-0003, P11.
 
 The views list and watch, and write nothing, which
 `src/renderer/read-only.test.ts` holds for the new files as for the others (P7,
-P13). The README gains the two kinds among those read, with their permissions.
+P13). `docs/permissions.md` has the two kinds among those read, with their
+permissions.
 
 ## Tests
 

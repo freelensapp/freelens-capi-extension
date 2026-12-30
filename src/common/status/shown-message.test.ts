@@ -178,8 +178,8 @@ describe("the message of a condition of a kind of the operator (SPEC-0014, P12; 
     expect(shown(message)).toBe(cut);
   });
 
-  // The limits of the rule, which SPEC-0014 ("Notes and deviations", "What can still show") and the README declare: a
-  // change of the function that cuts one of these changes what they say.
+  // The limits of the rule, which SPEC-0014 ("Notes and deviations", "What can still show") and docs/permissions.md
+  // declare: a change of the function that cuts one of these changes what they say.
   it.each([
     [
       "what follows a space in its password, with no quotes around it",

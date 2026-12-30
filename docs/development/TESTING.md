@@ -147,6 +147,15 @@ the modules that may name a Secret, the file system, `electron`, the logger and
 the channel. What the steps in Freelens decide with no app is tested by
 `test/kubeconfig-objects.test.ts` and `test/main-process.test.ts`.
 
+`test/readme.test.ts` holds the README and `docs/permissions.md` to the code
+(SPEC-0027, T2). The kinds of "Supported APIs", with their versions, scopes and
+pages, are those of the models and of `customResources`; the table "Write" has
+the lines of `ALLOWED_WRITES`, and the role of the actions their verbs; the role
+that reads every view has each kind with a model, and the verbs that the tables
+of `docs/permissions.md` give. The README is under the 65,536 bytes that npm
+keeps of it. In both documents each relative link goes to a file and to a
+heading that exist, and each picture has an alternative text.
+
 `pnpm test:integration` runs the integration tests, described in `AGENTS.md`,
 "Workflows", and in "What each session checks", below: the session of the
 template, which installs the extension, the session of the fixtures, the

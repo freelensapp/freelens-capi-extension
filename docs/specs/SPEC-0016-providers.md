@@ -366,9 +366,9 @@ decided it on 2026-12-25, with what comes with it: those details also show the
 values of its environment variables, which this view never does.
 
 The read holds the objects of the operator whole in memory, as since SPEC-0006,
-P3, values of environment variables included, and the README declares it beside
-what it declares for the KubeadmConfigs of the tree, as the maintainer decided
-the same day; the extension logs none of it. It never reads a Secret, a
+P3, values of environment variables included, and `docs/permissions.md` declares
+it beside what it declares for the KubeadmConfigs of the tree, as the maintainer
+decided the same day; the extension logs none of it. It never reads a Secret, a
 ConfigMap, a Pod or a ReplicaSet, and it writes nothing.
 
 ### The reads
@@ -581,8 +581,8 @@ the draft of this spec asked:
   of the operator, since those details show the values of its environment
   variables.
 - **The objects of the operator** stay whole in memory, as since SPEC-0006, and
-  the README declares it (P10). Not taken: their spec dropped as the store
-  receives it, but for the members of P9.
+  `docs/permissions.md` declares it (P10). Not taken: their spec dropped as the
+  store receives it, but for the members of P9.
 - **The message of a condition of the operator** is shown, cut in one place of
   the code by the answer that serves four specs (P7; SPEC-0014, P12). What can
   still show is a text with no scheme, as a selector, and, by inference, a value
