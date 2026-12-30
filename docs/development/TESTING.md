@@ -4986,7 +4986,7 @@ Every pull request, and every push to `main`, runs the checks, the types, the
 unit tests and the short scope of the integration tests, and the two workflows
 of the test environment when it changes one of their paths ("The workflows").
 
-The short scope takes about seven minutes of a hosted runner, the setup
+The short scope takes seven to ten minutes of a hosted runner, the setup
 included, on one apply of the fixtures of every state:
 
 - **`pnpm test:integration` with `TEST_SCOPE=short`**
