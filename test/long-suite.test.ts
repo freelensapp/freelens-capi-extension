@@ -220,7 +220,7 @@ describe("the end of a run", () => {
         { step: walk, seconds: 0, end: "not run" },
       ]),
     ).toBe(
-      ["Step   Seconds  Limit  End", "views      312   1500  passed", "walk         0   2460  not run"].join("\n"),
+      ["Step   Seconds  Limit  End", "views      312   1500  passed", "walk         0   2520  not run"].join("\n"),
     );
   });
 });
