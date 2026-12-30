@@ -1072,12 +1072,12 @@ host reads once and does not follow (SPEC-0004, P34) and the marks of the host
 in the header of the list (SPEC-0004, P26), which the overview keeps whole for
 its list; and the extension reads through the connection of the host (kit,
 `docs/safety.md`, "Reading"). The permissions are those of the page of the
-Clusters (README, "Permissions"), and those of the read of the providers, which
-every view makes (P20): `list` and `watch`, over the whole cluster, on the kinds
-of `operator.cluster.x-k8s.io` and on `deployments` of `apps`, and, for the
+Clusters, and those of the read of the providers, which every view makes (P20):
+`list` and `watch`, over the whole cluster, on the kinds of
+`operator.cluster.x-k8s.io` and on `deployments` of `apps`, and, for the
 overview and the page of the providers (SPEC-0016, P13), on `providers` of
-`clusterctl.cluster.x-k8s.io` (R6.4), which no other view asks for (P20); the
-README says so in the same pull request.
+`clusterctl.cluster.x-k8s.io` (R6.4), which no other view asks for (P20);
+`docs/permissions.md` says so.
 When the user goes from the overview to the page of the Clusters, the
 host loads the namespaces of the filter again for the stores of that page, as it
 does between any two of its lists, since the layout subscribes as it mounts and
@@ -1373,8 +1373,8 @@ the code of the extension on `main`:
   From a read that is not followed, the tooltip and the cause in the details add
   when it was read, as "read once at 10:04, not followed", the time in the date
   component of the host.
-- **The permissions.** The README says, under "Permissions", once for every
-  view, the overview, the page of the Clusters, the details of a Cluster and its
+- **The permissions.** `docs/permissions.md` says, once for every view, the
+  overview, the page of the Clusters, the details of a Cluster and its
   tree: that each also reads, over the whole cluster and whatever namespaces the
   filter selects, what tells whether the controller of each provider runs, the
   Deployments that carry the label `cluster.x-k8s.io/provider`, of which it
@@ -1396,11 +1396,10 @@ the code of the extension on `main`:
   kubeconfig alone, or none, and the views say which; and that for a user who
   may not watch every resource of the core group over the whole cluster the read
   is made once and not followed, as the list is, the views keeping its marks and
-  saying its time (README, "Permissions", the paragraph on a list read over the
-  whole cluster). The row of the kinds of the operator leaves the table of the
-  page of the Clusters, which no longer reads them in the namespaces of the
-  filter, and the last paragraph, what the extension never reads, gains the
-  fields of a Deployment other than those that it keeps (P3).
+  saying its time ("How the lists are followed"). The row of the kinds of the
+  operator leaves the table of the page of the Clusters, which no longer reads
+  them in the namespaces of the filter, and "What the extension never reads"
+  gains the fields of a Deployment other than those that it keeps (P3).
 - **The stores.** The stores of the read are the extension's own, whichever view
   holds it, and are never registered with the host (P3; SPEC-0004, P31).
 
@@ -3258,7 +3257,8 @@ approval of this spec confirms or reopens:
   once and is not followed. Every view works without those permissions: it gives
   the marks from what the read reached, and says, in the overview and in the
   details, that the availability of the other controllers is not known, with the
-  permission that covers the rest; the README says so (SPEC-0006, P3, P20).
+  permission that covers the rest; `docs/permissions.md` says so (SPEC-0006, P3,
+  P20).
 - **SPEC-0002**: Amended by SPEC-0006: the test environment has a fourth kind
   cluster, `freelens-capi-bare`, with no definition of Cluster API, which
   `pnpm e2e:cluster:up:bare` makes at the version of Kubernetes of the cluster

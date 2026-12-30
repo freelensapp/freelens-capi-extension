@@ -1689,8 +1689,8 @@ milestone:
   Machines in the details of the host is listed as pending (`PENDING_VIEWS`),
   with the page and its entry of the sidebar, until the third pull request
   brings their entries and their sessions.
-- **The documents beside the spec.** README.md, "Permissions" lists what the
-  page of the Machines and the details of a Machine read, with the list of
+- **The documents beside the spec.** `docs/permissions.md` lists what the page
+  of the Machines and the details of a Machine read, with the list of
   `kubeadmconfigs` named for those views as for the tree, beyond the one
   sentence on the fields of a KubeadmControlPlane; since the decision of the
   maintainer of 2026-12-08 it names that list for the tree alone. It names too
@@ -1922,12 +1922,12 @@ the review of the milestone:
   review of the milestone.
   Answered on 2026-12-27 by SPEC-0004, "Notes and deviations": no reference of a
   Cluster to such a kind is followed, and the view keeps its name.
-  DESIGN.md, "Navigation" and "Links to the objects of providers", README.md,
-  "Permissions", ARCHITECTURE.md, "What it reads", and the sentences of this
-  spec that said that the KubeadmConfig of a Machine is read or linked to the
-  details of the host say so. No sentence of SPEC-0004, SPEC-0005 or SPEC-0007
-  becomes untrue: SPEC-0005, P5 has no view of the extension open the details
-  of the host for an object of Cluster API, which the KubeadmConfig is
+  DESIGN.md, "Navigation" and "Links to the objects of providers",
+  `docs/permissions.md`, ARCHITECTURE.md, "What it reads", and the sentences of
+  this spec that said that the KubeadmConfig of a Machine is read or linked to
+  the details of the host say so. No sentence of SPEC-0004, SPEC-0005 or
+  SPEC-0007 becomes untrue: SPEC-0005, P5 has no view of the extension open the
+  details of the host for an object of Cluster API, which the KubeadmConfig is
   (SPEC-0001, R1), and the details of a Machine now keep that rule too.
 - **What the follow-up of the review changes.** The tree said of an address
   whose node it does not hold, in the namespace where it reads the kind of the

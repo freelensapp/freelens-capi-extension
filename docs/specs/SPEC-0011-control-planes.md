@@ -1968,8 +1968,8 @@ kind of content, which the maintainer decided on 2026-12-08 ("Notes and
 deviations"). What the decision allows: one KubeadmControlPlaneTemplate read
 by its name, with one `get`, only while its details are open, each time
 they open, whose answer holds the kubeadm configuration of that template
-alone (P13, P15), and which the README declares with the permission it
-takes, `get` on the kind. What it does not allow: a list of the kind, a
+alone (P13, P15), and which `docs/permissions.md` declares with the permission
+it takes, `get` on the kind. What it does not allow: a list of the kind, a
 watch of it and a store of it, in any view, the page of the ClusterClasses
 among them, whose reference to a template is a button that reads nothing
 (SPEC-0012, P8, P13); a model that types a field of the kubeadm

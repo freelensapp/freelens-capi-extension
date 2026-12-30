@@ -2865,7 +2865,7 @@ under the delegation for M2, each for the review of the milestone:
   infrastructure pool of a MachinePool in the store of its kind by its
   namespace and its name, and hands it on as plain data; one function of the
   cells reads `status.infrastructureMachineKind` of it, and nothing else of
-  the object is read or shown (P6; README.md, "Permissions").
+  the object is read or shown (P6; `docs/permissions.md`, "Machine Pools").
 - **The list mounts again when its stores change.** The stores of the kinds
   of a provider join the layout only once the MachinePools are read, since
   their references name those kinds, as the control planes of another

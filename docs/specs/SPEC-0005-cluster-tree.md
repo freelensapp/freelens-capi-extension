@@ -811,8 +811,9 @@ provider of the claim was not given. No Secret is read (A3), and no ConfigMap,
 since no rule of the tree needs one: the resources of a ClusterResourceSet are
 named from its binding (P7). A list of KubeadmConfigs returns, in clear, the
 join tokens and the content of the files that their specs hold (R3.35, R3.36):
-the tree types none of those fields and shows none (A3), and the README,
-"Permissions", says what that list returns.
+the tree types none of those fields and shows none (A3), and
+`docs/permissions.md`, "What the extension never reads", says what that list
+returns.
 
 **P6.** Proposed: the tree reads as a view of one Cluster of SPEC-0004, P31
 reads, and through nothing else: through `ClusterNamespaceRead` of
@@ -2151,8 +2152,8 @@ verification"; kit, `docs/design.md`, "Theme", "How it is enforced").
   a KubeadmControlPlane `spec.replicas`, `spec.version` and the reference to its
   machine template alone (A3; P6). A list of KubeadmConfigs returns, in clear,
   the join tokens and the content of the files that their specs hold (R3.35,
-  R3.36); the extension types none of those fields and shows none (A3), and the
-  README says what that list returns.
+  R3.36); the extension types none of those fields and shows none (A3), and
+  `docs/permissions.md` says what that list returns.
 - **What it shows.** No field of R3.36, no value of a variable or of a patch,
   and no annotation `kubectl.kubernetes.io/last-applied-configuration` of the
   kinds of P20.

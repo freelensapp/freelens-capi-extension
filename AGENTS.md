@@ -176,7 +176,16 @@ Rules that hold on top of the process:
   target and lists what will be written. An action that only asks the
   controller to reconcile again may skip it, if the README declares it and
   the interface shows its outcome.
-- Every write is declared in the README, with the permission it needs.
+- Every write is declared, with the permission it needs, in the table "Write" of
+  the README and in the role of the actions there; `docs/permissions.md` says
+  what the action asks before it writes.
+- Every read is declared, with the permission it needs, in `docs/permissions.md`,
+  under each view that sends it, and in the role of the README that reads every
+  view, or in the sentences after the two roles, as the Secret and the Nodes are.
+- `test/readme.test.ts` holds the table, the roles and the kinds of the README to
+  the code, the roles to `docs/permissions.md`, and the README under the 64 KiB
+  that npm keeps of it. That a view reads what its own table of
+  `docs/permissions.md` does not name, no test sees.
 - SPEC-0018 sets the rules of every action, by their letters:
   - **G8.** A write is a line of `ALLOWED_WRITES` in
     `src/renderer/writes/cluster-writes.ts`, with the spec that asks for it,
@@ -215,12 +224,13 @@ Rules that hold on top of the process:
   as pure functions in `src/common/views/`, as `scaling.ts`; its button beside a
   field as an `ActionButton` (`src/renderer/details/action-button.tsx`), as
   `ScaleButton` and `RestartButton` are, off with its reason, `aria-disabled` and
-  never `disabled`; the two lines of G8; a row of the table "Write" of the README;
-  its steps in the session `actions`, each with every request that is no GET; its
-  dialog in the walk of SPEC-0007, which opens it and closes it without
-  confirming, and its button in `keyboardControlsOf` of that walk. In every
-  session but `actions`, `actions-real`, the restricted one and the walk the frame
-  still sends no request but GET and `POST /api/metrics`.
+  never `disabled`; the two lines of G8; its row of the table "Write" and its verb
+  in the role of the actions, in the README, and what it asks first, in
+  `docs/permissions.md`; its steps in the session `actions`, each with every
+  request that is no GET; its dialog in the walk of SPEC-0007, which opens it and
+  closes it without confirming, and its button in `keyboardControlsOf` of that
+  walk. In every session but `actions`, `actions-real`, the restricted one and the
+  walk the frame still sends no request but GET and `POST /api/metrics`.
 - A write through a list of an object has its guard and its path from `placeOfItem`
   of `src/common/views/write-requests.ts`, with the item found by its name at each
   render, and its line of `ALLOWED_WRITES` has `<n>` in the place of the index. A
@@ -691,6 +701,8 @@ test/environment.test.ts         # Unit tests of the scripts of the test environ
 test/workflows.test.ts           # The rules of the workflows: how long a job may take, what starts it, and the scripts
                                  #   that it runs (SPEC-0002); and the report of the tests
 test/long-suite.test.ts          # Unit tests of the long suite: its steps, their limits and the table of the guide
+test/readme.test.ts              # The README and docs/permissions.md against the code and the files that they name: the
+                                 #   kinds, the writes, the two roles, the links and the pictures (SPEC-0027, T2)
 test/kamaji-describe.test.ts     # The row of `clusterctl describe cluster` of each Kamaji set against the details
                                  #   (SPEC-0028, P6)
 test/restricted-access.test.ts   # Unit tests of the second identity of the restricted session (SPEC-0004, P23)
@@ -1738,12 +1750,16 @@ A new kind, or a new version of a kind, takes the same set of files as
    the page or panel; a member of the host that a test reaches goes into the
    stub, as small as the test needs.
 8. **`examples/<version>/`**: the CRD and a test object, applied with
-   `kubectl apply -k` as `README.md` shows, and a row per version in the
-   resource table of `README.md`. The kinds of Cluster API have none: their
+   `kubectl apply -k`. The kinds of Cluster API have none: their
    definitions are those of the release, which the scripts of the test
    environment install, and their objects the fixtures of SPEC-0002; a copy
    of a definition would reproduce a text of the project (SPEC-0004, P30).
    `examples/` keeps only its `.yamlfmt.yaml`.
+9. **The documents**: a row per version in "Supported APIs" of `README.md`,
+   with the title of the page that lists the kind; its resource in the role
+   there that reads every view; and its resource in `docs/permissions.md`, in
+   the table of each view that reads it. `test/readme.test.ts` fails when the
+   kind is missing from one of the three.
 
 Then check the result in Freelens dev ("Checking the Extension in Freelens
 Dev"): the page lists the test object, the details show every field, the

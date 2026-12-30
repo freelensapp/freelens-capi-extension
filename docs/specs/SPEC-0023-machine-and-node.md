@@ -305,9 +305,9 @@ Machine or a MachinePool through the doors of `view-doors.ts`.
 
 ### The permissions, the safety
 
-- **Permissions**, for the README: `get` on `nodes` in the workload cluster, and
-  on `machines` and `machinepools` of `cluster.x-k8s.io` in the management
-  cluster. Without them scenario 5 follows.
+- **Permissions**, for `docs/permissions.md`: `get` on `nodes` in the workload
+  cluster, and on `machines` and `machinepools` of `cluster.x-k8s.io` in the
+  management cluster. Without them scenario 5 follows.
 - **Safety.** `read-only.test.ts` gains: `Renderer.K8s` is named in
   `other-cluster-read.ts` alone, for its `getResource` alone and for the kinds
   of "The requests", equal to a list in the test; no module calls `connect(` or

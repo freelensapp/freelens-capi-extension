@@ -2110,12 +2110,12 @@ link is shown only when its target is in the store that the view read
 `docs/design.md`, "Details"), so the link of the roadmap needs the tenant read;
 and a user who does not use the Kamaji extension is asked for no permission on a
 kind of Kamaji, and shown no refusal of one. ARCHITECTURE.md ("What it reads")
-and the README ("Permissions") say it in the same pull request: `get`, `list`
-and `watch` on `tenantcontrolplanes` of `kamaji.clastix.io` in the namespaces
-that the views read, those that the filter of the page selects, or the whole
-cluster when it selects every namespace, and the namespace of a Cluster whose
-details read with stores of their own (SPEC-0004, P19, P31; README.md:62-66),
-while the Kamaji extension is enabled, and nothing more.
+and `docs/permissions.md` ("The tenant of a KamajiControlPlane") say it: `get`,
+`list` and `watch` on `tenantcontrolplanes` of `kamaji.clastix.io` in the
+namespaces that the views read, those that the filter of the page selects, or
+the whole cluster when it selects every namespace, and the namespace of a
+Cluster whose details read with stores of their own (SPEC-0004, P19, P31), while
+the Kamaji extension is enabled, and nothing more.
 
 **P17.** Proposed: the details of a Cluster whose control plane is a
 KamajiControlPlane, in the drawer and in the panel, and the details of its node
