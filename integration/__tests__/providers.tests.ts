@@ -58,7 +58,6 @@ import {
   recordRequests,
   selectNamespaces,
 } from "./extension-helpers";
-import { searchList } from "./list-page";
 import { showEntries } from "./pre-review-walk";
 import {
   DEFINITIONS_PROVIDERS,
@@ -87,6 +86,7 @@ import {
   providersCount,
   providersNotices,
   readProviderDetails,
+  searchProviders,
 } from "./providers-page";
 import { requestsBetween } from "./request-checks";
 import { checkTheme, makeScreenshotsFolder, screenshotsFolder, settle, shoot } from "./theme-shots";
@@ -392,13 +392,13 @@ describe.skipIf(definitions === undefined)("the page of the providers (SPEC-0016
           );
         }
         for (const [text, names] of expectedSearches(FIXTURES, HEALTHY.namespace)) {
-          await searchList(page, text);
+          await searchProviders(page, text);
           await keeps(page, `the providers that the search of "${text}" keeps`, names);
           expect(await providersCount(page)).toBe(`Filtered: ${names.length} / ${EXPECTED.length}`);
         }
       } finally {
         // The host keeps the sort of a table: the default order again, for the next run on this profile.
-        await searchList(page, "");
+        await searchProviders(page, "");
         await sortBy(page, "Name");
       }
       await lists(page, "every provider again", EXPECTED);
