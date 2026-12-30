@@ -5438,6 +5438,11 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   when its version is that of the checkout, and refuse one of any other version,
   whose code they were not written for. The head of the report names the two, and
   "Measured" the version and the provenance that the card of the extension gives.
+- Amended by SPEC-0027, for P14 and for the milestone of the run, above:
+  "Decisions under the delegation" lists the specs that no review has confirmed
+  yet, those approved under the delegation whose status is not Verified, in the
+  place of those of one milestone. The command named `M1` for good, and the pass
+  before `1.0.0` comes before the reviews of two milestones.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

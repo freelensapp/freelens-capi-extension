@@ -42,7 +42,6 @@ import {
   kindClusterOf,
   leftProblems,
   listingOf,
-  MILESTONE,
   mainLogProblems,
   measureOf,
   newOutputProblems,
@@ -831,7 +830,6 @@ async function walkWith(args: Extract<Arguments, { form: "walk" }>, interrupts: 
   const read = walksOf([output], args.walkOnly);
   const judged = writeReport(
     {
-      milestone: MILESTONE,
       extension: { version: "", commit, clean: true },
       built: "found",
       freelens: { version: "", commit: "", atRelease: false },
@@ -863,7 +861,6 @@ function report(folders: readonly string[], run: ReportRun & { readonly output: 
   const written = reportOfRun(folders, run, {
     commit: git(["rev-parse", "HEAD"]),
     version: (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version: string }).version,
-    milestone: MILESTONE,
     specs: specsOf(),
     paths: MACHINE,
     // The release of Cluster API of the pins and its providers, which the demo cluster runs (P14).

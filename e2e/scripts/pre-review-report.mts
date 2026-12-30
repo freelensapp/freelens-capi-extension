@@ -200,8 +200,6 @@ export interface Walk {
 
 // What the head of the report says of a run (P14).
 export interface RunFacts {
-  // The milestone that the pass comes before, whose specs approved under the delegation the report lists.
-  readonly milestone: string;
   readonly extension: { readonly version: string; readonly commit: string; readonly clean: boolean };
   readonly built: "built" | "found";
   readonly freelens: {
@@ -623,7 +621,7 @@ export function sessionRows(walks: readonly Walk[]): { rows: Row[]; environment:
   return { rows, environment };
 }
 
-// A spec of the milestone as the writer reads it: its file, and its text at the commit of the run.
+// A spec as the writer reads it: its file, and its text at the commit of the run.
 export interface SpecText {
   readonly file: string;
   readonly text: string;
@@ -688,20 +686,18 @@ export function decisionsOf(text: string): string[] {
   return decisions;
 }
 
-// The section "Decisions under the delegation" (P14): each spec of the milestone whose approval says that it was
-// approved under the delegation, with the line of its approval and its decisions, each with the link to the spec at the
-// commit of the run; one that marks no rule listed as a whole.
-export function delegationSection(specs: readonly SpecText[], commit: string, milestone: string): string[] {
+// The section "Decisions under the delegation" (P14): each spec whose approval says that it was approved under the
+// delegation and that no review has confirmed yet, which its status then says, with the line of its approval and its
+// decisions, each with the link to the spec at the commit of the run; one that marks no rule listed as a whole.
+export function delegationSection(specs: readonly SpecText[], commit: string): string[] {
   const lines = ["## Decisions under the delegation", ""];
 
   for (const spec of specs) {
     const block = blocksOf(spec.text);
     const approval = block.find((each) => each.text.startsWith("**Approval:**"))?.text;
-    const ofMilestone = block.some(
-      (each) => each.text.startsWith("**Milestone:**") && each.text.includes(`\`${milestone}\``),
-    );
+    const confirmed = block.some((each) => each.text.startsWith("**Status:** Verified"));
 
-    if (approval === undefined || !ofMilestone || !/under the maintainer's delegation/.test(approval)) continue;
+    if (approval === undefined || confirmed || !/under the maintainer's delegation/.test(approval)) continue;
 
     const link = `https://github.com/freelensapp/freelens-capi-extension/blob/${commit}/${spec.file}`;
     const decisions = decisionsOf(spec.text);
@@ -1204,7 +1200,7 @@ export function writeReport(
     "",
     ...(measured.length === 0 ? ["Nothing."] : measured),
     "",
-    ...delegationSection(specs, facts.extension.commit, facts.milestone),
+    ...delegationSection(specs, facts.extension.commit),
   ];
 
   return {

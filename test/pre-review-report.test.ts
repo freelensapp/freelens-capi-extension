@@ -34,7 +34,6 @@ const SMALL: readonly Entry[] = [
 ];
 
 const FACTS: RunFacts = {
-  milestone: "M1",
   extension: { version: "0.1.0", commit: "0123456789abcdef0123456789abcdef01234567", clean: true },
   built: "built",
   freelens: { version: "2.2.0", tag: "v2.2.0", commit: "29ebe74", atRelease: true },
@@ -918,47 +917,50 @@ describe("the decisions under the delegation (P14)", () => {
     .sort()
     .map((file) => ({ file: `docs/specs/${file}`, text: readFileSync(`docs/specs/${file}`, "utf8") }));
 
-  it("list each spec of M1 approved under the delegation, with the line of its approval and its marked rules, each with the link to its spec at the commit; SPEC-0001 left out", () => {
-    const section = delegationSection(specs, "abc1234", "M1").join("\n");
+  // A spec with the lines that the section reads of its head.
+  const spec = (approval: string, body: string, status = "Approved") => ({
+    file: "docs/specs/SPEC-0099-test.md",
+    text: `# SPEC-0099: A test\n\n- **Status:** ${status}\n- **Milestone:** \`M1\`\n- **Approval:** ${approval}\n\n## Design\n\n${body}\n`,
+  });
 
-    for (const spec of ["SPEC-0002", "SPEC-0003", "SPEC-0004", "SPEC-0005", "SPEC-0006", "SPEC-0007", "SPEC-0028"]) {
-      expect(section).toMatch(
-        new RegExp(
-          `### \\[${spec}-[a-z0-9-]+\\]\\(https://github.com/freelensapp/freelens-capi-extension/blob/abc1234/docs/specs/${spec}-`,
-        ),
-      );
-    }
-    expect(section).not.toMatch(/### \[SPEC-0001/);
-    // SPEC-0002 marks no rule, so it is listed as a whole.
-    expect(section).toMatch(/SPEC-0002-test-environment\.md\)\n\n[^\n]+\n\nNo rule is marked: the spec as a whole\./);
-    expect(section).toContain("Approved on 2026-11-22 under the maintainer's delegation");
-    expect(section).toMatch(/\n- P1: Proposed: the pass has three parts, each a file of the kind that its job needs\./);
-    // The section of another milestone lists none of the specs of M1, only its own; a milestone with no approved
-    // spec lists none.
-    const m2 = delegationSection(specs, "abc1234", "M2").join("\n");
-    for (const spec of ["SPEC-0002", "SPEC-0003", "SPEC-0004", "SPEC-0005", "SPEC-0006", "SPEC-0007", "SPEC-0028"]) {
-      expect(m2).not.toMatch(new RegExp(`### \\[${spec}-`));
-    }
-    expect(m2).toMatch(
-      /### \[SPEC-0008-machines\]\(https:\/\/github\.com\/freelensapp\/freelens-capi-extension\/blob\/abc1234\/docs\/specs\/SPEC-0008-/,
+  it("list each spec of the repository approved under the delegation that no review confirmed, with the line of its approval, each with the link to its spec at the commit", () => {
+    const section = delegationSection(specs, "abc1234").join("\n");
+    // The approval of a spec, an item of the list of its head, on one line.
+    const approvalOf = (text: string) =>
+      /^- \*\*Approval:\*\* ([\s\S]+?)(?=\n\n|\n- )/m.exec(text)?.[1].replace(/\s+/g, " ") ?? "";
+    const waiting = specs.filter(
+      ({ text }) =>
+        /^- \*\*Status:\*\* Approved/m.test(text) && approvalOf(text).includes("under the maintainer's delegation"),
     );
-    expect(delegationSection(specs, "abc1234", "M9").join("\n")).not.toMatch(/### \[SPEC-/);
-    expect(writeReport({ ...FACTS, milestone: "M2" }, [], specs, PATHS, SMALL).text).not.toMatch(/### \[SPEC-0007/);
+
+    expect(section.split("\n").filter((line) => line.startsWith("### "))).toEqual(
+      waiting.map(
+        ({ file }) =>
+          `### [${file.replace(/^docs\/specs\/|\.md$/g, "")}](https://github.com/freelensapp/freelens-capi-extension/blob/abc1234/${file})`,
+      ),
+    );
+    for (const { text } of waiting) expect(section).toContain(approvalOf(text));
+    expect(
+      writeReport({ ...FACTS, extension: { ...FACTS.extension, commit: "abc1234" } }, [], specs, PATHS, SMALL).text,
+    ).toContain(section);
   });
 
   it("list a spec whose approval names the delegation and one that marks no rule as a whole, leave out one whose approval no longer names it, and tell a mark from a mention", () => {
-    const spec = (approval: string, body: string) => ({
-      file: "docs/specs/SPEC-0099-test.md",
-      text: `# SPEC-0099: A test\n\n- **Milestone:** \`M1\`\n- **Approval:** ${approval}\n\n## Design\n\n${body}\n`,
-    });
     const delegated = "Approved on 2026-12-02 under the maintainer's delegation for the work inside M1";
 
-    expect(delegationSection([spec(delegated, "Nothing is marked here.")], "c", "M1").join("\n")).toContain(
+    const none = ["## Decisions under the delegation", ""];
+
+    expect(delegationSection([spec(delegated, "Nothing is marked here.")], "c").join("\n")).toContain(
       "No rule is marked: the spec as a whole.",
     );
-    expect(
-      delegationSection([spec("Approved by the maintainer on 2026-12-02", "Proposed: a rule.")], "c", "M1"),
-    ).toEqual(["## Decisions under the delegation", ""]);
+    expect(delegationSection([spec("Approved by the maintainer on 2026-12-02", "Proposed: a rule.")], "c")).toEqual(
+      none,
+    );
+    // The same spec is on the list until the review that confirms it, which makes it Verified.
+    expect(delegationSection([spec(delegated, "**P1.** Proposed: a rule.")], "c").join("\n")).toContain(
+      "- P1: Proposed: a rule.",
+    );
+    expect(delegationSection([spec(delegated, "**P1.** Proposed: a rule.", "Verified")], "c")).toEqual(none);
     expect(
       decisionsOf(
         '## Design\n\nA rule is marked with the word "Proposed:" where it starts.\n\n| Proposed: in a cell |\n\nProposed: a mark with no number. It has two sentences.\n\n**P3.** Decided: a numbered one. More.\n\n- An item. Proposed: a mark inside an item. After it.\n',

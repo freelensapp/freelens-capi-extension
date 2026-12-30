@@ -374,10 +374,6 @@ export interface WalkSetting {
   readonly extension?: string;
 }
 
-// The milestone that the pass comes before, whose decisions under the delegation the report lists (P14): the first,
-// until the roadmap names the next.
-export const MILESTONE = "M1";
-
 // The endpoint of the application that the first form starts, which `pnpm dev` of Freelens opens (P2).
 export const PASS_ENDPOINT = "http://127.0.0.1:9223";
 
