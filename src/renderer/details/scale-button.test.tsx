@@ -586,7 +586,7 @@ describe("the button of an entry of the topology", () => {
     await press();
     await type("5");
     await act(async () => rerender(partsOf([LOADING])));
-    expect([problem(), words().includes("What is written"), confirm().disabled]).toEqual([
+    expect([problem(), words()?.includes("What is written"), confirm().disabled]).toEqual([
       "Its object is still loading.",
       false,
       true,
@@ -607,7 +607,7 @@ describe("the button of an entry of the topology", () => {
     await type("5");
     // Of the first alone, whose place the other takes.
     await act(async () => rerender(partsOf([other])));
-    expect([problem(), words().includes("What is written"), confirm().disabled]).toEqual([
+    expect([problem(), words()?.includes("What is written"), confirm().disabled]).toEqual([
       "The topology of its Cluster has no entry for it.",
       false,
       true,
