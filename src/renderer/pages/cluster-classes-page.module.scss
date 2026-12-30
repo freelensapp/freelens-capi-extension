@@ -30,7 +30,11 @@
   // MachineDeployments (`machine-deployments-page.module.scss`), by its method. A row has for its ten columns 63.3em in
   // a window 1280 px wide, and 45em in one 1024 px wide: the bases add up to 63.25em, and the minimums to 44.5em. As
   // measured in Freelens 2.2.0, in the order of the columns, they are 108, 64, 81, 111, 107, 86, 92, 103, 87 and 63 px
-  // at 1280 px, and 70, 39, 49, 70, 68, 56, 75, 93, 63 and 63 px at 1024 px, and nothing scrolls sideways.
+  // at 1280 px, and 70, 39, 49, 70, 68, 56, 75, 93, 63 and 63 px at 1024 px, and nothing scrolls sideways. In the
+  // window that Freelens opens, 1440 px wide, the title "Namespace", "Paused 14m", from 109 px, and "Healthy" with
+  // "stale" are whole, by the grow factors, as in the list of the Machines (`machines-page.module.scss`): the columns
+  // have 137, 89, 81, 124, 111, 91, 110, 127, 113 and 63 px there beside a scrollbar, and 206, 126, 83, 159, 123, 107,
+  // 152, 141, 175 and 63 px at 1728 px.
   //
   // Every column but the Age shrinks, the columns of state less than those of the domain, down to a minimum that keeps
   // the start of what they show (SPEC-0004, P7); the namespace gives its room first.
@@ -40,56 +44,62 @@
 
     // The name of a class is often short, such as `quick-start`; a longer one is cut, whole in its tooltip.
     &.name {
-      flex: 3 1 7.5em;
+      flex: 10 1 7.5em;
       min-width: 5em;
     }
 
-    // Its title is cut, as in the other lists: the namespace filter of the host says which namespaces the list reads.
+    // Its title is cut at 1280 px, as in the other lists, and whole from 1440 px up: the namespace filter of the host
+    // says which namespaces the list reads. In a wide window it grows nearly as much as the name, up to about 15
+    // characters.
     &.namespace {
-      flex: 1 2 4.5em;
+      flex: 8 2 4.5em;
       min-width: 2.75em;
+      max-width: 9em;
     }
 
     // A number, or "Not counted", with why in the tooltip.
     &.clusters {
-      flex: 0.5 1.5 5.75em;
+      flex: 0.25 1.5 5.75em;
       min-width: 3.5em;
     }
 
     // The basis of the longest title of the list; a kind, such as `DevClusterTemplate`, is cut in a narrow window, whole
     // in its tooltip with the name of the template.
     &.infrastructure {
-      flex: 2 1 7.75em;
+      flex: 5 1 7.75em;
       min-width: 4.5em;
     }
 
     // As the Infrastructure, for a title a little shorter.
     &.controlPlane {
-      flex: 2 1 7.5em;
+      flex: 1.75 1 7.5em;
       min-width: 4.5em;
     }
 
     // The number and the first word of "2 MachineDeployment classes, 1 MachinePool class", whole in the tooltip.
     &.workers {
-      flex: 2 1 6em;
+      flex: 2.25 1 6em;
       min-width: 4em;
     }
 
     // The first mark of the cell, "Idle" whole at both widths; the tooltip carries the marks after it.
     &.activity {
-      flex: 1 0.5 6.5em;
+      flex: 6 0.5 6.5em;
       min-width: 5.25em;
     }
 
-    // The word of a health whole, with "stale" after it cut, as in the list of the MachineDeployments.
+    // The word of a health whole, with "stale" after it cut at 1280 px and whole from 1440 px up, as in the list of the
+    // MachineDeployments.
     &.condition {
-      flex: 1 0.25 7.25em;
+      flex: 8 0.25 7.25em;
       min-width: 6em;
+      max-width: 10.1em;
     }
 
-    // The start of a message, whole in the tooltip; it takes three parts of the room of a wide window, as the name does.
+    // The start of a message, whole in the tooltip; in a wide window it grows nearly as much as the name, and
+    // "VariablesReady", from 112 px, is whole from 1440 px up.
     &.status {
-      flex: 3 1 6em;
+      flex: 9 1 6em;
       min-width: 4.5em;
     }
 

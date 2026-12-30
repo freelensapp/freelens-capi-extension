@@ -31,6 +31,11 @@
   // minimums to 44.4em, so that nothing scrolls sideways from 1016 px up. A measure of the first widths in Freelens
   // changed them (SPEC-0013, "Notes and deviations", the widths of the list).
   //
+  // In the window that Freelens opens, 1440 px wide, the title "Namespace", "Paused 14m", from 109 px, and "Healthy"
+  // with "stale" are whole, by the grow factors, as in the list of the Machines: the columns have 173, 88, 129, 124,
+  // 86, 146, 109, 127 and 63 px there beside a scrollbar, and 264, 126, 183, 137, 100, 160, 159, 141 and 63 px at 1728
+  // px.
+  //
   // Every column but the Age shrinks: the namespace first, the columns of state less than those of the domain, down to a
   // minimum that keeps the start of what they show.
   :global(.Table) :global(.TableCell) {
@@ -38,49 +43,54 @@
     overflow: hidden;
 
     &.name {
-      flex: 3 1 9.5em;
+      flex: 5 1 9.5em;
       min-width: 4.5em;
     }
 
-    // Its title is cut, as in the other lists: the namespace filter of the host says which namespaces the list reads.
+    // Its title is cut at 1280 px, as in the other lists, and whole from 1440 px up: the namespace filter of the host
+    // says which namespaces the list reads. In a wide window it grows nearly as much as the name, up to about 15
+    // characters.
     &.namespace {
-      flex: 1 2 4em;
+      flex: 4 2 4em;
       min-width: 2.5em;
+      max-width: 9em;
     }
 
     &.cluster {
-      flex: 2 1 7.5em;
+      flex: 3 1 7.5em;
       min-width: 3.8em;
     }
 
     // Two counts of two digits, such as "12 of 12 healthy", whole at 1280 px, and of one digit at the minimum.
     &.targets {
-      flex: 1 0.75 8.4em;
+      flex: 0.75 0.75 8.4em;
       min-width: 7.15em;
     }
 
     // A number, under its title whole at 1280 px.
     &.unhealthy {
-      flex: 1 1 5.75em;
+      flex: 0.75 1 5.75em;
       min-width: 3em;
     }
 
     // "Allowed" with its number, such as "10 more", and "Not allowed", whole at 1280 px, the second at the minimum too.
     &.remediation {
-      flex: 1 0.5 10em;
+      flex: 0.75 0.5 10em;
       min-width: 7.5em;
     }
 
     // "Paused", the activity that a check has beside Deleting, whole at 1280 px, and "Idle" at both widths.
     &.activity {
-      flex: 1 0.5 6.25em;
+      flex: 2.75 0.5 6.25em;
       min-width: 4.75em;
     }
 
-    // The word of every health whole at 1280 px, as in the other lists, and "Degraded" at the minimum too.
+    // The word of every health whole at 1280 px, as in the other lists, "Degraded" at the minimum too, and at the
+    // maximum "Unhealthy" with "stale" after it.
     &.condition {
-      flex: 1 0.25 7.25em;
+      flex: 3.25 0.25 7.25em;
       min-width: 6.7em;
+      max-width: 10.1em;
     }
 
     // The compact age of the host, whole: the column neither grows nor shrinks, so that the age never needs its click to

@@ -117,10 +117,16 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   classes of their cells, whose stylesheet gives the columns of state a minimum
   width, as small as cells of one line allow, and no shrink (SPEC-0004, P7,
   "Notes and deviations"). In a window 1280 px wide the Activity of every list
-  whose kind can read Provisioning, the widest word of the closed set, holds it
-  whole before the ellipsis of its duration, its room from the namespace first,
-  then from the text that is cut already; at 1024 px the start of the word is
-  enough (SPEC-0004, "Notes and deviations"). The list of the Machines, which
+  whose kind can read Provisioning holds it whole before the ellipsis of its
+  duration, its room from the namespace first, then from the text that is cut
+  already, and "Scaling down", the widest activity but "Rollout paused", without
+  its last letter; at 1024 px the start of the word is enough (SPEC-0004, "Notes
+  and deviations"). In the window that Freelens opens, 1440 px wide, the titles
+  are whole but one, and so are the activities of each kind with their minutes
+  and "Healthy" with "stale": the room beyond the bases goes to them first, the
+  health up to a maximum, and then to the names and to the Status, whose text is
+  cut anyway (the same notes).
+  The list of the Machines, which
   has ten columns, departs from the minimum widths and from that order, by what
   was measured in the app: every column but the Age shrinks, the columns of
   state less than those of the domain and down to a minimum that keeps the first
@@ -173,8 +179,9 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   and from the Machine, then from the Condition and from the Pool (SPEC-0015,
   "Notes and deviations", the widths of the list and of the two lists).
   The list of the ClusterResourceSets, of nine columns, has widths worked out by
-  the same method from those of the control planes, and not yet measured in the
-  app (SPEC-0014, "Notes and deviations", the widths of the list).
+  the same method from those of the control planes, and a measure of its own in
+  the app at 1280 and at 1024 px changed none (SPEC-0014, "Notes and
+  deviations", the widths of the list).
   The list of the runtime extensions, of eight columns, has widths worked out by
   the same method, and a measure of its own in the app gave the Activity the
   room of "Unknown" and of "Paused", from the Condition (SPEC-0015, "Notes and

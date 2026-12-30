@@ -41,8 +41,13 @@
   // 1280 px, and 56, 35, 52, 56, 46, 42, 66, 73, 88, 52 and 63 px at 1024 px, as measured in Freelens 2.2.0, to the pixel
   // at 1280 px and within one at 1024 px.
   //
-  // At 1280 px every title is whole but "Namespace" and "MachineDeployment"; at 1024 px "Namespace", "Cluster",
-  // "MachineDeployment", "Revision", "Replicas" and "Status" are cut.
+  // In the window that Freelens opens, 1440 px wide, the title "Namespace", "Scaling down 14m", the longest activity of
+  // the kind, from 146 px, and "Healthy" with "stale" are whole, by the grow factors, as in the list of the Machines
+  // (`machines-page.module.scss`): the columns have 98, 88, 95, 124, 75, 71, 71, 147, 127, 88 and 63 px there beside a
+  // scrollbar, and 172, 126, 131, 165, 79, 75, 75, 158, 141, 149 and 63 px at 1728 px.
+  //
+  // At 1280 px every title is whole but "Namespace", whole from 1440 px up, and "MachineDeployment", whole from 1728
+  // px; at 1024 px "Namespace", "Cluster", "MachineDeployment", "Revision", "Replicas" and "Status" are cut.
   //
   // Every column but the Age shrinks, the columns of state less than those of the domain, down to a minimum that keeps
   // the start of what they show (SPEC-0004, P7). There is one column more than in the list of the MachineDeployments,
@@ -54,67 +59,71 @@
     // The names of the MachineSets of one MachineDeployment share all but their last letters, and are cut at every
     // width, whole in their tooltip: the columns MachineDeployment and Revision tell the rows apart.
     &.name {
-      flex: 3 1 5.5em;
+      flex: 4.5 1 5.5em;
       min-width: 4em;
     }
 
     // It gives its room first, twice as fast as the name: the namespace filter of the host says which namespaces the
-    // list reads.
+    // list reads. In a wide window it grows the most, up to about 15 characters.
     &.namespace {
-      flex: 1 2 3.25em;
+      flex: 9 2 3.25em;
       min-width: 2.5em;
+      max-width: 9em;
     }
 
     &.cluster {
-      flex: 2 1 6em;
+      flex: 2.25 1 6em;
       min-width: 3.75em;
     }
 
-    // The widest basis of the domain. Its title, the longest of any list of the extension, is cut at 1280 px all the
-    // same, and so is a name longer than the column, each whole in its tooltip.
+    // The widest basis of the domain. Its title, the longest of any list of the extension, whole from 144 px, is cut at
+    // 1280 and at 1440 px all the same, and so is a name longer than the column, each whole in its tooltip.
     &.machineDeployment {
-      flex: 2 1 8em;
+      flex: 2.5 1 8em;
       min-width: 4em;
     }
 
     // The number with its word, such as "1 Current", whole at 1280 px. It gives its room as fast as the Replicas, after
     // the namespace.
     &.revision {
-      flex: 0.5 1.5 5.25em;
+      flex: 0.25 1.5 5.25em;
       min-width: 3.25em;
     }
 
     &.replicas {
-      flex: 0.5 1.5 5em;
+      flex: 0.25 1.5 5em;
       min-width: 3em;
     }
 
     // A version such as `v1.37.0`, which its minimum holds too: 4.75em, as in the list of the MachineDeployments.
     // "wanted v1.37.0, reported v1.36.4" is cut, whole in the tooltip (SPEC-0009, P3).
     &.version {
-      flex: 0.5 0.25 5em;
+      flex: 0.25 0.25 5em;
       min-width: 4.75em;
     }
 
-    // 8.5em, 119 px, holds "Provisioning", the widest word of the closed set, whole at 1280 px: 108 px with its badge and
-    // the padding of the cell, and about 9 for the ellipsis of the duration that follows it (SPEC-0015, "Notes and
-    // deviations", the widths of the two lists). At 1024 px it shows the start of the first word.
+    // 8.5em, 119 px, holds "Provisioning" whole at 1280 px: 108 px with its badge and the padding of the cell, and
+    // about 9 for the ellipsis of the duration that follows it (SPEC-0015, "Notes and deviations", the widths of the
+    // two lists). "Scaling down", the widest word of a kind with replicas, 114 px, loses its last letter there. At 1024
+    // px it shows the start of the first word. In a wide window it grows up to 11.25em, as in the list of the Machines.
     &.activity {
-      flex: 1 0.75 8.5em;
+      flex: 6 0.75 8.5em;
       min-width: 4.75em;
+      max-width: 11.25em;
     }
 
-    // The basis and the minimum of the list of the MachineDeployments: 7.25em holds the word of a health whole, and at
-    // 1024 px "Unhealthy" loses its last letters.
+    // The basis, the minimum and the maximum of the list of the MachineDeployments: 7.25em holds the word of a health
+    // whole, at 1024 px "Unhealthy" loses its last letters, and 10.1em holds it with "stale" after it.
     &.condition {
-      flex: 1 0.25 7.25em;
+      flex: 5.5 0.25 7.25em;
       min-width: 6em;
+      max-width: 10.1em;
     }
 
-    // "2 of 2 Machines available", cut after its counts, whole in the tooltip. It takes three parts of the room of a
-    // wide window, as the name does.
+    // "2 of 2 Machines available", cut after its counts, whole in the tooltip. In a wide window it grows nearly as much
+    // as the name.
     &.status {
-      flex: 3 1 5em;
+      flex: 3.75 1 5em;
       min-width: 3.75em;
     }
 

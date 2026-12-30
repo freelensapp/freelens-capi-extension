@@ -85,10 +85,10 @@
 // wide, 717 px, 51.2em, in one 1024 px wide, and 709 px, 50.6em, in one 1016 px wide. A cell has 16 px less than its
 // column, its padding, and a word that something follows needs 9.4 px more, the ellipsis of what is cut after it.
 //
-// The bases add up to 68em, 952 px, so that every column has its basis at 1280 px, and the minimums to 52.4em, 733.6 px,
-// for the 793 px that a row has in a window 1100 px wide. In a narrower one the column Events is not drawn (at the end of
-// the rules of the columns), and the minimums of the other seven add up to 46.75em, 654.5 px, so that nothing scrolls
-// sideways down to a window about 960 px wide.
+// The bases add up to 69.5em, 973 px, so that every column has its basis at 1280 px, and the minimums to 52.4em, 733.6
+// px, for the 793 px that a row has in a window 1100 px wide. In a narrower one the column Events is not drawn (at the
+// end of the rules of the columns), and the minimums of the other seven add up to 46.75em, 654.5 px, so that nothing
+// scrolls sideways down to a window about 960 px wide.
 //
 // In a narrow window the columns of the domain give their room first, Replicas the most and the name before the Version,
 // which is never cut. Of the columns of state, Activity and Status never shrink; Events gives its room before Status
@@ -107,24 +107,25 @@
   // leave 94 px of them, about 13 letters, to a row at the fourth level under the Cluster, such as the Machine of a
   // worker, and 78 px to one at the fifth. It is never narrower than 9em, 126 px.
   &.name {
-    flex: 3 0.5 18em;
+    flex: 3.5 0.5 18em;
     min-width: 9em;
   }
 
-  // 3.5em holds the counters of a row, such as `2/3`, and so does its minimum, 2.95em, 41.3 px, which holds the word of
-  // most rows too, N/A, 24.9 px.
+  // 5em, 70 px, holds the title "Replicas", whole from 69 px, over the counters of a row, such as `2/3`. Its minimum,
+  // 2.95em, 41.3 px, holds these, and the word of most rows too, N/A, 24.9 px.
   &.replicas {
-    flex: 0.5 4 3.5em;
+    flex: 0.25 4 5em;
     min-width: 2.95em;
   }
 
   // 5em holds a version such as `v1.37.0` whole, and so does its minimum, 4.75em, as in the lists.
   &.version {
-    flex: 0.5 0.25 5em;
+    flex: 0.25 0.25 5em;
     min-width: 4.75em;
   }
 
-  // 8.5em holds the first mark of the widest word of the closed set of activities, "Provisioning", as the list does.
+  // 8.5em holds the first mark of an activity such as "Provisioning", as the list does; in the window that Freelens
+  // opens, 1440 px wide, "Scaling down 14m", the widest, is whole.
   &.activity {
     flex: 2 0 8.5em;
     min-width: 8.5em;
@@ -141,7 +142,7 @@
 
   // 6em, 84 px, holds the start of a headline, such as "Machine n"; it is wider in a wide window, and never narrower.
   &.status {
-    flex: 2 0 6em;
+    flex: 2.25 0 6em;
     min-width: 6em;
   }
 
@@ -149,13 +150,13 @@
   // 5.65em, 79.1 px, holds "Not found", 62.2 px, and the word "Warning" with the ellipsis of its age, 60.7 px. What is
   // cut, the count of the objects below among it, is whole in the tooltip (SPEC-0017, P10).
   &.events {
-    flex: 1 2 8.5em;
+    flex: 0.5 2 8.5em;
     min-width: 5.65em;
   }
 
   // 4.5em holds the compact age of the host, as the list does.
   &.age {
-    flex: 0.5 1 4.5em;
+    flex: 0.25 1 4.5em;
     min-width: 4.5em;
   }
 }

@@ -3702,6 +3702,43 @@ and not by the maintainer:
   stylesheet of each page, worked out and then measured in Freelens 2.2.0, and
   `src/renderer/styles.test.ts` holds them. At 1024 px the Activity still shows
   the start of its first word.
+- **The titles and the marks that a few pixels cut are whole in the window that
+  Freelens opens** (P7). Changed on 2026-12-30 under the delegation, seen in the
+  app on the fleet of the demo. Freelens opens a window 1440 px wide, where the
+  room beyond the bases went to the names and to the Status, whose text is cut
+  there anyway, while nine lists showed "Nam..." for the title "Namespace", this
+  one "Control p..." for its own, the list of the Machines "Control..." for the
+  role "Control plane", and five "Provisioning 1..." for how long it has lasted.
+  Where a cell did not hold "Healthy" and "stale" together, an ellipsis took the
+  place of the second mark, so that a control plane whose Cluster is paused did
+  not read as stale. Now each of these has at 1440 px the pixels from which it
+  is whole, as measured there: 91 for the title, and 114 for that of the
+  ClusterResourceSets, by which their list is sorted as it opens; 99 for
+  "Control plane"; 127 for the two marks; and for the longest activity of each
+  kind, with its minutes, 146 for "Scaling down", 141 for "Remediating" in the
+  list of the Machines, 139 for "Provisioning" in this list, while it has no
+  scrollbar, and in that of the IP addresses, and 109 for "Paused" where a kind
+  has no longer one. The one activity that is not whole there is "Rollout
+  paused", from 155 px, which loses its duration. In a wider window the
+  namespace stops at 9em, about 15 characters, the role at its longest word, the
+  health at "Unhealthy" with "stale" and, in the lists of the Machines, of the
+  MachineSets and of the IP addresses, the activity at "Provisioning" with its
+  hours and minutes; the others take the rest, so that at 1728 px the name of
+  the Node of a control plane Machine is whole, as it was. At 1440 px the names
+  lose 13 px at most by it, in the list of the MachineSets, and none of the
+  fleet of the demo that was whole there is cut. Beside a scrollbar no width
+  changes by more than 2 px at 1024 px, and at 1280 px those of four views
+  alone: this list, whose namespace gives 9 px and whose Control plane takes 12;
+  that of the Machines, whose Cluster gives 21 px to the Name, which begins with
+  the name of the Cluster; that of the providers, whose Version, Clusters and
+  Status give 12 px to the namespace and to the Condition; and the tree, whose
+  Replicas has the room of its title (SPEC-0017, P10). A list that is short
+  shares the 16 px of the scrollbar by the new numbers, which moves the columns
+  of the other lists by 3 px at most at 1280 px, and takes 8 px from the Cluster
+  of the Machines at 1024 px. One title is still cut at 1440 px, that of the
+  MachineDeployment in the list of the MachineSets, whole from 144 px. The
+  numbers are in the stylesheet of each page, and `src/renderer/styles.test.ts`
+  holds them.
 - **The search matches the Status** (P14). Amended on 2026-12-28: P14 listed the
   words of the health, of the activities, of the version and of the class, and
   left out those of the Status, though its rule is that a search covers what a

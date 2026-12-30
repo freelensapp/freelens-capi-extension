@@ -41,6 +41,11 @@
   // columns now have, in their order, 95, 46, 95, 74, 74, 70, 76, 119, 102, 74 and 63 px at 1280 px, as measured in
   // Freelens 2.2.0 beside a scrollbar, and at 1024 px what they had.
   //
+  // In the window that Freelens opens, 1440 px wide, the title "Namespace", "Scaling down 14m", the longest activity of
+  // the kind, from 146 px, and "Healthy" with "stale" are whole, by the grow factors, as in the list of the Machines
+  // (`machines-page.module.scss`): the columns have 129, 87, 110, 75, 75, 71, 77, 147, 127, 86 and 63 px there beside a
+  // scrollbar, and 215, 126, 147, 78, 78, 74, 80, 215, 141, 118 and 63 px at 1728 px.
+  //
   // A cell shows about one character for each 7.2 px of its width, after 8 px of padding on each side, and the badge of
   // a mark adds about 15 px to its word. A row has for its columns the width of the table less 16 px for the scrollbar
   // of the list, 16 px of its own padding and the 55 px of the menu cell of the host: 886 px, 63.3em, in a window
@@ -56,24 +61,26 @@
     overflow: hidden;
 
     // 6.75em, 95 px at 1280 px, holds about 11 characters of a name; the name of a KubeadmControlPlane, such as
-    // `freelens-capi-healthy-d2lgq`, is longer, and is cut, whole in its tooltip. At its minimum, 4.25em, 60 px at
-    // 1024 px, it shows about 5. It takes three parts of the room of a wide window, 166 px at 1600 px.
+    // `freelens-capi-healthy-d2lgq`, is longer, and is cut, whole in its tooltip. At its minimum, 4.25em, 60 px at 1024
+    // px, it shows about 5. In a wide window it grows the most of the text, 168 px at 1600 px.
     &.name {
-      flex: 3 1 6.75em;
+      flex: 7.5 1 6.75em;
       min-width: 4.25em;
     }
 
-    // 3.25em, 46 px, holds about 4 characters of a namespace. It gives its room first, twice as fast as the name, down to
-    // 2.5em, 35 px at 1024 px, about 2: the namespace filter of the host says which namespaces the list reads.
+    // 3.25em, 46 px, holds about 4 characters of a namespace. It gives its room first, twice as fast as the name, down
+    // to 2.5em, 35 px at 1024 px, about 2: the namespace filter of the host says which namespaces the list reads. In a
+    // wide window it grows the most, up to 9em, 126 px, about 15 characters.
     &.namespace {
-      flex: 1 2 3.25em;
+      flex: 9 2 3.25em;
       min-width: 2.5em;
+      max-width: 9em;
     }
 
     // 6.75em, 95 px, holds about 11 characters of the name of a Cluster, such as `freelens-capi-healthy`; at its minimum,
     // 4.25em, 60 px at 1024 px, it shows about 5, its link cut with an ellipsis.
     &.cluster {
-      flex: 2 1 6.75em;
+      flex: 3.25 1 6.75em;
       min-width: 4.25em;
     }
 
@@ -81,7 +88,7 @@
     // whole kind and its group in the tooltip (SPEC-0011, P8); at its minimum, 3.25em, 46 px at 1024 px, it shows 2,
     // `Ku` or `Ka`.
     &.kind {
-      flex: 1 1 5.25em;
+      flex: 0.25 1 5.25em;
       min-width: 3.25em;
     }
 
@@ -89,7 +96,7 @@
     // from 69 px when the list is not sorted by it. It gives its room first after the namespace, one and a half times
     // as fast as the name, down to 3em, 42 px at 1024 px, where `1/3` is still whole and `N/A/1` is cut.
     &.replicas {
-      flex: 0.5 1.5 5.25em;
+      flex: 0.25 1.5 5.25em;
       min-width: 3em;
     }
 
@@ -97,7 +104,7 @@
     // 67 px at 1024 px: it shrinks a quarter as fast as the name. "wanted v1.37.0, reported v1.36.4", about 33
     // characters, is cut, whole in the tooltip (SPEC-0011, P8).
     &.version {
-      flex: 0.5 0.25 5em;
+      flex: 0.25 0.25 5em;
       min-width: 4.75em;
     }
 
@@ -105,33 +112,35 @@
     // of which, "Unknown", is whole from 74 px. It shrinks as the Replicas do, down to 3em, 42 px at 1024 px, where
     // "Yes", 39 px, is still whole, and "Unknown" and the title are cut.
     &.initialized {
-      flex: 0.5 1.5 5.4em;
+      flex: 0.25 1.5 5.4em;
       min-width: 3em;
     }
 
-    // 8.5em, 119 px, holds "Provisioning", the widest word of the closed set, whole at 1280 px: 108 px with its badge and
-    // the padding of the cell, and about 9 for the ellipsis of the duration that follows it (SPEC-0015, "Notes and
-    // deviations", the widths of the two lists); the tooltip carries the marks of the cell all. It shrinks half as fast
-    // as the name: at 1024 px, 70 px, over its minimum, 4.75em, "Idle" is whole, and a longer mark shows its first 3 to
-    // 5 characters.
+    // 8.5em, 119 px, holds "Provisioning" whole at 1280 px: 108 px with its badge and the padding of the cell, and
+    // about 9 for the ellipsis of the duration that follows it (SPEC-0015, "Notes and deviations", the widths of the
+    // two lists). "Scaling down", the widest word of a kind with replicas, 114 px, loses its last letter there. The
+    // tooltip carries the marks of the cell all. It shrinks half as fast as the name: at 1024 px, 70 px, over its
+    // minimum, 4.75em, "Idle" is whole, and a longer mark shows its first 3 to 5 characters.
     &.activity {
-      flex: 1 0.5 8.5em;
+      flex: 6 0.5 8.5em;
       min-width: 4.75em;
     }
 
     // 7.25em, 102 px, holds the word of every health whole, "Unhealthy", the longest, among them. It shrinks a quarter
-    // as fast as the name, down to 6.5em, 91 px at 1024 px, where "Healthy", "Unknown" and "Degraded", whole from
-    // 90.5 px, are whole, and "Unhealthy", whole from 93 px, loses its last two letters.
+    // as fast as the name, down to 6.5em, 91 px at 1024 px, where "Healthy", "Unknown" and "Degraded", whole from 90.5
+    // px, are whole, and "Unhealthy", whole from 93 px, loses its last two letters. In a wide window it grows up to
+    // 10.1em, 141 px, which hold "Unhealthy" with the mark "stale" after it.
     &.condition {
-      flex: 1 0.25 7.25em;
+      flex: 5.5 0.25 7.25em;
       min-width: 6.5em;
+      max-width: 10.1em;
     }
 
     // 5.25em, 74 px, holds the headline "Available" whole and the start of a longer one, such as `NotAvai` of
-    // "NotAvailable", whole in its tooltip; at its minimum, 4em, 56 px at 1024 px, it shows 3 to 5 characters. It takes
-    // three parts of the room of a wide window, as the name does, 146 px at 1600 px.
+    // "NotAvailable", whole in its tooltip; at its minimum, 4em, 56 px at 1024 px, it shows 3 to 5 characters. In a
+    // wide window it grows about a third as much as the name, 101 px at 1600 px.
     &.status {
-      flex: 3 1 5.25em;
+      flex: 2.75 1 5.25em;
       min-width: 4em;
     }
 

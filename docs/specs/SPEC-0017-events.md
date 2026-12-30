@@ -722,6 +722,15 @@ version are measured in Freelens 2.2.0, on the trees of three Clusters, where
 nothing scrolls sideways at 1280, 1120, 1080 and 1024 px: the column Events has
 79 px in a window 1120 px wide and is not drawn in one of 1080.
 
+Changed on 2026-12-30 under the delegation, seen in the app: Replicas has a
+basis of 5em, 70 px, in the place of 3.5em, so that its title is whole from a
+window 1280 px wide up. It was cut there, in 50 px, and in the window that
+Freelens opens, 1440 px wide, in 56. The bases of the eight columns add up to
+973 px now, what a row has at 1280 px, and the smallest widths are as they were.
+In a wider window Replicas, the Version, the Events and the Age grow half as
+much as they did, so that at 1440 px the name and the Status are as wide as they
+were, and "Scaling down 14m" is whole.
+
 The second pull request takes `eventsStoreOf` as the first left it. It does not
 use `isAbout`, which compares an event with one object: the warnings of the tree
 are grouped by `uid` once for all its nodes.

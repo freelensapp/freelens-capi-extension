@@ -866,9 +866,13 @@ Decided while implementing the second pull request, under the delegation for M2:
   44 seconds of its 300 in the full runs of 2026-12-28. The restricted session
   has a longer one for its new cases (TESTING.md, "The workflows").
 - **The widths of the list** are worked out by the method of the list of the
-  control planes, for its nine columns, and not measured yet: at a window 1280
-  px wide each column has its basis, and nothing should scroll sideways from
-  1016 px up.
+  control planes, for its nine columns. Measured on 2026-12-30 in Freelens
+  2.2.0, on the fixtures: in a window 1280 px wide each column has its basis,
+  and what is cut is the title of the Namespace, the longest name and the
+  longest Status; in one 1024 px wide nothing scrolls sideways, and a name such
+  as `cni-kindnet`, `ApplyOnce`, "Unknown" in the Activity and the titles of the
+  Clusters, of the Resources and of the Strategy are cut too. What changed in
+  wider windows on that day is in SPEC-0004, "Notes and deviations".
 
 Decided while implementing the third pull request, under the delegation for M2:
 
