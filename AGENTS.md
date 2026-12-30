@@ -706,6 +706,8 @@ test/workflows.test.ts           # The rules of the workflows: how long a job ma
 test/long-suite.test.ts          # Unit tests of the long suite: its steps, their limits and the table of the guide
 test/readme.test.ts              # The README and docs/permissions.md against the code and the files that they name: the
                                  #   kinds, the writes, the two roles, the links and the pictures (SPEC-0027, T2)
+test/try-it.test.ts              # TRY-IT.md against the closed list of the writes, each named by a mark of a step, and
+                                 #   its tour, six scenes each with a link to a heading of the page (SPEC-0027, T4)
 test/kamaji-describe.test.ts     # The row of `clusterctl describe cluster` of each Kamaji set against the details
                                  #   (SPEC-0028, P6)
 test/restricted-access.test.ts   # Unit tests of the second identity of the restricted session (SPEC-0004, P23)

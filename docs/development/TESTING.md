@@ -156,6 +156,14 @@ of `docs/permissions.md` give. The README is under the 65,536 bytes that npm
 keeps of it. In both documents each relative link goes to a file and to a
 heading that exist, and each picture has an alternative text.
 
+`test/try-it.test.ts` holds [TRY-IT.md](TRY-IT.md) to `ALLOWED_WRITES` too
+(SPEC-0027, T4). A step names each write that it does in a comment of its own,
+above its marks of the pass, as
+`<!-- write: delete machines.cluster.x-k8s.io -->`. The test fails on a line of
+the list that no step names, but those that are sent as a dry run alone, on a
+mark that names no line or stands before no numbered step, and on a tour that
+has not its six scenes, each with a link to a heading of the page.
+
 `pnpm test:integration` runs the integration tests, described in `AGENTS.md`,
 "Workflows", and in "What each session checks", below: the session of the
 template, which installs the extension, the session of the fixtures, the
