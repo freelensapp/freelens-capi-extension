@@ -730,7 +730,7 @@ export function ToneRow({ status }: { status: { readonly toneSource: ToneSource 
     source.seconds === undefined
       ? ", whose start the project did not write, which counts as past its threshold"
       : source.tone === "progress"
-        ? `: a warning after ${threshold(source.seconds)}`
+        ? `: a warning${source.moved ? "" : ` after ${threshold(source.seconds)},`}`
         : `: past its threshold of ${threshold(source.seconds)}`;
 
   return (
@@ -739,7 +739,7 @@ export function ToneRow({ status }: { status: { readonly toneSource: ToneSource 
       {`, set by ${source.activity.name}${holder}${limit}`}
       {source.tone === "progress" && source.passesAt !== undefined ? (
         <>
-          {", at "}
+          {" at "}
           <LocaleDate date={new Date(source.passesAt)} />
         </>
       ) : null}

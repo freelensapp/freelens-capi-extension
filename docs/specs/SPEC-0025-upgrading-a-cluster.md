@@ -437,7 +437,8 @@ above; the button stays, and the API server decides.
 The choice is the `RadioGroup` of the host, in a `fieldset` whose legend is
 "Version". Nothing sends on Enter from it, since the host takes Enter there as a
 choice. The preview is a table with its heads, and scrolls sideways in its own
-box under 560 px. The dialog is checked in a dark and in a light theme. All runs
+box under 480 px, so never in the dialog at its width, which leaves it 496 px
+beside a scroll bar. The dialog is checked in a dark and in a light theme. All runs
 in the renderer. The words above go to DESIGN.md, "Actions".
 
 ## Tests

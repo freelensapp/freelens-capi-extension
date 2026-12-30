@@ -31,13 +31,21 @@
   flex: 0 0 auto;
 }
 
-// The panels of the numbers, in a grid of columns at least 200 px wide, 16 px apart, as the host lays out its cards
-// (P4; H3), which takes fewer columns in a narrow window; no panel scrolls inside.
+// The panels of the numbers, in a grid of columns 16 px apart, which takes fewer columns in a narrow window and in a
+// wide one leaves none empty; no panel scrolls inside. A ring is 120 px wide, so its column needs less than a card, whose
+// legend is one line of words and numbers: 166 px, with which the six share one row in the window that Freelens opens,
+// 1440 px wide, where the page has 1089 px, and "Why" and "What is changing" are in view under them (P4, "Notes and
+// deviations").
 .panels {
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(166px, 1fr));
   gap: 16px;
+}
+
+// The cards have columns at least 200 px wide, as the host lays out its own (P4; H3).
+.panels.cards {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
 }
 
 .panel {
@@ -78,12 +86,14 @@
   text-align: center;
 }
 
-// "Why" and "What is changing", in a grid of columns at least 440 px wide, 16 px apart, side by side in a wide window
-// and one under the other in a narrow one (P9).
+// "Why" and "What is changing", 16 px apart, side by side where each has at least 520 px, as in the window that Freelens
+// opens, and else one under the other, each with the whole row, since beside each other their columns would hold a few
+// letters (P9, "Notes and deviations"). The two share the whole row, also where a third column would fit, and one alone
+// in its row is never wider than the page.
 .parts {
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(520px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -107,6 +117,15 @@
 
 // The tables of the parts: every cell one line, cut with an ellipsis, its tooltip carrying it whole (kit,
 // `docs/design.md`, "Lists").
+//
+// The host gives the cells of a table one width, with a rule of three classes (`.Table.autoSize .TableCell`,
+// freelens:table.scss:10-14 at v2.2.0) that outweighs the class of a column alone, so the width of a column names its
+// table and its cell too, as in the details (`cluster-details.module.scss`). The numbers are in em of the font of the
+// table, 14 px, and a cell has 16 px less than its column, its padding. "Why" and "What is changing" have 653 px each in
+// a window 1728 px wide and 508 px in one 1440 px wide, and, one under the other, 902 px at 1280 px and 645 px at
+// 1024 px, as the providers. At their smallest the columns of the first two fit in 412 px, those of the providers in
+// 645 px, so that no table scrolls inside itself (P8 to P10). The columns of state shrink last, by their factors, which
+// are far under those of the others.
 .table {
   :global(.TableCell) {
     white-space: nowrap;
@@ -114,53 +133,84 @@
     text-overflow: ellipsis;
   }
 
-  // The table of "Why" fits in the narrowest part that the grid of the parts gives it, in any window: 440 px less the
-  // 1em of padding of the part on each side, 412 px (it had 429 px in a window 1280 px wide, in Freelens 2.1.0, where
-  // its columns needed 434 px at their smallest). The column of state, Health, keeps its room, 10em, and the kind and
-  // what the group rests on, which no other table draws, shrink to 5em each, so that its columns need 406 px at their
-  // smallest and the table does not scroll inside itself (P8, P9).
-  .kind {
-    flex: 2 1 8em;
-    min-width: 5em;
+  // "Why". 11.25em holds `KubeadmControlPlane`, the longest kind of a part.
+  :global(.TableCell).kind {
+    flex: 0 20 11.25em;
+    min-width: 4.4em;
   }
 
-  .provider,
-  .cluster {
-    flex: 2 1 8em;
-    min-width: 6em;
-  }
-
-  .health,
-  .activityPart,
-  .controller {
-    flex: 2 0 10em;
+  // 12.25em hold "Unhealthy, in progress" in its badge, whole down to 508 px, and 10em, its smallest, "Unhealthy, in pr".
+  :global(.TableCell).health {
+    flex: 0 1 12.25em;
     min-width: 10em;
   }
 
-  // What the group rests on, the second column of "Why" that shrinks to 5em: the column Through of "What is changing"
-  // keeps its 6em.
-  .restsOn {
-    flex: 3 1 10em;
+  // What a group rests on, the longest text of the table, takes the room that the others leave.
+  :global(.TableCell).restsOn {
+    flex: 1 20 10em;
     min-width: 5em;
   }
 
-  .through {
-    flex: 3 1 10em;
+  // A number, under the title "Clusters", 52 px, whole in every window.
+  :global(.TableCell).number {
+    flex: 0 0 5em;
+    min-width: 5em;
+  }
+
+  // "What is changing".
+  :global(.TableCell).cluster {
+    flex: 2 20 12em;
     min-width: 6em;
   }
 
-  .type,
-  .version,
-  .namespace,
-  .contract,
-  .since {
-    flex: 1.5 1 7em;
+  // 11.75em hold an activity with its time, such as "Scaling down 3m11s", in its badge.
+  :global(.TableCell).activityPart {
+    flex: 0 1 11.75em;
+    min-width: 10em;
+  }
+
+  // 11.5em holds an instant down to its seconds. It gives its room first: the activity beside it says for how long.
+  :global(.TableCell).since {
+    flex: 1 60 11.5em;
     min-width: 5em;
   }
 
-  .number {
-    flex: 0.5 0 4.5em;
-    min-width: 4.5em;
+  :global(.TableCell).through {
+    flex: 3 20 10em;
+    min-width: 6em;
+  }
+
+  // The providers. 12.6em holds "control-plane-kubeadm" and 11.5em "InfrastructureProvider"; 15em with what the row has
+  // left hold "capi-kubeadm-control-plane-system" in a wide window, and 9.25em the two versions of a contract.
+  :global(.TableCell).provider {
+    flex: 2 0.5 12.6em;
+    min-width: 6em;
+  }
+
+  :global(.TableCell).type {
+    flex: 1 2 11.5em;
+    min-width: 5em;
+  }
+
+  :global(.TableCell).version {
+    flex: 0.5 0.5 5.5em;
+    min-width: 4.75em;
+  }
+
+  :global(.TableCell).namespace {
+    flex: 3 3 15em;
+    min-width: 5em;
+  }
+
+  :global(.TableCell).contract {
+    flex: 1 0.25 9.25em;
+    min-width: 5em;
+  }
+
+  // The column of state keeps its room.
+  :global(.TableCell).controller {
+    flex: 1 0 10em;
+    min-width: 10em;
   }
 }
 
@@ -309,6 +359,12 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+// The title of a ring, its noun and its number, on one line, so that the rings of a row stand on one line too: a long
+// one reaches into the padding of its panel. One that says that its kind was read in part wraps (P4).
+.ringTitle {
+  white-space: nowrap;
 }
 
 // The focus of every button of the extension, which the reset of the host takes away from every element: an outline in

@@ -307,15 +307,36 @@ describe("the status (SPEC-0004, The details, 1)", () => {
     );
   });
 
-  it("names the object of the activity that sets the tone, when it is a part of the Cluster", () => {
-    const objects = objectsOfStates(["machine-pool-without-machines"]);
+  // The set was captured within the first 30 minutes of its Cluster, in which no activity of it outlasts its threshold
+  // (SPEC-0003, P2): the length of the threshold, 10 minutes, is said once the Cluster is older.
+  it.each([
+    { cluster: "young", minutes: 5, says: (at: string) => `: a warning at ${at}` },
+    { cluster: "old", minutes: 60, says: (at: string) => `: a warning after 10m, at ${at}` },
+  ])(
+    "names the object of the activity that sets the tone, when it is a part of the Cluster, and says the instant of the warning, with the length of the threshold when that gives it: a $cluster Cluster",
+    ({ minutes, says }) => {
+      vi.setSystemTime(CAPTURE);
 
-    viewOf(sourceOf(objects), clusterOf(objects));
+      const created = CAPTURE - minutes * 60 * 1000;
+      const objects = hostObjects(
+        fixtureSet("machine-pool-without-machines").map((object) =>
+          object.kind === "Cluster"
+            ? { ...object, metadata: { ...object.metadata, creationTimestamp: new Date(created).toISOString() } }
+            : object,
+        ),
+      );
+      const source = sourceOf(objects);
+      const cluster = clusterOf(objects) as unknown as ClusterObject;
+      const parts = clusterPartsOf(indexContext(source.objects()), cluster, CAPTURE, new StatusMemo());
+      const passesAt = parts.row.status.tone.setBy?.activity.threshold?.passesAt ?? 0;
 
-    expect(valueOf(screen.getByTestId("capi-details-tone"))).toMatch(
-      /^In the tone of progress, set by Provisioning of KubeadmControlPlane freelens-capi-pool-without-machines-ft5nz: a warning after 10m, at /,
-    );
-  });
+      viewOf(source, clusterOf(objects));
+
+      expect(valueOf(screen.getByTestId("capi-details-tone"))).toBe(
+        `In the tone of progress, set by Provisioning of KubeadmControlPlane freelens-capi-pool-without-machines-ft5nz${says(new Date(passesAt).toISOString())}`,
+      );
+    },
+  );
 
   it("shows the activities, each with its state, the instant it started, how long it has lasted and its tone", () => {
     const objects = objectsOfStates(["upgrading"]);

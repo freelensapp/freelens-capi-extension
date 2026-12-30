@@ -397,6 +397,18 @@ export interface ToneSource {
   // no start, which counts as past it.
   readonly seconds: number | undefined;
   readonly passesAt: number | undefined;
+  // Whether that instant is later than the length alone gives it, which then says nothing true of it.
+  readonly moved: boolean;
+}
+
+/**
+ * The instant at which an activity outlasts its threshold, when it is later than its start plus the length: the first 30
+ * minutes of its Cluster, or a wait of `minReadySeconds`, end after that (SPEC-0003, P2). A view then says the instant
+ * and not the length, which can have passed with no warning.
+ */
+export function movedThresholdOf({ since, threshold }: Activity): number | undefined {
+  if (since?.state !== "accepted" || threshold?.passesAt === undefined) return undefined;
+  return threshold.passesAt > since.instant + threshold.seconds * 1000 ? threshold.passesAt : undefined;
 }
 
 // The form that pauses a Cluster (SPEC-0003, P19; SPEC-0001, R4.56 to R4.58): `spec.paused`, which reaches the Cluster
@@ -470,6 +482,7 @@ export function toneSourceOf(status: ObjectStatus): ToneSource | undefined {
     heldBy: { kind: tone.setBy.heldBy.kind, name: tone.setBy.heldBy.name },
     seconds: tone.setBy.activity.threshold?.seconds,
     passesAt: tone.setBy.activity.threshold?.passesAt,
+    moved: movedThresholdOf(tone.setBy.activity) !== undefined,
   };
 }
 

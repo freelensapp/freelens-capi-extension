@@ -101,7 +101,7 @@ import {
 } from "./provider-parts";
 import { viewDoors } from "./view-doors";
 
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import type { ClusterObject } from "../../common/status/index";
 import type { Availability } from "../../common/views/availability";
@@ -765,7 +765,12 @@ const PanelView = observer(
 
     return (
       <section className={styles.panel} data-testid={testId} aria-label={noun}>
-        <button type="button" className={styles.door} onClick={() => open(panel.kind)} data-testid={`${testId}-title`}>
+        <button
+          type="button"
+          className={panel.inPart ? styles.door : `${styles.door} ${styles.ringTitle}`}
+          onClick={() => open(panel.kind)}
+          data-testid={`${testId}-title`}
+        >
           {`${title} (${panel.total})`}
         </button>
         <PieChart data={data} data-testid={`${testId}-chart`} />
@@ -890,11 +895,22 @@ function toneOfToken(token: string): "ok" | "info" | "warning" | "error" | "vagu
 
 const ACTIVITY_TONES = { progress: "info", warning: "warning", vague: "vague", terminated: "terminated" } as const;
 
-// The tooltip of an activity: its threshold, as a duration of the host, or that it has none (P9).
-function thresholdWords(row: ChangeRow): string {
-  return row.threshold.state === "threshold"
-    ? `A warning after ${Common.Util.formatDuration(row.threshold.seconds * 1000)}`
-    : row.threshold.words;
+// The tooltip of an activity: its threshold, as a duration of the host or, where something moved it, as an instant; or
+// that it has none (P9).
+function thresholdWords({ threshold }: ChangeRow): ReactNode {
+  switch (threshold.state) {
+    case "threshold":
+      return `A warning after ${Common.Util.formatDuration(threshold.seconds * 1000)}`;
+    case "moved":
+      return (
+        <>
+          {"A warning at "}
+          <LocaleDate date={new Date(threshold.to)} />
+        </>
+      );
+    case "none":
+      return threshold.words;
+  }
 }
 
 // "What is changing": one row for each activity of each Cluster other than Idle and Unknown, eight, then the button
@@ -992,17 +1008,23 @@ function ChangesView({
               </TableCell>
               <TableCell className={styles.through}>
                 {row.through.state === "part" ? (
-                  <button
-                    type="button"
-                    className={styles.door}
-                    data-testid="capi-overview-change-through"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      openPart(row);
-                    }}
+                  <WithTooltip
+                    expandable={false}
+                    tooltip={`${row.through.part.kind ?? ""} ${row.through.part.name ?? ""}`}
+                    data-testid="capi-overview-change-part"
                   >
-                    {`${row.through.part.kind ?? ""} ${row.through.part.name ?? ""}`}
-                  </button>
+                    <button
+                      type="button"
+                      className={`${styles.nameButton} ${styles.door}`}
+                      data-testid="capi-overview-change-through"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        openPart(row);
+                      }}
+                    >
+                      {`${row.through.part.kind ?? ""} ${row.through.part.name ?? ""}`}
+                    </button>
+                  </WithTooltip>
                 ) : (
                   <WithTooltip expandable={false} tooltip={row.through.from}>
                     N/A
@@ -1430,7 +1452,12 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
         {clustersUnread ? (
           unreadClusters
         ) : (
-          <div className={styles.panels} data-testid="capi-overview-panels">
+          <div
+            className={
+              Common.App.Preferences.getOverviewStyle() === "cards" ? `${styles.panels} ${styles.cards}` : styles.panels
+            }
+            data-testid="capi-overview-panels"
+          >
             {picture.panels.map((panel) => (
               <PanelView key={panel.kind} panel={panel} empty={empty} open={openKind} openPage={host.openPage} />
             ))}

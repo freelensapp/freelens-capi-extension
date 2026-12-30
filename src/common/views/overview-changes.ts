@@ -18,7 +18,7 @@
 // gave at the time of its evaluation: the overview evaluates the model again at the earliest time that a result names
 // (P13), which `changesNextAt` gives, so that a row that passes its threshold moves at that instant and not before.
 
-import { PAUSED_ANNOTATION } from "./cluster-details";
+import { movedThresholdOf, PAUSED_ANNOTATION } from "./cluster-details";
 import { fieldsOf, textOf } from "./objects";
 import { groupOfStatus } from "./overview-counts";
 import { ACTIVITY_ORDER } from "./words";
@@ -45,10 +45,12 @@ export interface EvaluatedCluster {
 }
 
 // What the tooltip of the activity says (P9): the length of its threshold, which the page words as a duration of the
-// host, "a warning after 10m"; or, for an activity that has no threshold, Blocked, Unknown or Paused, its state and
-// that it has none.
+// host, "a warning after 10m", or the instant of the warning, where something moved it past that length; or, for an
+// activity that has no threshold, Blocked, Unknown or Paused, its state and that it has none.
 export type ChangeThreshold =
-  { readonly state: "threshold"; readonly seconds: number } | { readonly state: "none"; readonly words: string };
+  | { readonly state: "threshold"; readonly seconds: number }
+  | { readonly state: "moved"; readonly to: number }
+  | { readonly state: "none"; readonly words: string };
 
 // The cell Through (P9): the part that makes the activity hold, which opens the tree of the Cluster at its node; or N/A,
 // with where the model reads the activity on the Cluster itself.
@@ -106,8 +108,12 @@ function timeOf(activity: Activity): Time | undefined {
   return since.state === "accepted" ? { state: "written", text: since.text } : { state: "unavailable" };
 }
 
-// What the tooltip says of the threshold of an activity: its length, or its state and that it has none (P9).
+// What the tooltip says of the threshold of an activity: its length, the instant at which it passes where it is later
+// than that, or its state and that it has none (P9).
 function thresholdOf(activity: Activity): ChangeThreshold {
+  const moved = movedThresholdOf(activity);
+
+  if (moved !== undefined) return { state: "moved", to: moved };
   if (activity.threshold !== undefined) return { state: "threshold", seconds: activity.threshold.seconds };
 
   const word = activity.state === "Progressing" ? activity.name : activity.state;

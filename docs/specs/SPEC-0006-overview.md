@@ -2635,11 +2635,18 @@ deviations").
   order 10 and "Workload Clusters" with the order 20, text only;
   `customResources` as before.
 - `src/renderer/styles.test.ts` (P4, P6, P14, P16): the stylesheet of the
-  overview holds no color but tokens and `transparent`; its panels lie in a grid
-  of columns at least 200 px wide, 16 px apart, and "Why" and "What is changing"
-  in one of columns at least 440 px wide; the cells of its tables and of its
-  list hold one line and cut what overflows with an ellipsis, as those of the
-  list of the Clusters (`src/renderer/styles.test.ts:120-161`); the page, the
+  overview holds no color but tokens and `transparent`; its six rings share one
+  row in the window that Freelens opens, 1440 px wide, 16 px apart, and its
+  cards have columns at least 200 px wide; "Why" and "What is changing" lie side
+  by side in that window and one under the other in one 1280 px wide, sharing
+  the row whole also where a third would fit (`auto-fit`); the cells of its
+  tables and of its list hold one line and cut what overflows with an ellipsis,
+  as those of the list of the Clusters (`src/renderer/styles.test.ts:120-161`);
+  the columns of its three tables, as those of every table of the host that a
+  view draws, take their width from a rule that names the cell of the host too,
+  fit at their smallest in the narrowest table that a window gives them, and
+  show the longest kind, health, activity and instant whole in a window 1728 px
+  wide, and the health and the activity in one 1440 px wide too; the page, the
   list and the list layout form a chain of flexible boxes, each with
   `min-height: 0`; its buttons show their focus with the outline of DESIGN.md,
   as those of the page of the Clusters (`src/renderer/styles.test.ts:163-178`);
@@ -4137,7 +4144,9 @@ and not by the maintainer, each for the review of the milestone:
   at which the overview evaluates the model again (P13), so that a row that
   passes its threshold moves then and not before. Where the spec is silent:
   the tooltip of an activity gives the length of its threshold in seconds,
-  which the page words as a duration of the host, and for Blocked, Unknown and
+  which the page words as a duration of the host, the instant of its warning
+  where that is later than the length, as in the first 30 minutes of its
+  Cluster (SPEC-0003, P2; since 2026-12-30), and for Blocked, Unknown and
   Paused that it has none; the cell Through names where the model reads an
   activity of the Cluster itself, "From its condition" and its type, "From its
   deletion timestamp", "From spec.paused", "From the annotation
@@ -5349,3 +5358,44 @@ stays:
   known" until every view of the extension was closed. One case stays: a source
   refused over the whole cluster follows the filter alone, also when accessible
   namespaces are set later.
+- **The widths of the columns of the three tables** (P8 to P10). Corrected on
+  2026-12-30, seen in the pictures of the demo. The host gives every cell of a
+  table one width, with a rule of three classes, `.Table.autoSize .TableCell`
+  (freelens:packages/core/src/renderer/components/table/table.scss:10-14 at
+  v2.2.0), which outweighs the class of a column alone. The widths of "Why", of
+  "What is changing" and of the providers were written so, and only their
+  minimums ever counted: each column was as wide as the others, and in a window
+  1728 px wide "Unhealthy, in progress" and `KubeadmControlPlane` were cut beside
+  two columns of one digit. Now:
+  - a rule names the cell of the host too, as those of the details did already,
+    and a unit case holds it for every table of the host that a view draws, seen
+    failing on the stylesheet before;
+  - a column of numbers has the room of its title, "Clusters", in every window,
+    those of kinds, of states and of instants that of their longest usual word,
+    and what a group rests on, the part of the column Through and the namespace
+    of a provider take the rest;
+  - in a narrow window the columns of state give their room last, and never under
+    10em, and Since gives its own first, since the activity beside it says for how
+    long. The columns of "Why" still fit in 412 px at their smallest;
+  - a part in the column Through that its cell does not hold ends with an ellipsis
+    and has a tooltip that carries it whole, as a name of a list, where the edge
+    of the cell cut it.
+- **The overview in the window that Freelens opens** (P4, P9). Changed on
+  2026-12-30 under the delegation, seen in the app on the fleet of the demo.
+  Freelens opens a window of 1440 by 900 pixels, where the page has 1089 px. With
+  columns of 200 px at least, five rings filled the first row and the sixth stood
+  alone in a second one, and "Why" and "What is changing" began under the fold. At
+  1280 px, the page having 929 px, the two stood side by side with 429 px for each
+  table, and the kinds that begin with "Machine" and what each group rests on
+  were cut to the same few letters. Now:
+  - the rings, 120 px wide each, have columns of 166 px at least, so the six share
+    one row at 1440 px and the two parts are in view under them; the cards, whose
+    legend is one line of words and numbers, keep the 200 px of the host (H3); and
+    no window leaves an empty column beside the six, as cards from about 1850 px;
+  - the title of a ring keeps to one line, so that the rings stand on one line;
+    one that says "read in part" wraps;
+  - the two parts stand side by side where each has 520 px at least, as at 1440 px,
+    where the health and the activity stay whole and the other columns give their
+    room, and one under the other in a narrower window, each with the whole row,
+    where every column shows its usual words, down to 1024 px. A part is never
+    wider than the page.

@@ -28,6 +28,7 @@ import { mountedPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
 import { ClustersPage } from "./clusters-page-v1beta2";
 import { nextChangeOf, OVERVIEW_COLUMNS, OVERVIEW_TABLE_ID, OVERVIEW_TITLE, OverviewPage } from "./overview-page";
+import styles from "./overview-page.module.scss";
 
 import type { Renderer as Extensions } from "@freelensapp/extensions";
 
@@ -451,6 +452,9 @@ describe("the states of the reads of the Clusters (P15)", () => {
       /^Machines, read in part \(\d+\)$/,
     );
     expect(screen.getByTestId("capi-overview-panel-Cluster-title").textContent).toBe("Clusters (2)");
+    // The long title wraps, and the others keep to one line ("The overview in the window that Freelens opens").
+    expect(screen.getByTestId("capi-overview-panel-Machine-title").classList).not.toContain(styles.ringTitle);
+    expect(screen.getByTestId("capi-overview-panel-Cluster-title").classList).toContain(styles.ringTitle);
   });
 
   it("says, on a cluster that serves the Clusters at an older version alone, what the page of the Clusters says, with the providers from the definitions", () => {
@@ -635,7 +639,10 @@ describe("the panels of the numbers (P4, P16; H2, H3, H5, H6)", () => {
     await opened(["healthy"]);
     await runSlices();
     statusCard.mockClear();
+    // The columns of the cards are wider than those of the rings.
+    expect(screen.getByTestId("capi-overview-panels").classList).not.toContain(styles.cards);
     act(() => host.setOverviewStyle("cards"));
+    expect(screen.getByTestId("capi-overview-panels").classList).toContain(styles.cards);
 
     const calls = statusCard.mock.calls.map(([props]) => props);
     const clusters = calls.findLast((props) => props.title === "Clusters");
@@ -655,6 +662,7 @@ describe("the panels of the numbers (P4, P16; H2, H3, H5, H6)", () => {
     }
     act(() => host.setOverviewStyle("charts"));
     expect(screen.getByTestId("capi-overview-panel-Cluster-title")).toBeDefined();
+    expect(screen.getByTestId("capi-overview-panels").classList).not.toContain(styles.cards);
   });
 
   it("make a card a door that writes show holds:<kind> and moves the focus to the button of the filter that it pressed", async () => {
@@ -1050,6 +1058,25 @@ describe("the cells of the tables of the parts (P8, P9, P10)", () => {
 });
 
 describe("a row of What is changing (P9, P11)", () => {
+  it("gives an activity the length of its threshold in its tooltip, or the instant of its warning while the first 30 minutes of its Cluster end after that (P9; SPEC-0003, P2)", async () => {
+    await opened(["deleting", "rolling-out"], param(), param());
+    await runSlices();
+
+    const tooltips = new Map(
+      screen
+        .getAllByTestId("capi-overview-change")
+        .map((row) => [
+          within(row).getAllByRole("button")[0].textContent,
+          within(row).getByTestId("capi-overview-change-activity-tooltip").textContent,
+        ]),
+    );
+    const [young] = ofKind<KubeObject>(fixtureSet("rolling-out"), "Cluster");
+    const passesAt = Date.parse(young.metadata.creationTimestamp ?? "") + 30 * 60 * 1000;
+
+    expect(tooltips.get("freelens-capi-deleting")).toBe("A warning after 15m");
+    expect(tooltips.get("freelens-capi-rolling-out")).toBe(`A warning at ${new Date(passesAt).toISOString()}`);
+  });
+
   it("says N/A in Since for a start that is not valid, with the tooltip that the project wrote a time that is not valid", async () => {
     const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS]);
     const [cluster] = ofKind<KubeObject>(fixtureSet("paused"), "Cluster");
