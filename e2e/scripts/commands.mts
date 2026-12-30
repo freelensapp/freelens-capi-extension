@@ -1748,8 +1748,8 @@ async function checkedRealProject(): Promise<RealProject> {
   );
   return {
     ...namespaceReader(MANAGEMENT),
-    apply: (manifest) => {
-      kubectl(MANAGEMENT, ["apply", "--server-side", "--field-manager", FIELD_MANAGER, "--filename", "-"], {
+    apply: (manifest, manager = FIELD_MANAGER) => {
+      kubectl(MANAGEMENT, ["apply", "--server-side", "--field-manager", manager, "--filename", "-"], {
         input: manifest,
         quiet: true,
       });

@@ -20,6 +20,12 @@ import type { RealProject } from "./states.mts";
 /** The namespace of the classes of the fleet, which every team of it uses. */
 export const FLEET_CLASSES_NAMESPACE = "platform";
 
+/**
+ * The field manager that writes the Clusters of the fleet. Freelens names who wrote a number last where it asks to change
+ * it, so a picture shows this name: that of a pipeline of a team, and not the one of the scripts.
+ */
+export const FLEET_WRITER = "platform-pipeline";
+
 /** What the fleet asks of the real project beside what the other commands ask. */
 export interface FleetProject extends RealProject {
   /**
@@ -425,7 +431,7 @@ export async function bringFleet(project: FleetProject, clusters: readonly Fleet
   );
   for (const cluster of clusters) {
     if (onDocker(cluster)) project.apply(project.kindnet(cluster.namespace));
-    project.apply(list([fleetCluster(cluster, project)]));
+    project.apply(list([fleetCluster(cluster, project)]), FLEET_WRITER);
   }
 
   const last = clusters.filter((cluster) => cluster.state === "rolling out");

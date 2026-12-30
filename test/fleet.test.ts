@@ -128,10 +128,11 @@ function projectWith(there: readonly KubeObject[] = []) {
       });
       return "";
     },
-    apply: (manifest) => {
+    apply: (manifest, manager) => {
       const { items } = JSON.parse(manifest) as { items: KubeObject[] };
+      const names = items.map((item) => `${item.kind} ${item.metadata.name}`).join(", ");
 
-      requests.push(`apply ${items.map((item) => `${item.kind} ${item.metadata.name}`).join(", ")}`);
+      requests.push(`apply ${names}${manager === undefined ? "" : ` by ${manager}`}`);
       for (const item of items.filter(({ kind }) => kind === "Cluster")) {
         clusters.set(`${item.metadata.namespace}/${item.metadata.name}`, item);
       }
@@ -251,11 +252,11 @@ describe("pnpm demo:fleet", () => {
     );
     expect(requests.slice(1, 7)).toEqual([
       "apply ConfigMap cni-kindnet",
-      "apply Cluster payments-prod",
-      "apply Cluster data-prod",
-      "apply Cluster data-dev",
-      "apply Cluster web-staging",
-      "apply Cluster web-prod",
+      "apply Cluster payments-prod by platform-pipeline",
+      "apply Cluster data-prod by platform-pipeline",
+      "apply Cluster data-dev by platform-pipeline",
+      "apply Cluster web-staging by platform-pipeline",
+      "apply Cluster web-prod by platform-pipeline",
     ]);
     expect(requests.filter((request) => /^(patch|on) /.test(request))).toEqual([
       "on data/data-prod: patch node data-prod-general-0-node",
