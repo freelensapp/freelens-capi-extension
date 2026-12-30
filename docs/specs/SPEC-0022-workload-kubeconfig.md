@@ -714,3 +714,12 @@ maintainer:
 - **The removal of R1 is in R2**, which needs the entry first, and the dialog of
   the system is stood in for through the inspector of main that Freelens dev
   opens.
+
+Changed on 2026-12-30, after a trial that looked for the buttons by the words
+that they show:
+
+- **The accessible name of each button holds the words that it shows.** That of
+  Add was "Add md to Freelens" and that of Update "Read the kubeconfig of md
+  again", so who says the words of the button to the computer, or looks for them
+  in the list of a screen reader, found neither. They are "Add to Freelens: md"
+  and "Update the kubeconfig of md". The titles of the confirmations stay.

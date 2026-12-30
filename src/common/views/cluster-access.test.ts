@@ -156,14 +156,29 @@ describe("the rows of the section (SPEC-0022, The section Access)", () => {
     const facts = factsWith({ clusters: [entryWith({ name: "md (default, management)" })] });
     const names = (each: AccessFacts, acts: readonly KubeconfigAct[]) => acts.map((act) => buttonOf(each, act).name);
 
-    expect(names(factsWith(), ["add", "save"])).toEqual(["Add md to Freelens", "Download the kubeconfig of md"]);
+    expect(names(factsWith(), ["add", "save"])).toEqual(["Add to Freelens: md", "Download the kubeconfig of md"]);
     expect(names(facts, ["open", "add", "remove", "save"])).toEqual([
       "Open md (default, management) in Freelens",
-      "Read the kubeconfig of md (default, management) again",
+      "Update the kubeconfig of md (default, management)",
       "Remove md (default, management) from Freelens",
       "Download the kubeconfig of md",
     ]);
   });
+
+  it.each([
+    ["not added", [], ["Add to Freelens", "Download"]],
+    ["added", [entryWith()], ["Open", "Update", "Remove", "Download"]],
+    ["of an earlier Cluster", [entryWith({}, { "cluster-api/uid": "uid-before" })], ["Update", "Remove", "Download"]],
+  ])(
+    "hold in the name of each button the words that it shows, for who says them or looks for them: %s",
+    (_state, clusters, words) => {
+      const { freelens, kubeconfig } = accessOf(CLUSTER, factsWith({ clusters }));
+      const buttons = [...freelens.buttons, ...kubeconfig.buttons];
+
+      expect(buttons.map(({ label }) => label)).toEqual(words);
+      for (const { label, name } of buttons) expect(name).toContain(label);
+    },
+  );
 });
 
 describe("the credential (SPEC-0022, P10)", () => {

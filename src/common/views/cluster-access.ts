@@ -136,9 +136,10 @@ export const ACCESS_WORDS = {
   update: "Update",
   remove: "Remove",
   download: "Download",
-  addName: (name: string) => `Add ${name} to Freelens`,
+  // Their accessible names, each of which holds the words that its button shows.
+  addName: (name: string) => `Add to Freelens: ${name}`,
   openName: (name: string) => `Open ${name} in Freelens`,
-  updateName: (name: string) => `Read the kubeconfig of ${name} again`,
+  updateName: (name: string) => `Update the kubeconfig of ${name}`,
   removeName: (name: string) => `Remove ${name} from Freelens`,
   downloadName: (name: string) => `Download the kubeconfig of ${name}`,
   noAddress: "The control plane has no address yet.",

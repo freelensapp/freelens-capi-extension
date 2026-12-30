@@ -4101,6 +4101,10 @@ root of the tree, and nowhere else (SPEC-0022, P1). Every word of it is in
   no cluster of the catalog or the Cluster has no uid.
 - **The focus** goes to the first button of the section when the button that was
   pressed leaves it, as Add after an add and Remove after a removal.
+- **The accessible name** of each button holds the words that it shows and names
+  the cluster: "Add to Freelens: md", "Open md in Freelens", "Update the
+  kubeconfig of md", "Remove md from Freelens" and "Download the kubeconfig of
+  md".
 - **Open** asks nothing, as a click in the catalog does. The other four open the
   shared confirmation, "Add the cluster md to Freelens", "Read the kubeconfig of
   md again", "Download the kubeconfig of md" and "Remove md from Freelens",

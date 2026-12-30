@@ -158,7 +158,7 @@ describe("the rows (SPEC-0022, The section Access)", () => {
 
     expect(labels().map((each) => each.getAttribute("aria-label"))).toEqual([
       "Open md in Freelens",
-      "Read the kubeconfig of md again",
+      "Update the kubeconfig of md",
       "Remove md from Freelens",
       "Download the kubeconfig of md",
     ]);
