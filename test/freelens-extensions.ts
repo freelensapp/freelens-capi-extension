@@ -1673,6 +1673,183 @@ function Tooltip(props: { targetId: string; visible?: boolean; children?: React.
     : null;
 }
 
+interface StubMenuItemProps {
+  onClick?: (event: React.MouseEvent) => void;
+  className?: string;
+  children?: React.ReactNode;
+  disabled?: boolean;
+  spacer?: boolean;
+  [attribute: string]: unknown;
+}
+
+// What an item asks of the menu around it: to close after a click that its handler does not prevent.
+const MenuOfItem = React.createContext<{ closeAfterClick: () => void }>({ closeAfterClick: () => undefined });
+
+// An item of a menu of the host (freelens:packages/core/src/renderer/components/menu/menu.tsx:485-568, at v2.2.0): a
+// `li` with every other property, in the order of Tab unless it is `disabled`, whose click closes the menu unless the
+// handler prevents the default.
+class MenuItem extends React.Component<StubMenuItemProps> {
+  static contextType = MenuOfItem;
+
+  declare context: React.ContextType<typeof MenuOfItem>;
+  elem: HTMLElement | null = null;
+
+  get isFocusable(): boolean {
+    return !this.props.disabled && !this.props.spacer;
+  }
+
+  render() {
+    const { className, disabled, spacer, children, onClick, ...rest } = this.props;
+
+    return React.createElement(
+      "li",
+      {
+        tabIndex: this.isFocusable ? 0 : -1,
+        ...rest,
+        className: ["MenuItem", className, disabled && "disabled"].filter(Boolean).join(" "),
+        onClick: (event: React.MouseEvent) => {
+          if (spacer) return;
+          onClick?.(event);
+          if (!event.defaultPrevented) this.context.closeAfterClick();
+        },
+        ref: (elem: HTMLElement | null) => {
+          this.elem = elem;
+        },
+      },
+      children,
+    );
+  }
+}
+
+interface StubMenuActionsProps {
+  id?: string;
+  className?: string;
+  usePortal?: boolean;
+  triggerIcon: React.ReactElement<{ id?: string; className?: string }>;
+  children?: React.ReactNode;
+  onOpen?: () => void;
+  onMenuReady?: (controls: { open: () => void; close: () => void }) => void;
+  close?: () => void;
+}
+
+// The menu of the host with its trigger, an element of the page (freelens:packages/core/src/renderer/components/menu/
+// menu-actions.tsx:70-130,146-235 and menu.tsx:105-143,175-191,281-341,358-376,405-456, at v2.2.0). It clones the trigger
+// with its own `id`, looks it up as it mounts, and toggles at a click on it. It is not there while it is closed; the host
+// keeps it for the 100 ms of its animation, which are left out. It hears the keys and the clicks on the window, on their
+// way down, and the keys on its list too, so one that comes from an item is heard twice. A `close` that the page gives
+// takes the place of its own, which `onMenuReady` hands over. With `usePortal`, its default, it is in the body.
+class MenuActions extends React.Component<StubMenuActionsProps, { open: boolean }> {
+  state = { open: false };
+
+  private readonly id = this.props.id ?? `host-menu-${Math.random()}`;
+  private opener: HTMLElement | null = null;
+  private list: HTMLElement | null = null;
+  private readonly items = new Map<number, MenuItem>();
+
+  componentDidMount() {
+    this.props.onMenuReady?.({ open: this.open, close: this.close });
+    this.opener = document.getElementById(this.id);
+    this.opener?.addEventListener("click", this.toggle);
+    window.addEventListener("click", this.onClickOutside, true);
+    window.addEventListener("keydown", this.onKeyDown, true);
+  }
+
+  componentWillUnmount() {
+    this.opener?.removeEventListener("click", this.toggle);
+    window.removeEventListener("click", this.onClickOutside, true);
+    window.removeEventListener("keydown", this.onKeyDown, true);
+    this.props.onMenuReady?.({ open: () => undefined, close: () => undefined });
+  }
+
+  componentDidUpdate(_props: StubMenuActionsProps, before: { open: boolean }) {
+    if (!before.open && this.state.open) this.props.onOpen?.();
+  }
+
+  private readonly open = () => this.setState({ open: true });
+  private readonly close = () => this.setState({ open: false });
+
+  private readonly closeMenu = () => {
+    if (this.state.open) (this.props.close ?? this.close)();
+  };
+
+  private readonly toggle = () => (this.state.open ? this.closeMenu() : this.open());
+
+  private readonly onClickOutside = (event: MouseEvent) => {
+    const target = event.target as Node;
+
+    if (target === document.body || event.button === 2) return;
+    if (!this.list?.contains(target) && !this.opener?.contains(target)) this.closeMenu();
+  };
+
+  private readonly onKeyDown = (event: KeyboardEvent | React.KeyboardEvent) => {
+    if (!this.state.open) return;
+
+    const items = [...this.items.values()].filter((item) => item.isFocusable);
+    const at = items.findIndex((item) => item.elem === document.activeElement);
+
+    switch (event.code) {
+      case "Escape":
+        this.closeMenu();
+        break;
+      case "Space":
+      case "Enter":
+        if (at > -1) {
+          items[at].elem?.click();
+          event.preventDefault();
+        }
+        break;
+      case "ArrowUp":
+        (at > -1 ? (items[at - 1] ?? items[at]) : items[0])?.elem?.focus();
+        break;
+      case "ArrowDown":
+        (items[at + 1] ?? items[at])?.elem?.focus();
+        break;
+    }
+  };
+
+  private drawnMenu() {
+    if (!this.state.open) return null;
+
+    // The items alone that are children of the menu have the arrows, and no component around them.
+    const items = React.Children.toArray(this.props.children).map((child, index) =>
+      React.isValidElement(child) && child.type === MenuItem
+        ? React.cloneElement(child as React.ReactElement<React.RefAttributes<MenuItem>>, {
+            ref: (item: MenuItem | null) => {
+              if (item === null) this.items.delete(index);
+              else this.items.set(index, item);
+            },
+          })
+        : child,
+    );
+    const menu = React.createElement(
+      "ul",
+      {
+        id: this.props.id,
+        className: ["Menu MenuActions flex", this.props.className].filter(Boolean).join(" "),
+        ref: (list: HTMLElement | null) => {
+          this.list = list;
+        },
+        onKeyDown: this.onKeyDown,
+      },
+      React.createElement(MenuOfItem.Provider, { value: { closeAfterClick: this.closeMenu } }, items),
+    );
+
+    return this.props.usePortal === false ? menu : createPortal(menu, document.body);
+  }
+
+  render() {
+    const { triggerIcon } = this.props;
+    const className = [triggerIcon.props.className, this.state.open && "active"].filter(Boolean).join(" ");
+
+    return React.createElement(
+      React.Fragment,
+      null,
+      React.cloneElement(triggerIcon, { id: this.id, className }),
+      this.drawnMenu(),
+    );
+  }
+}
+
 // A class of the host with one instance for each class that extends it
 // (freelens:packages/core/src/common/utils/singleton.ts, at v2.2.0).
 class StubSingleton {
@@ -2043,6 +2220,8 @@ export const Renderer = {
     LocaleDate: (props: { date: string | Date }) =>
       React.createElement("time", null, props.date instanceof Date ? props.date.toISOString() : props.date),
     MaybeLink,
+    MenuActions,
+    MenuItem,
     Notifications: { ok: notify("ok"), error: notify("error"), info: notify("info") },
     NamespaceSelectBadge: (props: { namespace: string }) =>
       React.createElement("div", { "data-testid": "host-namespace" }, props.namespace),

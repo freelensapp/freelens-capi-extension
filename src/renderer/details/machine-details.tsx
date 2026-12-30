@@ -61,6 +61,7 @@ import {
   MACHINE_DETAIL_WORDS,
   MACHINE_DRAIN_RULES_WORDS,
   MACHINE_HEALTH_CHECKS_WORDS,
+  MACHINE_MARK_WORDS,
   MACHINE_WORDS,
   STAGE_STATE_WORDS,
 } from "../../common/views/words";
@@ -112,6 +113,7 @@ import type {
   GateView,
   HealthChecksRead,
   MachineDetails,
+  MarkLine,
   NodeSection,
   OwnerRead,
   PlaceSection,
@@ -385,6 +387,24 @@ function DrainRulesValue({ rules, links }: { rules: DrainRulesRead; links: Machi
   }
 }
 
+// The row Marks, in the section Place of the page, of the panel and of the node in the tree: a line for each mark that is
+// set, with its annotation in the tooltip, and no control, which the menu of the toolbar alone has (SPEC-0021, P7).
+export function MarksRow({ marks }: { marks: readonly MarkLine[] }) {
+  if (marks.length === 0) return null;
+  return (
+    <DrawerItem name={MACHINE_MARK_WORDS.row} data-testid="capi-machine-place-marks">
+      {marks.map(({ words, annotation }) => (
+        // `whole`: the host draws a text with a tooltip on one line, and cuts it.
+        <div key={annotation} className={styles.whole} data-testid="capi-machine-place-mark">
+          <WithTooltip tooltip={annotation} expandable={false}>
+            {words}
+          </WithTooltip>
+        </div>
+      ))}
+    </DrawerItem>
+  );
+}
+
 function PlaceView({ place, row, links }: { place: PlaceSection; row: MachineRow; links: MachineLinks }) {
   const { cluster } = place;
 
@@ -418,6 +438,7 @@ function PlaceView({ place, row, links }: { place: PlaceSection; row: MachineRow
       <DrawerItem name={MACHINE_HEALTH_CHECKS_WORDS.title} data-testid="capi-machine-place-health-checks">
         <HealthChecksValue checks={place.healthChecks} links={links} />
       </DrawerItem>
+      <MarksRow marks={place.marks} />
       <DrawerItem name={MACHINE_DRAIN_RULES_WORDS.title} data-testid="capi-machine-place-drain-rules">
         <DrainRulesValue rules={place.drainRules} links={links} />
       </DrawerItem>

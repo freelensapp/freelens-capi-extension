@@ -101,6 +101,10 @@ export const ALLOWED_WRITES: readonly AllowedWrite[] = [
   { verb: "delete", group: "cluster.x-k8s.io", resource: "clusters" },
   // A Machine, by its uid (SPEC-0021, P3).
   { verb: "delete", group: "cluster.x-k8s.io", resource: "machines" },
+  // The three marks of a Machine, one annotation each (SPEC-0021, P3).
+  { verb: "annotate", group: "cluster.x-k8s.io", resource: "machines", key: "cluster.x-k8s.io/delete-machine" },
+  { verb: "annotate", group: "cluster.x-k8s.io", resource: "machines", key: "cluster.x-k8s.io/remediate-machine" },
+  { verb: "annotate", group: "cluster.x-k8s.io", resource: "machines", key: "cluster.x-k8s.io/skip-remediation" },
   // What main does with the kubeconfig of a Cluster: none of them writes to a cluster (SPEC-0022).
   { verb: "kubeconfig", group: "", resource: "secrets", act: "add" },
   { verb: "kubeconfig", group: "", resource: "secrets", act: "save" },

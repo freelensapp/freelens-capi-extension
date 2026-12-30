@@ -346,7 +346,7 @@ function targetsSection(input: HealthCheckDetailsInput, namespace: string): Heal
 // Unhealthy targets (P5; P6, 5)
 
 // The template of an external remediation; undefined for a check whose owners remediate.
-function templateOf(check: MachineHealthCheckObject): ContractReference | undefined {
+export function templateOf(check: MachineHealthCheckObject): ContractReference | undefined {
   return objectReferenceOf(fieldsOf(fieldsOf(check.spec)?.remediation)?.templateRef);
 }
 
@@ -455,6 +455,17 @@ function heldWords(hold: RemediationHold): string {
   }
 }
 
+// What holds the remediation of a check back now, each cause in its words, in the order of the table of P5: the row Held
+// back, and the confirmation of a forced remediation (SPEC-0021, "What the confirmations say").
+export function heldBackOf({ outputs, cluster }: HealthCheckRow): readonly string[] {
+  return holdsOf(outputs.held, cluster).map(heldWords);
+}
+
+// While the Clusters still load, none is said not to be read: the marks show the spinner.
+function holdsOf(held: readonly RemediationHold[], cluster: HealthCheckRow["cluster"]): readonly RemediationHold[] {
+  return held.filter((hold) => hold.cause !== "cluster-not-read" || cluster !== "pending");
+}
+
 function remediationSection(row: HealthCheckRow): HealthCheckRemediation {
   const words = HEALTH_CHECK_DETAIL_WORDS;
   const { check, status, outputs, cluster } = row;
@@ -462,8 +473,7 @@ function remediationSection(row: HealthCheckRow): HealthCheckRemediation {
   const expected = expectedOf(check);
   const { healthy } = outputs.counts;
   const template = templateOf(check);
-  // While the Clusters still load, none is said not to be read: the marks show the spinner.
-  const held = outputs.held.filter((hold) => hold.cause !== "cluster-not-read" || cluster !== "pending");
+  const held = holdsOf(outputs.held, cluster);
   const marked = (outputs.unhealthy ?? []).filter(({ remediation }) => remediation.state === "marked").length;
   // A pause of the Cluster stops the owners too, and one that was not read may be paused (F8). So does a workload cluster
   // that cannot be reached: a KubeadmControlPlane ends its pass before it remediates
@@ -495,7 +505,7 @@ function remediationSection(row: HealthCheckRow): HealthCheckRemediation {
       template === undefined
         ? { text: words.byOwners, tooltip: [] }
         : { text: words.byExternal(template.kind, template.name), tooltip: [template.apiGroup] },
-    held: held.map(heldWords),
+    held: heldBackOf(row),
     alreadyMarked: held.length > 0 && marked > 0 && ownersAct ? words.alreadyMarked(marked) : undefined,
   };
 }

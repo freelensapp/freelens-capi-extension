@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { fixtureSet, ofKind } from "../../../test/fixture-sets";
-import { checkGroupsOf, checksWatching, isTargetOf, targetNamesOf } from "./health-check-targets";
+import { checkGroupsOf, checksWatching, isTargetOf, targetNamesOf, watchOf } from "./health-check-targets";
 
 import type { MachineHealthCheckObject, MachineObject } from "../status/index";
 
@@ -190,5 +190,27 @@ describe("the checks that watch a Machine (P6, 5; P12)", () => {
     expect(watching("m")).toEqual(["one", "two"]);
     expect(watching("m", "b")).toEqual(["elsewhere"]);
     expect(watching("none")).toEqual([]);
+  });
+});
+
+// SPEC-0021, "When an action is off".
+describe("how a check watches a Machine", () => {
+  it("is by the group that it is in, a target before all", () => {
+    expect(watchOf(check(["m"]), machine("m"))).toBe("target");
+    expect(watchOf(check(["m"]), machine("m", { cluster: undefined, labels: {} }))).toBe("target");
+    expect(watchOf(check(["m"]), machine("m", { annotations: { [SKIP]: "" } }))).toBe("target");
+    expect(watchOf(check([]), machine("m", { annotations: { [SKIP]: "" } }))).toBe("skipped");
+    expect(watchOf(check([]), machine("m", { annotations: { [PAUSED]: "" } }))).toBe("skipped");
+    expect(watchOf(check([]), machine("m"))).toBe("not-yet-in");
+  });
+
+  it("is not at all in another Cluster or namespace, or where the selector does not take it", () => {
+    const refused = { selector: { matchExpressions: [{ key: "pool", operator: "In", values: [] }] } };
+
+    expect(watchOf(check([]), machine("m", { cluster: "two" }))).toBeUndefined();
+    expect(watchOf(check(["m"]), machine("m", { namespace: "b" }))).toBeUndefined();
+    expect(watchOf(check([]), machine("m", { labels: { pool: "y" } }))).toBeUndefined();
+    expect(watchOf(check([], refused), machine("m"))).toBeUndefined();
+    expect(watchOf(check(["m"], refused), machine("m"))).toBe("target");
   });
 });

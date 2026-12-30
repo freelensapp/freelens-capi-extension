@@ -4188,6 +4188,77 @@ The keyboard path of the walk of the pass expects the icon Delete as a stop of
 Tab in the details of a Machine, on its page and at its node in the tree, on or
 off.
 
+### The steps of the marks of a Machine
+
+The three marks of a Machine (SPEC-0021, "Tests") are tried in the same way, by
+steps that the same three sessions call: `machine-marks-steps.ts` holds those of
+the session of the actions on the definitions and that of the restricted
+session, `machine-marks-real-steps.ts` those of the session of the actions on
+the real project. Their objects, the requests of a mark and what is read back of
+the annotations are in `machine-marks-checks.ts`, which
+`test/machine-marks-checks.test.ts` tests against the files of the fixtures.
+
+On the definitions the steps make, in the namespace `freelens-capi-marks`, the
+objects of `healthy`, `without-topology`, `machine-pools`,
+`control-plane-remediating` and `health-check-states`, from their files, and a
+health check of their own of the two workers of `without-topology`, which no
+check of that state watches. No controller of the project runs there, so nothing
+acts on a mark, and the annotations that `kubectl` reads back are the proof:
+
+- **Each mark, set and taken off** (D3), from the menu in the details over the
+  page: on a worker with no annotations at all, where the PATCH that sets one
+  adds the whole map, and on a member of a control plane that has two, which
+  stay as they were. Each time the question about the permission and one PATCH
+  leave, whole, one notification comes, and the focus is back on the button of
+  the menu. Force remediation asks for the name, and so does Mark to go first on
+  that member, whose control plane is removing Machines; with one letter wrong
+  the button stays off. A mark that `kubectl` set as `another-tool` has the name
+  of that manager in the confirmation that takes it off.
+- **Somebody else meanwhile** (D3): `kubectl` sets the mark, then takes it off,
+  while the confirmation is open: it says so, its button goes off, and no PATCH
+  leaves.
+- **Escape** (D3) in the open menu closes it and leaves the details open, and
+  the next one closes them.
+- **The row Marks** (D3), with a line for each of the three, on the page, in the
+  tree and in the details of the host, which have no menu. The line of a forced
+  remediation says that no health check acted on it yet, until `kubectl` writes
+  the verdict of one, with its reason.
+- **An item that is off** (D4), its reason read by the keyboard, and Enter on it
+  sends nothing and leaves the menu open: Force remediation on the instance of a
+  MachinePool, first with no health check that watches it, then with one that
+  the step makes; and on the Machine that skips its remediation.
+- **One too many** (D4): Force remediation on a healthy target of
+  `at-the-bound`, whose confirmation says that the check then starts no
+  remediation at all; one PATCH.
+
+Case 69 of the restricted session, after its case 67, opens the confirmation of
+Mark to go first as an identity that may not write a Machine: it names the
+permission, its button stays off, and the frame sends the question about it and
+no other request that is no GET.
+
+On the real project (R2 to R4), on the Machines of `freelens-capi-md`. With two
+healthy workers and no mark the first by name goes at a scale down: the step
+marks the last to go first, `kubectl` takes the MachineDeployment to one in the
+topology of the Cluster, and the marked one is gone and the other is there; then
+back to two. A worker that a pre-drain hook of the step holds has its
+remediation forced: `kubectl` reads `HealthCheckSucceeded` `False` with
+`HasRemediateAnnotation`, `Ready` and `Available` `False`, and `OwnerRemediated`
+with `MachineDeleting`, which the details show too, and the row Marks no longer
+says that no check acted. The hook off, another Machine takes its place. The
+health check declares the Machine unhealthy some 0.2 seconds before its owner
+deletes it, and the activities of a Machine that is being deleted name the
+deletion alone, so no step waits to see Remediating. Another worker is skipped:
+its name leaves the targets of its health check, Force remediation is off on it
+meanwhile, and once it is no longer skipped its name is there again. With one
+control plane Machine, Force remediation is off on it, with its words. Each step
+takes its marks and its hook off, and gives the number back, also after a
+failure.
+
+The walk of the pass opens the menu once, over the details of the Machine of
+`health-check-states` that skips its remediation, presses no item, and leaves it
+with Escape, which must leave the details open. Its keyboard path expects the
+button of the menu as a stop of Tab beside the icon Delete.
+
 ### The steps of the kubeconfig of a workload cluster
 
 They are steps of the sessions of the actions and of the restricted session, in
@@ -6140,6 +6211,28 @@ The frame of these steps deletes Machines, and nothing else (SPEC-0021,
   steps wait for what takes their place. With `kubectl` they write the number of
   the control plane in the topology of `freelens-capi-md`, 3 and then 1 again,
   and a hook on the member that goes.
+
+### The writes of the steps of the marks of a Machine
+
+The frame of these steps writes one annotation of a Machine at a time, and
+nothing else (SPEC-0021, "Safety"):
+
+- **One PATCH for each mark**, set or taken off, a JSON patch with an empty
+  query. It tests the uid of the Machine, then the annotation as the
+  confirmation showed it, and adds or removes that key alone; on a Machine with
+  no annotations at all it tests that there are none, and adds the map with that
+  key. No dry run goes before it.
+- **On the cluster of the definitions**, the steps write in
+  `freelens-capi-marks` alone, which their end deletes, also when a case failed;
+  the start deletes first what a run that was killed left. With `kubectl` they
+  write the annotations and the conditions that stand for another client, and
+  one health check.
+- **On the cluster of the real project**, the frame marks workers of
+  `freelens-capi-md`, one of which its owner then deletes at a scale down, and
+  another for its remediation. With `kubectl` the steps write the number of the
+  MachineDeployment in the topology of that Cluster, 1 and then 2 again, a
+  pre-drain hook on the worker whose remediation is forced, and, at the end of
+  each case, the three marks off.
 
 ### What the steps of the kubeconfig write, and where
 

@@ -2114,6 +2114,40 @@ describe("the Place section (SPEC-0008, The details 3; fact 3)", () => {
     });
     expect(detailsOf(["healthy"], WORKER).place.controlPlaneName).toBeUndefined();
   });
+
+  it("says each mark of the fixtures, with its annotation, and whether a health check acted on that of the remediation (SPEC-0021, P7)", () => {
+    const marksOf = (state: string, name: string) => detailsOf([state], name).place.marks;
+    const workers = "freelens-capi-health-check-states-workers";
+
+    expect(marksOf("healthy", WORKER)).toEqual([]);
+    expect(marksOf("machine-states", draining)).toEqual([
+      { words: "Goes first at a scale down", annotation: "cluster.x-k8s.io/delete-machine" },
+    ]);
+    expect(marksOf("health-check-states", `${workers}-h8wqj`)).toEqual([
+      { words: "Left out by its health checks", annotation: "cluster.x-k8s.io/skip-remediation" },
+    ]);
+    expect(marksOf("health-check-states", `${workers}-m9xhs`)).toEqual([
+      { words: "To be remediated", annotation: "cluster.x-k8s.io/remediate-machine" },
+    ]);
+  });
+
+  it("says the three marks in the order of the menu, by their presence, and that no health check has acted yet", () => {
+    const all = changing("Machine", WORKER, (machine) =>
+      withMetadata(machine, {
+        annotations: {
+          "cluster.x-k8s.io/skip-remediation": "false",
+          "cluster.x-k8s.io/remediate-machine": "",
+          "cluster.x-k8s.io/delete-machine": "",
+        },
+      }),
+    );
+
+    expect(detailsOf(["healthy"], WORKER, { change: all }).place.marks.map(({ words }) => words)).toEqual([
+      "Goes first at a scale down",
+      "To be remediated, and no health check has acted on it yet",
+      "Left out by its health checks",
+    ]);
+  });
 });
 
 describe("Bootstrap and Infrastructure (SPEC-0008, The details 8; P8)", () => {

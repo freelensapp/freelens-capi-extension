@@ -146,6 +146,7 @@ import {
   openMachineSetsPage,
   replicasAddress,
 } from "./machine-deployments-page";
+import { MACHINE_MARKS_BUTTON, MARK_ITEMS } from "./machine-marks-checks";
 import {
   MACHINE_POOL_DRAWER,
   MACHINE_POOL_LIST,
@@ -1596,6 +1597,19 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
       // Counted first: a press whose confirmation does not show may have asked its question all the same.
       confirmations += 1;
       await button.click();
+    } else if ("marks" in step) {
+      // The menu asks the cluster nothing, so it is no confirmation to count. It shows once its reads end, or a photograph
+      // could hold an item that is off for what is still loading.
+      const root = rootOf(frame, entry);
+
+      await root.getByTestId(MACHINE_MARKS_BUTTON).waitFor({ state: "visible", timeout: 60 * 1000 });
+      await slid(frame);
+      await root.getByTestId(MACHINE_MARKS_BUTTON).click();
+      await root.getByTestId(MARK_ITEMS.remediate).waitFor({ state: "visible", timeout: 60 * 1000 });
+      await until(
+        "the reads of the menu to end",
+        async () => !((await root.getByTestId(MARK_ITEMS.remediate).textContent()) ?? "").includes("Still loading"),
+      );
     } else if ("click" in step) {
       await rootOf(frame, entry)
         .getByRole(step.click.role as "button", { name: step.click.name, exact: true })
@@ -1711,9 +1725,11 @@ export async function entryDrawn(frame: Frame, entry: Entry, timeout?: number): 
 // it leaves, with Escape in the input, which the host clears at once, in the address and in what it keeps
 // (search-input.tsx:64-80; the three files at v2.2.0). An entry of a confirmation closes it with Escape, without
 // confirming, which leaves the view under it as it was (SPEC-0018, "The confirmation"); nothing was typed in it, so one
-// Escape is enough (SPEC-0024, "Keyboard").
+// Escape is enough (SPEC-0024, "Keyboard"). One of an open menu closes it with Escape too, which leaves the details under
+// it open (SPEC-0021, P1).
 export async function leaveEntry(target: WalkTarget, entry: Entry): Promise<void> {
   if (entry.place === "action") return leaveAction(target.frame, entry);
+  if (entry.steps.some((step) => "marks" in step)) return leaveMarks(target.frame, entry);
   if (!entry.steps.some((step) => "search" in step)) return;
 
   const { frame } = target;
@@ -1725,6 +1741,19 @@ export async function leaveEntry(target: WalkTarget, entry: Entry): Promise<void
     "the search of the list to be empty",
     async () => (await input.inputValue()) === "" && (await searched()) === "",
   );
+}
+
+async function leaveMarks(frame: Frame, entry: Entry): Promise<void> {
+  const root = rootOf(frame, entry);
+  const item = root.getByTestId(MARK_ITEMS.remediate);
+
+  if ((await item.count()) === 0) throw new Error("no menu is open");
+  await root.getByTestId(MACHINE_MARKS_BUTTON).press("Escape");
+  await until("the menu to close", async () => (await item.count()) === 0);
+  // A drawer that closes has the class `leave` until the end of its slide (`left`).
+  if ((await root.count()) !== 1 || (await frame.locator(".Drawer.leave").count()) > 0) {
+    throw new Error("Escape closed the details under the menu too");
+  }
 }
 
 // The page of the Clusters, over which the form that creates one opens.
@@ -2443,6 +2472,9 @@ const PAUSE_CONTROLS = `[data-testid="${PAUSE_ICON}"], [data-testid="${RESUME_IC
 // The icon Delete of a Machine in the title of its drawer, a stop of Tab on or off (SPEC-0021, P1).
 const MACHINE_DELETE_CONTROL = `[data-testid="${MACHINE_DELETE}"]`;
 
+// The button of the menu of the marks beside it, a stop of Tab wherever that icon is; its items are none until it opens.
+const MACHINE_MARKS_CONTROL = `[data-testid="${MACHINE_MARKS_BUTTON}"]`;
+
 // The button with the name of a Node, in the details of a Machine and of a MachinePool, wherever they are drawn. It says
 // not what it opens, since that may be in another cluster, so the walk never presses it (SPEC-0023, P1).
 const NODE_CONTROL = `[data-testid="${NODE_DOOR}"]`;
@@ -2505,13 +2537,13 @@ export function keyboardControlsOf(entry: Entry): string {
     case "host-details":
       return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${UPGRADE_CONTROL}, ${ACCESS_CONTROLS}, ${NODE_CONTROL}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${EVENTS_BUTTONS}`;
     case "node-details":
-      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${UPGRADE_CONTROL}, ${ACCESS_CONTROLS}, ${NODE_CONTROL}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${DELETE_CONTROL}, ${PAUSE_CONTROLS}, ${MACHINE_DELETE_CONTROL}, ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${UPGRADE_CONTROL}, ${ACCESS_CONTROLS}, ${NODE_CONTROL}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${DELETE_CONTROL}, ${PAUSE_CONTROLS}, ${MACHINE_DELETE_CONTROL}, ${MACHINE_MARKS_CONTROL}, ${EVENTS_BUTTONS}`;
     case "cluster-tree":
       return '[data-testid="capi-tree"]';
     case "machines":
       return '[data-testid="capi-machine-name"] button, [data-testid="capi-machine-cluster-link"], [data-testid="capi-machines-cluster-chip"], [data-testid="capi-machines-owner-chip"], [data-testid="capi-machines-health-check-chip"], [data-testid="capi-machines-drain-rule-chip"]';
     case "machine-details":
-      return `button[data-capi-opens], [data-testid="capi-machine-more"], [data-testid="capi-machine-copy-provider-id"], ${NODE_CONTROL}, ${MACHINE_DELETE_CONTROL}, ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="capi-machine-more"], [data-testid="capi-machine-copy-provider-id"], ${NODE_CONTROL}, ${MACHINE_DELETE_CONTROL}, ${MACHINE_MARKS_CONTROL}, ${EVENTS_BUTTONS}`;
     case "machine-deployments":
       return '[data-testid="capi-machine-deployment-name"] button, [data-testid="capi-machine-deployment-cluster-link"], [data-testid="capi-machine-deployments-cluster-chip"]';
     case "machine-deployment-details":

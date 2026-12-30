@@ -27,7 +27,7 @@
 //   Machines (H1), so no condition of its own counts.
 
 import { conditionOf, readConditions } from "./conditions";
-import { fieldOf, readCount, UNREADABLE } from "./fields";
+import { fieldOf, isFields, readCount, readFields, UNREADABLE } from "./fields";
 import {
   conditionIssues,
   deletionOf,
@@ -45,6 +45,46 @@ import type { MachineObject } from "./types";
 // The label of a control plane Machine, by its presence, whatever its value (SPEC-0001, R3.7;
 // api/core/v1beta2/machine_types.go:31).
 export const CONTROL_PLANE_LABEL = "cluster.x-k8s.io/control-plane";
+
+// The three annotations by which a user chooses, replaces or spares one Machine, each read by its presence, whatever its
+// value (SPEC-0021, F13): it goes first at a scale down, its health check declares it unhealthy, its health checks leave
+// it out.
+export const MACHINE_MARKS = {
+  first: "cluster.x-k8s.io/delete-machine",
+  remediate: "cluster.x-k8s.io/remediate-machine",
+  skip: "cluster.x-k8s.io/skip-remediation",
+} as const;
+
+export type MachineMark = keyof typeof MACHINE_MARKS;
+
+// The marks that a Machine has. `acted`: a health check declared it unhealthy for the mark (SPEC-0021, F15), which its
+// `HealthCheckSucceeded` says with the reason `HasRemediateAnnotation`.
+export interface MachineMarks {
+  readonly first: boolean;
+  readonly remediate: { readonly acted: boolean } | undefined;
+  readonly skip: boolean;
+}
+
+export function marksOf(machine: MachineObject): MachineMarks {
+  const annotations = readFields(fieldOf(readFields(machine.metadata), "annotations"));
+  const has = (mark: MachineMark) => isFields(annotations) && Object.hasOwn(annotations, MACHINE_MARKS[mark]);
+
+  return {
+    first: has("first"),
+    remediate: has("remediate") ? { acted: isActedOn(machine) } : undefined,
+    skip: has("skip"),
+  };
+}
+
+// Whether a health check declared a Machine unhealthy for its mark
+// (cluster-api-v1.15.1:core/reconcilers/machinehealthcheck/machinehealthcheck_targets.go:84-95). A condition of a Machine
+// rests on nothing else of its context, and no time counts here.
+function isActedOn(machine: MachineObject): boolean {
+  const read = readConditions(machine, "Machine", { now: 0 });
+  const check = read.state === "read" ? conditionOf(read.conditions, "HealthCheckSucceeded") : undefined;
+
+  return check?.status === "False" && check.reason === "HasRemediateAnnotation";
+}
 
 export const MACHINE_PHASES = [
   "Pending",

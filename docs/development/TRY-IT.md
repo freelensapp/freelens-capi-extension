@@ -260,9 +260,9 @@ each part shows is in [DESIGN.md](DESIGN.md).
 
 The tree of a Cluster ([SPEC-0005](../specs/SPEC-0005-cluster-tree.md)) reads,
 and writes nothing but what the buttons Scale and Restart rollout of the details
-of its workers and of its control plane, and Pause and Resume of those of its
-root, write once you confirm it, as on their pages; what each part shows is in
-[DESIGN.md](DESIGN.md). No step asks for a restart.
+of its workers and of its control plane, Pause and Resume of those of its root,
+and Delete and the marks of those of a Machine, write once you confirm it, as on
+their pages; what each part shows is in [DESIGN.md](DESIGN.md). No step asks for a restart.
 
 <!-- pre-review: cluster-tree demo-md -->
 <!-- pre-review: cluster-tree demo-mp -->
@@ -344,8 +344,12 @@ root, write once you confirm it, as on their pages; what each part shows is in
 
 ## Walk through the Machines
 
-The page of the Machines ([SPEC-0008](../specs/SPEC-0008-machines.md)) reads
-and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
+The page of the Machines ([SPEC-0008](../specs/SPEC-0008-machines.md)) reads,
+and writes nothing but the deletion of a Machine and its three marks, which the
+icon Delete and the menu "More actions" in the toolbar of the details write once
+you confirm them ([SPEC-0021](../specs/SPEC-0021-actions-on-machines.md)). No
+step deletes a Machine or sets a mark. What each part shows is in
+[DESIGN.md](DESIGN.md).
 
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: machines demo -->
@@ -422,6 +426,20 @@ and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
    Not up to date; a worker whose kubelet reports the version before the one
    wanted, Updating; a worker whose Node is gone; and a worker whose drain is
    in progress, held by two Pods, with the stages of its deletion.
+<!-- pre-review: machine-details demo-md -->
+<!-- pre-review: machine-details health-check-states -->
+7. **The marks.** Back on the demo, open the details of the control plane
+   Machine of `freelens-capi-md` and press "More actions", in the toolbar beside
+   the icon Delete. "Force remediation" is off, and says under it "It is the only
+   Machine of its control plane, which cannot replace it."; a click on it does
+   nothing, and the menu stays. Escape closes the menu and leaves the details
+   open. In the details of a worker of the same Cluster, which a health check
+   watches, "Force remediation" opens its confirmation: read what happens then,
+   and that it asks for the name of the Machine, and press Cancel, which writes
+   nothing. On the cluster of the definitions, the details of
+   `freelens-capi-health-check-states-workers-h8wqj` have the row Marks in the
+   place, "Left out by its health checks", and their menu offers "Stop skipping
+   remediation".
 
 Two checks of the review have no step here, since each writes to a workload
 cluster of the demo, which no command of this walk does: the Node section of a

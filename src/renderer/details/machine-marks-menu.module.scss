@@ -1,0 +1,45 @@
+// The menu "More actions" of a Machine, in the toolbar of its drawer (SPEC-0021, "Where the controls are"). Its button has
+// the look of the icon beside it (`toolbar-icon.module.scss`). Every color is a token of the theme.
+
+// What the menu of the host is placed against. The title of the drawer breaks its words anywhere, and hands that down.
+.marksMenu {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  word-break: normal;
+}
+
+// A width of its own, since the reason of an item that is off is a sentence or two; it opens leftwards from the button.
+.menu {
+  width: 24em;
+  max-width: 75vw;
+}
+
+// The rules of the host for an item have one to three classes, which these outweigh in whichever order the two load.
+.menu .item.item {
+  flex-direction: column;
+  align-items: flex-start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+
+  &:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+  }
+
+  .reason {
+    margin-top: 0.15em;
+    font-size: 0.9em;
+  }
+
+  // Off, it has its reason and no answer to the pointer. Under the focus it has the colors that the host gives one that is
+  // on, so that the keyboard shows where it is.
+  &[aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  &[aria-disabled="true"]:not(:focus) {
+    background: transparent;
+    color: var(--textColorSecondary);
+  }
+}

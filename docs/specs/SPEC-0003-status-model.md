@@ -3148,3 +3148,10 @@ second, and reads `src/common/parsers/` too.
   result of `statusOf`: no health, activity, note, mark or tone changes, and a
   deletion that its control plane holds stays Deleting, which D4 gives no stop.
   `index.ts` exports too the names of the hooks that hold a deletion.
+- Amended by SPEC-0021 on 2026-12-30, in its second pull request, for the marks:
+  `index.ts` exports `MACHINE_MARKS`, the keys of the three annotations, and
+  `marksOf` of `src/common/status/machines.ts`, which says which of them a
+  Machine has, by their presence and whatever their value, and whether a health
+  check has acted on the forced one: `HealthCheckSucceeded` False with the reason
+  `HasRemediateAnnotation` (SPEC-0021, F13, F15). It is one more output beside
+  the result of `statusOf`: no health, activity, note, mark or tone changes.

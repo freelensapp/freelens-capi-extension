@@ -10,7 +10,12 @@ import { at } from "../../../test/status-objects";
 import { treeSourceOf } from "../../../test/tree-sources";
 import { buildTree, evaluateTree, indexTree } from "./cluster-tree";
 import { healthCheckRowOf, indexContext, StatusMemo } from "./context";
-import { healthCheckRowOfNode, healthCheckSubjectTarget, machineHealthCheckDetailsOf } from "./health-check-details";
+import {
+  healthCheckRowOfNode,
+  healthCheckSubjectTarget,
+  heldBackOf,
+  machineHealthCheckDetailsOf,
+} from "./health-check-details";
 import { nodeDetailsOf } from "./node-details";
 import { addressOf } from "./tree-address";
 
@@ -810,5 +815,33 @@ describe("a name in a message, on the page of the checks and in the panel", () =
     expect(healthCheckSubjectTarget(indexOf({ pending: [MACHINE] }), NAMESPACE, "Machine", name)).toEqual({
       form: "text",
     });
+  });
+});
+
+// SPEC-0021, "What the confirmations say": the confirmation of a forced remediation has the words of the row Held back.
+describe("what holds a check back, outside of its details", () => {
+  const heldOf = (name: string, options: Options = {}) => {
+    const { check, objects } = objectsOf(name, options);
+    const source = readsOf(objects, options);
+    const index = indexContext({ ...source.objects, clusters: source.clusters });
+
+    return heldBackOf(healthCheckRowOf(index, check as unknown as MachineHealthCheckObject, CAPTURE, new StatusMemo()));
+  };
+
+  it("is the row Held back of every check of health-check-states", () => {
+    const names = ofKind(fixtureSet(SET), "MachineHealthCheck").map(({ metadata }) => metadata.name ?? "");
+    const held = names.map((name) => heldOf(name));
+
+    expect(held).toEqual(names.map((name) => onPage(name).remediation.held));
+    expect(heldOf("own-pause")).toEqual(["The check is paused"]);
+    expect(heldOf("at-the-bound")).toEqual([]);
+    expect(held.filter((each) => each.length > 0).length).toBeGreaterThan(4);
+  });
+
+  it("says no Cluster that was not read while the Clusters load", () => {
+    expect(heldOf("at-the-bound", { failures: { [CLUSTER]: [REFUSED] } })).toEqual([
+      "The Cluster was not read: what holds a remediation back is not all known",
+    ]);
+    expect(heldOf("at-the-bound", { pending: [CLUSTER] })).toEqual([]);
   });
 });

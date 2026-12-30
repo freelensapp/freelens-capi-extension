@@ -1192,6 +1192,47 @@ describe("the events of a node (SPEC-0017, P1)", () => {
 // The details of the node of a Machine in the page of the tree, from the read of the tree on the stub of the host
 // (SPEC-0008, P1; SPEC-0005, P17): the drawer of the tree gives the shared sections the index of that read and the
 // kinds of a provider that it read.
+describe("the row Marks of the node of a Machine (SPEC-0021, P7)", () => {
+  const marked = (kind: string) => (objects: Writable[]) => {
+    for (const object of objects.filter((each) => each.kind === kind)) {
+      object.metadata.annotations = { "cluster.x-k8s.io/delete-machine": "", "cluster.x-k8s.io/skip-remediation": "" };
+    }
+  };
+
+  it("ends the place of its node, with the words and the annotations of the other two places", () => {
+    const view = stateView("healthy", marked("Machine"));
+
+    rendered(detailsOf(view, MACHINE), view);
+
+    const row = screen.getByTestId("capi-machine-place-marks");
+    const lines = within(row).getAllByTestId("capi-machine-place-mark");
+
+    expect(screen.getByTestId("capi-node-section-place").lastElementChild).toBe(row);
+    expect(lines.map((line) => line.firstElementChild?.textContent)).toEqual([
+      "Goes first at a scale down",
+      "Left out by its health checks",
+    ]);
+    expect(lines.map((line) => line.querySelector("[hidden]")?.textContent)).toEqual([
+      "cluster.x-k8s.io/delete-machine",
+      "cluster.x-k8s.io/skip-remediation",
+    ]);
+  });
+
+  it("is not there without a mark, nor on the node of another kind that has the annotations", () => {
+    const plain = stateView("healthy");
+
+    rendered(detailsOf(plain, MACHINE), plain);
+    expect(screen.queryByTestId("capi-machine-place-marks")).toBeNull();
+    cleanup();
+
+    const sets = stateView("healthy", marked("MachineSet"));
+
+    rendered(detailsOf(sets, `cluster.x-k8s.io/MachineSet/${HEALTHY}-md-0-m9x7h-m5gtb`), sets);
+    expect(screen.getByTestId("capi-node-section-place")).toBeDefined();
+    expect(screen.queryByTestId("capi-machine-place-marks")).toBeNull();
+  });
+});
+
 describe("the shared sections of a Machine in the page of the tree (SPEC-0008, P1)", () => {
   const CONTROL_PLANE_MACHINE = `${HEALTHY}-d2lgq-zqlcx`;
 

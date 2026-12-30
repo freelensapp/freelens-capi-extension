@@ -468,7 +468,8 @@ src/
                                  #   certificates
                                  #   of a Machine, which its own details and those of its control plane share
                                  #   (certificates.tsx; SPEC-0008, P5); the actions on a Machine, in the toolbar of its
-                                 #   drawer and of that of its node (machine-toolbar.tsx; SPEC-0021, P1);
+                                 #   drawer and of that of its node (machine-toolbar.tsx; SPEC-0021, P1), with the menu
+                                 #   of its three marks (machine-marks-menu.tsx; P2);
                                  #   the frame of the drawers of the kinds
                                  #   (details-drawer.tsx), and on it the shell for a kind whose whole details are not
                                  #   there yet, which no page takes now (SPEC-0014),
@@ -590,7 +591,8 @@ src/
                                  #   sections of the details, those of a Machine in machine-details.ts (SPEC-0008, P1,
                                  #   P5, P6), whether a Machine may be deleted, what that writes and what its confirmation
                                  #   says in machine-actions.ts, over what the view read of its control plane in
-                                 #   member-removal.ts (SPEC-0021, P3 to P6),
+                                 #   member-removal.ts (SPEC-0021, P3 to P6), the same for its three marks in
+                                 #   machine-marks.ts (P2 to P4, P6),
                                  #   those of a MachinePool in machine-pool-details.ts (SPEC-0010, P1), those
                                  #   of a MachineDeployment in machine-deployment-details.ts and of a MachineSet in
                                  #   machine-set-details.ts, with what the two share in replica-details.ts (SPEC-0009,
@@ -1894,6 +1896,16 @@ address.
   count no members, no quorum and no Pod condition in a view. It refuses what the conditions prove, and a view warns of
   what rests on one that is Unknown. Never offer the deletion of the last control plane Machine but where that function
   answers `free`: the workload cluster is lost with it, and nothing in the project refuses it (SPEC-0021, P1, P3 to P5).
+- The three marks of a Machine are items of the menu beside that icon, `MachineMarksMenu` of
+  `src/renderer/details/machine-marks-menu.tsx`, over `src/common/views/machine-marks.ts`, which imports from
+  `machine-actions.ts` and never the reverse (SPEC-0021, P2). Three things there fail silently:
+  - a mark is read by its presence, through `marksOf` of the status model, never by its value: the project takes `""`
+    and `"false"` for set;
+  - the lines of Delete on a member not known, on a paused control plane and on a paused MachineSet are false for a
+    forced remediation, where the owner is asked before the Pods are moved: it has its own in `MACHINE_MARK_WORDS`;
+  - a `MenuItem` is a direct child of `MenuActions`, or the arrows of the host skip it, and one that is off has
+    `aria-disabled` and a handler that prevents the default of the click, never `disabled`, which hides its reason from
+    the keyboard.
 - The sections of a MachinePool follow the same shape (SPEC-0010, P1): `MachinePoolSections` of
   `src/renderer/details/machine-pool-details.tsx`, over the pure functions of
   `src/common/views/machine-pool-details.ts`, for the drawer of its page and for the panel in the details of the host,
@@ -1964,9 +1976,9 @@ address.
   configuration in the names of their fields, so `ManagedFieldsRow` says who wrote such an object and never the
   fields, as `managersOf` of `src/common/views/managed-fields.ts` gives them, and `src/renderer/read-only.test.ts`
   holds every view to that one row (SPEC-0011, P4). The confirmation of an action names who wrote its field, the number,
-  the date, the version or the two forms of a pause, by `lastManagerOf` and `managersOfField` of the same module: they follow the keys
+  the date, the version, the two forms of a pause or a mark of a Machine, by `lastManagerOf` and `managersOfField` of the same module: they follow the keys
   of its closed list `MANAGED_FIELDS` alone, and only names of managers leave it (SPEC-0018, G3; SPEC-0019, P5;
-  SPEC-0020, "The code"; SPEC-0025).
+  SPEC-0020, "The code"; SPEC-0021, "The marks"; SPEC-0025).
 - An action that rests on more than one value gives its plan a `basis`, those values as text, and `changed`, what the
   confirmation says when they are no longer those shown; what the view knows is a function that reads the stores again,
   as `PauseSource`, never the value of an old render. No view says that an object is paused because it was asked: the

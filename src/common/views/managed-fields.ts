@@ -18,7 +18,7 @@ import {
   isKubeadmControlPlaneTemplate,
 } from "./references";
 
-import type { KubeObjectData } from "../status/index";
+import type { KubeObjectData, MachineMark } from "../status/index";
 
 export const MANAGED_FIELDS_NOT_SHOWN =
   "The fields that each wrote are not shown, since their names can hold values of the kubeadm configuration.";
@@ -49,13 +49,17 @@ export function managersOf(object: KubeObjectData): readonly string[] | undefine
 // The fields whose writers are read, by their keys in `managedFields`: the closed list of the paths by which a name
 // leaves this module (SPEC-0011, P4). The number is that of a scaling (SPEC-0018, G3), the two forms of a pause are those
 // of SPEC-0019 ("The requests"), the date is that of a restart (SPEC-0020, "The code"),
-// and the version is that of an upgrade (SPEC-0025, "Who else writes this version").
+// the version is that of an upgrade (SPEC-0025, "Who else writes this version"), and the last three are the marks of a
+// Machine (SPEC-0021, "The marks").
 export const MANAGED_FIELDS = {
   replicas: ["f:spec", "f:replicas"],
   paused: ["f:spec", "f:paused"],
   pausedAnnotation: ["f:metadata", "f:annotations", "f:cluster.x-k8s.io/paused"],
   rolloutAfter: ["f:spec", "f:rollout", "f:after"],
   topologyVersion: ["f:spec", "f:topology", "f:version"],
+  markFirst: ["f:metadata", "f:annotations", "f:cluster.x-k8s.io/delete-machine"],
+  markRemediate: ["f:metadata", "f:annotations", "f:cluster.x-k8s.io/remediate-machine"],
+  markSkip: ["f:metadata", "f:annotations", "f:cluster.x-k8s.io/skip-remediation"],
 } as const;
 
 export type ManagedField = keyof typeof MANAGED_FIELDS;
@@ -147,10 +151,31 @@ function holdsField(fieldsV1: unknown, keys: readonly string[]): boolean {
 // Whether the confirmation names a manager as one that can write the field again (SPEC-0018, G3): it is neither of the
 // project, nor this host, nor kubectl.
 export function canWriteAgain(manager: string): boolean {
-  return !(
-    manager === "manager" ||
-    manager === "Freelens" ||
-    manager.startsWith("capi-") ||
-    manager.startsWith("kubectl")
-  );
+  return !(isOfTheProject(manager) || manager === "Freelens" || manager.startsWith("kubectl"));
+}
+
+function isOfTheProject(manager: string): boolean {
+  return manager === "manager" || manager.startsWith("capi-");
+}
+
+// Who set a mark of a Machine last, by the manager of `f:metadata.f:annotations.f:<key>` for its three keys alone
+// (SPEC-0021, "The marks"; SPEC-0018, G3): the project, which writes one only from a template; or another manager, by the
+// name that the confirmation gives. Undefined for this host and for kubectl, and when no entry holds the key.
+export type MarkWriter = { readonly by: "project" } | { readonly by: "another"; readonly manager: string };
+
+const MARK_FIELDS = {
+  first: "markFirst",
+  remediate: "markRemediate",
+  skip: "markSkip",
+} as const satisfies Record<MachineMark, ManagedField>;
+
+export function writerOfMark(object: KubeObjectData, mark: MachineMark): MarkWriter | undefined {
+  const field = MARK_FIELDS[mark];
+  const manager = lastManagerOf(object, field);
+
+  if (manager !== undefined) return { by: "another", manager };
+
+  const [last] = managersOfField(object, field);
+
+  return last !== undefined && isOfTheProject(last) ? { by: "project" } : undefined;
 }

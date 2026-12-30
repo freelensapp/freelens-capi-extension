@@ -838,6 +838,25 @@ whose one `broadcast` has no argument.
   since other members can turn unhealthy meanwhile, while the uid in the DELETE
   is the one of the Machine at the click that opened it (SPEC-0021, P1, P3 to
   P7).
+- **The marks of a Machine**, three annotations. Which are set, and whether a
+  health check has acted on the forced one, is `marksOf` of
+  `src/common/status/machines.ts`, by the presence of the key and never by its
+  value. `src/common/views/machine-marks.ts`, pure, takes the offer of the
+  deletion, `machineActionsOf`, and adds what a mark rests on: the owner of the
+  Machine and the health checks that watch it, by `watchOf` of
+  `src/common/views/health-check-targets.ts`, with what holds each back, by
+  `heldBackOf` of `src/common/views/health-check-details.ts`. It says which items
+  are offered or why they are off (`markActionsOf`), and gives the one
+  `AnnotationPatch` with every word of its confirmation (`markPlanOf`), where what
+  a remediation shares with a deletion is in the words of the deletion. The import
+  goes one way, from the marks to the deletion. Who set a mark last is
+  `writerOfMark` of `src/common/views/managed-fields.ts`, over the three keys in
+  its closed list. `ALLOWED_WRITES` has one line for each key and none for another
+  annotation. The menu is `MachineMarksMenu` of
+  `src/renderer/details/machine-marks-menu.tsx`, which `MachineToolbar` draws
+  beside its icon, over the same source of the reads; the row Marks of the three
+  places that show a Machine takes its lines from `markLinesOf` of
+  `src/common/views/machine-details.ts` (SPEC-0021, P1 to P4, P6, P7).
 - **The kubeconfig of a workload cluster.** The section Access of the details of
   a Cluster, `src/renderer/details/access-section.tsx` over the pure functions
   of `src/common/views/cluster-access.ts`, takes its rows from the entries of

@@ -78,6 +78,18 @@ export function checkGroupsOf(check: MachineHealthCheckObject, machines: readonl
   };
 }
 
+// How a check watches a Machine: in which of the three groups of P4 it is, undefined for none of them (SPEC-0021, "When an
+// action is off").
+export type CheckWatch = "target" | "skipped" | "not-yet-in";
+
+export function watchOf(check: MachineHealthCheckObject, machine: MachineObject): CheckWatch | undefined {
+  if (isTargetOf(check, machine)) return "target";
+
+  const { skipped, notYetIn } = checkGroupsOf(check, [machine]);
+
+  return skipped.length > 0 ? "skipped" : notYetIn.length > 0 ? "not-yet-in" : undefined;
+}
+
 // The checks whose `status.targets` names a Machine, by name: the row Health checks of a Machine (P12), and "also watched
 // by" of an unhealthy target (P6, 5).
 export function checksWatching(

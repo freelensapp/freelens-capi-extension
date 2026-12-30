@@ -7,9 +7,10 @@ import {
   managersOf,
   managersOfField,
   managersOfSpec,
+  writerOfMark,
 } from "./managed-fields";
 
-import type { KubeObjectData } from "../status/index";
+import type { KubeObjectData, MachineMark } from "../status/index";
 import type { ManagedField } from "./managed-fields";
 
 // The cases of the managed fields of an object that holds a kubeadm configuration (SPEC-0011, P4).
@@ -308,5 +309,73 @@ describe("the last manager of the version of a topology", () => {
     ]) {
       expect(lastOf(wrote("a-pipeline", 1, fieldsV1)), JSON.stringify(fieldsV1)).toBeUndefined();
     }
+  });
+});
+
+// SPEC-0021, "The marks", under the rule of the one of the replicas (SPEC-0018, G3).
+describe.each<[MachineMark, string]>([
+  ["first", "f:cluster.x-k8s.io/delete-machine"],
+  ["remediate", "f:cluster.x-k8s.io/remediate-machine"],
+  ["skip", "f:cluster.x-k8s.io/skip-remediation"],
+])("who set the mark %s", (mark, key) => {
+  const annotations = (...keys: readonly string[]) => ({
+    "f:metadata": { "f:annotations": { ".": {}, ...Object.fromEntries(keys.map((each) => [each, {}])) } },
+  });
+  const wrote = (manager: string, seconds?: number, fieldsV1: unknown = annotations(key), operation = "Update") => ({
+    manager,
+    operation,
+    fieldsV1,
+    ...(seconds === undefined ? {} : { time: `2026-01-01T00:00:0${seconds}Z` }),
+  });
+  const writerOf = (...managedFields: unknown[]) =>
+    writerOfMark(objectOf("cluster.x-k8s.io", "Machine", managedFields), mark);
+
+  it("is another manager, by its name", () => {
+    expect(writerOf(wrote("a-pipeline", 1))).toEqual({ by: "another", manager: "a-pipeline" });
+  });
+
+  it.each(["manager", "capi-machineset", "capi-kubeadmcontrolplane"])("is the project, as %s", (manager) => {
+    expect(writerOf(wrote(manager, 1))).toEqual({ by: "project" });
+    expect(writerOf(wrote("a-pipeline", 1), wrote(manager, 2))).toEqual({ by: "project" });
+  });
+
+  it.each(["Freelens", "kubectl-annotate"])("is not said for %s, also after the project", (manager) => {
+    expect(writerOf(wrote(manager, 1))).toBeUndefined();
+    expect(writerOf(wrote("capi-machineset", 1), wrote(manager, 2))).toBeUndefined();
+  });
+
+  it("is the last by its time, else by the order, and one that applied the value of now with no time", () => {
+    const one = { by: "another", manager: "one" };
+    const other = { by: "another", manager: "other" };
+
+    expect(writerOf(wrote("one", 2), wrote("other", 1))).toEqual(one);
+    expect(writerOf(wrote("one", 1), wrote("other", 2))).toEqual(other);
+    expect(writerOf(wrote("one"), wrote("other"))).toEqual(other);
+    expect(writerOf(wrote("one", undefined, annotations(key), "Apply"), wrote("other", 2))).toEqual(one);
+  });
+
+  it("is none of another key, of another map or of no field, and no name but that of the manager leaves", () => {
+    for (const fieldsV1 of [
+      annotations("f:example.com/secret-name"),
+      annotations(...["delete-machine", "remediate-machine", "skip-remediation"].map((each) => `f:${each}`)),
+      { "f:metadata": { "f:labels": { [key]: {} } } },
+      { "f:annotations": { [key]: {} } },
+      { "f:metadata": { "f:annotations": key } },
+      null,
+    ]) {
+      expect(writerOf(wrote("a-pipeline", 1, fieldsV1)), JSON.stringify(fieldsV1)).toBeUndefined();
+    }
+    expect(writerOf()).toBeUndefined();
+    expect(
+      JSON.stringify(writerOf(wrote("a-pipeline", 1, annotations(key, "f:example.com/secret-name")))),
+    ).not.toContain("secret-name");
+  });
+
+  it("is none of the two other marks", () => {
+    const others = ["delete-machine", "remediate-machine", "skip-remediation"]
+      .map((each) => `f:cluster.x-k8s.io/${each}`)
+      .filter((each) => each !== key);
+
+    expect(writerOf(wrote("a-pipeline", 1, annotations(...others)))).toBeUndefined();
   });
 });

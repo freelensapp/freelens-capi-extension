@@ -17,6 +17,7 @@ import { closeAction, openedAction } from "../writes/action-state";
 import { mayWrite, sendWrite } from "../writes/cluster-writes";
 import { MachinePanel } from "./machine-details";
 import { MachineDetailsDrawer } from "./machine-details-drawer";
+import { MACHINE_MARKS_BUTTON } from "./machine-marks-menu";
 import { MACHINE_DELETE, MachineToolbar } from "./machine-toolbar";
 import { TreeDetailsDrawer } from "./tree-details-drawer";
 
@@ -29,7 +30,8 @@ import type { MachineSource } from "./machine-details";
 // The icon Delete in the toolbar of the two drawers that show a Machine (SPEC-0021, P1, P3, P4, P6; U3), over the
 // objects of the fixtures in a store that a case changes, with the confirmation of the frame as it is. The module that
 // writes is a mock: the request on the wire is the case of its own tests. Who may be deleted, and each line of the
-// confirmation, are the cases of `machine-actions.test.ts`.
+// confirmation, are the cases of `machine-actions.test.ts`. The menu of the marks is beside the icon wherever the icon is,
+// which these cases hold; what it does is in `machine-marks-menu.test.tsx`.
 
 vi.mock("../writes/cluster-writes", () => ({
   ALLOWED_WRITES: [],
@@ -99,8 +101,8 @@ function readsOver(state: string) {
       change(machine);
       return follow();
     },
-    loses: (name: string) => {
-      objects = objects.filter((each) => each.metadata.name !== name);
+    loses: (name: string, kind = "Machine") => {
+      objects = objects.filter((each) => each.kind !== kind || each.metadata.name !== name);
       return follow();
     },
     reads: (next: SourceOptions) => {
@@ -187,7 +189,13 @@ async function shown(view: React.ReactElement) {
 }
 
 const icon = () => screen.getByTestId<HTMLButtonElement>(MACHINE_DELETE);
-const noIcon = () => screen.queryByTestId(MACHINE_DELETE) === null;
+// The menu of the marks is there when the icon is, and not when it is not.
+const noIcon = () => {
+  const missing = [MACHINE_DELETE, MACHINE_MARKS_BUTTON].map((id) => screen.queryByTestId(id) === null);
+
+  expect(missing[1]).toBe(missing[0]);
+  return missing[0];
+};
 const why = () => document.getElementById(icon().getAttribute("aria-describedby") ?? "")?.textContent;
 const press = () => act(async () => icon().click());
 const dialog = () => screen.queryByRole("dialog");
@@ -230,6 +238,7 @@ describe("where the icon is (SPEC-0021, P1)", () => {
     await shown(viewOf(readsOver("healthy")));
 
     expect(within(screen.getByTestId(drawer)).getAllByTestId(MACHINE_DELETE)).toEqual([icon()]);
+    expect(within(screen.getByTestId(drawer)).getAllByTestId(MACHINE_MARKS_BUTTON)).toHaveLength(1);
     expect(screen.getByRole("button", { name: `Delete Machine ${WORKER}` })).toBe(icon());
     expect(icon().querySelector("[data-icon]")?.getAttribute("data-icon")).toBe("delete");
     // The walk of the pass follows what opens an object of the extension, and this opens none.
@@ -546,5 +555,66 @@ describe("an open confirmation follows the objects (SPEC-0021, P4)", () => {
 
     await reads.loses(OTHER_WORKER);
     expect([stateName(), confirm().disabled]).toEqual(["ready", false]);
+  });
+});
+
+// The remediation of a member asks the control plane before its Pods are moved, and its deletion after.
+describe("the way that is safer than Delete (SPEC-0021, The confirmation of Delete)", () => {
+  const SAFER =
+    "Force remediation is safer here: the control plane checks its etcd before the Pods are moved, not after.";
+  const CHECK = `${THREE}-r8m2q`;
+  const marked = (key: string) => (machine: Writable) => {
+    machine.metadata.annotations = { ...machine.metadata.annotations, [`cluster.x-k8s.io/${key}`]: "" };
+  };
+
+  it("is said for a member of three that are healthy, and goes as the stores say that it is not there", async () => {
+    const reads = readsOver("control-plane-remediating");
+
+    await reads.changes(MEMBER, etcdOf("True"));
+    await shown(pageView(reads, GOOD_MEMBER));
+    await press();
+    expect(dialog()?.textContent).toContain(SAFER);
+
+    await reads.changes(GOOD_MEMBER, marked("skip-remediation"));
+    expect(dialog()?.textContent).not.toContain(SAFER);
+    await reads.changes(GOOD_MEMBER, (machine) => {
+      delete machine.metadata.annotations;
+    });
+    expect(dialog()?.textContent).toContain(SAFER);
+    await reads.changes(GOOD_MEMBER, marked("remediate-machine"));
+    expect(dialog()?.textContent).not.toContain(SAFER);
+  });
+
+  it("is not said for a member that no health check watches", async () => {
+    const reads = readsOver("control-plane-remediating");
+
+    await reads.changes(MEMBER, etcdOf("True"));
+    await shown(pageView(reads, GOOD_MEMBER));
+    await press();
+    expect(dialog()?.textContent).toContain(SAFER);
+    await reads.loses(CHECK, "MachineHealthCheck");
+    expect([dialog() === null, dialog()?.textContent?.includes(SAFER)]).toEqual([false, false]);
+  });
+
+  it("is not said for a worker, nor while the deletion is off, nor once the Machine is gone", async () => {
+    const workers = readsOver("healthy");
+
+    await shown(pageView(workers, WORKER));
+    await press();
+    expect([dialog() === null, dialog()?.textContent?.includes(SAFER)]).toEqual([false, false]);
+    act(() => closeAction());
+    cleanup();
+
+    const reads = readsOver("control-plane-remediating");
+
+    await shown(pageView(reads, MEMBER));
+    await press();
+    expect(dialog()?.textContent).toContain(SAFER);
+    await reads.changes(GOOD_MEMBER, etcdOf("False"));
+    expect([stateName(), dialog()?.textContent?.includes(SAFER)]).toEqual(["input-refused", false]);
+    await reads.changes(GOOD_MEMBER, etcdOf("True"));
+    expect(dialog()?.textContent).toContain(SAFER);
+    await reads.loses(MEMBER);
+    expect([stateName(), dialog()?.textContent?.includes(SAFER)]).toEqual(["gone", false]);
   });
 });

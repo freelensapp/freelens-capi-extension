@@ -290,7 +290,7 @@ function namedControlPlaneOf({ cluster }: Pick<MachineRow, "cluster">): Contract
 }
 
 // The object of a kind of the core that a Machine names, once its namespace is read.
-function coreObject<T extends KubeObjectData>(
+export function coreObject<T extends KubeObjectData>(
   index: ContextIndex,
   { key, items }: KindObjects<T>,
   namespace: string,
@@ -389,7 +389,8 @@ function isDoing({ activities }: ObjectStatus, name: ActivityName): boolean {
   return activities.state === "read" && activities.activities.some((each) => each.name === name);
 }
 
-function controlPlaneStatusOf(
+// The status of the control plane that a reference names, while it is read; undefined otherwise.
+export function controlPlaneStatusOf(
   index: ContextIndex,
   reference: ContractReference,
   namespace: string,

@@ -45,17 +45,17 @@ export interface MachineRealInputs extends Omit<MachineStepInputs, "step"> {
   readonly named: NamedWrite[];
 }
 
-const NAMESPACE = "default";
-const MD = "freelens-capi-md";
+export const NAMESPACE = "default";
+export const MD = "freelens-capi-md";
 const MP = "freelens-capi-mp";
 
 const CORE = "cluster.x-k8s.io";
-const CLUSTERS = `clusters.v1beta2.${CORE}`;
+export const CLUSTERS = `clusters.v1beta2.${CORE}`;
 const MACHINE_POOLS = `machinepools.v1beta2.${CORE}`;
-const MACHINE_SETS = `machinesets.v1beta2.${CORE}`;
+export const MACHINE_SETS = `machinesets.v1beta2.${CORE}`;
 const CONTROL_PLANES = "kubeadmcontrolplanes.v1beta2.controlplane.cluster.x-k8s.io";
 const CLUSTER_NAME = `${CORE}/cluster-name`;
-const TOPOLOGY_DEPLOYMENT = "topology.cluster.x-k8s.io/deployment-name";
+export const TOPOLOGY_DEPLOYMENT = "topology.cluster.x-k8s.io/deployment-name";
 
 // The hook by which the step of three members holds the one that goes, so that the others are read meanwhile: with no Pod
 // to wait for a Machine is gone in 5 seconds.
@@ -64,7 +64,7 @@ const HOLD = "pre-drain.delete.hook.machine.cluster.x-k8s.io/freelens-capi-actio
 // How long a Machine and its place may take: a worker was gone after 3 s and its successor Available after 47 s; a
 // control plane member after 5 s, its successor with its Node after 106 s, and then the conditions of three, while the
 // API server of the workload cluster was unsteady for some four minutes.
-const WORKER_MILLISECONDS = 180 * 1000;
+export const WORKER_MILLISECONDS = 180 * 1000;
 const POOL_MILLISECONDS = 120 * 1000;
 const MEMBER_MILLISECONDS = 420 * 1000;
 // From one member to three took 101 s, and back to one 150 s.
@@ -72,7 +72,8 @@ const SCALED_MILLISECONDS = 300 * 1000;
 
 const POLL = { interval: 1000 };
 
-function stepsOf(inputs: MachineRealInputs) {
+/** The readings and the steps on the real project that its cases of the deletion and of the marks share. */
+export function stepsOf(inputs: MachineRealInputs) {
   const { opened, kubectl, named } = inputs;
   const steps = machineSteps(inputs, NAMESPACE);
   const inNamespace = ["--namespace", NAMESPACE];

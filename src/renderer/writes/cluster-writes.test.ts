@@ -4,7 +4,7 @@ import { SERVER_NOW } from "../../common/views/write-requests";
 import { ALLOWED_WRITES, checkWrite, mayWrite, readClusterClass, sendWrite } from "./cluster-writes";
 
 import type { StubAnswer } from "../../../test/freelens-extensions";
-import type { DeleteRequest, FieldPatch } from "../../common/views/write-requests";
+import type { AnnotationPatch, DeleteRequest, FieldPatch } from "../../common/views/write-requests";
 
 const PATH = "/apis/cluster.x-k8s.io/v1beta2/namespaces/default/machinedeployments/md-0";
 const REVIEWS = "/apis/authorization.k8s.io/v1/selfsubjectaccessreviews";
@@ -131,7 +131,7 @@ describe("the request of a write", () => {
 });
 
 describe("the closed list", () => {
-  it("holds the replicas of the workers that no topology sizes, the two forms of the pause of a Cluster, the date of a restart, the version of a topology with the check of that of a control plane, the deletions of a Cluster and of a Machine, the four acts on a kubeconfig, and the creation of a Cluster, alone", () => {
+  it("holds the replicas of the workers that no topology sizes, the two forms of the pause of a Cluster, the date of a restart, the version of a topology with the check of that of a control plane, the deletions of a Cluster and of a Machine, the three marks of a Machine, the four acts on a kubeconfig, and the creation of a Cluster, alone", () => {
     expect(ALLOWED_WRITES).toEqual([
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/replicas" },
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinesets", path: "/spec/replicas" },
@@ -153,6 +153,9 @@ describe("the closed list", () => {
       },
       { verb: "delete", group: "cluster.x-k8s.io", resource: "clusters" },
       { verb: "delete", group: "cluster.x-k8s.io", resource: "machines" },
+      { verb: "annotate", group: "cluster.x-k8s.io", resource: "machines", key: "cluster.x-k8s.io/delete-machine" },
+      { verb: "annotate", group: "cluster.x-k8s.io", resource: "machines", key: "cluster.x-k8s.io/remediate-machine" },
+      { verb: "annotate", group: "cluster.x-k8s.io", resource: "machines", key: "cluster.x-k8s.io/skip-remediation" },
       { verb: "kubeconfig", group: "", resource: "secrets", act: "add" },
       { verb: "kubeconfig", group: "", resource: "secrets", act: "save" },
       { verb: "kubeconfig", group: "", resource: "secrets", act: "remove" },
@@ -210,6 +213,40 @@ describe("the closed list", () => {
 
     expect(() => sendWrite(off)).toThrow("Not in ALLOWED_WRITES");
     expect(() => mayWrite(off, signal)).toThrow("Not in ALLOWED_WRITES");
+    expect(sent()).toEqual([]);
+  });
+});
+
+// Each of these is a write that the module could send, and that no action asks for (SPEC-0021, P3).
+describe("a mark that is off the closed list", () => {
+  const mark: AnnotationPatch = {
+    verb: "annotate",
+    target: { ...request.target, resource: "machines", kind: "Machine" },
+    key: "cluster.x-k8s.io/delete-machine",
+    from: null,
+    to: "",
+    bare: false,
+  };
+
+  it.each([
+    ["the annotation of the pause", { key: "cluster.x-k8s.io/paused" }],
+    ["the annotation that leaves out the drain", { key: "machine.cluster.x-k8s.io/exclude-node-draining" }],
+    ["a mark of a Cluster", { target: { ...mark.target, resource: "clusters" } }],
+    ["a mark of a MachineSet", { target: { ...mark.target, resource: "machinesets" } }],
+    ["a mark through the status of a Machine", { target: { ...mark.target, resource: "machines/status" } }],
+    ["a mark of the Machines of another group", { target: { ...mark.target, group: "machine.example" } }],
+  ])("throws at once on %s, set or taken off, and sends nothing", (_what, other) => {
+    const { signal } = new AbortController();
+
+    for (const change of [
+      { from: null, to: "" },
+      { from: "", to: null },
+    ]) {
+      const off: AnnotationPatch = { ...mark, ...other, ...change };
+
+      expect(() => sendWrite(off)).toThrow("Not in ALLOWED_WRITES");
+      expect(() => mayWrite(off, signal)).toThrow("Not in ALLOWED_WRITES");
+    }
     expect(sent()).toEqual([]);
   });
 });

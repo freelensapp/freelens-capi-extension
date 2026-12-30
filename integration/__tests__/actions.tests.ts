@@ -26,6 +26,7 @@
 //    D1 to D5);
 // 9. the deletion of a Machine (SPEC-0021, "Tests", D1, D2 and D5), from `machine-deletion-steps.ts`, in a namespace of its
 //    own;
+//    then the three marks of a Machine (SPEC-0021, "Tests", D3 and D4), from `machine-marks-steps.ts`, in another;
 // 10. the kubeconfig of a workload cluster (SPEC-0022, "Tests", D1 to D5), whose steps are in `kubeconfig-steps.ts`;
 // 11. the way from a Machine to its Node and back (SPEC-0023, "Tests", D1 to D3), whose cases are in `node-visits.ts`;
 // 12. the check of "Safety": every request of the frame that is no GET is one that a step names, none reads a Secret, none
@@ -116,6 +117,7 @@ import {
   openMachineSetsPage,
   replicaDetailsOf,
 } from "./machine-deployments-page";
+import { machineMarkCases } from "./machine-marks-steps";
 import { MACHINE_POOL_LIST, machinePoolDetailsOf, openMachinePoolsPage } from "./machine-pools-page";
 import { nodeVisitCases } from "./node-visits";
 import { pauseCases } from "./pause-steps";
@@ -902,6 +904,8 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
   deletionCases({ cluster, opened, named });
 
   machineDeletionCases({ opened, kubectl: cluster.kubectl, step, cluster });
+
+  machineMarkCases({ opened, kubectl: cluster.kubectl, step, cluster });
 
   kubeconfigSteps({ cluster, opened, step, told });
 

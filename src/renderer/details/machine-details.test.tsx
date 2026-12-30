@@ -20,6 +20,7 @@ import { reduceReads } from "../../common/views/read-state";
 import { MACHINE_DETAIL_WORDS } from "../../common/views/words";
 import { publishPageSource } from "../reads/cluster-source";
 import { clustersKind, machinesKind } from "../reads/page-stores";
+import styles from "./cluster-details.module.scss";
 import { MachinePanel, MachineSections, MachineView, SourcedMachineView } from "./machine-details";
 import { NODE_DOOR } from "./node-door";
 import { ObjectDetails } from "./object-details";
@@ -2219,6 +2220,60 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
 
 // The error boundary of the host around the view of one Machine and around its metadata, as in the view of a Cluster
 // (SPEC-0004, P15): the stub draws its error view as the text of the error.
+describe("the row Marks (SPEC-0021, P7)", () => {
+  const { row, details } = machineOf(stateView("healthy"), WORKER);
+  const withMarks = (marks: MachineDetails["place"]["marks"]) =>
+    sections(row, { ...details, place: { ...details.place, marks } });
+
+  it("has a line for each mark, whole, with its annotation in the tooltip, right after the health checks, and no control", () => {
+    withMarks([
+      { words: "one", annotation: "example/one" },
+      { words: "two", annotation: "example/two" },
+    ]);
+
+    const marks = screen.getByTestId("capi-machine-place-marks");
+    const lines = within(marks).getAllByTestId("capi-machine-place-mark");
+
+    expect(marks.previousElementSibling?.getAttribute("data-testid")).toBe("capi-machine-place-health-checks");
+    expect(marks.querySelector(".name")?.textContent).toBe("Marks");
+    expect(lines.map((line) => line.firstElementChild?.textContent)).toEqual(["one", "two"]);
+    expect(lines.map((line) => line.querySelector("[hidden]")?.textContent)).toEqual(["example/one", "example/two"]);
+    expect(lines.map((line) => [line.className, line.firstElementChild?.getAttribute("data-expandable")])).toEqual([
+      [styles.whole, "false"],
+      [styles.whole, "false"],
+    ]);
+    expect(within(marks).queryByRole("button")).toBeNull();
+  });
+
+  it("is not there without a mark", () => {
+    withMarks([]);
+    expect(screen.queryByTestId("capi-machine-place-marks")).toBeNull();
+  });
+
+  it("is the same on the page and in the panel, of the marks that the Machine has", async () => {
+    const view = stateView("healthy", (objects) => {
+      const machine = objects.find((each) => each.kind === "Machine" && each.metadata.name === WORKER);
+
+      if (machine !== undefined) machine.metadata.annotations = { "cluster.x-k8s.io/skip-remediation": "" };
+    });
+    const source = sourceOf(view);
+    const page = render(
+      <MachineView source={source} namespace={HEALTHY} name={WORKER} host={viewHostOfMocks()} metadata={true} />,
+    );
+    const words = () => screen.getByTestId("capi-machine-place-mark").firstElementChild?.textContent;
+
+    expect(words()).toBe("Left out by its health checks");
+    page.unmount();
+    onTestFinished(publishPageSource(source));
+
+    const object = source.machines().items.find((item) => item.metadata.name === WORKER) as unknown as Machine;
+
+    render(<MachinePanel object={object} {...viewHostOfMocks()} />);
+    for (let turn = 0; turn < 4; turn++) await act(async () => undefined);
+    expect(words()).toBe("Left out by its health checks");
+  });
+});
+
 describe("the reads that the view of a Machine hands on (SPEC-0021, P1)", () => {
   it("are those that it took, while it is there, and none once it goes", () => {
     const source = sourceOf(stateView("healthy"));

@@ -19,8 +19,9 @@ scaling a MachineDeployment, a
 MachineSet or a MachinePool whose number of replicas no topology sets,
 restarting the rollout of a MachineDeployment or of a KubeadmControlPlane whose
 date of rollout no topology sets, upgrading the Kubernetes version of a Cluster
-that has a topology, pausing and resuming a Cluster, and deleting a Cluster or
-one Machine ([Permissions](#permissions)).
+that has a topology, pausing and resuming a Cluster, deleting a Cluster or
+one Machine, and marking a Machine to go first, to be remediated or to be left
+out by its health checks ([Permissions](#permissions)).
 
 It can also add a workload cluster to Freelens, which then opens it as any other
 cluster, or save the kubeconfig of that cluster to a file. Both read one Secret,
@@ -188,8 +189,8 @@ for the events, which Freelens lists there itself, show in the details that
 Freelens opens for a MachineHealthCheck, after its metadata. The node of the
 check in the tree of a Cluster has them too, with the metadata and the place of
 that node, and its links select the nodes of the tree. The details of a Machine
-name the health checks that watch it, and those of a Cluster open the list of
-its own.
+name the health checks that watch it and the marks that are set on it, and those
+of a Cluster open the list of its own.
 
 "Machine Drain Rules" lists the MachineDrainRules of the namespaces that the
 namespace filter selects, live: what Cluster API does with the Pods of a Node
@@ -348,7 +349,8 @@ which Cluster API deletes everything that belongs to it. Cluster API deletes
 Machines too, or the infrastructure provider removes them, when the number that
 the extension writes is lower; after a restart or an upgrade it replaces
 Machines with new ones, and deletes the old ones, which under the strategy `OnDelete` it leaves
-until somebody deletes them; and a resume starts again what the pause held, the
+until somebody deletes them; it deletes a Machine whose remediation the user
+forced, when its owner can do without it; and a resume starts again what the pause held, the
 deletions included. The pages of the extension offer none of the actions of
 Freelens that would write, such as the removal of the selected rows. It reads
 and writes through the connection of Freelens, with the permissions of the user
@@ -365,6 +367,9 @@ of the cluster, and grants none.
 | Resume a Cluster                             | `cluster.x-k8s.io`                                           | `clusters`                                              | `patch`  | `spec.paused` and the annotation `cluster.x-k8s.io/paused`, each taken away when it is there | At the click, or the Enter, that confirms "Resume"                                         |
 | Delete a Cluster                             | `cluster.x-k8s.io`                                           | `clusters`                                              | `delete` | The whole object, with what Cluster API deletes after it                                     | At the click, or the Enter, that confirms "Delete Cluster"                                 |
 | Delete a Machine                             | `cluster.x-k8s.io`                                           | `machines`                                              | `delete` | The object                                                                                   | At the click, or the Enter, that confirms "Delete"                                         |
+| Mark a Machine to go first, or unmark it     | `cluster.x-k8s.io`                                           | `machines`                                              | `patch`  | The annotation `cluster.x-k8s.io/delete-machine`                                             | At the click, or the Enter, that confirms "Mark to go first" or "Unmark as first to go"    |
+| Force the remediation of a Machine, or not   | `cluster.x-k8s.io`                                           | `machines`                                              | `patch`  | The annotation `cluster.x-k8s.io/remediate-machine`                                          | The same, for "Force remediation" or "Withdraw the remediation"                            |
+| Skip the remediation of a Machine, or not    | `cluster.x-k8s.io`                                           | `machines`                                              | `patch`  | The annotation `cluster.x-k8s.io/skip-remediation`                                           | The same, for "Skip remediation" or "Stop skipping remediation"                            |
 | Upgrade a Cluster                            | `cluster.x-k8s.io`                                           | `clusters`                                              | `patch`  | `spec.topology.version`                                                                      | At the click, or the Enter, that confirms "Upgrade to v1.37.0"                             |
 | Check the upgrade with the control plane     | `controlplane.cluster.x-k8s.io`, or that of another provider | `kubeadmcontrolplanes`, or the kind of another provider | `patch`  | `spec.version`, as a dry run alone, which stores nothing                                     | While its confirmation is open, half a second after the last change of the version         |
 | Create a Cluster from a ClusterClass         | `cluster.x-k8s.io`                                           | `clusters`                                              | `create` | The whole object, as the form shows it                                                       | At the click that confirms "Create Cluster"                                                |
@@ -461,6 +466,36 @@ control plane:
 A condition that is not known, of a member that stays, is a warning in the
 confirmation and leaves the icon on. A deletion cannot be stopped once it has
 begun.
+
+"More actions", beside that icon, is the menu of three marks, annotations that
+Cluster API reads on a Machine. Each item sets its mark and, once the mark is
+there, whatever its value, takes it off. The confirmation says what follows. The
+request changes that annotation and no other, and nothing is deleted at that
+moment:
+
+- "Mark to go first": when its MachineSet or its kubeadm control plane scales
+  down, this Machine goes before the others. A rollout of the control plane takes
+  it first too, so the name is typed while that control plane is removing
+  Machines already. The owner of a Machine of another kind may follow the mark,
+  and need not.
+- "Force remediation" ends in a deletion, and asks for the name. The health check
+  that watches the Machine declares it unhealthy, up to half a minute later, and
+  its owner deletes it, as with "Delete"; a health check with an external
+  remediation asks another controller to repair it. Until then the Machine counts
+  as not ready and not available, and "Withdraw the remediation" takes the
+  request back until the deletion begins.
+- "Skip remediation": the health checks leave the Machine out, so it is not
+  replaced when it turns unhealthy. A scale down, a rollout or a deletion can
+  still take it.
+
+An item that would do nothing is off, with the reason under it. "Force
+remediation" is off when no health check watches the Machine or the health
+checks were not read, while its remediation is skipped, and, when its owner is
+the one to act, when that owner does not remediate its Machines, when it is the
+only Machine of its control plane, when its MachineSet is being replaced, and
+when the conditions of the others prove that the control plane would refuse.
+"Mark to go first" is off for a Machine that no controller owns, and all three
+are off for one that is being deleted.
 
 Two more requests go with a confirmation, and change nothing. As it opens, it
 asks the API server whether the user may do this: a `create` of a

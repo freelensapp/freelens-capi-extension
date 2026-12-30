@@ -777,3 +777,70 @@ written":
   True: what told the loss was `RemoteConnectionProbe` and `Available` False on
   the Cluster, and `Available` Unknown on the control plane. So the control
   plane itself does not say that it is lost, and the refusal comes before.
+
+Decided while implementing the marks, under the delegation for milestone 3 and
+not by the maintainer:
+
+- **One pull request for points 3 and 4** of "Pull requests": so the menu has its
+  three items from the start, and Force remediation has its way back.
+- **"And a new one is made"** is said of Force remediation only where the Pods are
+  moved first and a new Machine is made. Elsewhere the sentence ends at "as with
+  Delete.", and the lines of Delete on the Pods, on the Node and on the new
+  Machine follow it, as for an owner that has more Machines than it wants, for one
+  that was not read, and for a control plane that is replacing its Machines.
+- **Three lines of Delete are false for a forced remediation**, since a control
+  plane is asked before the Pods are moved and a paused owner deletes nothing. It
+  has words of its own: "Its control plane may refuse to delete it: whether <names>
+  are healthy is not known.", "Its control plane is paused: it deletes nothing
+  until the pause ends." and "Its MachineSet is paused: it deletes nothing until
+  the pause ends." With one name the first reads "is healthy", as for Delete.
+- **Several health checks can watch a Machine.** The owner remediates for the
+  first by name that has no `templateRef`, and each one that has it gives a line of
+  its own. The reasons of the owner turn Force remediation off only when none of
+  them has a `templateRef`; beside one that has it, the reason is a line of "What
+  happens then", in the place of what the owner would do.
+- **A cluster that serves no MachineHealthCheck** counts as read with none, so
+  "No health check watches this Machine, so nothing would act on it."
+- **An owner that could not be read** turns nothing off: a line of the
+  confirmation says that it was not read.
+- **A mark that somebody else set or took off meanwhile** is the state "Changed"
+  of the confirmation, and not a `problem` of the plan.
+- **"Is removing Machines now"** is told by the activities Upgrading, Rolling out
+  and Scaling down of the KubeadmControlPlane, from the status model. Mark to go
+  first asks for the name then.
+- **The button of the menu** is there also when the three items are off, on a
+  Machine that is being deleted, so that the reason can be read. It is the opener
+  of the confirmation, and has the focus back.
+- **The row Marks** is not there without a mark. In the tree it ends the section
+  Place of the node, which has no row Health checks.
+- **"The template of its <kind> sets this mark"** rests on the last manager of the
+  annotation being one of the project (F13). For a mark set by Freelens or by
+  `kubectl` nothing is said.
+- **"Force remediation is safer here"** is said now in the confirmation of Delete,
+  for a Machine of a KubeadmControlPlane whose remediation can be forced. It is not
+  there once the mark is set, nor while Delete is off, nor when the health checks
+  that watch the Machine ask an external controller alone, since the control plane
+  checks nothing then.
+- **The open menu** is one entry of the walk of SPEC-0007.
+- **R2 scales with `kubectl`**, on the entry of the Cluster, since the scaling
+  through a topology of SPEC-0018 is not there yet.
+
+Measured on a real project at `v1.15.1` on 2026-12-28:
+
+- **The patch.** With `dryRun=All` both rows of "What is written" are accepted on
+  the Machine that each is for, and each is a 422 that says nothing on the other. A
+  Machine of a MachineDeployment had no annotation at all, one of a
+  KubeadmControlPlane had one, its hook. The extension sends no dry run of a mark.
+- **Mark to go first**, on the last by name of two healthy workers: nothing for 10
+  seconds; then, from 2 to 1, the marked one went 1 second later. With no mark the
+  first by name went, in each of the times that a MachineSet chose between two
+  healthy ones; one without a Node went before one that had it.
+- **Force remediation with no health check**: a 200, and no condition of health in
+  40 seconds. With one, on a worker: up to 20 seconds of wait, then
+  `HasRemediateAnnotation`, 0.2 seconds later `OwnerRemediated` with
+  `MachineDeleting` and the deletion, the Machine gone after 4 more, and the new
+  one Available 40 seconds after that.
+- **Skip remediation**: within 35 seconds the health check left the Machine out of
+  `expectedMachines` and of `status.targets`, and its `HealthCheckSucceeded` stayed
+  True, so no condition says it: the row Marks does. With both marks nothing
+  happened for 35 seconds; the skip taken off, the other one acted.

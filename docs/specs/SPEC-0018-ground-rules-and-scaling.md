@@ -1117,6 +1117,21 @@ milestone 3 and not by the maintainer:
 - **"What can hold it"** is the title that this action gives to the part on who
   else writes, since nobody else writes a deletion.
 
+Amended by SPEC-0021, in its second pull request, for the marks, under the
+delegation for milestone 3 and not by the maintainer:
+
+- **The first `annotate`.** `ALLOWED_WRITES` gains three lines, one for each mark
+  of `machines`, by its key, and the check of Safety the same three (G8). Another
+  key, and the same key on another kind, throws before anything leaves.
+- **After the write** (G7): the notification of a mark whose whole effect is there
+  once it is accepted says so, as "Machine md-0-abc is marked to go first." Force
+  remediation asks others to act, and keeps "Asked to".
+- **In the toolbar** (G11) an action can be an item of a menu too. The opener of
+  its confirmation is the button of the menu, which stays while the item goes, so
+  the focus has a place to come back to.
+- **No dry run** (G10): a mark that is refused writes nothing, and the plan of a
+  mark has no `check`.
+
 Amended by SPEC-0022, the kubeconfig of a workload cluster, with no ground rule
 changed:
 

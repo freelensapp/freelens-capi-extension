@@ -36,6 +36,7 @@
 // and before the conditions (SPEC-0014, P10, P11).
 
 import { Renderer } from "@freelensapp/extensions";
+import { markLinesOf } from "../../common/views/machine-details";
 import { versionOf } from "../../common/views/objects";
 import { BootstrapDataView, KubeadmConfigurationView } from "./bootstrap-details";
 import { NodeClusterClassSections } from "./cluster-class-details";
@@ -56,7 +57,7 @@ import { NodeControlPlaneSections } from "./control-plane-details";
 import { ObjectEvents } from "./events-section";
 import { NodeIpamSections } from "./ip-address-details";
 import { NodeMachineDeploymentSections } from "./machine-deployment-details";
-import { NodeMachineSections } from "./machine-details";
+import { MarksRow, NodeMachineSections } from "./machine-details";
 import { NodeMachineHealthCheckSections } from "./machine-health-check-details";
 import { NodeMachinePoolSections } from "./machine-pool-details";
 import { NodeMachineSetSections } from "./machine-set-details";
@@ -148,6 +149,8 @@ function PlaceSection({ details, openNode }: { details: NodeDetails; openNode: (
           {place.reason}
         </DrawerItem>
       )}
+      {/* The marks of a Machine, which has no other section Place in the tree (SPEC-0021, P7). */}
+      {details.machine === undefined ? null : <MarksRow marks={markLinesOf(details.machine.row.machine)} />}
     </div>
   );
 }

@@ -5,6 +5,7 @@
 // objects come from the fixtures of SPEC-0002 (test/status-objects.ts); a case that changes one says what it changes.
 
 import { describe, expect, it } from "vitest";
+import { fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
 import {
   contextOf,
   healthy,
@@ -20,12 +21,13 @@ import {
   withAddedCondition,
   withCondition,
   withMetadata,
+  withoutCondition,
   withoutNode,
   withSpec,
   withStatus,
   withThirdPartyCondition,
 } from "../../../test/status-objects";
-import { statusOf } from "./index";
+import { marksOf, statusOf } from "./index";
 
 import type { Health, KubeObjectData, MachineObject, StatusContext } from "./index";
 
@@ -406,5 +408,72 @@ describe("a MachinePool (P10)", () => {
     expect(statusOf(withStatus(machinePools.machinePool, { phase: "Updating" }), contextOf()).phase?.phase).toBe(
       "Unknown",
     );
+  });
+});
+
+// SPEC-0021, P7, F13, F15.
+describe("the marks of a Machine", () => {
+  const FIRST = "cluster.x-k8s.io/delete-machine";
+  const REMEDIATE = "cluster.x-k8s.io/remediate-machine";
+  const SKIP = "cluster.x-k8s.io/skip-remediation";
+  const NONE = { first: false, remediate: undefined, skip: false };
+  const marked = (annotations: unknown) => withMetadata(healthy.workerMachine as MachineObject, { annotations });
+
+  it.each(["", "false", "true"])("are read by their presence, with the value %j too", (value) => {
+    expect(marksOf(marked({ [FIRST]: value }))).toEqual({ ...NONE, first: true });
+    expect(marksOf(marked({ [REMEDIATE]: value }))).toEqual({ ...NONE, remediate: { acted: false } });
+    expect(marksOf(marked({ [SKIP]: value }))).toEqual({ ...NONE, skip: true });
+    expect(marksOf(marked({ [FIRST]: value, [REMEDIATE]: value, [SKIP]: value }))).toEqual({
+      first: true,
+      remediate: { acted: false },
+      skip: true,
+    });
+  });
+
+  it("are none with no annotation of theirs, or with annotations that are no map", () => {
+    for (const annotations of [undefined, null, {}, { "example.com/delete-machine": "" }, FIRST, [FIRST], 5]) {
+      expect(marksOf(marked(annotations)), JSON.stringify(annotations)).toEqual(NONE);
+    }
+    expect(marksOf({ ...healthy.workerMachine, metadata: undefined } as unknown as MachineObject)).toEqual(NONE);
+  });
+
+  it("say that a health check acted on the one to be remediated by its reason alone", () => {
+    const actedWith = (changes: Record<string, unknown>) =>
+      marksOf(withCondition(marked({ [REMEDIATE]: "" }), "HealthCheckSucceeded", changes)).remediate?.acted;
+    const reason = "HasRemediateAnnotation";
+
+    expect(actedWith({ status: "False", reason })).toBe(true);
+    expect(actedWith({ status: "False", reason: "UnhealthyNode" })).toBe(false);
+    expect(actedWith({ status: "True", reason })).toBe(false);
+    expect(marksOf(withoutCondition(marked({ [REMEDIATE]: "" }), "HealthCheckSucceeded")).remediate?.acted).toBe(false);
+    expect(marksOf(withStatus(marked({ [REMEDIATE]: "" }), { conditions: "none" })).remediate?.acted).toBe(false);
+    // The condition with no mark is not a mark.
+    expect(
+      marksOf(withCondition(marked({}), "HealthCheckSucceeded", { status: "False", reason })).remediate,
+    ).toBeUndefined();
+  });
+
+  it("are those of the fixtures, and no other", () => {
+    const found = STATES.flatMap((state) =>
+      ofKind<MachineObject>(fixtureSet(state), "Machine").flatMap((machine) => {
+        const { first, remediate, skip } = marksOf(machine);
+        const words = [
+          ...(first ? ["first"] : []),
+          ...(remediate ? [remediate.acted ? "remediate, acted" : "remediate"] : []),
+          ...(skip ? ["skip"] : []),
+        ];
+
+        return words.map((word) => `${state} ${machine.metadata.name.slice(-5)}: ${word}`);
+      }),
+    );
+
+    expect(found.sort()).toEqual([
+      "health-check-states h8wqj: skip",
+      "health-check-states m9xhs: remediate, acted",
+      "machine-states d7rjw: first",
+      "remediation 4g8dq: remediate, acted",
+      "remediation bd642: remediate, acted",
+      "scaling-down lt8mz: first",
+    ]);
   });
 });
