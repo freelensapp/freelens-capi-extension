@@ -3529,3 +3529,10 @@ and the section Nodes: each name of a Node is a button that opens that Node in
 the workload cluster, proved by its name and its `uid` in `status.nodeRefs`, in
 the page, in the panel and in the tree. A name that is no DNS name stays text.
 Drawing the section still reads nothing there.
+
+Amended by SPEC-0018, with the scaling of the workers of a topology, for P7: the
+button Scale is there also for a MachinePool whose number the topology of its
+Cluster sets, and writes the number of its entry in the topology. While the entry
+and the pool hold two numbers, the row Desired goes on with ", which asks for 5",
+and its tooltip has one line more (SPEC-0018, P9). The words of the list and of its
+search do not change, and the scale subresource is still never requested.

@@ -554,7 +554,8 @@ describe("the details of a node (P17)", () => {
 
     rendered(detailsOf(view, "controlplane.cluster.x-k8s.io/KamajiControlPlane/freelens-capi-kamaji-healthy"), view);
 
-    expect(valueOf("capi-control-plane-counter-desired")).toBe("1 replica");
+    // With the button that scales it (SPEC-0018, P2).
+    expect(valueOf("capi-control-plane-counter-desired")).toBe("1 replica Scale");
     expect(valueOf("capi-control-plane-counter-up-to-date")).toBe("1 replica");
     expect(valueOf("capi-control-plane-version-wanted")).toBe(plane.spec.version);
     expect(valueOf("capi-control-plane-version-reported")).toBe(`${plane.status.version} (status.version)deprecated`);
@@ -719,8 +720,10 @@ describe("the details of a node (P17)", () => {
     press("capi-control-plane-set-by");
     expect(openNode).toHaveBeenLastCalledWith(`cluster.x-k8s.io/Cluster/${HEALTHY}`);
     expect(within(screen.getByTestId("capi-control-plane-place-made-from")).queryByRole("button")).toBeNull();
-    // Its row Desired holds no button that scales it.
-    expect(screen.queryByTestId("capi-scale")).toBeNull();
+    // Its row Desired ends with the button that scales it, which opens no node (SPEC-0018, P2).
+    expect(
+      within(screen.getByTestId("capi-control-plane-counter-desired")).getByTestId("capi-scale").dataset.capiOpens,
+    ).toBeUndefined();
     expect(screen.queryByTestId("capi-control-plane-section-place")).toBeNull();
     expect(screen.queryByTestId("capi-node-section-facts")).toBeNull();
     expect(screen.queryByTestId("capi-node-section-status")).toBeNull();

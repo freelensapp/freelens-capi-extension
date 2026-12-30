@@ -1981,7 +1981,8 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
   it("hold the two buttons of the events in the details of every object, beside the buttons that say what they open, which those two do not (SPEC-0017, P4)", () => {
     // With the boxes of the tables of the details of a Cluster, stops of Tab too, on its page, in the panel of the host
     // and at the root of its tree (SPEC-0004, "Notes and deviations").
-    // The panel and a node of the tree can be of a kind with the button Scale, a stop of Tab on or off (SPEC-0018, P4).
+    // The panel and a node of the tree can be of a kind with the button Scale, and all three of a Cluster, which has one
+    // for each part of its topology, stops of Tab on or off (SPEC-0018, P2, P4).
     // The bin is in the toolbar of a Cluster, on its page and at the root of its tree: the panel of the host has none
     // (SPEC-0026, P1, P2).
     // All three can be of a Cluster, whose button Upgrade is one too (SPEC-0025, P2).
@@ -2000,11 +2001,11 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
         ...(place === "node-details" ? [MACHINE_DELETE, MACHINE_MARKS] : []),
         ...(place === "cluster-details" ? [] : [NODE]),
         // The icons Pause and Resume, after the bin in the toolbar of a Cluster (SPEC-0019, P2). The panel and a node of the
-        // tree can be of a kind with Restart rollout and Scale, stops of Tab on or off (SPEC-0018, SPEC-0020, P4).
+        // tree can be of a kind with Restart rollout, a stop of Tab on or off (SPEC-0020, P4).
         ...(place === "host-details" ? [] : [PAUSE]),
         ...(place === "cluster-details" ? [] : [RESTART]),
         ...(place === "host-details" ? [] : [RESUME]),
-        ...(place === "cluster-details" ? [] : [SCALE]),
+        SCALE,
         UPGRADE,
         "button[data-capi-opens]",
       ]);
@@ -2042,6 +2043,7 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
       '[data-testid="capi-control-plane-members-box"][tabindex="0"]',
       ...EVENTS,
       RESTART,
+      SCALE,
       "button[data-capi-opens]",
     ]);
     // The boxes of the tables of the details of a ClusterClass are stops of Tab too (SPEC-0012, P16), and so is the

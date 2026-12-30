@@ -5427,3 +5427,11 @@ control plane in both trees, the same in two runs and in two themes; and the pla
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).
+
+Amended by SPEC-0018, with the scaling of the workers of a topology and of the
+control planes, for P11: the button Scale, on or off, is a stop of Tab in the
+details of a Cluster too, one for each part of its topology, and in those of a
+control plane, so `keyboardControlsOf` names it for the places that show them. For
+P2 the catalog has no entry more: the entries of those details show the button
+already, and the confirmation is that of the MachineDeployment of
+`without-topology`, found in its own drawer, where it is the one button Scale.

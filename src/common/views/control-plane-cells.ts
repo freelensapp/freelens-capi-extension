@@ -16,7 +16,7 @@ import { activityCell, healthCell, statusCell as summaryCell } from "./cluster-c
 import { clusterLinkWords } from "./machine-cells";
 import { fieldsOf, labelOf, nameOf, namespaceOf, textOf } from "./objects";
 import { isKubeadmControlPlane } from "./references";
-import { LAST, noVersionWords, setByAnswers, TOPOLOGY_OWNED, versionCellOf } from "./replica-cells";
+import { LAST, noVersionWords, numberOfTopology, setByAnswers, TOPOLOGY_OWNED, versionCellOf } from "./replica-cells";
 import { controlPlaneNodeUnit, replicaCounters, replicasOf } from "./tree-cells";
 import { CONTROL_PLANE_WORDS, MACHINE_POOL_WORDS, REPLICA_WORDS } from "./words";
 
@@ -38,7 +38,7 @@ export interface ControlPlaneClusterCell {
 
 // Why the view has no Cluster for a control plane: none of its namespace, which was read, names it (P2); else in the
 // words of the lists of the Machines and of the MachinePools for Clusters that the view did not read.
-function noClusterWords({ cluster, object }: ControlPlaneRow): readonly string[] {
+function noClusterWords({ cluster, object }: Pick<ControlPlaneRow, "cluster" | "object">): readonly string[] {
   const namespace = namespaceOf(object) ?? "";
 
   if (cluster.state === "named") return [];
@@ -101,7 +101,7 @@ export function kindCell({ group, kind, object }: ControlPlaneRow): ControlPlane
 // answer; and "pending" while the Clusters load, the spinner of the host in its place. It is an answer of the kinds with
 // replicas (`topologyAnswer` of `replica-cells.ts`), which look for the entry of an object in a list of the topology; a
 // control plane is no entry of a list.
-function topologyAnswerOf(row: ControlPlaneRow): ReplicasAnswer | "pending" | undefined {
+function topologyAnswerOf(row: Pick<ControlPlaneRow, "cluster" | "object">): ReplicasAnswer | "pending" | undefined {
   const { cluster } = row;
 
   if (labelOf(row.object, TOPOLOGY_OWNED) === undefined) return undefined;
@@ -112,16 +112,12 @@ function topologyAnswerOf(row: ControlPlaneRow): ReplicasAnswer | "pending" | un
 
   if (topology === undefined) return { text: REPLICA_WORDS.noTopology, tooltip: [] };
 
-  const replicas = fieldsOf(topology.controlPlane)?.replicas;
-
-  return replicas === undefined || replicas === null
-    ? { text: REPLICA_WORDS.notSetByTopology, tooltip: [] }
-    : { text: REPLICA_WORDS.setByTopology, tooltip: [], target: "cluster" };
+  return numberOfTopology(fieldsOf(topology.controlPlane)?.replicas, row.object);
 }
 
 // Who sets the replicas of a control plane, for the row Desired of its details (P8): the answer above, its Cluster the
 // target when the topology sets the number, and no bounds of an autoscaler.
-export function replicasSetBy(row: ControlPlaneRow): ReplicasSetBy {
+export function replicasSetBy(row: Pick<ControlPlaneRow, "cluster" | "object">): ReplicasSetBy {
   return setByAnswers(topologyAnswerOf(row));
 }
 
@@ -141,10 +137,12 @@ export function versionsOf(row: ControlPlaneRow): ObjectVersions {
 }
 
 // Whether a control plane is of a kind that keeps no replicas: of another provider, with neither `spec.replicas` nor a
-// counter of its contract (P14, 4; fact 15).
-export function keepsNoReplicas({ group, kind, object, contract }: ControlPlaneRow): boolean {
+// counter of its contract (P14, 4; fact 15), and with no scale on that field in its definition (SPEC-0018, P1).
+export function keepsNoReplicas({ group, kind, object, contract, scalesReplicas }: ControlPlaneRow): boolean {
   return (
-    !isKubeadmControlPlane(group, kind) && replicaCounters(object, contract).every(({ count }) => count === undefined)
+    !isKubeadmControlPlane(group, kind) &&
+    scalesReplicas !== true &&
+    replicaCounters(object, contract).every(({ count }) => count === undefined)
   );
 }
 
@@ -152,8 +150,8 @@ export function keepsNoReplicas({ group, kind, object, contract }: ControlPlaneR
 // in the tooltip in the word of what it counts, Machines or replicas (SPEC-0028, P10), by the fields of its contract,
 // as the tree shows them; who sets the desired stands after it, on the first line, with why on the next. N/A alone,
 // with "a kind that keeps no replicas", for a control plane of another provider that writes neither `spec.replicas` nor
-// a counter (fact 15); a KubeadmControlPlane keeps them, so its numbers read "not written yet" (decided while
-// implementing, under the delegation for M2). It sorts by the available, then the desired, a number not written last
+// a counter (fact 15); a KubeadmControlPlane keeps them, and a kind whose definition gives it a scale (SPEC-0018, F16),
+// so their numbers read "not written yet" (decided while implementing, under the delegation for M2). It sorts by the available, then the desired, a number not written last
 // (SPEC-0004, P28).
 export interface ControlPlaneReplicasCell {
   readonly text: string;

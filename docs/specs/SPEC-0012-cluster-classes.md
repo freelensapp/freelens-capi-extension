@@ -4040,3 +4040,14 @@ never shown. The drawer of the page has the button "Create Cluster" in its
 toolbar, off with its reason while the class is being deleted or is not ready, by
 `acceptsClusters` of the status model (SPEC-0003, P8); the panel and the node of
 the tree have none.
+
+Amended by SPEC-0018, with the scaling of the workers of a topology and of the
+control planes, for P11: the cell Replicas of each row of the table Parts ends with
+the button Scale, in the three places of the section. The column takes the room for
+it from the others, and the smallest widths of the columns of the parts, summed, go
+from 322 px to 343, and with the two of an upgrade from 532 px to 553. In a narrow
+drawer the class and the versions give their room before the part, so that its kind
+stays on one line in a drawer of 500 px.
+It is the button of the object of the part, with the confirmation of the details of
+that object, but that a MachinePool counts replicas here. It is off, with the reason, for a part with no object yet,
+or whose object is loading or was not read (SPEC-0018, P2, P4).

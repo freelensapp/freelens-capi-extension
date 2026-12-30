@@ -259,7 +259,8 @@ export function machineDeletionRealCases(inputs: MachineRealInputs): void {
     120 * 1000,
   );
 
-  // A case of its own until the step R3 of SPEC-0018, which has the control plane at three, calls `deleteMemberOfThree`.
+  // A case of its own, and not a part of the step R3 of SPEC-0018, which has the control plane at three too: neither of the
+  // two fails for the other.
   it(
     "R4: with the control plane at three, deletes one member, with the two others off meanwhile, and the control plane has three again and its etcd healthy (SPEC-0021, P5, P7)",
     async () => {
@@ -293,8 +294,8 @@ export function machineDeletionRealCases(inputs: MachineRealInputs): void {
   );
 }
 
-/** R4 with the control plane at 3: one member deleted, and three again. The scaling of the control planes calls it. */
-export async function deleteMemberOfThree(inputs: MachineRealInputs): Promise<void> {
+/** R4 with the control plane at 3: one member deleted, and three again. */
+async function deleteMemberOfThree(inputs: MachineRealInputs): Promise<void> {
   const { opened, kubectl } = inputs;
   const { list, only, seconds, erase, inNamespace, onItsPage } = stepsOf(inputs);
   const controlPlane = only(CONTROL_PLANES, MD);

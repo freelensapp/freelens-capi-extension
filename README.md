@@ -15,9 +15,9 @@ planes and providers, in [Freelens](https://freelens.app).
 
 It is in development and has no release yet. It changes an object only when the
 user confirms an action. Its actions are creating a Cluster from a ClusterClass,
-scaling a MachineDeployment, a
-MachineSet or a MachinePool whose number of replicas no topology sets,
-restarting the rollout of a MachineDeployment or of a KubeadmControlPlane whose
+scaling a control plane, a
+MachineDeployment, a MachineSet or a MachinePool, in the topology of its Cluster
+where that sets the number, restarting the rollout of a MachineDeployment or of a KubeadmControlPlane whose
 date of rollout no topology sets, upgrading the Kubernetes version of a Cluster
 that has a topology, pausing and resuming a Cluster, deleting a Cluster or
 one Machine, and marking a Machine to go first, to be remediated or to be left
@@ -361,6 +361,11 @@ of the cluster, and grants none.
 | Scale a MachineDeployment                    | `cluster.x-k8s.io`                                           | `machinedeployments`                                    | `patch`  | `spec.replicas`                                                                              | At the click, or the Enter, that confirms "Scale"                                          |
 | Scale a MachineSet                           | `cluster.x-k8s.io`                                           | `machinesets`                                           | `patch`  | `spec.replicas`                                                                              | The same                                                                                   |
 | Scale a MachinePool                          | `cluster.x-k8s.io`                                           | `machinepools`                                          | `patch`  | `spec.replicas`                                                                              | The same                                                                                   |
+| Scale a MachineDeployment of a topology      | `cluster.x-k8s.io`                                           | `clusters`                                              | `patch`  | `replicas` of one entry of `spec.topology.workers.machineDeployments`                        | The same                                                                                   |
+| Scale a MachinePool of a topology            | `cluster.x-k8s.io`                                           | `clusters`                                              | `patch`  | `replicas` of one entry of `spec.topology.workers.machinePools`                              | The same                                                                                   |
+| Scale the control plane of a topology        | `cluster.x-k8s.io`                                           | `clusters`                                              | `patch`  | `spec.topology.controlPlane.replicas`                                                        | The same                                                                                   |
+| Scale any other control plane                | `controlplane.cluster.x-k8s.io`, or that of another provider | `kubeadmcontrolplanes`, or the kind of another provider | `patch`  | `spec.replicas`                                                                              | The same                                                                                   |
+| Check the number with the control plane      | `controlplane.cluster.x-k8s.io`, or that of another provider | `kubeadmcontrolplanes`, or the kind of another provider | `patch`  | `spec.replicas`, as a dry run alone, which stores nothing                                    | While its confirmation is open, half a second after the last change of the number          |
 | Restart the rollout of a MachineDeployment   | `cluster.x-k8s.io`                                           | `machinedeployments`                                    | `patch`  | `spec.rollout.after`                                                                         | At the click, or the Enter, that confirms "Restart rollout"                                |
 | Restart the rollout of a KubeadmControlPlane | `controlplane.cluster.x-k8s.io`                              | `kubeadmcontrolplanes`                                  | `patch`  | `spec.rollout.after`                                                                         | The same                                                                                   |
 | Pause a Cluster                              | `cluster.x-k8s.io`                                           | `clusters`                                              | `patch`  | `spec.paused`, set to `true`                                                                 | At the click, or the Enter, that confirms "Pause"                                          |
@@ -377,15 +382,29 @@ of the cluster, and grants none.
 
 Each is needed in the namespace of the object, and by who does it alone:
 without it every view works as before. The button "Scale" is in the section
-Replicas of the details of the object. It is not there when the topology of the
-Cluster sets the number, and it is off, with the reason, when a MachineDeployment
+Replicas of the details of the object, and in the cell Replicas of each part of
+the topology in the details of a Cluster. Where the topology of the Cluster sets
+the number, what is written is the topology, in the Cluster, since a number
+written on the object is put back within seconds, and Machines can be deleted
+meanwhile. The button is off, with the reason, when a MachineDeployment
 sets the number of a MachineSet, when the object or its Cluster is being deleted,
-when the object is gone, when the topology of its Cluster has no entry for it, or
-when that Cluster was not read. Its confirmation says what is written, with the
+when the object is gone, when the topology of its Cluster has no entry for it,
+when that Cluster was not read, or when a part of the topology has no object yet
+or one that was not read. It is not there for a control plane of another provider
+whose kind keeps no number in `spec.replicas`, or whose definition was not read.
+Its confirmation says what is written, with the
 number before and after, what happens then and who else writes the number; going
-down to 0 asks for the name of the object too. The change is refused, and nothing
+down to 0, or to fewer members of a control plane, asks for the name of the object
+too. The change is refused, and nothing
 is written, when the number is no longer the one that the confirmation showed.
 The `scale` subresource is never requested.
+
+Before the number of a control plane is written in the topology, the confirmation
+asks the control plane whether it would take it, with a dry run that stores
+nothing: a number that it refuses would stop the whole topology, its workers
+included. That needs `patch` on the control plane beside `patch` on the Cluster.
+Without the first, the confirmation says that the number was not checked, and can
+still be confirmed.
 
 The button "Restart rollout" is in the section Rollout of the details of the
 object, in the row "Rollout after". What it writes is the time of now, by the

@@ -4,6 +4,7 @@ import {
   holdsKubeadmConfiguration,
   isManagedBy,
   lastManagerOf,
+  lastManagerOfEntry,
   managersOf,
   managersOfField,
   managersOfSpec,
@@ -377,5 +378,69 @@ describe.each<[MachineMark, string]>([
       .filter((each) => each !== key);
 
     expect(writerOf(wrote("a-pipeline", 1, annotations(...others)))).toBeUndefined();
+  });
+});
+
+// The number that a topology asks for (SPEC-0018, G3).
+describe("the last manager of a number of a topology", () => {
+  const TOPOLOGY = (fields: unknown) => ({ "f:spec": { "f:topology": fields } });
+  const entry = (key: string, list = "f:machineDeployments", fields: unknown = { "f:replicas": {} }) =>
+    TOPOLOGY({ "f:workers": { [list]: { ".": {}, [key]: fields } } });
+  const wrote = (manager: string, seconds: number, fieldsV1: unknown) => ({
+    manager,
+    operation: "Update",
+    fieldsV1,
+    time: `2026-01-01T00:00:0${seconds}Z`,
+  });
+  const clusterWith = (...managedFields: unknown[]) => objectOf("cluster.x-k8s.io", "Cluster", managedFields);
+  const lastOf = (...managedFields: unknown[]) =>
+    lastManagerOfEntry(clusterWith(...managedFields), "machineDeployments", "md-0");
+
+  it("is that of the entry of the name, by the key of its list", () => {
+    expect(lastOf()).toBeUndefined();
+    expect(lastOf(wrote("a-pipeline", 1, entry('k:{"name":"md-0"}')))).toBe("a-pipeline");
+    // The key is read as JSON, and compared with no text that is written here.
+    expect(lastOf(wrote("a-pipeline", 1, entry('k:{ "name": "md-0" }')))).toBe("a-pipeline");
+    expect(
+      lastManagerOfEntry(
+        clusterWith(wrote("a-pipeline", 1, entry('k:{"name":"mp-0"}', "f:machinePools"))),
+        "machinePools",
+        "mp-0",
+      ),
+    ).toBe("a-pipeline");
+  });
+
+  it.each([
+    ["another name", entry('k:{"name":"md-01"}')],
+    ["the other list", entry('k:{"name":"md-0"}', "f:machinePools")],
+    ["another field of the entry", entry('k:{"name":"md-0"}', undefined, { "f:class": {}, "f:name": {} })],
+    ["a key of two members", entry('k:{"name":"md-0","class":"a"}')],
+    ["a key of another member", entry('k:{"class":"md-0"}')],
+    ["a key that does not parse", entry('k:{"name":"md-0"')],
+    ["a key that is no object", entry('k:"md-0"')],
+    ["a value in the place of a key", entry('v:{"name":"md-0"}')],
+    ["the number of the control plane", TOPOLOGY({ "f:controlPlane": { "f:replicas": {} } })],
+    ["the number of an object", { "f:spec": { "f:replicas": {} } }],
+  ])("is not that of %s", (_of, fieldsV1) => {
+    expect(lastOf(wrote("a-pipeline", 1, fieldsV1))).toBeUndefined();
+  });
+
+  it("is, of the control plane, that of its own number alone", () => {
+    const own = TOPOLOGY({ "f:controlPlane": { "f:replicas": {} } });
+    const ofControlPlane = (fieldsV1: unknown) =>
+      lastManagerOf(clusterWith(wrote("a-pipeline", 1, fieldsV1)), "topologyControlPlaneReplicas");
+
+    expect(ofControlPlane(own)).toBe("a-pipeline");
+    expect(ofControlPlane(entry('k:{"name":"md-0"}'))).toBeUndefined();
+    expect(ofControlPlane({ "f:spec": { "f:replicas": {} } })).toBeUndefined();
+  });
+
+  it("is who applied the Cluster again with no change, beside a write of this host, and nobody after one", () => {
+    const applied = { manager: "a-pipeline", operation: "Apply", fieldsV1: entry('k:{"name":"md-0"}') };
+    const ours = wrote("Freelens", 5, entry('k:{"name":"md-0"}'));
+
+    expect(lastOf(applied, ours)).toBe("a-pipeline");
+    expect(lastOf({ ...applied, time: "2026-01-01T00:00:01Z" }, ours)).toBeUndefined();
+    expect(lastOf({ ...applied, time: "2026-01-01T00:00:09Z" }, ours)).toBe("a-pipeline");
   });
 });

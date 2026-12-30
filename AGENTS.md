@@ -218,6 +218,16 @@ Rules that hold on top of the process:
   confirming, and its button in `keyboardControlsOf` of that walk. In every
   session but `actions`, `actions-real`, the restricted one and the walk the frame
   still sends no request but GET and `POST /api/metrics`.
+- A write through a list of an object has its guard and its path from `placeOfItem`
+  of `src/common/views/write-requests.ts`, with the item found by its name at each
+  render, and its line of `ALLOWED_WRITES` has `<n>` in the place of the index. A
+  path with an index and no test of the name throws (SPEC-0018, G2).
+- An object whose number the topology sets is scaled through its Cluster, and never
+  directly: a direct write is put back within seconds and can delete Machines
+  meanwhile. For a control plane the plan has the dry run of G10 beside its write
+  (`check`; SPEC-0018, P6).
+- Several buttons of one kind can be in one view, as Scale in the table Parts: a
+  step or a test finds one by its accessible name, never by its test id alone.
 - What an action asks of its object, the target of the request, whether it is
   being deleted, an activity and the words of the drain, comes from
   `src/common/views/action-facts.ts`.
@@ -439,7 +449,8 @@ src/
                                  #   a MachineDeployment and of a MachineSet (machine-deployment-details.tsx,
                                  #   machine-set-details.tsx; SPEC-0009, P7), with what the two share, the view of one
                                  #   object among it (replica-details.tsx), the button Scale of their row Desired and of
-                                 #   that of a MachinePool, with its form (scale-button.tsx; SPEC-0018, P2, P4, P5), the
+                                 #   those of a MachinePool and of a control plane, and of each part of a topology, with
+                                 #   its form (scale-button.tsx; SPEC-0018, P2, P4, P5), the
                                  #   button Upgrade of the row Version asked of a Cluster, with its form and its preview
                                  #   (upgrade-button.tsx; SPEC-0025, P1, P3, P6), and
                                  #   one drawer (replica-details-drawer.tsx); that view and that drawer serve those of a
@@ -608,7 +619,8 @@ src/
                                  #   (SPEC-0008, P5), who wrote an object that holds a kubeadm configuration in
                                  #   managed-fields.ts (SPEC-0011, P4), with who wrote a field that an action writes
                                  #   (SPEC-0018, G3), whether an object may be scaled, what that writes and what its
-                                 #   confirmation says in scaling.ts (SPEC-0018, P1 to P8), the pause of a Cluster, what
+                                 #   confirmation says in scaling.ts (SPEC-0018, P1 to P8), with the same for each part
+                                 #   of a topology in part-scaling.ts (P2, P4), the pause of a Cluster, what
                                  #   offers it, its requests and its words in pause.ts, over what each view reads of it in
                                  #   pause-reads.ts (SPEC-0019), whether a rollout may be restarted, what that writes and
                                  #   says, and the row Rollout after in restarting.ts (SPEC-0020, P1 to P8), the same of
@@ -1934,9 +1946,10 @@ address.
   (`src/common/views/machine-counts.ts`) and its template, in `replica-sections.tsx`, over
   `src/common/views/replica-sections.ts`, which takes data and no object of a kind, and holds the words of the template
   that differ by kind, so that the kinds of SPEC-0009 call it and copy nothing (SPEC-0010, P2). A kind that can be
-  scaled gives its section Replicas the answer of `scalingOf` (`src/common/views/scaling.ts`), and the row Desired ends
-  with the button (SPEC-0018, P2). Its `rolloutAfterOf` says whether `spec.rollout.after` of a
-  KubeadmControlPlaneTemplate has passed (SPEC-0011, P13). The same row of a KubeadmControlPlane and of a
+  scaled gives its section Replicas the answer of `scalingOf`, or of `controlPlaneScalingOf` for a control plane
+  (`src/common/views/scaling.ts`), and the row Desired ends with the button (SPEC-0018, P2). The table Parts of a
+  Cluster takes its own from `partScalingsOf` (`src/common/views/part-scaling.ts`), which asks those two. Its `rolloutAfterOf`
+  says whether `spec.rollout.after` of a KubeadmControlPlaneTemplate has passed (SPEC-0011, P13). The same row of a KubeadmControlPlane and of a
   MachineDeployment, with its count and its button, is `RolloutAfterItem` of `src/renderer/details/rollout-after.tsx`,
   over `rolloutAfterRowOf` and `restartOf` of `src/common/views/restarting.ts` (SPEC-0020, P1, P7).
 - The plan of an upgrade has two sources, and each has its place: the section Topology shows the steps that the project
@@ -1979,7 +1992,8 @@ address.
   fields, as `managersOf` of `src/common/views/managed-fields.ts` gives them, and `src/renderer/read-only.test.ts`
   holds every view to that one row (SPEC-0011, P4). The confirmation of an action names who wrote its field, the number,
   the date, the version, the two forms of a pause or a mark of a Machine, by `lastManagerOf` and `managersOfField` of the same module: they follow the keys
-  of its closed list `MANAGED_FIELDS` alone, and only names of managers leave it (SPEC-0018, G3; SPEC-0019, P5;
+  of its closed list `MANAGED_FIELDS` alone, or, by `lastManagerOfEntry`, those of the number of one entry of a
+  topology, and only names of managers leave it (SPEC-0018, G3; SPEC-0019, P5;
   SPEC-0020, "The code"; SPEC-0021, "The marks"; SPEC-0025).
 - An action that rests on more than one value gives its plan a `basis`, those values as text, and `changed`, what the
   confirmation says when they are no longer those shown; what the view knows is a function that reads the stores again,

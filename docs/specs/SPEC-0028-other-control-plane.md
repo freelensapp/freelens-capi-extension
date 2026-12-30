@@ -3682,3 +3682,10 @@ Facts for later specs, which this spec decides nothing about: a
 KamajiControlPlane has the subresource `scale` (K4), for SPEC-0018, and no field
 of the contract for a rollout (K3), for SPEC-0020: the contract reads
 `spec.rollout.after` of a control plane (controlplane.go:201-206).
+
+Amended by SPEC-0018, with the scaling of the control planes, for "Scope": the
+scaling of a KamajiControlPlane is an action of that spec, the button Scale in the
+row Desired of its details. It writes `spec.replicas`, or the number of the control
+plane in the topology of the Cluster when that sets it, and never the subresource
+`scale` (K4). The confirmation says that its provider brings it to the number in
+its own way, and nothing of a drain or of etcd. It takes 0, with the name typed.

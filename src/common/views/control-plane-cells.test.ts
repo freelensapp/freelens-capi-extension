@@ -464,6 +464,11 @@ describe("the Replicas of a control plane (P8; SPEC-0028, P10)", () => {
       setByPending: false,
       sort: [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY],
     });
+    // A scale in its definition says that its kind keeps them too (SPEC-0018, P1).
+    expect(replicasCell({ ...rowOf("kamaji-provisioning", unset), scalesReplicas: true })).toMatchObject({
+      text: "N/A",
+      tooltip: expect.arrayContaining(["Desired: N/A, not written yet"]),
+    });
     // One counter, or the desired alone, is enough for a kind that keeps them.
     expect(replicasCell(rowOf("kamaji-healthy", unset)).text).toBe("1/N/A");
     expect(replicasCell(rowOf("no-status", unset))).toMatchObject({
@@ -548,6 +553,27 @@ describe("who sets the replicas of a control plane (P8; SPEC-0009, P8)", () => {
         setByPending: false,
         lines: ["Desired: 1 Machine, not set by the topology", "Current: 1 Machine"],
       });
+    }
+  });
+
+  // SPEC-0018, P9.
+  it("holds the number that the topology asks for, only while the control plane has another", () => {
+    const asks = (replicas: unknown) =>
+      replicasSetBy(
+        rowOf(
+          "healthy",
+          topology((all) => ({ ...all, controlPlane: { replicas } })),
+        ),
+      ).answers[0];
+    const SET = "set by the topology of its Cluster";
+
+    expect(asks(3)).toStrictEqual({ text: SET, tooltip: [], target: "cluster", asks: 3 });
+    expect(asks(1)).toStrictEqual({ text: SET, tooltip: [], target: "cluster" });
+    expect(asks(undefined)).not.toHaveProperty("asks");
+    for (const state of STATES) {
+      for (const row of rowsOf(fixtureSet(state))) {
+        for (const answer of replicasSetBy(row).answers) expect(answer, state).not.toHaveProperty("asks");
+      }
     }
   });
 

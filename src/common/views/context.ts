@@ -68,6 +68,7 @@ import {
   isClusterApiKind,
   isKubeadmControlPlane,
   poolReferenceOf,
+  scaleOf,
   targetReadOf,
 } from "./references";
 import { byRevision, isCurrent } from "./revisions";
@@ -1697,6 +1698,8 @@ export type ControlPlaneClusterInput =
 // SPEC-0003, "What it takes and returns"), and the contract by whose fields the view reads it (P8).
 export interface ControlPlaneRow extends ListedControlPlane {
   readonly contract: ContractVersion;
+  // The definition of its kind gives its version a scale on `spec.replicas` (SPEC-0018, F16).
+  readonly scalesReplicas?: true;
   readonly status: ObjectStatus;
   readonly conditions: ConditionsResult;
   // An input of the model is not loaded yet: the marks of state show the spinner, never a mark computed without it.
@@ -1769,7 +1772,7 @@ export function controlPlaneRowOf(
     },
   );
 
-  return { ...listed, contract, ...result, cluster };
+  return { ...listed, contract, ...scaleOf(resolved), ...result, cluster };
 }
 
 // A MachineHealthCheck of the list with what the model computes for it (SPEC-0013, P2, P13; SPEC-0003, "What it takes and

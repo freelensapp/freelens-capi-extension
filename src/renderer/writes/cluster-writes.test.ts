@@ -38,6 +38,20 @@ function failure(status: number, message = `message of ${status}`): StubAnswer {
   return { status, body: { kind: "Status", apiVersion: "v1", metadata: {}, status: "Failure", message, code: status } };
 }
 
+// The number of an entry of the workers of a topology, in the first of its list.
+const LIST = "/spec/topology/workers/machineDeployments";
+const CLUSTER = { ...request.target, resource: "clusters", kind: "Cluster", name: "md", uid: "uid-md" };
+const CLUSTER_PATH = "/apis/cluster.x-k8s.io/v1beta2/namespaces/default/clusters/md";
+const inTopology: FieldPatch = {
+  verb: "patch",
+  target: CLUSTER,
+  guards: [{ path: `${LIST}/0/name`, value: "md-0" }],
+  path: `${LIST}/0/replicas`,
+  label: "spec.topology.workers.machineDeployments[md-0].replicas",
+  from: 3,
+  to: 5,
+};
+
 const noAnswer = () => new Promise<StubAnswer>(() => undefined);
 
 // What answers the write, or its dry run, and the read after it.
@@ -62,7 +76,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-// U1 of SPEC-0018, without the items of a list, which come with their lines of `ALLOWED_WRITES`.
+// U1 of SPEC-0018; the items of a list are under "a field of an item of a list".
 describe("the request of a write", () => {
   it("is one JSON patch to the object, in the cluster of the frame", async () => {
     answers(() => objectWith(5));
@@ -131,11 +145,31 @@ describe("the request of a write", () => {
 });
 
 describe("the closed list", () => {
-  it("holds the replicas of the workers that no topology sizes, the two forms of the pause of a Cluster, the date of a restart, the version of a topology with the check of that of a control plane, the deletions of a Cluster and of a Machine, the three marks of a Machine, the four acts on a kubeconfig, and the creation of a Cluster, alone", () => {
+  it("holds the replicas of the workers and of a control plane, on the object and in the topology, the two forms of the pause of a Cluster, the date of a restart, the version of a topology with the check of that of a control plane, the deletions of a Cluster and of a Machine, the three marks of a Machine, the four acts on a kubeconfig, and the creation of a Cluster, alone", () => {
     expect(ALLOWED_WRITES).toEqual([
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/replicas" },
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinesets", path: "/spec/replicas" },
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinepools", path: "/spec/replicas" },
+      {
+        verb: "patch",
+        group: "cluster.x-k8s.io",
+        resource: "clusters",
+        path: "/spec/topology/workers/machineDeployments/<n>/replicas",
+      },
+      {
+        verb: "patch",
+        group: "cluster.x-k8s.io",
+        resource: "clusters",
+        path: "/spec/topology/workers/machinePools/<n>/replicas",
+      },
+      { verb: "patch", group: "cluster.x-k8s.io", resource: "clusters", path: "/spec/topology/controlPlane/replicas" },
+      {
+        verb: "patch",
+        group: "controlplane.cluster.x-k8s.io",
+        resource: "kubeadmcontrolplanes",
+        path: "/spec/replicas",
+      },
+      { verb: "patch", group: "*", resource: "*", path: "/spec/replicas" },
       { verb: "patch", group: "cluster.x-k8s.io", resource: "clusters", path: "/spec/paused", to: [true, null] },
       {
         verb: "patch",
@@ -185,8 +219,43 @@ describe("the closed list", () => {
     ],
     ["another field", { ...request, path: "/spec/paused" }],
     [
-      "the replicas of a control plane, whose date is on the list",
-      { ...request, target: { ...target, group: "controlplane.cluster.x-k8s.io", resource: "kubeadmcontrolplanes" } },
+      "the replicas of a kind that is no control plane",
+      { ...request, target: { ...target, resource: "clusterclasses" } },
+    ],
+    [
+      "the replicas of a bootstrap object",
+      { ...request, target: { ...target, group: "bootstrap.cluster.x-k8s.io", resource: "kubeadmconfigs" } },
+    ],
+    [
+      "the replicas of a kind of Kubernetes",
+      { ...request, target: { ...target, group: "apps", resource: "deployments" } },
+    ],
+    [
+      "the replicas of a kind of a group of Kubernetes",
+      { ...request, target: { ...target, group: "scheduling.k8s.io" } },
+    ],
+    ["the number of an entry whose name no guard tests", { ...inTopology, guards: [] }],
+    [
+      "the number of an entry with the name of another",
+      { ...inTopology, guards: [{ path: `${LIST}/1/name`, value: "md-0" }] },
+    ],
+    [
+      "the number of an entry whose guard is no name",
+      { ...inTopology, guards: [{ path: `${LIST}/0/name`, value: null }] },
+    ],
+    ["the path of the list itself, with no index", { ...inTopology, path: `${LIST}/<n>/replicas` }],
+    [
+      "an entry of a list that has no line",
+      {
+        ...inTopology,
+        guards: [{ path: "/spec/topology/variables/0/name", value: "md-0" }],
+        path: "/spec/topology/variables/0/replicas",
+      },
+    ],
+    ["another field of an entry", { ...inTopology, path: `${LIST}/0/class` }],
+    [
+      "a second field of an entry that no guard names",
+      { ...inTopology, also: [{ path: `${LIST}/1/replicas`, label: "another", from: 1, to: 2 }] },
     ],
     [
       "the date of a restart in the topology",
@@ -364,6 +433,200 @@ describe("the outcome of a write", () => {
 
     await vi.advanceTimersByTimeAsync(30_000);
     await expect(written).resolves.toEqual({ state: "unknown", message: "message of 500", read: false });
+  });
+});
+
+describe("a number of the topology and of a control plane (SPEC-0018, P1, P3)", () => {
+  const POOLS = "/spec/topology/workers/machinePools";
+  const accepted = (uid: string) => () => ({ status: 200, body: { metadata: { uid } } });
+  const KUBEADM = {
+    ...request.target,
+    group: "controlplane.cluster.x-k8s.io",
+    resource: "kubeadmcontrolplanes",
+    kind: "KubeadmControlPlane",
+    name: "cp",
+    uid: "uid-cp",
+  };
+  const OTHER = {
+    ...KUBEADM,
+    group: "controlplane.example.com",
+    version: "v1alpha2",
+    resource: "geese",
+    kind: "Goose",
+  };
+
+  it.each<[string, FieldPatch, string, object[]]>([
+    [
+      "an entry of the MachineDeployments",
+      inTopology,
+      CLUSTER_PATH,
+      [
+        { op: "test", path: "/metadata/uid", value: "uid-md" },
+        { op: "test", path: `${LIST}/0/name`, value: "md-0" },
+        { op: "test", path: `${LIST}/0/replicas`, value: 3 },
+        { op: "replace", path: `${LIST}/0/replicas`, value: 5 },
+      ],
+    ],
+    [
+      "an entry of the MachinePools",
+      { ...inTopology, guards: [{ path: `${POOLS}/12/name`, value: "mp-0" }], path: `${POOLS}/12/replicas` },
+      CLUSTER_PATH,
+      [
+        { op: "test", path: "/metadata/uid", value: "uid-md" },
+        { op: "test", path: `${POOLS}/12/name`, value: "mp-0" },
+        { op: "test", path: `${POOLS}/12/replicas`, value: 3 },
+        { op: "replace", path: `${POOLS}/12/replicas`, value: 5 },
+      ],
+    ],
+    [
+      "the control plane of a topology",
+      { ...inTopology, guards: [], path: "/spec/topology/controlPlane/replicas" },
+      CLUSTER_PATH,
+      [
+        { op: "test", path: "/metadata/uid", value: "uid-md" },
+        { op: "test", path: "/spec/topology/controlPlane/replicas", value: 3 },
+        { op: "replace", path: "/spec/topology/controlPlane/replicas", value: 5 },
+      ],
+    ],
+    [
+      "a KubeadmControlPlane",
+      { ...request, target: KUBEADM },
+      "/apis/controlplane.cluster.x-k8s.io/v1beta2/namespaces/default/kubeadmcontrolplanes/cp",
+      [
+        { op: "test", path: "/metadata/uid", value: "uid-cp" },
+        { op: "test", path: "/spec/replicas", value: 3 },
+        { op: "replace", path: "/spec/replicas", value: 5 },
+      ],
+    ],
+    [
+      "the control plane of another provider, with no number yet",
+      { ...request, target: OTHER, from: null },
+      "/apis/controlplane.example.com/v1alpha2/namespaces/default/geese/cp",
+      [
+        { op: "test", path: "/metadata/uid", value: "uid-cp" },
+        { op: "test", path: "/spec/replicas", value: null },
+        { op: "add", path: "/spec/replicas", value: 5 },
+      ],
+    ],
+  ])("is one JSON patch, whole, of %s", async (_of, write, url, body) => {
+    answers(accepted(write.target.uid));
+
+    await expect(sendWrite(write)).resolves.toEqual({ state: "accepted", late: false });
+    expect(host.requests).toEqual([
+      {
+        cluster: "frame-cluster",
+        method: "PATCH",
+        url,
+        headers: { "content-type": "application/json-patch+json" },
+        body,
+      },
+    ]);
+  });
+
+  it("is checked on the control plane itself, by its uid alone (G10, P6)", async () => {
+    answers(() => failure(422, "cannot be an even number when etcd is stacked"));
+
+    await expect(
+      checkWrite({ ...request, target: KUBEADM, from: 1, to: 2 }, new AbortController().signal),
+    ).resolves.toEqual({ state: "refused", code: 422, message: "cannot be an even number when etcd is stacked" });
+    expect(host.requests.map(({ url, body }) => ({ url, body }))).toEqual([
+      {
+        url: "/apis/controlplane.cluster.x-k8s.io/v1beta2/namespaces/default/kubeadmcontrolplanes/cp?dryRun=All",
+        body: [
+          { op: "test", path: "/metadata/uid", value: "uid-cp" },
+          { op: "add", path: "/spec/replicas", value: 2 },
+        ],
+      },
+    ]);
+  });
+});
+
+// What the read after a write finds of an item: the 422 has the same words for a name that is another by now, for an
+// index past the end and for a value that changed (K1).
+describe("a field of an item of a list (SPEC-0018, G2, G7)", () => {
+  const clusterWith =
+    (machineDeployments: unknown, machinePools: unknown = [], uid = "uid-md") =>
+    () => ({
+      status: 200,
+      body: {
+        kind: "Cluster",
+        metadata: { name: "md", uid },
+        spec: { topology: { workers: { machineDeployments, machinePools } } },
+      },
+    });
+  const other = { name: "md-9", replicas: 3 };
+  const item = (replicas?: number) => ({ name: "md-0", replicas });
+
+  const finds = {
+    noObject: () => failure(404),
+    anotherUid: clusterWith([item(3)], [], "uid-of-another"),
+    noItem: clusterWith([other]),
+    noList: clusterWith(undefined),
+    itsNameInTheOtherList: clusterWith([other], [item(3)]),
+    writtenHere: clusterWith([item(5)]),
+    writtenElsewhere: clusterWith([other, item(5)]),
+    changedHere: clusterWith([item(4)]),
+    // The first entry has the value that was asked, and the third the one of before.
+    changedElsewhere: clusterWith([{ ...other, replicas: 5 }, item(4), other]),
+    unset: clusterWith([other, item()]),
+    movedDown: clusterWith([other, item(3)]),
+    asBefore: clusterWith([item(3), other], [{ ...item(5) }]),
+    notRead: () => failure(500),
+  };
+  const REFUSED = { state: "refused", code: 422, message: GENERIC };
+
+  it.each([
+    ["no Cluster", finds.noObject, { state: "gone" }],
+    ["another Cluster of its name", finds.anotherUid, { state: "gone" }],
+    ["no entry of the name", finds.noItem, { state: "gone", item: "md-0" }],
+    ["no list", finds.noList, { state: "gone", item: "md-0" }],
+    ["the name in the other list alone", finds.itsNameInTheOtherList, { state: "gone", item: "md-0" }],
+    ["the new value", finds.writtenHere, { state: "accepted", late: true }],
+    ["the new value at another index", finds.writtenElsewhere, { state: "accepted", late: true }],
+    ["another value", finds.changedHere, { state: "changed", now: 4 }],
+    ["another value at another index", finds.changedElsewhere, { state: "changed", now: 4 }],
+    ["no value at another index", finds.unset, { state: "changed", now: null }],
+    ["the value of before at another index", finds.movedDown, { state: "moved" }],
+    ["all as it was, whatever the other list has", finds.asBefore, REFUSED],
+    ["nothing", finds.notRead, REFUSED],
+  ])("after a 422, when the read finds %s", async (_what, read, outcome) => {
+    answers(() => failure(422, GENERIC), read);
+
+    await expect(sendWrite(inTopology)).resolves.toEqual(outcome);
+    expect(sent()).toEqual([`PATCH ${CLUSTER_PATH}`, `GET ${CLUSTER_PATH}`]);
+  });
+
+  it.each([
+    ["no entry of the name", finds.noItem, { state: "gone", item: "md-0" }],
+    ["the new value at another index", finds.writtenElsewhere, { state: "accepted", late: true }],
+    ["another value at another index", finds.changedElsewhere, { state: "changed", now: 4 }],
+    // The request may still arrive, whose test of the name would refuse it.
+    [
+      "the value of before at another index",
+      finds.movedDown,
+      { state: "unknown", message: "message of 500", read: true },
+    ],
+    ["all as it was", finds.asBefore, { state: "unknown", message: "message of 500", read: true }],
+    ["nothing", finds.notRead, { state: "unknown", message: "message of 500", read: false }],
+  ])("after a 500, when the read finds %s", async (_what, read, outcome) => {
+    answers(() => failure(500), read);
+
+    await expect(sendWrite(inTopology)).resolves.toEqual(outcome);
+  });
+
+  it("moved up from an index that is past the end by now", async () => {
+    answers(() => failure(422, GENERIC), clusterWith([item(3)]));
+
+    await expect(
+      sendWrite({ ...inTopology, guards: [{ path: `${LIST}/4/name`, value: "md-0" }], path: `${LIST}/4/replicas` }),
+    ).resolves.toEqual({ state: "moved" });
+  });
+
+  it("is gone after a 404, with no name of an entry and no read", async () => {
+    answers(() => failure(404));
+
+    await expect(sendWrite(inTopology)).resolves.toStrictEqual({ state: "gone" });
+    expect(sent()).toEqual([`PATCH ${CLUSTER_PATH}`]);
   });
 });
 

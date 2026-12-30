@@ -265,7 +265,7 @@ const UPGRADE_REASONS: readonly string[] = [
   "MachineDeploymentsUpgradeDeferred",
   "MachinePoolsUpgradeDeferred",
 ];
-const DEFERRED_REASONS: readonly string[] = ["MachineDeploymentsUpgradeDeferred", "MachinePoolsUpgradeDeferred"];
+export const DEFERRED_REASONS: readonly string[] = ["MachineDeploymentsUpgradeDeferred", "MachinePoolsUpgradeDeferred"];
 
 // The reasons of the `Ready` `False` of an IPAddressClaim that say that it is given no address, a stop for D4
 // (SPEC-0015, P6; cluster-api-v1.15.1:api/ipam/v1beta2/ipaddressclaim_types.go:30-41).

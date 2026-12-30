@@ -84,6 +84,42 @@ describe("who sets the replicas (SPEC-0009, P8; SPEC-0010, P2)", () => {
   };
   const counters = [{ label: "Desired", text: "3 Machines", pending: false, tooltip: [] }];
 
+  // The object still has 3: the number of the entry stands out of the link, with why in the tooltip (SPEC-0018, P9).
+  it("says after the topology the number that it asks for, while the object holds another", () => {
+    const text = "set by the topology of its Cluster";
+    const answer = { text, tooltip: ["A line of the answer."], target: "cluster" } as const;
+    const cluster = { open: vi.fn(), opens: "cluster:a/a" } as const;
+    const show = (asks: { asks?: number }, targets = {}) => {
+      cleanup();
+      render(
+        <ReplicasSectionView
+          counters={counters}
+          setBy={{ ...setBy, text, answers: [{ ...answer, ...asks }] }}
+          targets={targets}
+          testIds="capi-machine-set"
+        />,
+      );
+
+      const shown = screen.getByTestId("capi-machine-set-set-by");
+
+      return {
+        words: shown.textContent,
+        lines: [...(shown.nextElementSibling?.children ?? [])].map((line) => line.textContent),
+      };
+    };
+
+    for (const targets of [{ cluster }, {}]) {
+      expect(show({ asks: 5 }, targets)).toEqual({
+        words: `${text}, which asks for 5`,
+        lines: ["A line of the answer.", "The topology has not given this number to the object yet."],
+      });
+      expect(show({}, targets)).toEqual({ words: text, lines: ["A line of the answer."] });
+    }
+    show({ asks: 0 }, { cluster });
+    expect(screen.getByRole("button").textContent).toBe(text);
+    expect(screen.getByTestId("capi-machine-set-set-by").textContent).toBe(`${text}, which asks for 0`);
+  });
+
   it("opens the controller of the object where the caller gives its target, and is text where it gives that of the Cluster alone", () => {
     const open = vi.fn();
     const { rerender } = render(

@@ -4178,3 +4178,11 @@ healthy and rolling out, or unhealthy and provisioning.
   refuses `spec.topology` too
   (cluster-api-v1.15.1:core/webhooks/admission/cluster.go:245-254): the form that
   creates a Cluster shows that refusal as any other.
+
+- Corrected by SPEC-0018, with the scaling through a topology, for A11, with no
+  rule changed. Measured on 2026-12-28 on the real project: a number written on an
+  object whose topology sets it is accepted with no warning and put back in 1 to 3
+  seconds, and not without harm, since a Machine can be made or deleted meanwhile:
+  from 1 to 0 the one worker was deleted all the same. So the extension never
+  offers that write: it writes the number in the topology, for the workers and for
+  the control plane.

@@ -178,7 +178,10 @@ frame sent by hand. Paths of the project are at `v1.15.1`; `freelens:` is the ho
   `desired_state.go:1139-1143,1476-1480`). Measured: a number that it sets,
   written on the MachineDeployment itself, is put back after one to three
   seconds, and that is not without harm: from 1 to 0, the one running worker was
-  deleted meanwhile. So P3 never writes there.
+  deleted meanwhile. So P3 never writes there. A control plane that carries the
+  annotation of a pause is the exception: no change of it makes the topology
+  look at it (`controllers/external/tracker.go:59-64`), and a number written
+  there can stay until the pause ends.
 - **F9.** Removing `replicas` from a MachineDeployment, a MachineSet or a
   MachinePool sets 1, unless both autoscaler annotations are there
   (`core/webhooks/admission/machinedeployment.go:361-431`).
@@ -386,8 +389,8 @@ export function mayWrite(request: WriteRequest, signal: AbortSignal): Promise<"a
 | `controlplane.cluster.x-k8s.io` | `kubeadmcontrolplanes`        | `/spec/replicas`                                         | 4                          |
 | Of another control plane        | Its resource                  | `/spec/replicas`                                         | 4                          |
 
-That the target of the last line is a control plane is held by `scalingOf`,
-which takes it from the reference of the Cluster alone (U3). The module refuses
+That the target of the last line is a control plane is held by
+`controlPlaneScalingOf`, which has it from the reference of the Cluster alone (U3). The module refuses
 there a group with no dot, `cluster.x-k8s.io`, `bootstrap.cluster.x-k8s.io`, and
 one that ends in `.k8s.io` but not in `.cluster.x-k8s.io`.
 
@@ -1185,3 +1188,129 @@ milestone 3 and not by the maintainer:
   which this read and the read after a write share.
 - **In G4**, an upgrade takes no typed name, since the Machines that it replaces
   come back. A box to tick stands in its place, since the version cannot.
+
+Decided while implementing the third and the fourth pull request, which are one,
+the workers of a topology and the control planes, under the delegation for
+milestone 3 and not by the maintainer:
+
+- **An object whose topology sets the number has the button now**, on, and what it
+  writes is the topology. The note above that says that it has none held until this
+  pull request. The one object with no button is a control plane whose kind has no
+  number to write (P1), or whose definition was not read.
+- **A change of who sets the number while the confirmation is open** is a `problem`
+  and writes nothing, both ways: "The topology of the Cluster sets this number now."
+  and "The topology of the Cluster does not set this number any more." What is
+  written never changes from one object to another under the eyes of the user. An
+  entry that only moved in its list is not such a change: the plan follows its
+  index.
+- **An entry that is gone after a send** has words of its own, with its name: "The
+  entry md-0 is not in the topology of the Cluster any more." While the confirmation
+  is open, before a send, it is the reason of the button that is off, "The topology
+  of its Cluster has no entry for it.", from the details of the object and from Parts
+  alike.
+- **The confirmation of a part** follows its entry from the table and not from its
+  row, which goes with the entry, and its button with it. Without the entry, or while
+  the entry has no object, it has the words of P4 and writes nothing, until they are
+  back. When the entry has another object by now, that of the confirmation "is not
+  there any more".
+- **A Cluster that went while the confirmation was open** in the details of its
+  MachineDeployment, of its MachinePool or of its control plane is "The Cluster is not
+  there any more.", when the topology owns the object. The button beside it says as
+  for any Cluster that the view does not have, "Its Cluster was not read, so who sets
+  this number is not known." Of a control plane, it is said when no Cluster that was
+  read names it any more, and of one of another provider also when no topology sets
+  its number, since the reference of a Cluster is what makes it one (SPEC-0003, P15).
+- **Which of the outcomes a 422 is**, for an item of a list, is told by the read
+  after it alone: a `test` that failed has the same bytes for another name and for an
+  index past the end (measured). An entry that moved and has another number too is
+  "Changed" and not "Moved". An entry of the same name in the other list is never
+  taken for it. After an end that says nothing, with the number of before at another
+  index, the outcome is "Not known", since the request can still arrive.
+- **Words that this spec does not give**: for a part whose object is still loading,
+  whose button is off, "Its object is still loading."; for every part of a Cluster
+  that went, "The Cluster is not there any more."; and, in a confirmation of another
+  control plane that lost its number meanwhile, "The <kind> has no number of replicas
+  any more."
+- **A MachinePool counts "replicas" in Parts**, since the details of a Cluster do not
+  read its infrastructure, which says whether it has Machines (SPEC-0010, P4). In its
+  own details it counts as there.
+- **The control plane that holds new Machines back** is named in Parts too, beside the
+  tree: the details of the Cluster have its status.
+- **The drain and the rollout** are said of a kubeadm control plane as of a
+  MachineDeployment, but for `maxUnavailable`: the drain by the limit of its template,
+  and "A rollout is on, and goes on with the new number." (F11).
+- **From 2 members to 1** the confirmation of a kubeadm control plane says "Then one
+  is left, and the control plane does not survive its loss." alone, since it has 2
+  already.
+- **One member more or fewer** is said in the singular with no "one at a time".
+- **The last writer of a number in a topology** (G3) is read on the Cluster, in the
+  entry of `managedFields` of that item, by its name, `lastManagerOfEntry`. The
+  entry of a write from here stands beside that of who applied the Cluster
+  (measured).
+- **Another control plane whose definition was not read** has no button: the plural
+  of its kind is not known, so there is no request to send.
+- **A control plane with the label of a topology whose Cluster has none** has the
+  button off, with "The topology of its Cluster has no entry for it."
+- **"which asks for 5"** (P9) is in the row Desired alone. The lists and the
+  searches keep their words, and Parts shows the number of the entry itself. It
+  shows also while the object holds no number.
+- **The line of `ALLOWED_WRITES` for the number of another control plane** is a
+  write on any group and any resource, under the limits of the rule on its group
+  ("The modules"). The guard of the kind is `controlPlaneScalingOf`: one of another
+  provider has a button only when a Cluster that was read names it, since the
+  reference alone gives an object that role (SPEC-0003, P15). In the tree, another
+  object of the same kind has the same sections and no button.
+- **A control plane with a scale and no number yet** (P1) shows its counters, each
+  "N/A, not written yet", and the button at Desired, as a KubeadmControlPlane does. It
+  is no kind "that keeps no replicas", in the list too (SPEC-0011, P8 and P14).
+- **`ALLOWED_WRITES` gains five lines**: the numbers of the two lists of the workers,
+  with `<n>` in the place of the index, that of the control plane in the topology,
+  and `/spec/replicas` of `kubeadmcontrolplanes` and of another control plane. A path
+  through a list with no guard on the name of its item throws before anything
+  leaves (G2).
+- **The scale of a definition** (F16) is read with the rest of the reference: a
+  version whose `specReplicasPath` is `.spec.replicas`. No read is added.
+- **The place where the focus goes back** in Parts is the button of the same accessible
+  name, since every row has one.
+  When none has that name any more, it is the first button Scale of the view.
+- **A part with no object** has a button named after its entry, "Scale md-0". The two
+  states of a part are one button, which keeps the focus over a new read of its
+  object.
+- **The hint of an even number** is there only while the form refuses nothing, and
+  is tied to the field as a refusal is.
+- **The drawer of a MachineSet** is given no status of its Cluster: no topology sets
+  its number, so no line of a topology is ever said of it.
+- **R3 deletes no member.** The case R4 of SPEC-0021, which wants a control plane of
+  three, stays a case of its own that `kubectl` takes to three and back, so that
+  neither of the two fails for the other.
+
+Of the sessions, decided while implementing the same pull request and not by the
+maintainer. Every one of these steps ran on a workstation on 2026-12-30, with
+Freelens `v2.2.0`, before the merge: those on the definitions, the focus of the
+button in Parts among them, and R1 and R3 on the real project at `v1.15.1`.
+
+- **D4** has beside the entry of a MachineDeployment one of the same name, with
+  another number, in the list of the MachinePools, and reads that it is never
+  written. An entry is taken away with its whole list, since the API server refuses
+  an empty one: under a confirmation that the details of the MachineDeployment
+  opened, under one of the table Parts, and while the PATCH is on its way.
+- **D7** is one policy with two validations, 5 members with the reason Invalid and 7
+  with Forbidden. The identity that may patch the Clusters alone sees that it may
+  confirm, and cancels: nothing is written in the restricted session.
+- **R1 and R3** log what the row Desired says on the way, "which asks for" included,
+  and check neither it nor the activity, which are too short to be met at every run.
+- **R1, the MachinePool** is done when `status.replicas`, its Machines and the row
+  Current say the number. The row Available never does: `freelens-capi-mp` has no
+  network add-on, so none of its replicas is ever available.
+- **R3, the number that is put back**: `kubectl` holds the controller of the control
+  plane by the annotation of its pause, then writes the number and takes the
+  annotation off in one request, so that no member is made or deleted for the number
+  of a moment. The controller first says that its pause is over, and does nothing
+  else in that round
+  (`controlplane/kubeadm/reconcilers/kubeadmcontrolplane/kubeadmcontrolplane_controller.go:255-257`),
+  and the topology puts the number back meanwhile. Written while the annotation is
+  there, it stays: the first run waited 30 seconds for it, on 2026-12-30, and the
+  topology put it back as the annotation went.
+- **A number that a failed case left** in a topology is put back by `kubectl`, with
+  the same tests of the uid, of the name and of the value as the write of the
+  extension.

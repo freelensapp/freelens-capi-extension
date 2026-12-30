@@ -739,16 +739,44 @@ whose one `broadcast` has no argument.
   outcome is told also when the page that asked is gone. The check of Safety,
   `src/renderer/read-only.test.ts`, holds that module to its list and to rules
   of its own, and finds no write in any other (SPEC-0018, G1, G2, G4, G7, G8).
-- **The scaling of the workers**, of a MachineDeployment, of a MachineSet and of
-  a MachinePool. Who may be scaled, what is written and what the confirmation says
-  are pure functions, `scalingOf` and `scalePlanOf` of
-  `src/common/views/scaling.ts`, over the answers that the row Desired has
-  already, so that the row and the action never disagree. The button and its form
+- **The scaling**, of a MachineDeployment, of a MachineSet, of a MachinePool and
+  of a control plane. Who may be scaled, what is written and what the confirmation
+  says are pure functions, `scalingOf` for the workers, `controlPlaneScalingOf`
+  for a control plane of any kind and `scalePlanOf` for the confirmation of both,
+  of `src/common/views/scaling.ts`, over the answers that the row Desired has
+  already, so that the row and the action never disagree. Where the topology sets
+  the number, the target of the write is the Cluster, and its `place` is the field
+  in the topology; when the place changes while the confirmation is open, the plan
+  has a problem and no write. The same answers for the table Parts of a Cluster
+  come from `partScalingsOf` of `src/common/views/part-scaling.ts`, one for each
+  entry, from what the details of the Cluster have read. The button and its form
   are `ScaleButton` of `src/renderer/details/scale-button.tsx`, over the
   `ActionButton` that the restart has too, which `ReplicasSectionView` draws in the
   row Desired of the three places that share it, for the kinds that give it a
-  `Scaling`. The mounted button hands the object of each render to the open
-  confirmation, which so follows the live value (SPEC-0018, P1 to P5).
+  `Scaling`; `PartScaleButton` of the same module is that of a part. The mounted
+  button hands the object of each render to the open confirmation, which so follows
+  the live value (SPEC-0018, P1 to P5). For a part the table does it, by
+  `useFollowedPart`, which finds the entry again by its kind and its name, since the
+  row of an entry goes with it.
+- **A write through a list** of an object names its item by its index, as a JSON
+  patch does, and tests its name in the same request, so that an entry that moved
+  is never written in the place of another (SPEC-0018, G2). `placeOfItem` of
+  `src/common/views/write-requests.ts` makes the guard and the path of such a
+  write, and `itemOf` reads them back. The closed list has `<n>` in the place of
+  the index, which `placeOfPath` puts there, and the module throws on a path
+  through a list with no test of the name. When the answer does not say what
+  happened, or is a 422, the read after the write looks for the item by its name,
+  with `indexOfItem`, in its own list alone: it can say that the entry moved, that
+  its number changed, or that it is gone. The first writes of this kind are the
+  numbers of the workers in a topology.
+- **The dry run before a control plane of a topology.** The API server takes any
+  number in a topology, and a number that the control plane refuses then stops the
+  whole topology. So the plan has a `check` beside its write: the same number as a
+  dry run on the control plane that the Cluster names (SPEC-0018, G10, P6). The
+  number of a control plane of another provider is written, or checked, on the
+  line of the closed list for any group, which `isOnLine` keeps off the groups of
+  Kubernetes; the kind and its plural come from the definition that the
+  view read for the reference of the Cluster.
 - **The pause of a Cluster.** What a view knows of it is one value, `PauseInput`
   of `src/common/views/pause.ts`: the Cluster, its objects, each with the result
   of the status model, and the kinds that are loading or could not be read.

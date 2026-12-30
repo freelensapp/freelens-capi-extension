@@ -180,6 +180,10 @@
 // Clusters alone reads that the version was not checked with the control plane, and may confirm; and with its ClusterClass
 // refused, that the versions of the class and the steps are not known.
 //
+// After them, with no number of its own, the scaling of the control plane of `healthy` through the topology (SPEC-0018,
+// "Tests", D7; `scalingWithoutCheck` of `topology-scaling-steps.ts`), for who may patch the Clusters alone: no dry run is
+// sent, the confirmation says that the number was not checked, its button is on, and it is left with nothing written.
+//
 // A step that refuses a kind in a namespace that the frame read before loads the frame again: the API of the host keeps
 // the version of its last list in each namespace, and a watch would start from it and be refused. Case 10 runs before
 // case 3, case 3 in a frame loaded again once its access refuses the list of the definitions, which the host makes as
@@ -508,6 +512,7 @@ import {
   readExtensionConfigSections,
 } from "./runtime-extensions-page";
 import { makeScreenshotsFolder, screenshotsFolder, settle as settleForShot, shoot } from "./theme-shots";
+import { scalingWithoutCheck } from "./topology-scaling-steps";
 import { eventsProblems, marksProblems } from "./tree-checks";
 import {
   EXPECTED_MARKS,
@@ -545,7 +550,7 @@ import type { AppSession, SentRequest } from "./extension-helpers";
 import type { ListKind } from "./list-page";
 import type { Access, Kind, ObjectKey } from "./restricted-access";
 import type { DrawnRow } from "./tree-page";
-import type { RestrictedRights } from "./upgrade-steps";
+import type { RestrictedRights, RestrictedUpgradeInputs } from "./upgrade-steps";
 
 const viewTimeout = { timeout: 60 * 1000 };
 const stepTimeout = 300 * 1000;
@@ -3390,7 +3395,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     ];
   }
 
-  upgradeWithoutPermission({
+  const rightsOnHealthy: RestrictedUpgradeInputs = {
     opened,
     cluster: { namespace: HEALTHY, name: HEALTHY_CLUSTER },
     read: () =>
@@ -3401,7 +3406,10 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         ]),
       ) as KubeObject,
     withRights: withUpgradeRights,
-  });
+  };
+
+  upgradeWithoutPermission(rightsOnHealthy);
+  scalingWithoutCheck(rightsOnHealthy);
 
   it(
     "case 68: an identity that may read and not create opens the form that creates a Cluster, which names what it could not read and says, before a dry run, that the account may not create Clusters in that namespace: its button stays off, nothing but the question is sent, and the object can be copied (SPEC-0024, scenario 5, P14)",

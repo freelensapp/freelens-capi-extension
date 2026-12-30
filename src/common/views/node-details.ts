@@ -66,6 +66,7 @@ import {
   isKubeadmConfig,
   isKubeadmConfigTemplate,
   isKubeadmControlPlane,
+  scaleOf,
 } from "./references";
 import { replicasStatusCell } from "./replica-cells";
 import { addressOf } from "./tree-address";
@@ -1085,6 +1086,7 @@ function controlPlaneOfNode(
       kind,
       object,
       contract,
+      ...scaleOf(node.resolution),
       status: status.status,
       conditions,
       pending: status.pending,

@@ -186,6 +186,28 @@ const LISTED_WRITES = [
   { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/replicas" },
   { verb: "patch", group: "cluster.x-k8s.io", resource: "machinesets", path: "/spec/replicas" },
   { verb: "patch", group: "cluster.x-k8s.io", resource: "machinepools", path: "/spec/replicas" },
+  // SPEC-0018, P3, G2: the number that a topology sets, in the Cluster, at an entry whose name is tested.
+  {
+    verb: "patch",
+    group: "cluster.x-k8s.io",
+    resource: "clusters",
+    path: "/spec/topology/workers/machineDeployments/<n>/replicas",
+  },
+  {
+    verb: "patch",
+    group: "cluster.x-k8s.io",
+    resource: "clusters",
+    path: "/spec/topology/workers/machinePools/<n>/replicas",
+  },
+  { verb: "patch", group: "cluster.x-k8s.io", resource: "clusters", path: "/spec/topology/controlPlane/replicas" },
+  // SPEC-0018, P1, P6: the number of a control plane that no topology sets, and the check of one that it sets.
+  {
+    verb: "patch",
+    group: "controlplane.cluster.x-k8s.io",
+    resource: "kubeadmcontrolplanes",
+    path: "/spec/replicas",
+  },
+  { verb: "patch", group: "*", resource: "*", path: "/spec/replicas" },
   // SPEC-0019, P1: the pause of a Cluster, whose field is set or taken away and whose annotation is only taken away.
   { verb: "patch", group: "cluster.x-k8s.io", resource: "clusters", path: "/spec/paused", to: [true, null] },
   {

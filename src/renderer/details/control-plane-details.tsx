@@ -15,13 +15,16 @@
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
 import { useState } from "react";
+import { clusterStatusesOf } from "../../common/views/action-facts";
 import { StatusMemo } from "../../common/views/context";
 import { controlPlaneDetailsOf } from "../../common/views/control-plane-details";
 import { nameOf, versionOf } from "../../common/views/objects";
 import { otherControlPlaneDetailsOf } from "../../common/views/other-control-plane-details";
 import { isKubeadmControlPlane } from "../../common/views/references";
 import { templateRows } from "../../common/views/replica-sections";
+import { controlPlaneScalingOf, goneScaling } from "../../common/views/scaling";
 import { addressOf } from "../../common/views/tree-address";
+import { controlPlaneNodeUnit } from "../../common/views/tree-cells";
 import { CONTROL_PLANE_DETAIL_WORDS } from "../../common/views/words";
 import { serverAhead } from "../writes/server-clock";
 import styles from "./cluster-details.module.scss";
@@ -46,12 +49,15 @@ import type { ReactElement } from "react";
 import type { ReadFailureView } from "../../common/views/cluster-details";
 import type {
   ControlPlaneDetails,
+  ControlPlaneDetailsInput,
   ControlPlanePlace,
   ControlPlaneTemplate,
   MadeFromTemplate,
 } from "../../common/views/control-plane-details";
 import type { ControlPlaneOfNode } from "../../common/views/node-details";
+import type { OtherControlPlaneDetails } from "../../common/views/other-control-plane-details";
 import type { OwnerAddress } from "../../common/views/owner-address";
+import type { Scaling } from "../../common/views/scaling";
 import type { MessageLinks } from "./cluster-details-v1beta2";
 import type { MembersLinks } from "./control-plane-members";
 import type { TreeMachineContext } from "./machine-details";
@@ -195,8 +201,29 @@ function OwnTemplateRows({ template, links }: { template: ControlPlaneTemplate; 
   );
 }
 
+// What the button Scale of a control plane of any kind rests on, from the reads of its details (SPEC-0018, P1, P2);
+// undefined for one that keeps no replicas, whose section has no row Desired.
+export function scaleOfControlPlane(
+  input: ControlPlaneDetailsInput,
+  { place, replicas }: Pick<ControlPlaneDetails | OtherControlPlaneDetails, "place" | "replicas">,
+): Scaling | undefined {
+  if (replicas === undefined) return undefined;
+
+  const { index, row } = input;
+
+  return controlPlaneScalingOf(row, {
+    setBy: replicas.setBy,
+    unit: controlPlaneNodeUnit(row),
+    clusterStatus: clusterStatusesOf(input, place.cluster.read).cluster,
+    resolution: index.objects.controlPlanes.get(row.id)?.resolution,
+    gone: false,
+  });
+}
+
 export interface KubeadmControlPlaneSectionsProps {
   readonly details: ControlPlaneDetails;
+  // Its button Scale, as `scaleOfControlPlane` gives it; off for one that is gone (SPEC-0018, P4).
+  readonly scaling?: Scaling;
   readonly links: ControlPlaneLinks;
   // The section Place with its Cluster, on the page and in the panel; in the tree the rows of the place of the node say
   // where it stands, and the rows Topology and Made from follow them.
@@ -214,6 +241,7 @@ export interface KubeadmControlPlaneSectionsProps {
 // that it controls, by the versions of these too.
 export function KubeadmControlPlaneSections({
   details,
+  scaling,
   links,
   inTree,
   providers,
@@ -245,6 +273,7 @@ export function KubeadmControlPlaneSections({
           counters={replicas.counters}
           setBy={replicas.setBy}
           targets={{ cluster: links.cluster(place.cluster.namespace, place.cluster.name) }}
+          scale={gone && scaling !== undefined ? goneScaling(scaling) : scaling}
           testIds={TEST_IDS}
         />,
       )}
@@ -300,6 +329,8 @@ export const NodeControlPlaneSections = observer(
       ? { of: "kubeadm" as const, details: controlPlaneDetailsOf(input) }
       : { of: "other" as const, details: otherControlPlaneDetailsOf(input) };
 
+    const scaling = scaleOfControlPlane(input, shown.details);
+
     useClock(shown.details.nextChange);
 
     const treeLinks: ControlPlaneLinks = {
@@ -322,9 +353,21 @@ export const NodeControlPlaneSections = observer(
     };
 
     return shown.of === "kubeadm" ? (
-      <KubeadmControlPlaneSections details={shown.details} links={treeLinks} inTree providers={providers} />
+      <KubeadmControlPlaneSections
+        details={shown.details}
+        scaling={scaling}
+        links={treeLinks}
+        inTree
+        providers={providers}
+      />
     ) : (
-      <OtherControlPlaneSections details={shown.details} links={treeLinks} inTree providers={providers} />
+      <OtherControlPlaneSections
+        details={shown.details}
+        scaling={scaling}
+        links={treeLinks}
+        inTree
+        providers={providers}
+      />
     );
   },
 );

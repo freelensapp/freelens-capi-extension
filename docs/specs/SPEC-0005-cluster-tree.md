@@ -4366,3 +4366,10 @@ the row Version asked of the section Topology ends with the button Upgrade, as i
 the details from the list (SPEC-0025, P1). No cell of the tree has an action, and
 the tree reads nothing more: a ClusterClass that it did not read is read by the
 confirmation of the upgrade alone, once and by its name.
+
+Amended by SPEC-0018, with the scaling of the workers of a topology and of the
+control planes, for the drawer: the row Desired of the node of a control plane
+ends with the button Scale too, and so does the cell Replicas of each row of the
+table Parts at the root, the Cluster (SPEC-0018, P2). The button of a
+MachineDeployment or of a MachinePool whose number the topology sets is there, and
+writes in the topology. No cell of the tree has an action.

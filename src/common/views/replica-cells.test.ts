@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAPTURE, fixtureSet, ofKind } from "../../../test/fixture-sets";
+import { CAPTURE, fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
 import { contextOf, withCondition, withMetadata, withSpec, withStatus } from "../../../test/status-objects";
 import { conditionsOf, statusOf } from "../status/index";
 import {
@@ -7,6 +7,7 @@ import {
   countersOf,
   fractionOf,
   MACHINE_DEPLOYMENT_WORKERS,
+  MACHINE_POOL_WORKERS,
   NOT_WRITTEN,
   replicaHealthCell,
   replicasSetByOwner,
@@ -68,12 +69,59 @@ describe("who sets the replicas (P8)", () => {
     );
   });
 
-  it("says not set by the topology when the entry leaves them unset", () => {
-    expect(setBy(deployment, withWorkers({ class: "default-worker", name: "md-0" }))).toMatchObject({
-      answers: [{ text: "not set by the topology", tooltip: [] }],
-      text: "not set by the topology",
+  // SPEC-0018, P9: the row Desired says it, and no list nor search.
+  it("holds the number that the entry asks for, only while the object has another, or none", () => {
+    const answerTo = (object: KubeObjectData, replicas: unknown) =>
+      setBy(object, withWorkers({ class: "default-worker", name: "md-0", replicas }));
+    const SET = "set by the topology of its Cluster";
+
+    expect(answerTo(deployment, 5)).toEqual({
+      answers: [{ text: SET, tooltip: [], target: "cluster", asks: 5 }],
+      text: SET,
       tooltip: [],
+      bounds: undefined,
+      search: [SET],
+      pending: false,
     });
+    expect(answerTo(deployment, 0).answers).toMatchObject([{ asks: 0 }]);
+    expect(answerTo(withSpec(deployment, { replicas: undefined }), 1).answers).toMatchObject([{ asks: 1 }]);
+    for (const same of [
+      answerTo(withSpec(deployment, { replicas: 5 }), 5),
+      answerTo(withSpec(deployment, { replicas: 0 }), 0),
+      answerTo(deployment, undefined),
+      answerTo(deployment, "5"),
+    ]) {
+      expect(same.answers[0]).not.toHaveProperty("asks");
+    }
+  });
+
+  it("holds none on the MachineDeployments and the MachinePools of the fixtures, whose topology gave its number", () => {
+    for (const state of STATES) {
+      const objects = fixtureSet(state);
+
+      for (const workers of [MACHINE_DEPLOYMENT_WORKERS, MACHINE_POOL_WORKERS]) {
+        for (const object of ofKind<KubeObjectData>(objects, workers.kind)) {
+          const of = ofKind<ClusterObject>(objects, "Cluster").find(
+            ({ metadata }) => metadata.name === (object.spec as { clusterName?: string }).clusterName,
+          );
+
+          if (of === undefined) continue;
+          for (const answer of replicasSetByTopology(object, { object: of }, workers).answers) {
+            expect(answer, `${state} ${object.kind}`).not.toHaveProperty("asks");
+          }
+        }
+      }
+    }
+  });
+
+  it("says not set by the topology when the entry leaves them unset", () => {
+    for (const unset of [{}, { replicas: null }]) {
+      expect(setBy(deployment, withWorkers({ class: "default-worker", name: "md-0", ...unset }))).toMatchObject({
+        answers: [{ text: "not set by the topology", tooltip: [] }],
+        text: "not set by the topology",
+        tooltip: [],
+      });
+    }
   });
 
   it("says no entry of the topology found, with which of the three holds: no topology, no label, no entry", () => {

@@ -391,6 +391,9 @@ export const PROVIDER_DETAILS_WORDS = {
 // that condition for a control plane (SPEC-0011, "The list", Condition).
 export const REPLICA_WORDS = {
   setByTopology: "set by the topology of its Cluster",
+  // After it in the row Desired, while the entry and the object hold two numbers.
+  asksFor: (count: number) => `, which asks for ${count}`,
+  asksForNote: "The topology has not given this number to the object yet.",
   notSetByTopology: "not set by the topology",
   noTopologyEntry: "no entry of the topology found",
   noTopology: "no topology found",
@@ -429,13 +432,26 @@ export const SCALE_WORDS = {
   clusterLoading: "Its Cluster is still loading.",
   clusterNotRead: "Its Cluster was not read, so who sets this number is not known.",
   noTopologyEntry: "The topology of its Cluster has no entry for it.",
+  // Why the button of an entry of Parts is off (P4).
+  noObjectYet: "There is no object to scale yet.",
+  objectNotRead: "Its object was not read.",
+  objectLoading: "Its object is still loading.",
   gone: (kind: string) => `The ${kind} is not there any more.`,
   // What the open confirmation says of an object whose topology began to set the number meanwhile.
   setByTopologyNow: "The topology of the Cluster sets this number now.",
+  // And of one whose number it set, and does not set any more.
+  notSetByTopologyNow: "The topology of the Cluster does not set this number any more.",
+  // And of a control plane that lost the number by which it had the button.
+  noNumberNow: (kind: string) => `The ${kind} has no number of replicas any more.`,
   // What the form refuses (P5).
   notWhole: "Write a whole number, 0 or more.",
   unchanged: "It is the number of now.",
+  kubeadmNotZero: "A kubeadm control plane has at least one Machine.",
+  // What the form says of a number that it takes (F2).
+  evenNumber: "An even number is refused, unless this control plane uses an external etcd.",
   // Who else writes the number (G3).
+  setByTopology: (kind: string) =>
+    `The topology of the Cluster sets it, so it is written there, and the topology gives it to the ${kind}.`,
   unsetByTopology: "The topology of the Cluster leaves this number unset, and does not put it back.",
   autoscaler: (bounds: string) => `${bounds}. An autoscaler that runs can change it again.`,
   outsideBounds: (count: number) => `${count} is outside its bounds.`,
@@ -458,6 +474,33 @@ export const SCALE_WORDS = {
     `The ${kind} is paused, by itself or with its Cluster: the number is written, and nothing moves until the pause ends.`,
   rollingOut: "A rollout is on, and goes on with the new number.",
   rolloutPaused: "Its rollout is paused. Its scaling is not.",
+  // Of a kubeadm control plane (F2, F11).
+  kubeadmAdds: (count: number, unit: string) =>
+    count === 1
+      ? `1 more ${unit} is created, once the others are healthy.`
+      : `${count} more ${unit} are created, one at a time, each once the others are healthy.`,
+  kubeadmRemoves: (count: number) =>
+    `${count === 1 ? "1 member of the control plane is deleted" : `${count} members of the control plane are deleted, one at a time`}, while the others are healthy: first one marked to go first, else the oldest of the failure domain that has most.`,
+  kubeadmToOne:
+    "On the way it has 2 members, and with an etcd of its own the loss of either stops the control plane. Then one is left, and the control plane does not survive its loss.",
+  // The same of one that has 2 already.
+  kubeadmOneLeft: "Then one is left, and the control plane does not survive its loss.",
+  notHealthy: (health: string) => `The control plane is ${health}: a step starts only when its Machines are healthy.`,
+  // Of another control plane (F16).
+  providerBrings: (of: string) => `Its provider brings it to ${of}, in its own way.`,
+  membersGo: (count: number) =>
+    count === 1 ? "1 member of the control plane goes away." : `${count} members of the control plane go away.`,
+  noMemberLeft:
+    "No member of the control plane is left: the workload cluster cannot be managed until the number goes up again.",
+  // While the topology sets the number (F8, F13).
+  topologyPaused: (kind: string) =>
+    `The topology of the Cluster is paused: the ${kind} gets the number when the pause ends.`,
+  clusterUpgrading: (kind: string) =>
+    `The Cluster is upgrading: the topology can hold the number until the turn of this ${kind}.`,
+  upgradeDeferred: (kind: string) =>
+    `An upgrade of the Cluster is deferred: a ${kind} that waits for it gets the number only when somebody lets it go on.`,
+  topologyFailing:
+    "The topology of the Cluster is failing, so the number may wait: see its condition TopologyReconciled.",
   notUndone: (units: string) =>
     `A higher number later makes new ${units}: one that is being deleted does not come back.`,
   // The notification (G7).

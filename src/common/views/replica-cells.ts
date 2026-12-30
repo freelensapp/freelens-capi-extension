@@ -66,6 +66,8 @@ export interface ReplicasAnswer {
   readonly text: string;
   readonly tooltip: readonly string[];
   readonly target?: "cluster" | "controller";
+  // The number that the topology asks for, only while the object holds another: the row Desired alone says it.
+  readonly asks?: number;
 }
 
 // The texts of the answers as a view joins them in one line, by a comma, that of the topology first (SPEC-0010, P7):
@@ -123,9 +125,23 @@ export function topologyAnswer(
   if (entry === undefined) {
     return none(`No item of spec.topology.workers.${workers.list} of its Cluster is named ${name}.`);
   }
-  return entry.replicas === undefined || entry.replicas === null
-    ? { text: REPLICA_WORDS.notSetByTopology, tooltip: [] }
-    : { text: REPLICA_WORDS.setByTopology, tooltip: [], target: "cluster" };
+  return numberOfTopology(entry.replicas, object);
+}
+
+// Whether the topology sets the number of an object, by the `replicas` of its entry or of its control plane, and which
+// it asks for while the object holds another, or none (SPEC-0018, P9).
+export function numberOfTopology(replicas: unknown, object: KubeObjectData): ReplicasAnswer {
+  if (replicas === undefined || replicas === null) return { text: REPLICA_WORDS.notSetByTopology, tooltip: [] };
+
+  const asked = countOf(replicas);
+  const isGiven = asked === undefined || asked === countOf(fieldsOf(object.spec)?.replicas);
+
+  return {
+    text: REPLICA_WORDS.setByTopology,
+    tooltip: [],
+    target: "cluster",
+    ...(isGiven ? {} : { asks: asked }),
+  };
 }
 
 // Who sets the replicas of an object from the answers that its kind has: that of the topology, or none for an object

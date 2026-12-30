@@ -1841,6 +1841,8 @@ describe("the control planes in the walk (SPEC-0011, The pass of SPEC-0007)", ()
     expect(details.startsWith("button[data-capi-opens], ")).toBe(true);
     expect(idsOf(details)).toEqual([
       "capi-control-plane-members-box",
+      // The button of the row Desired (SPEC-0018, P2).
+      SCALE_BUTTON,
       // The button of the row Rollout after (SPEC-0020, P1).
       "capi-restart-rollout",
       // Those of its events, which `events-section.tsx` writes, as in the details of every object (SPEC-0017, P4).

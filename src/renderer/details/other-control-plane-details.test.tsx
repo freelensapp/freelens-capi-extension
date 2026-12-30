@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { CAPTURE, fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
 import { host, Renderer } from "../../../test/freelens-extensions";
@@ -11,7 +11,8 @@ import { controlPlaneRowOf, listedControlPlanesOf, StatusMemo } from "../../comm
 import { nodeDetailsOf } from "../../common/views/node-details";
 import { otherControlPlaneDetailsOf } from "../../common/views/other-control-plane-details";
 import { isKubeadmControlPlane } from "../../common/views/references";
-import { NodeControlPlaneSections } from "./control-plane-details";
+import { closeAction, openedAction } from "../writes/action-state";
+import { NodeControlPlaneSections, scaleOfControlPlane } from "./control-plane-details";
 import { OtherControlPlaneSections } from "./other-control-plane-details";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
@@ -52,6 +53,12 @@ const V1BETA1: TreeSourceOptions = {
   resolutions: { [KAMAJI]: { ...resolved(KAMAJI, "control-plane-kamaji"), contract: "v1beta1" } as ResolvedReference },
 };
 
+// Neither the desired nor a counter.
+const withNoReplicas: Change = (plane) => {
+  delete plane.spec.replicas;
+  for (const field of Object.keys(plane.status)) if (/replicas/i.test(field)) delete plane.status[field];
+};
+
 const opened = vi.fn<(what: string) => void>();
 const target = (opens: ReplicasTarget["opens"]): ReplicasTarget => ({ opens, open: () => opened(opens) });
 const PAGE_LINKS: ControlPlaneLinks = {
@@ -80,11 +87,14 @@ function viewOf(state: string, change: Change = () => undefined, options: TreeSo
   const [listed] = listedControlPlanesOf(index.context);
   const row = controlPlaneRowOf(index.context, listed, CAPTURE, memo);
   const input = { index: index.context, row, kinds, now: CAPTURE, memo };
+  const details = otherControlPlaneDetailsOf(input);
 
   return {
-    onPage: (links: Partial<ControlPlaneLinks> = {}) => (
+    onPage: (links: Partial<ControlPlaneLinks> = {}, gone?: "object" | "cluster") => (
       <OtherControlPlaneSections
-        details={otherControlPlaneDetailsOf(input)}
+        details={details}
+        scaling={scaleOfControlPlane(input, details)}
+        gone={gone}
         links={{ ...PAGE_LINKS, ...links }}
         inTree={false}
         providers={NO_PROVIDERS}
@@ -274,13 +284,25 @@ describe("the sections of a control plane of another provider (SPEC-0011, P14)",
     expect(screen.queryByTestId("capi-control-plane-externally-managed")).toBeNull();
   });
 
+  it("have the row Desired and its button for one with no number and no counter, once its definition gives it a scale (SPEC-0018, P1, F16)", () => {
+    const scales = { ...resolved(KAMAJI, "control-plane-kamaji"), scalesReplicas: true } as ResolvedReference;
+    const view = viewOf("kamaji-healthy", withNoReplicas, { resolutions: { [KAMAJI]: scales } });
+
+    onTestFinished(() => act(() => closeAction()));
+    for (const place of [view.onPage(), view.inTree()]) {
+      const { unmount } = render(place);
+
+      expect(screen.queryByTestId("capi-control-plane-no-replicas")).toBeNull();
+      expect(valueOf("capi-control-plane-counter-desired")).toBe("N/A, not written yet Scale");
+      fireEvent.click(screen.getByRole("button", { name: `Scale KamajiControlPlane ${NAME}` }));
+      expect(openedAction()?.action.plan("3").writes).toMatchObject([{ path: "/spec/replicas", from: null, to: 3 }]);
+      act(() => closeAction());
+      unmount();
+    }
+  });
+
   it("say N/A, with why, for a kind that keeps no replicas, with no counter and nothing of who sets them", () => {
-    render(
-      viewOf("kamaji-healthy", (plane) => {
-        delete plane.spec.replicas;
-        for (const field of Object.keys(plane.status)) if (/replicas/i.test(field)) delete plane.status[field];
-      }).onPage(),
-    );
+    render(viewOf("kamaji-healthy", withNoReplicas).onPage());
 
     const section = screen.getByTestId(REPLICAS);
 
@@ -288,6 +310,36 @@ describe("the sections of a control plane of another provider (SPEC-0011, P14)",
     expect(section.querySelector("[data-drawer-item-name]")?.textContent).toBe("Replicas");
     expect(valueOf("capi-control-plane-no-replicas")).toBe("N/A");
     expect(tooltipOf("capi-control-plane-no-replicas")).toEqual(["a kind that keeps no replicas"]);
+    // Nor a button beside it (SPEC-0018, P1).
+    expect(screen.queryByTestId("capi-scale")).toBeNull();
+  });
+
+  it("end the row Desired with the button Scale, which writes the number of the control plane, on the page and in the tree, off once it is gone (SPEC-0018, P1, P2, P4)", () => {
+    const view = viewOf("kamaji-healthy");
+    const button = () => screen.getByRole("button", { name: `Scale KamajiControlPlane ${NAME}` });
+
+    onTestFinished(() => act(() => closeAction()));
+    for (const place of [view.onPage(), view.inTree()]) {
+      const { unmount } = render(place);
+
+      expect(valueOf("capi-control-plane-counter-desired")).toBe("1 replica Scale");
+      fireEvent.click(button());
+      expect(openedAction()?.action.plan("3").writes).toEqual([
+        expect.objectContaining({
+          target: expect.objectContaining({ kind: "KamajiControlPlane", resource: "kamajicontrolplanes", name: NAME }),
+          path: "/spec/replicas",
+        }),
+      ]);
+      // In the unit of its counters.
+      expect(openedAction()?.action.plan("3").then).toContain("Its provider brings it to 3 replicas, in its own way.");
+      act(() => closeAction());
+      unmount();
+    }
+    render(view.onPage({}, "object"));
+    expect(button().getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(button().getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "The KamajiControlPlane is not there any more.",
+    );
   });
 
   it("say how the available of the contract v1beta1 is computed", () => {
@@ -321,7 +373,7 @@ describe("the sections of a control plane of another provider (SPEC-0011, P14)",
     unmount();
     render(view.inTree());
     expect(doors()).toEqual([`node:cluster.x-k8s.io/Cluster/${NAME}`]);
-    fireEvent.click(within(screen.getByTestId(REPLICAS)).getByRole("button"));
+    fireEvent.click(within(screen.getByTestId(REPLICAS)).getByRole("button", { name: /^set by/ }));
     expect(opened).toHaveBeenCalledWith(`cluster.x-k8s.io/Cluster/${NAME}`);
   });
 

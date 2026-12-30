@@ -69,7 +69,7 @@ import { providersObjects } from "../reads/providers-read";
 import { serverAhead } from "../writes/server-clock";
 import styles from "./cluster-details.module.scss";
 import { Pending, Section, ViewState, viewHostOf } from "./cluster-details-v1beta2";
-import { KubeadmControlPlaneSections } from "./control-plane-details";
+import { KubeadmControlPlaneSections, scaleOfControlPlane } from "./control-plane-details";
 import { ControlPlaneTemplateDrawerBody } from "./control-plane-template-details-drawer";
 import { DetailsDrawer } from "./details-drawer";
 import { ObjectEvents } from "./events-section";
@@ -90,6 +90,7 @@ import type { ControlPlaneDetails } from "../../common/views/control-plane-detai
 import type { ObjectAddress } from "../../common/views/details-address";
 import type { OtherControlPlaneDetails } from "../../common/views/other-control-plane-details";
 import type { ResolvedReference } from "../../common/views/references";
+import type { Scaling } from "../../common/views/scaling";
 import type { ViewKinds } from "../reads/cluster-namespace-read";
 import type { ClusterSource } from "../reads/cluster-source";
 import type { ControlPlanePageKinds, ReadKind } from "../reads/page-stores";
@@ -433,9 +434,10 @@ type DetailsOfKind =
   | { readonly of: "kubeadm"; readonly details: ControlPlaneDetails }
   | { readonly of: "other"; readonly details: OtherControlPlaneDetails };
 
-// What the body kept of the last control plane that it showed: the object, its row and its details.
+// What the body kept of the last control plane that it showed: the object, its row, its details and its button Scale.
 type Kept = ShownControlPlane &
   DetailsOfKind & {
+    readonly scaling: Scaling | undefined;
     // The instant of that computation, at which a control plane that is gone says the words that follow the clock.
     readonly at: number;
   };
@@ -473,7 +475,7 @@ const DrawerBody = observer(({ state, index, templates, host, metadata, reads }:
       ? { of: "kubeadm", details: controlPlaneDetailsOf(input) }
       : { of: "other", details: otherControlPlaneDetailsOf(input) };
 
-    kept.current = { object, row, ...ofKind, at: now };
+    kept.current = { object, row, ...ofKind, scaling: scaleOfControlPlane(input, ofKind.details), at: now };
   }
 
   const gone =
@@ -492,7 +494,7 @@ const DrawerBody = observer(({ state, index, templates, host, metadata, reads }:
     return state.state === "control-plane" ? null : <StateWords state={state} inPanel={!metadata} />;
   }
 
-  const { object, row, details, at } = shown;
+  const { object, row, details, scaling, at } = shown;
   const ofProviders = { lines: providersLines(providers), readOnce: readOnceAt(providers) };
   const clusterDoor = (namespace: string, name: string): ReplicasTarget => ({
     open: () => host.openCluster(namespace, name),
@@ -539,6 +541,7 @@ const DrawerBody = observer(({ state, index, templates, host, metadata, reads }:
       {shown.of === "kubeadm" ? (
         <KubeadmControlPlaneSections
           details={shown.details}
+          scaling={scaling}
           links={links}
           inTree={false}
           providers={ofProviders}
@@ -548,9 +551,11 @@ const DrawerBody = observer(({ state, index, templates, host, metadata, reads }:
       ) : (
         <OtherControlPlaneSections
           details={shown.details}
+          scaling={scaling}
           links={links}
           inTree={false}
           providers={ofProviders}
+          gone={state.state === "unnamed" ? "cluster" : gone === undefined ? undefined : "object"}
           reads={reads}
         />
       )}

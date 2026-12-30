@@ -1877,8 +1877,9 @@ the readers of the button and of the confirmation, and the steps on them, in
   that leaves it unset, and another tool, which `kubectl` plays with
   `--field-manager`, each in the words of the confirmation, which one Escape
   closes with the drawer still open; the button of the MachineSet of a
-  MachineDeployment, off with its reason; and no button on two objects whose
-  topology sets the number.
+  MachineDeployment, off with its reason; and the button of two objects whose
+  topology sets the number, on, which writes there ("The steps of the scaling
+  through a topology").
 - **A refusal** (D3): a ValidatingAdmissionPolicy that the session makes refuses
   the number 7 in that namespace alone; the confirmation shows its sentence and
   keeps the 7, no notification comes, the number stays, and 6 goes from the same
@@ -3489,8 +3490,8 @@ those of "Safety" what it writes; here is what each one checks.
   page, by the keyboard alone too, for a MachineSet in the panel of the host and
   for a MachinePool in the tree; the words about an autoscaler, about a topology
   that leaves the number unset and about another tool; the button that is off
-  with its reason and the objects with no button; a policy that refuses a
-  number, whose sentence shows; a number that changes before the request and
+  with its reason, and that of the objects whose topology sets the number; a
+  policy that refuses a number, whose sentence shows; a number that changes before the request and
   during it, a 500 after the write was applied and an object made again under
   its name; the name typed for 0; and last "Safety", which reads each request
   that is no GET whole. Its end, also when a step failed, deletes the policy
@@ -3670,7 +3671,8 @@ of its own, which the sessions that write nothing ask to be absent, the second
 has a worker of the real project remediated, the third starts a rollout of its
 MachineDeployment, the fourth scales its MachinePool and back, the fifth deletes
 a worker of it, the sixth makes and scales a MachineDeployment and a MachineSet
-of its own beside those that the others count, and with no result of an earlier
+of its own beside those that the others count, scales the workers and the control
+plane of the topologies and back, and with no result of an earlier
 run Vitest would run the largest file first. Each reaches the real project
 through the scripts, with `openRealProject`, as the tests of the real tier do,
 and finds the cluster in the catalog by `TEST_KIND_CLUSTER_NAME`,
@@ -4511,6 +4513,80 @@ because the callbacks of `page.evaluate` run in the page, and with the types
 of `@freelensapp/extensions`, which declare `globalThis.FreelensExtensionApi`
 for them.
 
+### The steps of the scaling through a topology
+
+The scaling of the workers of a topology and of the control planes (SPEC-0018,
+"Tests") is tested by steps in modules of their own, which three sessions run on
+the app that they opened: `integration/__tests__/topology-scaling-steps.ts` in the
+session of the actions and in the restricted one, and
+`integration/__tests__/topology-scaling-real-steps.ts` in the session of the
+actions on the real project. Their objects and their requests are in
+`topology-scaling-objects.ts`, tested by `test/topology-scaling-objects.test.ts`,
+and the readers of the button and of the confirmation are those of
+`actions-page.ts`. Each step names its requests that are no GET, whole and in
+their order, and one more fails it.
+
+On the cluster of the definitions the steps make, in a namespace of their own,
+`freelens-capi-actions-scaling`, the objects of `healthy`, `machine-pools` and
+`control-plane-remediating` from their files, the Cluster and the
+KamajiControlPlane of `kamaji-healthy`, and a Cluster and a KubeadmControlPlane of
+3 with no topology. The Cluster of `healthy` gets an entry of the MachinePools with
+the name of that of its MachineDeployment. No controller and no webhook of the
+project runs there, so a number written in a topology never reaches its object, and
+"which asks for" stays. Each case starts from the specs of the files, which it puts
+back:
+
+- **The number in the topology** (D1): that of a MachineDeployment from the row
+  Desired of its page, from its node in the tree and, by the keyboard alone, from
+  the table Parts, with the focus back on the button of that entry; that of a
+  MachinePool; and that of a KubeadmControlPlane, after its dry run. Each is one
+  PATCH of the Cluster, read back with every other field of the spec as it was, with
+  one notification. An entry with no object has its button off, with its reason.
+- **Another control plane** (D2): the KamajiControlPlane to 0, with its name typed.
+- **The entry moves** (D4), while the confirmation is open, which follows it, and
+  while the PATCH is on its way, which reads "Moved", and the next click writes the
+  entry of that name. Its number changes, and "Use" takes the new one. It is taken
+  away, before the request, from the details of the MachineDeployment and from the
+  table Parts, and during it, and the entry of its name in the other list is never
+  written.
+- **A kubeadm control plane with no topology** (D6), from 3 to 1: one wrong letter
+  keeps the button off, then the name, one PATCH of the object and no dry run.
+- **The check of a control plane** (D7): a ValidatingAdmissionPolicy refuses 5
+  members with the reason Invalid and 7 with Forbidden. The confirmation shows its
+  sentence with the button off, and the Cluster and its control plane keep their
+  version. An even number has its hint and leaves the button on.
+
+The restricted session has one case, with no number of its own, after those of the
+upgrade (D7): an identity that may patch the Clusters and not their control plane
+reads "Not checked" with the permission, no dry run leaves, and its button is on.
+It does not confirm.
+
+On the real project the steps scale what the topologies made, and put every number
+back, with `kubectl` when a case fails on its way:
+
+- **The workers** (R1): the MachineDeployment of `freelens-capi-md`, then the
+  MachinePool of `freelens-capi-mp`, one more and back, from the row Desired of
+  their pages. `kubectl` reads the number in the Cluster, then in the object, then
+  the counters and the Machines, and the view says the same with no reload. The pool
+  is done when it counts the replicas, with the row Current: `freelens-capi-mp` has no
+  network add-on, so none of them is ever available.
+- **The control plane** (R3) of `freelens-capi-md`: 2 is refused by the check with
+  the words of the project, and neither the Cluster nor the control plane has a new
+  generation; then 3, and 1 again with the name typed, one member at a time, with
+  the Cluster Available at each end; last, a number that `kubectl` writes on the
+  control plane itself is seen put back. An annotation holds its controller, which
+  would make a member and delete one, and the request with the number takes it off:
+  the topology hears nothing of a control plane that is paused.
+
+The steps wait for the counters and never for the activity "Scaling up", which
+lasts about 3 seconds. Their limits are twice or more what was measured by hand on
+2026-12-28: a new worker available in 38 to 56 seconds, the control plane from 1
+to 3 in 101 seconds and back in about two minutes and a half. Those of the
+MachinePool are the ones of `machine-pools-real.tests.ts`. The steps themselves, on
+a workstation on 2026-12-30, saw one worker more after 41 seconds and gone
+after 8, one Machine more of the pool after 13 and gone after 7, and
+the control plane at 3 after 112 and back at 1 after 14.
+
 ### The steps of the upgrade of a Cluster
 
 The button Upgrade of the details of a Cluster and its confirmation (SPEC-0025,
@@ -4947,6 +5023,11 @@ lists those screenshots.
   plants. The one write of the walk is the apply of the fixtures between its two
   laps, through `e2e/scripts/pre-review-apply.mts`, which the session on the
   cluster of the definitions alone imports, never that on the demo cluster.
+
+The button Scale is one of the controls that the keyboard path judges in the
+details of a control plane and of a Cluster too, where the table Parts has one for
+each part (SPEC-0018, P2). No entry presses it there: the confirmation of a scaling
+stays that of the MachineDeployment of `without-topology`.
 
 The confirmation of an upgrade is an entry of the walk too (`ACTION_ENTRIES`;
 SPEC-0025, "Changes to the approved specs"): the button Upgrade in the details
@@ -6268,6 +6349,38 @@ writes again. The entry, its files and the chosen file go at the end. While they
 are there they hold the administrator credential of that workload cluster: a run
 that was killed leaves the copy in the profile until the cluster is removed in
 the catalog. In the restricted session nothing is written.
+
+### The writes of the steps of the scaling through a topology
+
+On the cluster of the definitions the steps write in one namespace,
+`freelens-capi-actions-scaling`, through the scripts, with the target checked
+before every request, never on the current context: their objects, then the specs of
+the Clusters that their cases change and put back. The two objects of the whole
+cluster that they make are a ValidatingAdmissionPolicy and its binding, both named
+`freelens-capi-actions-control-plane`, which refuse 5 and 7 members of a
+KubeadmControlPlane in that namespace alone. Their end, also when a case failed,
+deletes the policy, the binding and the namespace. To remove by hand those that a
+run that was killed left, with the kubeconfig of that cluster:
+
+```sh
+kubectl delete validatingadmissionpolicybindings,validatingadmissionpolicies \
+  freelens-capi-actions-control-plane --ignore-not-found
+```
+
+The frame writes what a user does: a PATCH of a number in the topology of a Cluster
+of that namespace, or of a control plane there, for each confirmation that a step
+confirms, a PATCH of a control plane with `dryRun=All`, which stores nothing, and
+the questions about a permission. The restricted session writes nothing from the
+frame there: its identity has, for that case, the ClusterRole of the steps of the
+upgrade that patches the Clusters.
+
+On the real project the frame writes three numbers in the topologies of
+`freelens-capi-md` and of `freelens-capi-mp`, each twice, with the dry runs on the
+control plane of the first. On that control plane `kubectl` writes the annotation
+`cluster.x-k8s.io/paused` and a number, which the topology puts back, and takes the
+annotation away, also when the case failed. A run that was killed can leave a number
+of a topology higher than the demo has it, or that annotation, with which the
+control plane does nothing until it is taken away.
 
 ### The writes of the steps of the upgrade
 

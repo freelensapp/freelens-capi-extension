@@ -13,17 +13,23 @@ import {
 import { toldOf } from "../../common/views/cluster-access";
 import { fieldsOf, textOf } from "../../common/views/objects";
 import {
+  atIndex,
   bodyProblemOf,
   causesOf,
   changesNothing,
   changesOf,
   deleteOptionsOf,
   holdsEveryValue,
+  ITEM,
+  indexOfItem,
+  itemOf,
   jsonPatchOf,
   jsonPatchOfAnnotation,
   jsonPatchOfCheck,
+  placeOfPath,
   questionOf,
   SERVER_NOW,
+  valueAt,
   warningsOf,
 } from "../../common/views/write-requests";
 import { hearServerDate, serverNow } from "./server-clock";
@@ -80,6 +86,28 @@ export const ALLOWED_WRITES: readonly AllowedWrite[] = [
   { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/replicas" },
   { verb: "patch", group: "cluster.x-k8s.io", resource: "machinesets", path: "/spec/replicas" },
   { verb: "patch", group: "cluster.x-k8s.io", resource: "machinepools", path: "/spec/replicas" },
+  // The number in the topology of a Cluster, `<n>` the index of an entry found by its name (SPEC-0018, P3, G2).
+  {
+    verb: "patch",
+    group: "cluster.x-k8s.io",
+    resource: "clusters",
+    path: "/spec/topology/workers/machineDeployments/<n>/replicas",
+  },
+  {
+    verb: "patch",
+    group: "cluster.x-k8s.io",
+    resource: "clusters",
+    path: "/spec/topology/workers/machinePools/<n>/replicas",
+  },
+  { verb: "patch", group: "cluster.x-k8s.io", resource: "clusters", path: "/spec/topology/controlPlane/replicas" },
+  // The number of a control plane; of another provider under the limits of `isOnLine`.
+  {
+    verb: "patch",
+    group: "controlplane.cluster.x-k8s.io",
+    resource: "kubeadmcontrolplanes",
+    path: "/spec/replicas",
+  },
+  { verb: "patch", group: "*", resource: "*", path: "/spec/replicas" },
   // The pause of a Cluster (SPEC-0019, P1): the annotation is only ever taken away.
   { verb: "patch", group: "cluster.x-k8s.io", resource: "clusters", path: "/spec/paused", to: [true, null] },
   {
@@ -317,7 +345,10 @@ export async function readClusterClass(
 // The lines of the list that have the write, for each field that it changes.
 function assertAllowed(request: WriteRequest): readonly (readonly AllowedWrite[])[] {
   const { verb, target } = request;
-  const changes = request.verb === "patch" ? changesOf(request) : [{ path: placeOf(request), to: undefined }];
+  const changes: readonly { readonly path: string; readonly to: FieldPatch["to"] | undefined }[] =
+    request.verb === "patch"
+      ? changesOf(request).map((change) => ({ path: placeOfChange(change.path, request), to: change.to }))
+      : [{ path: placeOf(request), to: undefined }];
 
   return changes.map(({ path, to }) => {
     const lines = ALLOWED_WRITES.filter(
@@ -333,6 +364,14 @@ function assertAllowed(request: WriteRequest): readonly (readonly AllowedWrite[]
     }
     return lines;
   });
+}
+
+// The place of a field on the list, with no index. A field of an item that no guard names is on no line: by its index
+// alone the write could reach another item (SPEC-0018, G2).
+function placeOfChange(path: string, { guards }: FieldPatch): string {
+  const place = placeOfPath(path);
+
+  return !place.includes(ITEM) || itemOf({ path, guards }) !== undefined ? place : `${path}, whose item has no name`;
 }
 
 // A body off its target, or with more than `ObjectBody` has, is a defect of the code, as a write off the list is (G9).
@@ -391,15 +430,26 @@ async function outcomeOf(request: FieldPatch): Promise<WriteOutcome> {
 
   if (failure === undefined) return { state: "accepted", late: false };
   if (failure.code === 404) return { state: "gone" };
-  // A 422 is a value that changed as well as a refusal, with the same words (K1): the object tells them apart.
+  // A 422 is an item that moved or a value that changed as well as a refusal, with the same words (K1): the object tells
+  // them apart.
   if (isRefusal(failure) && failure.code !== 422) return { state: "refused", ...failure };
 
   const read = await readAgain(request);
 
   if (read === "gone") return { state: "gone" };
   if (read !== "not-read") {
-    if (isWritten(request, read.object)) return { state: "accepted", late: true };
-    if (!isAsBefore(request, read.object)) return { state: "changed", now: valueAt(read.object, request.path) };
+    // An item by its name, wherever it is by now, and in its own list alone.
+    const item = itemOf(request);
+    const index = item === undefined ? undefined : indexOfItem(read.object, item.list, item.name);
+
+    if (item !== undefined && index === undefined) return { state: "gone", item: item.name };
+
+    const now = item === undefined || index === undefined ? request : atIndex(request, item, index);
+
+    if (isWritten(now, read.object)) return { state: "accepted", late: true };
+    if (!isAsBefore(now, read.object)) return { state: "changed", now: valueAt(read.object, now.path) };
+    // The value is that of before: the 422 is of the test of the name.
+    if (isRefusal(failure) && index !== item?.index) return { state: "moved" };
   }
   return isRefusal(failure)
     ? { state: "refused", ...failure }
@@ -658,8 +708,7 @@ async function readObject(target: NewTarget, stop?: AbortSignal): Promise<Fields
   }
 }
 
-// The object of a patch as it is now. No path of `ALLOWED_WRITES` goes through a list yet: the line that brings one
-// brings the search of its item by its name.
+// The object of a patch as it is now. A write that goes through a list finds its item there by its name (`outcomeOf`).
 async function readAgain({ target }: FieldPatch): Promise<"gone" | "not-read" | { readonly object: Fields }> {
   const object = await readObject(target);
 
@@ -667,17 +716,7 @@ async function readAgain({ target }: FieldPatch): Promise<"gone" | "not-read" | 
   return object === "none" || uidOf(object) !== target.uid ? "gone" : { object };
 }
 
-// The value of a field by its JSON pointer, null for one that is not set, as in a request.
-function valueAt(object: unknown, path: string): unknown {
-  const keys = path
-    .split("/")
-    .slice(1)
-    .map((key) => key.replaceAll("~1", "/").replaceAll("~0", "~"));
-
-  return keys.reduce<unknown>((parent, key) => fieldsOf(parent)?.[key], object) ?? null;
-}
-
-// The guards of a field beside the one written; one with a text is the name of an item of a list.
+// The guards of a field beside the one written; one with a text is the name of an item of a list, by which it was found.
 function fieldGuardsOf({ guards }: FieldPatch) {
   return guards.filter(({ value }) => typeof value !== "string");
 }

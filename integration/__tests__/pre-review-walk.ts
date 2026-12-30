@@ -2455,7 +2455,7 @@ const CLUSTER_TABLE_BOXES = ["control-plane-machines", "workers", "topology-part
   .map((section) => `[data-testid="capi-details-${section}"]`)
   .join(", ");
 
-// The button Scale of the row Desired, on or off.
+// The button Scale of the row Desired, or of each part of a topology, on or off.
 const SCALE_CONTROL = `[data-testid="${SCALE_BUTTON}"]`;
 const ACCESS_CONTROLS = '[data-testid="capi-details-section-access"] button';
 
@@ -2516,8 +2516,9 @@ const UPGRADE_CONTROL = `[data-testid="${UPGRADE_BUTTON}"]`;
 // claim or of an address the buttons that say what they open and the copy of the address; on the page of the runtime
 // extensions the button of the name of each row, and in the details of an ExtensionConfig the buttons that say what they
 // open, the copies of the names of its handlers and the box of their table; in the details of any object the buttons
-// of its events, each a button of the extension; in those of a MachineDeployment, of a MachineSet and of a MachinePool, on
-// their pages, in the panel and at a node of the tree, the button Scale (SPEC-0018, P2); in those of a
+// of its events, each a button of the extension; in those of a MachineDeployment, of a MachineSet, of a MachinePool and of a
+// control plane, on their pages, in the panel and at a node of the tree, the button Scale, and in those of a Cluster one
+// for each part of its topology, in the box of their table (SPEC-0018, P2); in those of a
 // MachineDeployment and of a KubeadmControlPlane, in the same places, the button Restart rollout (SPEC-0020, P1), each a
 // stop also while it is off (P4 of both); and in the details of a Cluster, on its page and at the root of its tree, and
 // of a Machine, on its page and at its node, the bin of the toolbar, a stop on or off, and in those of a Cluster its
@@ -2533,7 +2534,7 @@ export function keyboardControlsOf(entry: Entry): string {
     case "clusters":
       return '[data-testid="capi-cluster-name"] button, [data-testid="capi-cluster-class"] button';
     case "cluster-details":
-      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${UPGRADE_CONTROL}, ${ACCESS_CONTROLS}, ${DELETE_CONTROL}, ${PAUSE_CONTROLS}, ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${UPGRADE_CONTROL}, ${SCALE_CONTROL}, ${ACCESS_CONTROLS}, ${DELETE_CONTROL}, ${PAUSE_CONTROLS}, ${EVENTS_BUTTONS}`;
     case "host-details":
       return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${UPGRADE_CONTROL}, ${ACCESS_CONTROLS}, ${NODE_CONTROL}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${EVENTS_BUTTONS}`;
     case "node-details":
@@ -2559,7 +2560,7 @@ export function keyboardControlsOf(entry: Entry): string {
     case "control-planes":
       return '[data-testid="capi-control-plane-name"] button, [data-testid="capi-control-plane-cluster-link"], [data-testid="capi-control-planes-cluster-chip"]';
     case "control-plane-details":
-      return `button[data-capi-opens], [data-testid="capi-control-plane-members-box"][tabindex="0"], ${RESTART_CONTROL}, ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="capi-control-plane-members-box"][tabindex="0"], ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${EVENTS_BUTTONS}`;
     case "cluster-classes":
       return '[data-testid="capi-class-name"] button, [data-testid="capi-class-clusters-link"]';
     case "cluster-class-details":

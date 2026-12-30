@@ -778,6 +778,10 @@ written":
   the Cluster, and `Available` Unknown on the control plane. So the control
   plane itself does not say that it is lost, and the refusal comes before.
 
+For R4, with the control planes of SPEC-0018: its step R3, which has the control
+plane at three too, is there now, and the case stays a step of its own all the same,
+so that neither of the two fails for the other.
+
 Decided while implementing the marks, under the delegation for milestone 3 and
 not by the maintainer:
 
@@ -864,7 +868,7 @@ not by the maintainer:
   an Enter that is heard twice opens one confirmation.
 - **The open menu** is one entry of the walk of SPEC-0007.
 - **R2 scales with `kubectl`**, on the entry of the Cluster, since the scaling
-  through a topology of SPEC-0018 is not there yet.
+  through a topology of SPEC-0018 was not there when the step was written.
 - **R3 does not wait to see Unhealthy and Remediating** in the details: the owner
   deletes the Machine 0.2 seconds after the verdict, and one that is being deleted
   has no health and names the deletion alone. The step reads the four conditions with

@@ -103,10 +103,12 @@ variant.
 ## Walk through the Clusters
 
 The view of the Clusters ([SPEC-0004](../specs/SPEC-0004-clusters.md)) reads,
-and writes nothing but the pause of a Cluster, which Pause and Resume in its
-details write once you confirm them
-([SPEC-0019](../specs/SPEC-0019-pause-and-resume.md)); what each part shows is in
-[DESIGN.md](DESIGN.md).
+and writes nothing but what a button of the details writes once you confirm it:
+Pause and Resume the pause of a Cluster
+([SPEC-0019](../specs/SPEC-0019-pause-and-resume.md)), and Scale, in the cell
+Replicas of each part of the topology, the number of that part in the topology
+([SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md)). No step asks for a
+scaling. What each part shows is in [DESIGN.md](DESIGN.md).
 
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: clusters demo -->
@@ -149,7 +151,9 @@ details write once you confirm them
    Once you confirm it on `freelens-capi-md`, the row "Paused objects" counts the
    objects that say that they are paused, and the line that says how the Cluster
    is paused ends with "Resume", which lists what waited. Resume it before you go
-   on.
+   on. In the topology, the Replicas of each part end with the button "Scale": its
+   confirmation says that the number is written in the topology of the Cluster, and
+   Cancel writes nothing.
 <!-- pre-review: host-details demo-md -->
 <!-- pre-review: host-details demo-mp -->
 3. **The details of Freelens.** Freelens keeps its own list and details of the
@@ -260,9 +264,10 @@ each part shows is in [DESIGN.md](DESIGN.md).
 
 The tree of a Cluster ([SPEC-0005](../specs/SPEC-0005-cluster-tree.md)) reads,
 and writes nothing but what the buttons Scale and Restart rollout of the details
-of its workers and of its control plane, Pause and Resume of those of its root,
-and Delete and the marks of those of a Machine, write once you confirm it, as on
-their pages; what each part shows is in [DESIGN.md](DESIGN.md). No step asks for a restart.
+of its workers and of its control plane, Pause, Resume and the Scale of each part
+of the topology in those of its root, and Delete and the marks of those of a
+Machine, write once you confirm it, as on their pages; what each part shows is in
+[DESIGN.md](DESIGN.md). No step asks for a restart.
 
 <!-- pre-review: cluster-tree demo-md -->
 <!-- pre-review: cluster-tree demo-mp -->
@@ -457,8 +462,8 @@ Scale the number
 ([SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md)), and Restart rollout
 the date of a MachineDeployment
 ([SPEC-0020](../specs/SPEC-0020-restarting-a-rollout.md)). The MachineDeployment of
-the demo has no button Scale, since the topology of its Cluster sets the number,
-and no step asks for a restart. What each part shows is in
+the demo has its number from the topology of its Cluster, so its button Scale
+writes there, in the Cluster. No step asks for a scaling or for a restart. What each part shows is in
 [DESIGN.md](DESIGN.md). Steps 6 to 8 write to the demo cluster with the tools of
 the project, so that the pages have something to follow.
 
@@ -611,8 +616,9 @@ the project, so that the pages have something to follow.
 The page of the MachinePools ([SPEC-0010](../specs/SPEC-0010-machine-pools.md))
 reads, and writes nothing but the number that the button Scale of the details
 writes once you confirm it
-([SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md)); the MachinePool of
-the demo has no such button, since the topology of its Cluster sets the number.
+([SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md)). The MachinePool of
+the demo has its number from the topology of its Cluster, so the button writes
+there, in the Cluster. No step asks for it.
 What each part shows is in [DESIGN.md](DESIGN.md).
 
 <!-- pre-review: sidebar demo -->
@@ -689,9 +695,12 @@ What each part shows is in [DESIGN.md](DESIGN.md).
 The page of the control planes
 ([SPEC-0011](../specs/SPEC-0011-control-planes.md)) writes nothing by itself;
 what each part shows is in [DESIGN.md](DESIGN.md). In the details of a
-KubeadmControlPlane the button "Restart rollout" writes, once its confirmation
-is confirmed ([SPEC-0020](../specs/SPEC-0020-restarting-a-rollout.md)). No step
-asks for it: step 5 starts a rollout with the tool of the project.
+KubeadmControlPlane two buttons write once you confirm them: "Restart rollout"
+([SPEC-0020](../specs/SPEC-0020-restarting-a-rollout.md)), and "Scale"
+([SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md)), which for those of
+the demo writes in the topology of the Cluster. With a number typed, and before
+you confirm, Scale sends the control plane a dry run, which stores nothing. No
+step asks for either: step 5 starts a rollout with the tool of the project.
 
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: control-planes demo -->

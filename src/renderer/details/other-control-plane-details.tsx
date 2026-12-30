@@ -10,6 +10,7 @@
 
 import { Renderer } from "@freelensapp/extensions";
 import { nameOf, versionOf } from "../../common/views/objects";
+import { goneScaling } from "../../common/views/scaling";
 import {
   CONTROL_PLANE_DETAIL_WORDS,
   CONTROL_PLANE_MEMBER_WORDS,
@@ -33,6 +34,7 @@ import type {
   OtherControlPlaneMachines,
   OtherControlPlanePlace,
 } from "../../common/views/other-control-plane-details";
+import type { Scaling } from "../../common/views/scaling";
 import type { ControlPlaneLinks } from "./control-plane-details";
 import type { ProvidersOfNode } from "./node-status";
 
@@ -146,11 +148,16 @@ function MachinesView({
 
 export interface OtherControlPlaneSectionsProps {
   readonly details: OtherControlPlaneDetails;
+  // Its button Scale, as `scaleOfControlPlane` gives it; off for one that is gone (SPEC-0018, P4).
+  readonly scaling?: Scaling;
   readonly links: ControlPlaneLinks;
   // The section Place with its Cluster, on the page; in the tree the rows of the place of the node say where it stands,
   // and the other rows of Place follow them.
   readonly inTree: boolean;
   readonly providers: ProvidersOfNode;
+  // The view shows this control plane no more, and keeps what it showed: nothing can be asked of it. Its kind went, or
+  // its Cluster: one that no Cluster names is no control plane (SPEC-0003, P15).
+  readonly gone?: "object" | "cluster";
   // The reads of its kind that failed, for a view with no notice of its own above it.
   readonly reads?: readonly ReadFailureView[];
 }
@@ -159,9 +166,11 @@ export interface OtherControlPlaneSectionsProps {
 // by the version of the object, and Machines by those of the Machines too.
 export function OtherControlPlaneSections({
   details,
+  scaling,
   links,
   inTree,
   providers,
+  gone,
   reads,
 }: OtherControlPlaneSectionsProps): ReactElement {
   const { object, place, replicas, machines, conditions } = details;
@@ -197,6 +206,11 @@ export function OtherControlPlaneSections({
             counters={replicas.counters}
             setBy={replicas.setBy}
             targets={{ cluster: links.cluster(place.cluster.namespace, place.cluster.name) }}
+            scale={
+              gone !== undefined && scaling !== undefined
+                ? goneScaling(scaling, gone === "cluster" ? "Cluster" : undefined)
+                : scaling
+            }
             testIds={TEST_IDS}
           />
         ),

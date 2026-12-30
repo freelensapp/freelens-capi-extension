@@ -229,6 +229,57 @@ describe("a reference of the contract (P3)", () => {
   });
 });
 
+// The number of a control plane that another provider serves (SPEC-0018, F16, P1).
+describe("the scale of the version that a reference resolves to", () => {
+  const GROUP = "controlplane.example.com";
+  const reference = { apiGroup: GROUP, kind: "Goose", name: "one" };
+  const replicas = { scale: { specReplicasPath: ".spec.replicas", statusReplicasPath: ".status.replicas" } };
+  const served = (versions: readonly object[], labels: object = { "cluster.x-k8s.io/v1beta2": "v1" }) =>
+    definitionOf({
+      metadata: { name: `geese.${GROUP}`, labels },
+      spec: { group: GROUP, names: { kind: "Goose", plural: "geese" }, scope: "Namespaced", versions },
+    } as never) as DefinitionData;
+
+  it("is on spec.replicas, or is not said at all", () => {
+    const version = { name: "v1", served: true, storage: true };
+
+    expect(served([{ ...version, subresources: replicas }]).versions).toStrictEqual([
+      { ...version, scalesReplicas: true },
+    ]);
+    for (const subresources of [
+      undefined,
+      {},
+      { status: {} },
+      { scale: {} },
+      { scale: { specReplicasPath: ".spec.size", statusReplicasPath: ".spec.replicas" } },
+    ]) {
+      expect(served([{ ...version, subresources }]).versions).toStrictEqual([version]);
+    }
+  });
+
+  it("is that of the version of the contract, and of no other", () => {
+    const of = (...versions: object[]) => resolveReference(reference, { state: "read", definition: served(versions) });
+    const scaled = { name: "v1", served: true, storage: true, subresources: replicas };
+    const bare = { name: "v1", served: true, storage: true };
+
+    expect(of({ ...bare, name: "v2" }, scaled)).toMatchObject({ apiVersion: `${GROUP}/v1`, scalesReplicas: true });
+    expect(of({ ...scaled, name: "v2" }, bare)).not.toHaveProperty("scalesReplicas");
+    // The label names a version that the definition has not.
+    expect(of({ ...scaled, name: "v2" })).not.toHaveProperty("scalesReplicas");
+  });
+
+  it("is that of the version of a pool with no contract too", () => {
+    const of = (subresources: object) =>
+      resolvePool(reference, {
+        state: "read",
+        definition: served([{ name: "v1", served: true, storage: true, subresources }], {}),
+      });
+
+    expect(of(replicas)).toMatchObject({ contract: undefined, scalesReplicas: true });
+    expect(of({})).not.toHaveProperty("scalesReplicas");
+  });
+});
+
 describe("the ClusterClass of a Cluster (SPEC-0001, R3.12)", () => {
   function clusterWith(classRef: unknown): ClusterObject {
     return {

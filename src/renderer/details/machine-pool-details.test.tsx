@@ -358,7 +358,7 @@ describe("the sections of the details of a MachinePool (SPEC-0010, The details)"
     expect(rows("status").slice(0, 2)).toEqual(["Health: Unhealthy", "Rests on: 0 of 1 Machines available"]);
     expect(rows("place")).toEqual([`Cluster: ${POOLS}`, "Topology: mp-0, managed by the topology of its Cluster"]);
     expect(rows("replicas")).toEqual([
-      "Desired: 1 Machine, set by the topology of its Cluster",
+      "Desired: 1 Machine, set by the topology of its Cluster Scale",
       "Current: 1 Machine",
       "Ready: 0 Machines",
       "Available: 0 Machines",
@@ -398,7 +398,7 @@ describe("the sections of the details of a MachinePool (SPEC-0010, The details)"
     expect(sectionIds()).toEqual(Object.values(SECTIONS));
     expect(rows("status")[0]).toBe("Health: Unknown");
     expect(rows("replicas")).toEqual([
-      "Desired: 1 replica, set by the topology of its Cluster",
+      "Desired: 1 replica, set by the topology of its Cluster Scale",
       "Current: 1 replica",
       "Ready: 1 replica",
       "Available: 1 replica",
@@ -687,7 +687,7 @@ describe("the Status section (SPEC-0010, The details, 2; P4, P9, P15)", () => {
 
     expect(rows("status")[1]).toBe("Rests on: 0 of 1 (spinner) available");
     expect(rows("replicas")).toEqual([
-      "Desired: 1 (spinner), set by the topology of its Cluster",
+      "Desired: 1 (spinner), set by the topology of its Cluster Scale",
       "Current: 1 (spinner)",
       "Ready: 0 (spinner)",
       "Available: 0 (spinner)",
@@ -890,7 +890,7 @@ describe("the sections Place and Replicas (SPEC-0010, The details, 3 and 4; P7)"
   });
 
   it.each([
-    ["scalingUp", "Desired: 5 replicas, set by the topology of its Cluster", 1],
+    ["scalingUp", "Desired: 5 replicas, set by the topology of its Cluster Scale", 1],
     ["twoVersions", "Desired: 2 replicas, not set by the topology Scale", 0],
     ["deleting", "Desired: 2 replicas, no entry of the topology found Scale", 0],
   ] as const)(
@@ -1721,7 +1721,7 @@ describe("the button Scale (SPEC-0018, P1, P2, P4)", () => {
   it.each([
     ["on for one that no topology sizes", free, "on"],
     ["on for one whose topology leaves the number unset", () => stateView("twoVersions"), "on"],
-    ["not there for one whose number the topology sets", () => viewOf(WITH_MACHINES), undefined],
+    ["on for one whose number the topology sets", () => viewOf(WITH_MACHINES), "on"],
     [
       "off for one with no entry in the topology",
       () => stateView("deleting"),
@@ -1738,15 +1738,37 @@ describe("the button Scale (SPEC-0018, P1, P2, P4)", () => {
 
       await settle();
       expect(scaleSays()).toBe(says);
-      if (says !== undefined) {
-        const button = screen.getByRole("button", { name: `Scale MachinePool ${view.name}` });
-        const row = button.closest('[data-testid="capi-machine-pool-counter-desired"] .value');
 
-        // Nothing that is seen comes after it.
-        expect([...(row?.children ?? [])].filter((element) => !element.hasAttribute("hidden")).at(-1)).toBe(button);
-      }
+      const button = screen.getByRole("button", { name: `Scale MachinePool ${view.name}` });
+      const row = button.closest('[data-testid="capi-machine-pool-counter-desired"] .value');
+
+      // Nothing that is seen comes after it.
+      expect([...(row?.children ?? [])].filter((element) => !element.hasAttribute("hidden")).at(-1)).toBe(button);
       unmount();
     }
+  });
+
+  it("writes the entry of the Cluster whose topology sets the number, which a paused one holds, on the page and in the tree", () => {
+    const paused = viewOf(WITH_MACHINES, (objects) => {
+      Object.assign(named(objects, "Cluster").metadata, { annotations: { "cluster.x-k8s.io/paused": "" } });
+    });
+    const held = "The topology of the Cluster is paused: the MachinePool gets the number when the pause ends.";
+
+    for (const show of [page, inTree] as const) {
+      const { unmount } = show(paused);
+
+      expect(thenOf("9")).toContain(held);
+      expect(openedAction()?.action.plan("9").writes).toEqual([
+        expect.objectContaining({
+          target: expect.objectContaining({ kind: "Cluster", name: POOLS }),
+          label: expect.stringMatching(/^spec\.topology\.workers\.machinePools\[[^\]]+\]\.replicas$/),
+        }),
+      ]);
+      act(() => closeAction());
+      unmount();
+    }
+    page(viewOf(WITH_MACHINES));
+    expect(thenOf("9")).not.toContain(held);
   });
 
   it.each([
@@ -1907,7 +1929,11 @@ describe("the states of a view of one MachinePool (SPEC-0010, The states that ar
     expect(screen.getByTestId("capi-details-gone").textContent).toBe(
       "This MachinePool is not there any more: what it showed is kept until the details close.",
     );
-    expect(sharedWords(container)).toEqual(shown);
+    // Nothing can be asked of it any more: its button is off, and says why (SPEC-0018, P4).
+    expect(sharedWords(container)).toEqual({
+      ...shown,
+      [SECTIONS.replicas]: shown[SECTIONS.replicas].replace(" Scale", " ScaleThe MachinePool is not there any more."),
+    });
     expect(targetsBySection(container)).toEqual(targets);
 
     rerender(of(without, "no-such"));

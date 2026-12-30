@@ -22,6 +22,7 @@
 import { CONTRACT_LABELS, compareApiVersions, parseContractLabel } from "../parsers/contract-label";
 import { CLUSTER_NAME_LABEL } from "../status/index";
 import { fieldsOf, groupOf, listOf, namespaceOf, textOf } from "./objects";
+import { valueAt } from "./write-requests";
 
 import type { ContractVersion } from "../parsers/contract-label";
 import type { KubeObjectData, ProviderRole } from "../status/index";
@@ -55,6 +56,8 @@ export interface DefinitionVersion {
   readonly name: string;
   readonly served: boolean;
   readonly storage: boolean;
+  // Its scale writes `.spec.replicas` (SPEC-0018, F16); absent for a version with no scale, or with another path.
+  readonly scalesReplicas?: true;
 }
 
 // The read of the definition of the kind that a reference names.
@@ -78,6 +81,8 @@ export type ResolvedReference =
       readonly contract: ContractVersion;
       // The manifest label of the provider that serves the kind, when its definition names one (SPEC-0003, P24).
       readonly provider: string | undefined;
+      // That version has a scale whose number is `spec.replicas` (SPEC-0018, P1); absent for any other.
+      readonly scalesReplicas?: true;
     }
   | {
       readonly state: "unresolved";
@@ -127,7 +132,17 @@ export function definitionOf(object: KubeObjectData): DefinitionData | undefined
       const version = fieldsOf(entry);
       const name = textOf(version?.name);
 
-      return name === undefined ? [] : [{ name, served: version?.served === true, storage: version?.storage === true }];
+      if (name === undefined) return [];
+      return [
+        {
+          name,
+          served: version?.served === true,
+          storage: version?.storage === true,
+          ...(valueAt(version, "/subresources/scale/specReplicasPath") === ".spec.replicas"
+            ? { scalesReplicas: true as const }
+            : {}),
+        },
+      ];
     }),
     namespaced: spec?.scope !== "Cluster",
   };
@@ -549,7 +564,15 @@ export function resolveReference(reference: ContractReference, read: DefinitionR
     plural: definition.plural,
     contract: contract.contract,
     provider: providerOf(definition),
+    ...scaleOf(definition.versions.find(({ name }) => name === contract.version)),
   };
+}
+
+// The scale of the version that a reference resolved to, in no member for one that writes no `spec.replicas`.
+export function scaleOf(
+  version: Pick<DefinitionVersion, "scalesReplicas"> | undefined,
+): Pick<DefinitionVersion, "scalesReplicas"> {
+  return version?.scalesReplicas === true ? { scalesReplicas: true } : {};
 }
 
 function providerOf(definition: DefinitionData): string | undefined {
@@ -593,6 +616,7 @@ export function resolvePool(reference: ContractReference, read: DefinitionRead):
     plural: definition.plural,
     contract: undefined,
     provider: providerOf(definition),
+    ...scaleOf(version),
     namespaced: definition.namespaced,
   };
 }

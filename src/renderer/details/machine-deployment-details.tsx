@@ -27,6 +27,7 @@
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
 import { useState } from "react";
+import { clusterStatusesOf } from "../../common/views/action-facts";
 import { activityCell, healthCell } from "../../common/views/cluster-cells";
 import { machineDeploymentRowOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf } from "../../common/views/details-address";
@@ -367,6 +368,8 @@ export interface MachineDeploymentSectionsProps {
   // What the tree computed for the control plane of its Cluster, which the page and the panel do not read, for its button
   // Scale (SPEC-0018, P7).
   readonly controlPlane?: ObjectStatus;
+  // What the model computed for its Cluster, which can hold back a number that its topology gives (SPEC-0018, P7).
+  readonly clusterStatus?: ObjectStatus;
   // The namespace no longer holds this one, and the view keeps what it showed: nothing can be asked of it (SPEC-0018,
   // SPEC-0020, P4).
   readonly gone?: boolean;
@@ -383,6 +386,7 @@ export function MachineDeploymentSections({
   providers,
   reads,
   controlPlane,
+  clusterStatus,
   gone = false,
 }: MachineDeploymentSectionsProps): ReactElement {
   const { replicas, remediation, conditions } = details;
@@ -393,7 +397,15 @@ export function MachineDeploymentSections({
   const setsKey = [resetKey, ...(sets.state === "rows" ? sets.rows.map(({ set }) => versionOf(set)) : [])].join(" ");
   const scale = scalingOf(
     details.deployment,
-    { kind: "MachineDeployment", status: row.status, setBy: replicas.setBy, unit: "Machines", controlPlane, gone },
+    {
+      kind: "MachineDeployment",
+      status: row.status,
+      setBy: replicas.setBy,
+      unit: "Machines",
+      controlPlane,
+      clusterStatus,
+      gone,
+    },
     row.cluster,
   );
   const section = (children: ReactElement, key = resetKey) => <Section resetKey={key}>{children}</Section>;
@@ -474,7 +486,7 @@ export const NodeMachineDeploymentSections = observer(
 
     memo.sweep();
 
-    const details = machineDeploymentDetailsOf({
+    const input = {
       index: context.index,
       row,
       now: Date.now(),
@@ -482,7 +494,8 @@ export const NodeMachineDeploymentSections = observer(
       memo,
       kinds: context.objects,
       statusOf,
-    });
+    };
+    const details = machineDeploymentDetailsOf(input);
     const { place, rollout } = details;
     const doorOf = (node: string): ReplicasTarget => ({ open: () => openNode(node), opens: `node:${node}` });
     const nodeLinks: MachineDeploymentLinks = {
@@ -513,6 +526,7 @@ export const NodeMachineDeploymentSections = observer(
           place={false}
           providers={providers}
           controlPlane={controlPlaneStatusOf(row.cluster, statusOf)}
+          clusterStatus={clusterStatusesOf(input, row.cluster).cluster}
         />
       </>
     );
@@ -527,7 +541,12 @@ export interface MachineDeploymentSource extends ReplicaSource {
   machineDeployments(): KindObjects<MachineDeploymentObject>;
 }
 
-type Shown = ReplicaShown<MachineDeploymentRow, MachineDeploymentDetails>;
+// The row, with what the model computed for its Cluster.
+interface ShownRow extends MachineDeploymentRow {
+  readonly clusterStatus: ObjectStatus | undefined;
+}
+
+type Shown = ReplicaShown<ShownRow, MachineDeploymentDetails>;
 
 // The results of the model that the view shows, for the time at which one of them says something else: those of the
 // object, of its MachineSets and of their Machines, which the counts of the sections Machines and Rollout rest on; and
@@ -555,7 +574,7 @@ function* resultsOf(
 export const { View: MachineDeploymentView, SourcedView: SourcedMachineDeploymentView } = replicaViewsOf<
   MachineDeploymentObject,
   MachineDeploymentSource,
-  MachineDeploymentRow,
+  ShownRow,
   MachineDeploymentDetails,
   MachineDeploymentLinks
 >({
@@ -570,7 +589,10 @@ export const { View: MachineDeploymentView, SourcedView: SourcedMachineDeploymen
   shownOf: (deployment, { index, now, memo, kinds }) => {
     const row = machineDeploymentRowOf(index, deployment, now, memo);
 
-    return { row, details: machineDeploymentDetailsOf({ index, row, now, ahead: serverAhead(), memo, kinds }) };
+    return {
+      row: { ...row, clusterStatus: clusterStatusesOf({ index, now, memo }, row.cluster).cluster },
+      details: machineDeploymentDetailsOf({ index, row, now, ahead: serverAhead(), memo, kinds }),
+    };
   },
   objectOf: ({ row }) => row.deployment,
   clusterOf: ({ details }) => details.place.cluster,
@@ -594,7 +616,7 @@ export const { View: MachineDeploymentView, SourcedView: SourcedMachineDeploymen
   ownerName: ({ details: { place } }, links) =>
     clusterOwnerNameOf(place.cluster, links.cluster(place.cluster.namespace, place.cluster.name)),
   Sections: ({ shown: { row, details }, ...props }) => (
-    <MachineDeploymentSections {...props} details={details} row={row} place={true} />
+    <MachineDeploymentSections {...props} details={details} row={row} place={true} clusterStatus={row.clusterStatus} />
   ),
 });
 
