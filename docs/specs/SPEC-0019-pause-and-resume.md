@@ -77,10 +77,12 @@ Paths that begin with the name of a kind are under `core/reconcilers/`, and
   Machine kept its phase `Running` and its `Deleting` `False`, with the deletion
   timestamp alone to tell it (measured), and the Machines of a deleted
   MachineDeployment have no timestamp yet
-  (`machinedeployment/machinedeployment_controller.go:189,226`). Inference,
-  until R2 measures it: a pause also holds a deletion that has begun, at the
-  step that it had reached, but not what was already asked of the
-  infrastructure. Nothing takes a deletion back (inference).
+  (`machinedeployment/machinedeployment_controller.go:189,226`). A pause also
+  holds a deletion that has begun, at the step that it had reached (measured by
+  R2 on 2026-12-30: a MachineDeployment whose Machine a hook held stayed for a
+  minute once the hook was gone, and all of it went at the resume), but not what
+  was already asked of the infrastructure (inference). Nothing takes a deletion
+  back (inference).
 - **F6. When they notice.** The objects of F1 and those of the development
   provider said `Paused` `True` within a second of the pause, and `False` within
   a second of the resume, the MachineHealthChecks after 7 (measured, with no
@@ -134,8 +136,10 @@ Paths that begin with the name of a kind are under `core/reconcilers/`, and
   halfway leaves the Machines of the old one with no repair; and while a change
   waits that has no MachineSet, the revision of the MachineDeployment is empty
   (measured; `machinedeployment/machinedeployment_controller.go:486-487`) and no
-  Machine of it is repaired (inference, until R3 measures it). In an upgrade the
-  MachineDeployments whose turn comes after can wait too (inference:
+  Machine of it is repaired (measured by R3 on 2026-12-30: a minute after its
+  mark, `OwnerRemediated` of a Machine was `False`, `CannotBeRemediated`, and it
+  went at the resume, with the others). In an upgrade the MachineDeployments
+  whose turn comes after can wait too (inference:
   `exp/topology/desiredstate/desired_state.go:1156-1160`).
 - **F13. The webhooks.** None has a rule on the pause. That of a Cluster with a
   topology validates it whole at each update, so a pause and a resume are both
