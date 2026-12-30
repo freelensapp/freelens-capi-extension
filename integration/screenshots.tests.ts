@@ -37,7 +37,11 @@ import {
 } from "./__tests__/extension-helpers";
 import { extensionName } from "./__tests__/extension-pages";
 import { drawerDetailsOf } from "./__tests__/list-page";
-import { MACHINE_DEPLOYMENT_LIST, openMachineDeploymentsPage } from "./__tests__/machine-deployments-page";
+import {
+  MACHINE_DEPLOYMENT_LIST,
+  openMachineDeploymentsPage,
+  replicaSectionTestId,
+} from "./__tests__/machine-deployments-page";
 import { settle } from "./__tests__/theme-shots";
 import { openTree, until } from "./__tests__/tree-page";
 import { acknowledge, choicesOf, chooseVersion, openUpgrade } from "./__tests__/upgrade-page";
@@ -50,7 +54,10 @@ import type { Picture, PictureFacts } from "../e2e/scripts/screenshots-checks.mt
 import type { AppSession } from "./__tests__/extension-helpers";
 
 const SIZE = { width: 1440, height: 900, deviceScaleFactor: 2, mobile: false };
-const NAMESPACES = [...new Set(FLEET.map(({ namespace }) => namespace))];
+// The overview in a wider window: its six rings are then in one row, and the lists that name what is wrong in view.
+const WIDE = { ...SIZE, width: 1728, height: 1080 };
+// The namespace of the classes too, so that the overview reads those that the Clusters use.
+const NAMESPACES = [...new Set([...FLEET.map(({ namespace }) => namespace), FLEET_CLASSES_NAMESPACE])];
 const FOLDER = process.env.TEST_SCREENSHOTS_DIR || "docs/screenshots";
 
 const viewTimeout = { timeout: 60 * 1000 };
@@ -68,6 +75,7 @@ describe("the pictures of the README (SPEC-0027)", () => {
   let session: AppSession;
   let frame: Frame;
   let facts: PictureFacts;
+  let resize: (size: typeof SIZE) => Promise<unknown>;
   let capture: () => Promise<Buffer>;
 
   beforeAll(async () => {
@@ -83,7 +91,8 @@ describe("the pictures of the README (SPEC-0027)", () => {
 
     const cdp = await session.window.context().newCDPSession(session.window);
 
-    await cdp.send("Emulation.setDeviceMetricsOverride", SIZE);
+    resize = (size) => cdp.send("Emulation.setDeviceMetricsOverride", size);
+    await resize(SIZE);
     capture = async () => Buffer.from((await cdp.send("Page.captureScreenshot", { format: "png" })).data, "base64");
     frame = await openKindCluster(session);
     await selectNamespaces(frame, NAMESPACES);
@@ -93,7 +102,7 @@ describe("the pictures of the README (SPEC-0027)", () => {
   afterAll(async () => {
     await session?.close();
     real?.close();
-  });
+  }, 120 * 1000);
 
   function inState(state: FleetState): FleetCluster {
     const cluster = FLEET.find((each) => each.state === state);
@@ -163,7 +172,10 @@ describe("the pictures of the README (SPEC-0027)", () => {
       return toSection(await drawerDetailsOf(frame, CONTROL_PLANE_LIST, name), "capi-control-plane-section-members");
     },
     "rollout-dark.png": async () =>
-      toSection(await machineDeploymentOf(inState("rolling out")), "capi-details-section-rollout"),
+      toSection(
+        await machineDeploymentOf(inState("rolling out")),
+        replicaSectionTestId(MACHINE_DEPLOYMENT_LIST, "rollout"),
+      ),
     "scale-dark.png": async () => {
       const cluster = inState("healthy");
       const dialog = await openScale(frame, await machineDeploymentOf(cluster));
@@ -207,6 +219,8 @@ describe("the pictures of the README (SPEC-0027)", () => {
   it.each(picturesOf((process.env.TEST_PICTURES ?? "").split(",").filter(Boolean)))(
     "%s",
     async (picture) => {
+      await resize(picture === "overview-dark.png" ? WIDE : SIZE);
+
       const { keep, close } = await views[picture]();
 
       try {

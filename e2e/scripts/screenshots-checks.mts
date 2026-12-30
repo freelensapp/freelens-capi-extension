@@ -129,7 +129,10 @@ export function screenshotsRunOf(argv: readonly string[], platform: NodeJS.Platf
   return { freelens, extension, pictures: picturesOf(pictures) };
 }
 
-/** The user store of a new profile of the official Freelens: the cluster of the demo, and the default dark theme. */
+/**
+ * The user store of a new profile of the official Freelens: the cluster of the demo, and the default theme in its dark
+ * variant. The preference of a new profile is the variant of the system, light where nothing says it.
+ */
 export function profileOfPictures(
   folder: string,
   kubeconfig: string,
@@ -137,7 +140,12 @@ export function profileOfPictures(
   return {
     file: join(folder, "Freelens", "lens-user-store.json"),
     store: {
-      preferences: { allowErrorReporting: false, syncKubeconfigEntries: [{ filePath: kubeconfig }] },
+      preferences: {
+        allowErrorReporting: false,
+        theme: "freelens",
+        themeVariant: "dark",
+        syncKubeconfigEntries: [{ filePath: kubeconfig }],
+      },
     },
   };
 }

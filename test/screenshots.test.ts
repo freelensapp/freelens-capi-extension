@@ -121,11 +121,16 @@ describe("pnpm screenshots", () => {
     expect(() => screenshotsRunOf([], "win32", "/work")).toThrow(/On win32 it needs --freelens$/);
   });
 
-  it("gives the official Freelens a profile of its own, with the cluster of the demo", () => {
+  it("gives the official Freelens a profile of its own, with the cluster of the demo and the dark theme", () => {
     expect(profileOfPictures("/tmp/pictures", "/state/kubeconfig")).toEqual({
       file: "/tmp/pictures/Freelens/lens-user-store.json",
       store: {
-        preferences: { allowErrorReporting: false, syncKubeconfigEntries: [{ filePath: "/state/kubeconfig" }] },
+        preferences: {
+          allowErrorReporting: false,
+          theme: "freelens",
+          themeVariant: "dark",
+          syncKubeconfigEntries: [{ filePath: "/state/kubeconfig" }],
+        },
       },
     });
   });

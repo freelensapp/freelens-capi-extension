@@ -386,3 +386,15 @@ request 3 and not by the maintainer:
 - **"The extension is in development and has no release yet"** stays until the
   pull request of `1.0.0` takes it out (C14): npm shows the README of a prerelease
   to whoever looks for it by its version.
+
+Decided while the pictures were first taken, on 2026-12-30, and not by the
+maintainer:
+
+- **The dark theme is written in the profile.** A new profile of Freelens follows
+  the system, which reads as light where nothing says it, as under `xvfb-run`.
+- **`overview-dark.png` is of a wider window**, 1728x1080, at the same scale 2: its
+  six rings are then in one row, with the lists of what is wrong and of what is
+  changing in view under them. The others stay at 1440x900.
+- **The namespace of the classes is in the filter** beside the three of the fleet:
+  without it the overview reads none of the ClusterClasses that its Clusters use, and
+  says so in their ring.

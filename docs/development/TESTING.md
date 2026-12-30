@@ -548,8 +548,9 @@ workload cluster never leaves that node.
 over the fleet, run just before (SPEC-0027, P7). It starts the official Freelens
 with a profile of its own, whose one cluster is that of the demo, installs
 `@freelensapp/capi-extension@next` from npm, brings each view to its state and
-takes the window alone, 1440x900 at scale 2. It confirms no action, so it writes
-nothing to the cluster. Then it ends the application and removes the profile.
+takes the window alone, in the dark theme, 1440x900 at scale 2, and 1728x1080 for
+the overview. It confirms no action, so it writes nothing to the cluster. Then it
+ends the application and removes the profile.
 
 - `--freelens <program>` names the program of Freelens where the installer did
   not put it at its usual place, and on Windows.
