@@ -620,6 +620,16 @@ not by the maintainer:
   `restart-topology-steps.ts` and `restart-topology-real-steps.ts`, the first in a
   namespace of its own. The permission on the Clusters (P10) is held by a unit case
   alone, since no object of the restricted session has a date in its topology.
+- **What those steps leave to the ones on the object**, whose request goes the same
+  way: the name typed for a MachineDeployment of 1 replica with `maxSurge` 0 (D2), the
+  date that changes while the PATCH is on its way, and the refusal of a policy (D4).
+  They add what the topology alone has: an entry that moves in its list, a date taken
+  out of it, and the Cluster that goes, deleted by the step with what it owns left, so
+  that the MachineDeployment does not go first.
+- **R2 begins** by taking out of the topology the date that a run that was killed left,
+  and takes out its own at its end, also when a check failed.
+- **The row and its button are drawn again** at the first of the two dates that is
+  still ahead, so that the button goes on when that of the topology passes too.
 
 Not tried yet: a restart written in the topology of a real project, which R2 is to do,
 with S10 at `v1.15.1` and what the project does when the date is taken out of the

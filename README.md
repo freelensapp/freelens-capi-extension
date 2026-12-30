@@ -417,8 +417,9 @@ clock of the API server when the cluster gave it, else by that of the computer,
 and then the confirmation says so. When the topology of the Cluster sets the
 date, the time is written there, in the Cluster, and the topology gives it to the
 object; else it is written on the object. The button is off, with the reason,
-when the object or its Cluster is being deleted, when the object, its Cluster or
-its rollouts are paused, when the topology has no entry for the object, when the
+when the object or its Cluster is being deleted, when the object is paused, by
+itself or with its Cluster, when its rollouts are, when the topology that sets the
+date is, when the topology has no entry for the object, when the
 class of the Cluster sets the date, when a rollout is already
 set to start later, when there is no Machine to replace, or when it is not known
 who sets the date. Its confirmation says what is written, how many Machines are

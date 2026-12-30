@@ -224,13 +224,15 @@ Rules that hold on top of the process:
   path with an index and no test of the name throws (SPEC-0018, G2).
 - An object whose number the topology sets is scaled through its Cluster, and never
   directly: a direct write is put back within seconds and can delete Machines
-  meanwhile. For a control plane the plan has the dry run of G10 beside its write
-  (`check`; SPEC-0018, P6).
+  meanwhile. The same holds for the date of a restart, which goes to the object
+  only where the topology sets none (SPEC-0020, P2). For the number of a control
+  plane the plan has the dry run of G10 beside its write (`check`; SPEC-0018, P6).
 - Several buttons of one kind can be in one view, as Scale in the table Parts: a
   step or a test finds one by its accessible name, never by its test id alone.
 - What an action asks of its object, the target of the request, whether it is
   being deleted, an activity and the words of the drain, comes from
-  `src/common/views/action-facts.ts`.
+  `src/common/views/action-facts.ts`, and so does its field in the topology, with
+  the Cluster as the target: `fieldOfEntry` and `fieldOfControlPlane`.
 - A write of the time of now has `SERVER_NOW` as its `to`, never a date of
   `Date.now()`: `sendWrite` makes the date, by the clock of the API server
   (`src/renderer/writes/server-clock.ts`; SPEC-0020, P3). A sentence that holds the
@@ -628,6 +630,7 @@ src/
                                  #   says, and the row Rollout after in restarting.ts (SPEC-0020, P1 to P8), the same of
                                  #   the upgrade of a Cluster in upgrading.ts, with the steps of its plan in
                                  #   upgrade-plan.ts (SPEC-0025, P1 to P9), what the actions share in action-facts.ts, the
+                                 #   field of a part in the topology of its Cluster among it (SPEC-0018, G2), the
                                  #   section Topology of a Cluster with the
                                  #   stages of its upgrade in
                                  #   cluster-topology.ts (SPEC-0012, P11, P12), what a Machine, a MachinePool, a
@@ -1953,7 +1956,8 @@ address.
   Cluster takes its own from `partScalingsOf` (`src/common/views/part-scaling.ts`), which asks those two. Its `rolloutAfterOf`
   says whether `spec.rollout.after` of a KubeadmControlPlaneTemplate has passed (SPEC-0011, P13). The same row of a KubeadmControlPlane and of a
   MachineDeployment, with its count and its button, is `RolloutAfterItem` of `src/renderer/details/rollout-after.tsx`,
-  over `rolloutAfterRowOf` and `restartOf` of `src/common/views/restarting.ts` (SPEC-0020, P1, P7). The row Rollouts of a
+  over `rolloutAfterRowOf` and `restartOf` of `src/common/views/restarting.ts` (SPEC-0020, P1, P7), also where the topology sets
+  the date, and the button then writes it there (P2). The row Rollouts of a
   MachineDeployment, always there, with "Pause rollouts" or "Resume rollouts", is `RolloutsItem` of
   `src/renderer/details/rollouts-item.tsx`, over `src/common/views/rollout-pause.ts` (SPEC-0019, P7): never write "Pause"
   alone for it, which is the pause of a whole Cluster.
@@ -1997,7 +2001,7 @@ address.
   fields, as `managersOf` of `src/common/views/managed-fields.ts` gives them, and `src/renderer/read-only.test.ts`
   holds every view to that one row (SPEC-0011, P4). The confirmation of an action names who wrote its field, the number,
   the date, the version, the two forms of a pause or a mark of a Machine, by `lastManagerOf` and `managersOfField` of the same module: they follow the keys
-  of its closed list `MANAGED_FIELDS` alone, or, by `lastManagerOfEntry`, those of the number of one entry of a
+  of its closed list `MANAGED_FIELDS` alone, or, by `lastManagerOfEntry`, those of the number or of the date of one entry of a
   topology, and only names of managers leave it (SPEC-0018, G3; SPEC-0019, P5;
   SPEC-0020, "The code"; SPEC-0021, "The marks"; SPEC-0025).
 - An action that rests on more than one value gives its plan a `basis`, those values as text, and `changed`, what the

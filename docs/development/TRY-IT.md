@@ -468,7 +468,9 @@ Resume rollouts its `spec.paused`
 ([SPEC-0019](../specs/SPEC-0019-pause-and-resume.md)). The MachineDeployment of
 the demo has its number from the topology of its Cluster, so its button Scale
 writes there, in the Cluster. That topology sets no date, so Restart rollout writes
-on the MachineDeployment itself; where a topology sets one, it writes there too. No step asks for a scaling or for a restart. What each part shows is in
+on the MachineDeployment itself; where a topology sets one, that button writes in
+the Cluster and not on the MachineDeployment. No step asks for a scaling or for a
+restart. What each part shows is in
 [DESIGN.md](DESIGN.md). Steps 6 to 8 write to the demo cluster with the tools of
 the project, step 7 with its button too, so that the pages have something to
 follow.
