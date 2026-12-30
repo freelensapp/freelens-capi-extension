@@ -3,16 +3,20 @@
 // up, runs on a workstation, with `pnpm test:long` and `pnpm pre-review`.
 
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { load } from "js-yaml";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { FREELENS_RELEASE } from "../e2e/scripts/pre-review-report.mts";
 
 interface Step {
   name?: string;
+  if?: string;
+  uses?: string;
   run?: string;
   env?: Record<string, string>;
+  with?: Record<string, string>;
 }
 
 interface Job {
@@ -25,6 +29,7 @@ interface Job {
 }
 
 interface Workflow {
+  name: string;
   on: unknown;
   jobs: Record<string, Job>;
 }
@@ -53,7 +58,8 @@ const COMMANDS = [
 ];
 
 // The commands of a step that test or reach a cluster: the scripts of package.json by their names, and Vitest or a
-// script of the test environment run with no script of package.json as they are written.
+// script of the test environment run with no script of package.json as they are written. A name that has "vitest" in
+// it, as the marker of the report of the tests, is no command.
 function commandsOf(step: Step): string[] {
   const script = (step.run ?? "").replace(/^\s*#.*$/gm, "");
 
@@ -61,7 +67,7 @@ function commandsOf(step: Step): string[] {
     ...[...script.matchAll(/\bpnpm(?:\s+(?:--\S+|run))*\s+((?:test|e2e|demo|pre-review)[\w:-]*)/g)].map(
       ([, name]) => name,
     ),
-    ...(script.match(/\b(?:vitest|node e2e\/scripts\/\S+)/g) ?? []),
+    ...(script.match(/(?<![\w-])(?:vitest(?![\w.-])|node e2e\/scripts\/\S+)/g) ?? []),
   ];
 }
 
@@ -151,6 +157,15 @@ describe("the workflows that run tests", () => {
       "test-integration runs node e2e/scripts/long-suite.mts",
     ],
     [
+      "Vitest run as it is",
+      (workflow) => {
+        workflow.jobs["test-integration"].steps?.push({
+          run: "node_modules/.bin/vitest run --config vitest.config.ts",
+        });
+      },
+      "test-integration runs vitest",
+    ],
+    [
       "every session of pnpm test:integration",
       (workflow) => {
         for (const step of workflow.jobs["test-integration"].steps ?? []) delete step.env?.TEST_SCOPE;
@@ -191,18 +206,19 @@ describe("the workflow of the integration tests", () => {
   ])(
     "has the check that the branch rules require, which runs whatever the sessions did: %s ends it with %i",
     (result, status) => {
-      const [step, ...others] = check.steps ?? [];
+      const step = check.steps?.at(-1);
 
       expect(check).toMatchObject({ name: "integration tests", needs: "test-integration", if: "always()" });
-      expect(others).toEqual([]);
+      // The last, and always, so that a step before it that failed, as the summary of the reports, does not skip it.
       expect(step).toEqual({
         name: expect.any(String),
+        if: "always()",
         run: expect.any(String),
         env: { RESULT: "${{ needs.test-integration.result }}" },
       });
       // As a runner runs a step that names no shell.
       expect(
-        spawnSync("bash", ["-e", "-c", step.run ?? ""], { env: { PATH: process.env.PATH, RESULT: result } }).status,
+        spawnSync("bash", ["-e", "-c", step?.run ?? ""], { env: { PATH: process.env.PATH, RESULT: result } }).status,
       ).toBe(status);
     },
   );
@@ -214,5 +230,78 @@ describe("the workflow of the integration tests", () => {
 
     expect(sessions.strategy?.matrix.include).toEqual([{ freelens_version: FREELENS_RELEASE }]);
     expect(engines.freelens).toBe(`^${FREELENS_RELEASE.slice(1)}`);
+  });
+});
+
+// docs/development/TESTING.md, "The report of the tests".
+describe("the report of the tests", () => {
+  const folderOfReports = mkdtempSync(join(tmpdir(), "freelens-capi-test-report-"));
+  const tested: [string, string][] = [
+    ["unit-tests.yaml", "test-unit"],
+    ["integration-tests.yaml", "test-integration"],
+  ];
+
+  function reportOf(name: string, files: Record<string, string>): string {
+    const reports = join(folderOfReports, name);
+
+    mkdirSync(reports);
+    for (const [file, content] of Object.entries(files)) writeFileSync(join(reports, file), content);
+
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      [join(root, ".github/scripts/test-report.mjs"), reports],
+      { encoding: "utf8", env: { PATH: process.env.PATH } },
+    );
+
+    expect({ status, stderr }).toEqual({ status: 0, stderr: "" });
+    return stdout;
+  }
+
+  afterAll(() => {
+    rmSync(folderOfReports, { recursive: true, force: true });
+  });
+
+  it.each(tested)(
+    "has the name of its job, a file for each run of Vitest, and is uploaded whatever they did: %s",
+    (name, id) => {
+      const { name: job, steps = [] } = workflowOf(name).jobs[id];
+      const runs = steps.filter((step) => commandsOf(step).some((command) => command.startsWith("test:")));
+      const files = runs.map(({ run }) => /--reporter=junit --outputFile\.junit="([^"]+\.xml)"/.exec(run ?? "")?.[1]);
+      const upload = steps.find((step) => step.uses?.startsWith("actions/upload-artifact@"));
+
+      expect(steps[0].env?.JOB).toBe(job);
+      expect(files).not.toContain(undefined);
+      expect(new Set(files).size).toBe(runs.length);
+      expect(steps.indexOf(upload as Step)).toBeGreaterThan(steps.indexOf(runs.at(-1) as Step));
+      expect(upload).toMatchObject({ if: "always()", with: { name: expect.stringMatching(/^junit-/) } });
+    },
+  );
+
+  it("goes to the pull request from the workflows that write one, by their names", () => {
+    const { on } = workflowOf("test-report.yaml") as { on: { workflow_run: { workflows: string[] } } };
+
+    expect(on.workflow_run.workflows).toEqual(tested.map(([name]) => workflowOf(name).name));
+  });
+
+  it("says in words what failed, with what the tests wrote in code spans", () => {
+    const report = reportOf("failed", {
+      "job.txt": "unit tests\n",
+      "unit-tests.xml": `<testsuites><testsuite name="a" tests="3" failures="1" errors="0" skipped="1">
+<testcase classname="src/a.test.ts" name="a | b"><failure message="expected &lt;b&gt; @team">
+</failure></testcase></testsuite></testsuites>`,
+    });
+
+    expect(report).toContain("| ` unit tests ` | 3 | 1 | 1 | 1 | **failed** |");
+    expect(report).toContain("| ` unit tests ` | ` src/a.test.ts ` | ` a \\| b ` | ` expected <b> @team ` |");
+    // The text rules of AGENTS.md: no emoji in the text of a pull request.
+    expect(report).not.toMatch(/\p{Extended_Pictographic}/u);
+  });
+
+  it("never reads as passed with a job that has no results", () => {
+    const report = reportOf("empty", { "job.txt": "unit tests\n" });
+
+    expect(report).toContain("| ` unit tests ` | | | | | **no report** |");
+    expect(report).toContain("| **All** | **0** | **0** | **0** | **0** | **failed** |");
+    expect(report).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 });

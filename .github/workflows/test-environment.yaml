@@ -113,6 +113,19 @@ jobs:
           version: v${{ steps.kind.outputs.version }}
           install_only: true
 
+      # Docker Hub refuses anonymous pulls at times (integration-tests.yaml, the
+      # same step).
+      - name: Pull Docker Hub images through mirror.gcr.io
+        shell: bash
+        run: |
+          daemon=/etc/docker/daemon.json
+          { sudo cat "$daemon" 2>/dev/null || echo '{}'; } |
+            yq -p json -o json '.["registry-mirrors"] = ["https://mirror.gcr.io"]' > "${RUNNER_TEMP}/daemon.json"
+          sudo install -m 644 "${RUNNER_TEMP}/daemon.json" "$daemon"
+          sudo systemctl restart docker
+          docker info --format '{{json .RegistryConfig.Mirrors}}'
+          docker logout
+
       - name: Create the cluster of the definitions
         run: pnpm e2e:cluster:up:definitions
 
