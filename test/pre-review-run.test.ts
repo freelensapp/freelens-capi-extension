@@ -121,7 +121,6 @@ function checkoutOf() {
   return {
     commit: "abc",
     version: "0.0.0",
-    milestone: "M1",
     specs: [],
     paths: { checkout: "/no-checkout", home: "/no-home", temporary: "/no-temporary" },
   };

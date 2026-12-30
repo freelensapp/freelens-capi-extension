@@ -226,7 +226,8 @@ Rules that hold on top of the process:
   `ScaleButton` and `RestartButton` are, off with its reason, `aria-disabled` and
   never `disabled`; the two lines of G8; its row of the table "Write" and its verb
   in the role of the actions, in the README, and what it asks first, in
-  `docs/permissions.md`; its steps in the session `actions`, each with every
+  `docs/permissions.md`; its step in `docs/development/TRY-IT.md`, with a mark
+  that names the write; its steps in the session `actions`, each with every
   request that is no GET; its dialog in the walk of SPEC-0007, which opens it and
   closes it without confirming, and its button in `keyboardControlsOf` of that
   walk. In every session but `actions`, `actions-real`, the restricted one and the
@@ -387,7 +388,7 @@ pnpm demo:up                      # e2e:cluster:up, then how to open it in Freel
 pnpm demo:fleet [<cluster>...]    # The five workload clusters of the demo, each in a state of its own, on the real project; again from their start
 pnpm demo:down                    # Alias for e2e:cluster:down
 pnpm pre-review                   # The pass before a milestone review: Freelens dev in each theme, the walks, the report (SPEC-0007)
-pnpm pre-review walk --attach <endpoint> --profile <folder> --theme <name>:<variant> --cluster <cluster> --output <folder>
+pnpm pre-review walk --attach <endpoint> --profile <folder> --theme <name>:<variant> --cluster <cluster> --output <folder> [--packaged <extension>] # One walk of an application that is up, the official Freelens with the package of the extension too
 pnpm pre-review report <folder>... [--output <folder>] [--theme <name>:<variant>]... [--cluster <cluster>]... [--walk-only] # One report from the folders of several walks, against the walks that the run asked
 pnpm screenshots [--freelens <program>] [--extension <name or package>] [<picture>...] # The pictures of the README, in the official Freelens, over the fleet of the demo
 pnpm screenshots:take             # The same in the Freelens that is up, at FREELENS_CDP_URL
@@ -706,6 +707,8 @@ test/workflows.test.ts           # The rules of the workflows: how long a job ma
 test/long-suite.test.ts          # Unit tests of the long suite: its steps, their limits and the table of the guide
 test/readme.test.ts              # The README and docs/permissions.md against the code and the files that they name: the
                                  #   kinds, the writes, the two roles, the links and the pictures (SPEC-0027, T2)
+test/try-it.test.ts              # TRY-IT.md against the closed list of the writes, each named by a mark of a step, and
+                                 #   its tour, six scenes each with a link to a heading of the page (SPEC-0027, T4)
 test/kamaji-describe.test.ts     # The row of `clusterctl describe cluster` of each Kamaji set against the details
                                  #   (SPEC-0028, P6)
 test/restricted-access.test.ts   # Unit tests of the second identity of the restricted session (SPEC-0004, P23)

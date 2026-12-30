@@ -156,6 +156,14 @@ of `docs/permissions.md` give. The README is under the 65,536 bytes that npm
 keeps of it. In both documents each relative link goes to a file and to a
 heading that exist, and each picture has an alternative text.
 
+`test/try-it.test.ts` holds [TRY-IT.md](TRY-IT.md) to `ALLOWED_WRITES` too
+(SPEC-0027, T4). A step names each write that it does in a comment of its own,
+above its marks of the pass, as
+`<!-- write: delete machines.cluster.x-k8s.io -->`. The test fails on a line of
+the list that no step names, but those that are sent as a dry run alone, on a
+mark that names no line or stands before no numbered step, and on a tour that
+has not its six scenes, each with a link to a heading of the page.
+
 `pnpm test:integration` runs the integration tests, described in `AGENTS.md`,
 "Workflows", and in "What each session checks", below: the session of the
 template, which installs the extension, the session of the fixtures, the
@@ -525,7 +533,7 @@ of these, are in the namespace `platform`:
 | Cluster                  | State                                                    | Machines |
 | ------------------------ | -------------------------------------------------------- | -------- |
 | `payments/payments-prod` | Healthy, at the older version, so an upgrade can be made | 1 and 2  |
-| `data/data-prod`         | Degraded: the Node of one worker is not ready            | 3 and 3  |
+| `data/data-prod`         | Unhealthy: the Node of one worker is not ready           | 3 and 3  |
 | `data/data-dev`          | Being created: its control plane never starts            | 1 and 2  |
 | `web/web-staging`        | Paused, at the older version                             | 1 and 2  |
 | `web/web-prod`           | Rolling out, one worker at a time, three minutes each    | 3 and 8  |
@@ -5225,7 +5233,17 @@ each with its unit test (SPEC-0007, P2, P13, P14, P16).
 - **The second form**, `pnpm pre-review walk`, is one walk against an
   application that whoever started it names with `--attach` and `--profile`, as
   one that is open already or on another machine; it writes records and no
-  report.
+  report. With `--packaged <extension>`, the name of the extension on npm or the
+  file of its package, that application is the official Freelens: the sessions
+  install the package in the place of this checkout, whose version it must have,
+  and the report has the version of Freelens from the application (SPEC-0027, P10).
+  Whoever starts it gives it `FREELENS_INTEGRATION_TESTING_DIR=<profile>`,
+  `LOG_LEVEL=debug` and `--remote-debugging-port=9223`, on Linux under
+  `xvfb-run -a`. In `<profile>/Freelens/lens-user-store.json` the preferences have
+  `theme`, `themeVariant` and, in `syncKubeconfigEntries`, the kubeconfigs of the
+  two clusters and the folder of the restricted session. The walk then takes that
+  folder in `TEST_RESTRICTED_KUBECONFIG_FOLDER`, and in `FREELENS_MAIN_LOG` the
+  file where the output of the application goes.
 - **The third form**, `pnpm pre-review report <folder>...`, writes one report
   from the folders of several walks, judged against the walks that the run
   asked: those of the full pass, or those that `--theme`, `--cluster` and

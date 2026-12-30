@@ -29,7 +29,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir, platform, tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { openDefinitions, openRealProject } from "./commands.mts";
@@ -42,7 +42,6 @@ import {
   kindClusterOf,
   leftProblems,
   listingOf,
-  MILESTONE,
   mainLogProblems,
   measureOf,
   newOutputProblems,
@@ -65,6 +64,7 @@ import {
   startEnvironment,
   stillThere,
   themeFolder,
+  versionOfApplication,
   walkSettingOf,
   walkSizes,
   writeReportFile,
@@ -177,6 +177,11 @@ function freelensFacts(folder: string): RunFacts["freelens"] {
   return { version, tag, commit, atRelease: commit !== "" && commit === released };
 }
 
+// Freelens of a walk on the official package, by the version that the application says (SPEC-0027, P10).
+function officialFacts(version = "unknown"): NonNullable<WalkRun["freelens"]> {
+  return { version, commit: "unknown", atRelease: `v${version}` === FREELENS_RELEASE, official: true };
+}
+
 // Whether a cluster of the walk is up, read through the scripts, which check their target and release their lock: the
 // demo with its providers at the pins and its two Clusters, as `pnpm demo:up` checks them (P2).
 async function clusterUp(cluster: WalkCluster): Promise<string | undefined> {
@@ -212,8 +217,9 @@ async function clusterUp(cluster: WalkCluster): Promise<string | undefined> {
   }
 }
 
-// The user data directory that the application took, read in its root frame, which has Node (F11).
-async function userDataOf(endpoint: string): Promise<string | undefined> {
+// What the application says of itself, read in its root frame, which has Node (F11): the user data directory that it took
+// and its version, once it can say it.
+async function applicationAt(endpoint: string): Promise<{ userData: string; version: string | undefined } | undefined> {
   const browser = await chromium.connectOverCDP(endpoint);
 
   try {
@@ -224,13 +230,16 @@ async function userDataOf(endpoint: string): Promise<string | undefined> {
         .find((each) => URL.canParse(each.url()) && new URL(each.url()).hostname === "renderer.freelens.app");
 
       if (page !== undefined) {
-        return await page.evaluate(async () => {
+        const version = await (await page.waitForFunction(versionOfApplication)).jsonValue();
+        const userData = await page.evaluate(async () => {
           const electron = require("electron") as {
             ipcRenderer: { invoke(channel: string): Promise<{ userData: string }> };
           };
 
           return (await electron.ipcRenderer.invoke("app-paths")).userData;
         });
+
+        return { userData, version };
       }
       await pause(500);
     }
@@ -557,7 +566,7 @@ async function passWith(args: Extract<Arguments, { form: "pass" }>, interrupts: 
         );
       }
 
-      const taken = profileTakenProblems(await userDataOf(ENDPOINT), profile);
+      const taken = profileTakenProblems((await applicationAt(ENDPOINT))?.userData, profile);
 
       if (taken.length > 0) throw new EnvironmentStop(taken.join("; "));
       stopIfInterrupted();
@@ -738,7 +747,11 @@ async function walkWith(args: Extract<Arguments, { form: "walk" }>, interrupts: 
 
   mkdirSync(folder, { recursive: true });
 
-  // The run of the walk, with the application that it attached to and Freelens when `--freelens` names its checkout.
+  const answering = await answers(args.attach);
+  const application = answering ? await applicationAt(args.attach) : undefined;
+
+  // The run of the walk, with the application that it attached to, and Freelens: its checkout when `--freelens` names it,
+  // and on the official package the version that the application says, with the extension that the sessions install.
   if (args.freelens !== undefined) MACHINE.freelens = resolve(args.freelens);
   const line: WalkRun = {
     walk: `${themeFolder(args.theme)} ${args.cluster}`,
@@ -746,15 +759,18 @@ async function walkWith(args: Extract<Arguments, { form: "walk" }>, interrupts: 
     clean: git(["status", "--porcelain"]) === "",
     built: "found",
     ...(args.freelens === undefined ? {} : { freelens: freelensFacts(resolve(args.freelens)) }),
+    ...(args.packaged === undefined
+      ? {}
+      : { freelens: officialFacts(application?.version), packaged: basename(args.packaged) }),
     attached: args.attach,
     started,
   };
 
   appendFileSync(join(output, "run.jsonl"), `${cleanLine(JSON.stringify(line), MACHINE)}\n`);
   try {
-    if (!(await answers(args.attach))) throw new EnvironmentStop(`Nothing answers on ${args.attach}`);
+    if (!answering) throw new EnvironmentStop(`Nothing answers on ${args.attach}`);
 
-    const taken = profileTakenProblems(await userDataOf(args.attach), args.profile);
+    const taken = profileTakenProblems(application?.userData, args.profile, args.packaged !== undefined);
 
     if (taken.length > 0) throw new EnvironmentStop(taken.join("; "));
 
@@ -811,7 +827,6 @@ async function walkWith(args: Extract<Arguments, { form: "walk" }>, interrupts: 
   const read = walksOf([output], args.walkOnly);
   const judged = writeReport(
     {
-      milestone: MILESTONE,
       extension: { version: "", commit, clean: true },
       built: "found",
       freelens: { version: "", commit: "", atRelease: false },
@@ -843,7 +858,6 @@ function report(folders: readonly string[], run: ReportRun & { readonly output: 
   const written = reportOfRun(folders, run, {
     commit: git(["rev-parse", "HEAD"]),
     version: (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version: string }).version,
-    milestone: MILESTONE,
     specs: specsOf(),
     paths: MACHINE,
     // The release of Cluster API of the pins and its providers, which the demo cluster runs (P14).

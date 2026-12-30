@@ -398,10 +398,12 @@ and not by the maintainer:
   rollout of eight workers outlasts the tour; `dedicated`, on Docker; and
   `preview`, whose control plane never starts, so that its Cluster stays the one
   being created.
-- **What makes one Degraded** is the Node of a worker, with the condition that a
-  kubelet writes when its container runtime does not answer. The health check of
-  the class repairs nothing: a Machine that was replaced would take the reason away
-  with it.
+- **What puts one in trouble** is the Node of a worker, with the condition that
+  a kubelet writes when its container runtime does not answer. The health check
+  of the class repairs nothing: a Machine that was replaced would take the
+  reason away with it. The Cluster then reads Unhealthy, and not Degraded as
+  this spec said: its MachineDeployment lets no worker be unavailable, so with
+  one less it is not available, and neither is its Cluster.
 - **Run again, it makes them again.** A rollout that ended has no way back, so the
   command deletes what is in the namespaces of the three teams, a Cluster that the
   tour created among it, and starts over.
@@ -425,3 +427,9 @@ maintainer:
 - **The namespace of the classes is in the filter** beside the three of the fleet:
   without it the overview reads none of the ClusterClasses that its Clusters use, and
   says so in their ring.
+
+The tour of TRY-IT has the scenes of the video in another order: the way from a
+Machine to its Node is the fourth, and the upgrade the last. Both are on
+`payments-prod`, the one Cluster of the fleet with a Node to open, and the
+upgrade replaces its Machines, which can take longer than the tour. The scaling
+is on it too, since it is the one that is healthy and at rest.

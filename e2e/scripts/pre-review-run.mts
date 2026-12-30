@@ -467,12 +467,11 @@ export interface ReportRun {
   readonly environment: readonly string[];
 }
 
-// The checkout that the report reads: its commit, the version of its package, the specs of its milestone, the paths of
-// the machine that no line holds, and the release of Cluster API of its pins with its providers.
+// The checkout that the report reads: its commit, the version of its package, its specs, the paths of the machine that no
+// line holds, and the release of Cluster API of its pins with its providers.
 export interface ReportCheckout {
   readonly commit: string;
   readonly version: string;
-  readonly milestone: string;
   readonly specs: readonly SpecText[];
   readonly paths: MachinePaths;
   readonly clusterApi?: RunFacts["clusterApi"];
@@ -500,7 +499,6 @@ export function reportOfRun(
   }
 
   const facts: RunFacts = {
-    milestone: checkout.milestone,
     extension: { version: checkout.version, commit: checkout.commit, clean: recorded.clean },
     built: recorded.built,
     freelens: recorded.freelens,

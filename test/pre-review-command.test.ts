@@ -5,6 +5,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import {
   ArgumentRefusal,
@@ -40,6 +41,7 @@ import {
   startEnvironment,
   stillThere,
   themesOf,
+  versionOfApplication,
   walkSessionsOf,
   walkSettingOf,
   walkSizes,
@@ -150,6 +152,21 @@ describe("the arguments of the command (P2)", () => {
     expect(() => parseArguments(["--attach", "http://127.0.0.1:9223"])).toThrow(ArgumentRefusal);
   });
 
+  it("take in the second form alone the package that --packaged names, and no checkout of Freelens with it (SPEC-0027, P10)", () => {
+    const packaged = ["--packaged", "@freelensapp/capi-extension@next"];
+    const walk = [
+      "walk",
+      ...["--attach", "http://127.0.0.1:9223", "--profile", "/tmp/p"],
+      ...["--theme", "freelens:dark", "--cluster", "demo", "--output", "/out"],
+    ];
+
+    expect(parseArguments([...walk, ...packaged])).toMatchObject({ form: "walk", packaged: packaged[1] });
+    expect(parseArguments(walk)).toMatchObject({ form: "walk", packaged: undefined });
+    expect(() => parseArguments([...walk, ...packaged, "--freelens", "/f"])).toThrow("takes no --freelens");
+    expect(() => parseArguments([...walk, "--packaged"])).toThrow("--packaged takes a value");
+    expect(() => parseArguments(packaged)).toThrow("belongs to the form walk");
+  });
+
   it("refuse the third form with two folders and no --output", () => {
     expect(() => parseArguments(["report", "/a", "/b"])).toThrow("--output");
     expect(parseArguments(["report", "/a", "/b", "--output", "/c"])).toEqual({
@@ -169,6 +186,7 @@ describe("the arguments of the command (P2)", () => {
       ["--freelens", "/f"],
       ["--attach", "http://127.0.0.1:9223"],
       ["--profile", "/p"],
+      ["--packaged", "/p.tgz"],
     ]) {
       expect(() => parseArguments(["report", "/a", ...argument]), argument[0]).toThrow(ArgumentRefusal);
     }
@@ -343,6 +361,30 @@ describe("the folders and the profile of a run (P2, P13)", () => {
     expect(profileTakenProblems("/tmp/pass-1", "/tmp/pass-1")).toHaveLength(1);
     expect(profileTakenProblems("/tmp/pass-1/Freelens", "/tmp/pass-1")).toHaveLength(1);
   });
+
+  it("take that of the official package when its userData is the folder joined with Freelens, and not that of Freelens dev (SPEC-0027, F10)", () => {
+    expect(profileTakenProblems("/tmp/pass-1/Freelens", "/tmp/pass-1", true)).toEqual([]);
+    expect(profileTakenProblems("/tmp/pass-1/FreelensDev", "/tmp/pass-1", true)).toEqual([
+      "The application took the profile /tmp/pass-1/FreelensDev, not the one of the pass, /tmp/pass-1/Freelens",
+    ]);
+  });
+});
+
+describe("the version that the application says (SPEC-0027, P10)", () => {
+  // The page runs the text of the function, with its own globals and with nothing of the module.
+  const said = (globals: object): unknown => runInNewContext(`(${versionOfApplication})()`, globals);
+
+  it("is nothing before the API of the extensions is there, and nothing while its read throws, and then the version", () => {
+    const starting = {
+      get version(): string {
+        throw new Error('Tried to inject "build-version" before initialization was complete');
+      },
+    };
+
+    expect(said({})).toBeUndefined();
+    expect(said({ FreelensExtensionApi: { Common: { App: starting } } })).toBeUndefined();
+    expect(said({ FreelensExtensionApi: { Common: { App: { version: "2.2.0" } } } })).toBe("2.2.0");
+  });
 });
 
 describe("the folders as the file system names them (P13)", () => {
@@ -467,6 +509,10 @@ describe("the sessions and their variables (P2)", () => {
     const setting = walkSettingOf(args, PLACE);
 
     expect(setting.endpoint).toBe("http://127.0.0.1:9333");
+    expect(sessionEnvironment({ TEST_EXTENSION: "/its.tgz" }, setting).TEST_EXTENSION).toBeUndefined();
+    expect(
+      sessionEnvironment({}, walkSettingOf({ ...args, packaged: "@freelensapp/capi-extension@next" }, PLACE)),
+    ).toMatchObject({ TEST_EXTENSION: "@freelensapp/capi-extension@next" });
     expect(sessionEnvironment({ FREELENS_CDP_URL: "http://127.0.0.1:9223" }, setting).FREELENS_CDP_URL).toBe(
       "http://127.0.0.1:9333",
     );

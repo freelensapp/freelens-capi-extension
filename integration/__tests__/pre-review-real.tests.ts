@@ -236,7 +236,10 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
       await session.window.setViewportSize(VIEWPORT);
       recorder = recordRequests(session.window);
       responses = recordResponses(session.window);
-      await installExtension(session);
+
+      const packaged = await installExtension(session);
+
+      if (packaged !== undefined) writeRecord({ type: "measured", text: packaged });
       // The walk installs no Kamaji extension, as on the cluster of the definitions.
       await expectNoKamajiExtension(session);
       frame = await openKindCluster(session);
