@@ -4577,8 +4577,9 @@ back, with `kubectl` when a case fails on its way:
 The steps wait for the counters and never for the activity "Scaling up", which
 lasts about 3 seconds. Their limits are twice or more what was measured by hand on
 2026-12-28: a new worker available in 38 to 56 seconds, the control plane from 1
-to 3 in 101 seconds and back in about two minutes and a half. No run has measured
-these steps yet.
+to 3 in 101 seconds and back in about two minutes and a half. Those of the
+MachinePool are the ones of `machine-pools-real.tests.ts`. No run has measured these
+steps yet.
 
 ### The steps of the upgrade of a Cluster
 

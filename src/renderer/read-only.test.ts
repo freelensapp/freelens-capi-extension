@@ -198,9 +198,9 @@ const LISTED_WRITES = [
     group: "cluster.x-k8s.io",
     resource: "clusters",
     path: "/spec/topology/workers/machinePools/<n>/replicas",
-    // SPEC-0018, P1: the number of a control plane that no topology sets, and the check of one that it sets.
   },
   { verb: "patch", group: "cluster.x-k8s.io", resource: "clusters", path: "/spec/topology/controlPlane/replicas" },
+  // SPEC-0018, P1, P6: the number of a control plane that no topology sets, and the check of one that it sets.
   {
     verb: "patch",
     group: "controlplane.cluster.x-k8s.io",

@@ -430,7 +430,8 @@ async function outcomeOf(request: FieldPatch): Promise<WriteOutcome> {
 
   if (failure === undefined) return { state: "accepted", late: false };
   if (failure.code === 404) return { state: "gone" };
-  // A 422 is an item that moved, a value that changed as well as a refusal, with the same words (K1): the object tells them apart.
+  // A 422 is an item that moved or a value that changed as well as a refusal, with the same words (K1): the object tells
+  // them apart.
   if (isRefusal(failure) && failure.code !== 422) return { state: "refused", ...failure };
 
   const read = await readAgain(request);

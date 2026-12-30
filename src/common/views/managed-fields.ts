@@ -50,17 +50,17 @@ export function managersOf(object: KubeObjectData): readonly string[] | undefine
 // leaves this module (SPEC-0011, P4). The number is that of a scaling (SPEC-0018, G3), the two forms of a pause are those
 // of SPEC-0019 ("The requests"), the date is that of a restart (SPEC-0020, "The code"),
 // the version is that of an upgrade (SPEC-0025, "Who else writes this version"), and the last three are the marks of a
-// Machine (SPEC-0021, "The marks").
+// Machine (SPEC-0021, "The marks"). `lastManagerOfEntry` follows one path more, which has the name of an entry in it.
 export const MANAGED_FIELDS = {
   replicas: ["f:spec", "f:replicas"],
   paused: ["f:spec", "f:paused"],
   pausedAnnotation: ["f:metadata", "f:annotations", "f:cluster.x-k8s.io/paused"],
   rolloutAfter: ["f:spec", "f:rollout", "f:after"],
   topologyVersion: ["f:spec", "f:topology", "f:version"],
+  topologyControlPlaneReplicas: ["f:spec", "f:topology", "f:controlPlane", "f:replicas"],
   markFirst: ["f:metadata", "f:annotations", "f:cluster.x-k8s.io/delete-machine"],
   markRemediate: ["f:metadata", "f:annotations", "f:cluster.x-k8s.io/remediate-machine"],
   markSkip: ["f:metadata", "f:annotations", "f:cluster.x-k8s.io/skip-remediation"],
-  topologyControlPlaneReplicas: ["f:spec", "f:topology", "f:controlPlane", "f:replicas"],
 } as const;
 
 export type ManagedField = keyof typeof MANAGED_FIELDS;

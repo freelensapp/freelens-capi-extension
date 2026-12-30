@@ -1241,7 +1241,8 @@ milestone 3 and not by the maintainer:
 - **The line of `ALLOWED_WRITES` for the number of another control plane** is a
   write on any group and any resource, under the limits of the rule on its group
   ("The modules"). The guard of the kind is `controlPlaneScalingOf`, which is given
-  the control plane that a Cluster names and nothing else.
+  control planes alone: of a kind that a Cluster of the cluster names as its own,
+  also one that no Cluster names itself.
 - **`ALLOWED_WRITES` gains five lines**: the numbers of the two lists of the workers,
   with `<n>` in the place of the index, that of the control plane in the topology,
   and `/spec/replicas` of `kubeadmcontrolplanes` and of another control plane. A path
@@ -1251,3 +1252,35 @@ milestone 3 and not by the maintainer:
   version whose `specReplicasPath` is `.spec.replicas`. No read is added.
 - **The place where the focus goes back** in Parts is the button of the same accessible
   name, since every row has one.
+  When none has that name any more, it is the first button Scale of the view.
+- **A part with no object** has a button named after its entry, "Scale md-0". The two
+  states of a part are one button, so that an open confirmation outlives a new read
+  of its object.
+- **The hint of an even number** is there only while the form refuses nothing, and
+  is tied to the field as a refusal is.
+- **The drawer of a MachineSet** is given no status of its Cluster: no topology sets
+  its number, so no line of a topology is ever said of it.
+- **R3 deletes no member.** The case R4 of SPEC-0021, which wants a control plane of
+  three, stays a case of its own that `kubectl` takes to three and back, so that
+  neither of the two fails for the other.
+
+Of the sessions, decided while implementing the same pull request and not by the
+maintainer. None of these steps was run yet: what they say of the app, the look and
+the focus of the button in Parts among it, is still to be seen in Freelens.
+
+- **D4** has beside the entry of a MachineDeployment one of the same name, with
+  another number, in the list of the MachinePools, and reads that it is never
+  written. An entry is taken away with its whole list, since the API server refuses
+  an empty one.
+- **D7** is one policy with two validations, 5 members with the reason Invalid and 7
+  with Forbidden. The identity that may patch the Clusters alone sees that it may
+  confirm, and cancels: nothing is written in the restricted session.
+- **R1 and R3** log what the row Desired says on the way, "which asks for" included,
+  and check neither it nor the activity, which are too short to be met at every run.
+- **R3, the number that is put back**: `kubectl` holds the controller of the control
+  plane by the annotation of its pause first, so that no member is made or deleted
+  for the number of a moment. The topology puts the number back all the same, since
+  it looks at the pause of the Cluster alone.
+- **A number that a failed case left** in a topology is put back by `kubectl`, with
+  the same tests of the uid, of the name and of the value as the write of the
+  extension.
