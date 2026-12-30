@@ -14,12 +14,20 @@ import { homedir, hostname, userInfo } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openRealProject } from "../e2e/scripts/commands.mts";
-import { FLEET } from "../e2e/scripts/fleet.mts";
+import { FLEET, FLEET_CLASSES_NAMESPACE } from "../e2e/scripts/fleet.mts";
 import { forbiddenIn, PUBLISHED, picturesOf } from "../e2e/scripts/screenshots-checks.mts";
 import { cancel, openScale, SCALE_FIELD, untilState } from "./__tests__/actions-page";
 import { openClusterDetails } from "./__tests__/cluster-topology-page";
 import { CONTROL_PLANE_LIST, controlPlaneAddressOf, openControlPlanesPage } from "./__tests__/control-planes-page";
-import { cancelForm, choose, openFormOfPage, ROWS, typeIn, variableRow } from "./__tests__/creation-page";
+import {
+  cancelForm,
+  choose,
+  openFormOfPage,
+  openMoreVariables,
+  ROWS,
+  typeIn,
+  variableRow,
+} from "./__tests__/creation-page";
 import {
   connectApp,
   installExtensionFile,
@@ -170,8 +178,11 @@ describe("the pictures of the README (SPEC-0027)", () => {
       const dialog = await openFormOfPage(frame);
 
       await choose(frame, ROWS.namespace, "web");
-      await choose(frame, ROWS.clusterClass, "standard");
+      // A class of another namespace than the one chosen has its own in the words.
+      await choose(frame, ROWS.clusterClass, `${FLEET_CLASSES_NAMESPACE}/standard`);
       await typeIn(dialog, ROWS.name, "web-preview");
+      // The class has a default for each of its variables, so they stand under one line that is closed.
+      await openMoreVariables(dialog, "region");
       await choose(frame, variableRow("region"), "us-east-1");
       await untilState(dialog, "ready");
       return { close: () => cancelForm(dialog) };
