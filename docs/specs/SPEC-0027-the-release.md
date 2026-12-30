@@ -367,7 +367,7 @@ Decided under the maintainer's delegation of 2026-12-28, each as proposed to the
    by the watch of the kit; the maintainer names somebody if they prefer.
 
 Not verified: a publication with a token and `--provenance`; what `latest` names
-before `1.0.0`; the cut of a README at 64K; the clusters in memory.
+before `1.0.0`; the cut of a README at 64K.
 
 ## Notes and deviations
 
@@ -386,3 +386,42 @@ request 3 and not by the maintainer:
 - **"The extension is in development and has no release yet"** stays until the
   pull request of `1.0.0` takes it out (C14): npm shows the README of a prerelease
   to whoever looks for it by its version.
+
+Of the fleet and of `pnpm screenshots`, decided while implementing pull request 4
+and not by the maintainer:
+
+- **The probe held** (decision 3). On a workstation, on 2026-12-30, the four
+  Clusters in memory were each in its state 166 seconds after the command, with no
+  container. The five together, the one on Docker among them, took 168.
+- **Four ClusterClasses**, in a namespace of their own, `platform`: `standard`;
+  `compute-optimized`, whose machines take three minutes to start, so that the
+  rollout of eight workers outlasts the tour; `dedicated`, on Docker; and
+  `preview`, whose control plane never starts, so that its Cluster stays the one
+  being created.
+- **What makes one Degraded** is the Node of a worker, with the condition that a
+  kubelet writes when its container runtime does not answer. The health check of
+  the class repairs nothing: a Machine that was replaced would take the reason away
+  with it.
+- **Run again, it makes them again.** A rollout that ended has no way back, so the
+  command deletes what is in the namespaces of the three teams, a Cluster that the
+  tour created among it, and starts over.
+- **`platform-pipeline` writes its Clusters**, and not the field manager of the
+  scripts: Freelens names who wrote a number last where it asks to change it, so a
+  picture shows that name (SPEC-0018, G3).
+- **The pictures confirm nothing.** Three of them show a confirmation, which is
+  brought to where it can be confirmed and closed with Cancel.
+- **The check of P8** reads the text of the window before a picture and after it,
+  and what its fields hold. What is drawn and not written it cannot see, which is
+  why somebody looks at each picture.
+
+Decided while the pictures were first taken, on 2026-12-30, and not by the
+maintainer:
+
+- **The dark theme is written in the profile.** A new profile of Freelens follows
+  the system, which reads as light where nothing says it, as under `xvfb-run`.
+- **`overview-dark.png` is of a wider window**, 1728x1080, at the same scale 2: its
+  six rings are then in one row, with the lists of what is wrong and of what is
+  changing in view under them. The others stay at 1440x900.
+- **The namespace of the classes is in the filter** beside the three of the fleet:
+  without it the overview reads none of the ClusterClasses that its Clusters use, and
+  says so in their ring.

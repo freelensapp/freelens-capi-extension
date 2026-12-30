@@ -57,8 +57,8 @@ export interface NamespaceReader {
 
 // What a capture needs of the cluster of the real project.
 export interface RealProject extends NamespaceReader {
-  // A server-side apply of the objects of a manifest, by the field manager of the scripts.
-  apply(manifest: string): void;
+  // A server-side apply of the objects of a manifest, by the field manager of the scripts when it names no other.
+  apply(manifest: string, manager?: string): void;
   // The pinned clusterctl, on the cluster of the real project.
   clusterctl(args: string[]): string;
   // The manifest of a workload cluster, from a template of the release.

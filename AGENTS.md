@@ -384,10 +384,13 @@ pnpm e2e:fixtures:down            # Removes the fixtures from the cluster of the
 pnpm e2e:fixtures:check           # Applies each fixture set, reads it back and compares it with its files
 pnpm e2e:upgrade <step>           # A step of the upgrade of a workload cluster of its own on the real project, to follow in the app: start, defer, ask, resume, end
 pnpm demo:up                      # e2e:cluster:up, then how to open it in Freelens
+pnpm demo:fleet [<cluster>...]    # The five workload clusters of the demo, each in a state of its own, on the real project; again from their start
 pnpm demo:down                    # Alias for e2e:cluster:down
 pnpm pre-review                   # The pass before a milestone review: Freelens dev in each theme, the walks, the report (SPEC-0007)
 pnpm pre-review walk --attach <endpoint> --profile <folder> --theme <name>:<variant> --cluster <cluster> --output <folder>
 pnpm pre-review report <folder>... [--output <folder>] [--theme <name>:<variant>]... [--cluster <cluster>]... [--walk-only] # One report from the folders of several walks, against the walks that the run asked
+pnpm screenshots [--freelens <program>] [--extension <name or package>] [<picture>...] # The pictures of the README, in the official Freelens, over the fleet of the demo
+pnpm screenshots:take             # The same in the Freelens that is up, at FREELENS_CDP_URL
 
 # Build
 pnpm build                # Both Vite runs, without the type check
@@ -769,6 +772,10 @@ test/cluster-class-expectations.test.ts # Unit tests of what the sessions expect
                                  #   topologies of the fixtures, against the files of the sets, the cells and the sections
                                  #   of the details (SPEC-0012, P15)
 test/upgrade.test.ts             # Unit tests of the steps of `pnpm e2e:upgrade` (SPEC-0012, "Manual verification")
+test/fleet.test.ts               # Unit tests of the fleet of the demo: its classes, its Clusters and how each is brought to
+                                 #   its state (SPEC-0027)
+test/screenshots.test.ts         # Unit tests of what `pnpm screenshots` decides: what no picture may show, its arguments
+                                 #   and the profile of the official Freelens (SPEC-0027, T3)
 test/upgrade-objects.test.ts     # Unit tests of the objects and of the requests of the steps of the upgrade of a Cluster
                                  #   in the sessions of the actions (SPEC-0025, "Tests")
 test/large-cluster.test.ts       # Unit tests of the large Cluster of the session of the tree (SPEC-0005, P22)
@@ -798,6 +805,7 @@ environment-tests/               # Probes for the per-environment programs
 build/                           # Vite plugins: host modules, standard decorators, CSS module declarations
 integration/__tests__/           # Integration tests, run against Freelens dev over CDP, the sessions of the real tier
                                  #   among them, and the modules they share or import
+integration/screenshots.tests.ts # The pictures of the README, which `pnpm screenshots` takes: no test, and in no suite
 integration/fixtures/            # The fixtures of the test environment: objects of Cluster API, one folder per state,
                                  #   and the ExtensionConfigs, which have no namespace, in a file beside them
                                  #   (extension-configs.yaml; SPEC-0015, P15)

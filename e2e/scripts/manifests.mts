@@ -601,12 +601,12 @@ function reference(apiGroup: string, kind: string, name: string) {
 
 // The arguments of kubelet that the templates of the release give the nodes of the development provider: no
 // eviction for a disk that is fuller than the defaults of kubelet allow, as kind does for its own nodes.
-const KUBELET_ARGUMENTS = [
+export const KUBELET_ARGUMENTS = [
   { name: "eviction-hard", value: "nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%" },
 ];
 
 // The network of a workload cluster: the CIDRs of the templates of the release.
-const CLUSTER_NETWORK = {
+export const CLUSTER_NETWORK = {
   pods: { cidrBlocks: [WORKLOAD_POD_CIDRS.ipv4] },
   services: { cidrBlocks: ["10.128.0.0/12"] },
   serviceDomain: "cluster.local",

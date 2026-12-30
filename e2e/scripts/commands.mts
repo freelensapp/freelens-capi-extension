@@ -83,6 +83,7 @@ import {
   setFailuresMessage,
   timesInsideText,
 } from "./fixtures.mts";
+import { bringFleet, FLEET_ON_DOCKER, fleetOf } from "./fleet.mts";
 import {
   assertCapturesHost,
   CONNTRACK_MAX,
@@ -144,6 +145,7 @@ import type { SpawnSyncReturns } from "node:child_process";
 
 import type { PinnedFile } from "./downloads.mts";
 import type { KubeObject, ScriptsCluster, SetFailure } from "./fixtures.mts";
+import type { FleetCluster } from "./fleet.mts";
 import type { ConntrackHost } from "./host.mts";
 import type { KamajiProject, KamajiState, KamajiVersions } from "./kamaji.mts";
 import type { ReleasedProvider, RepositoryFile, RepositoryVersions } from "./manifests.mts";
@@ -234,13 +236,15 @@ const CAPTURE_WORKLOADS: readonly WorkloadName[] = FIXTURE_STATES.filter((state)
 // The workload clusters of the trial of S7, a test of the real tier: only the first has an infrastructure, and so
 // containers, but a run that was killed leaves nothing either way.
 const S7_WORKLOADS: readonly WorkloadName[] = [{ name: S7.infrastructureOnly }, { name: S7.controlPlaneOnly }];
-// The workload clusters whose containers `down` deletes: those of `up`, of the captures, of the trial of S7 and of the
-// command `upgrade`, whose cluster is there until its step `end` (SPEC-0012, "Manual verification").
+// The workload clusters whose containers `down` deletes: those of `up`, of the captures, of the trial of S7, of the
+// command `upgrade`, whose cluster is there until its step `end` (SPEC-0012, "Manual verification"), and that of the
+// fleet of the demo that runs on Docker (SPEC-0027).
 export const DOWN_WORKLOADS: readonly WorkloadName[] = [
   ...WORKLOADS,
   ...CAPTURE_WORKLOADS,
   ...S7_WORKLOADS,
   { name: UPGRADE_NAMESPACE },
+  ...FLEET_ON_DOCKER,
 ];
 // The workload clusters of the cluster of the captures of SPEC-0028, each in the namespace of its name, the helper
 // Cluster of `kamaji-provisioning` among them, whose containers `down` deletes when the state folder records that
@@ -1744,8 +1748,8 @@ async function checkedRealProject(): Promise<RealProject> {
   );
   return {
     ...namespaceReader(MANAGEMENT),
-    apply: (manifest) => {
-      kubectl(MANAGEMENT, ["apply", "--server-side", "--field-manager", FIELD_MANAGER, "--filename", "-"], {
+    apply: (manifest, manager = FIELD_MANAGER) => {
+      kubectl(MANAGEMENT, ["apply", "--server-side", "--field-manager", manager, "--filename", "-"], {
         input: manifest,
         quiet: true,
       });
@@ -2621,6 +2625,36 @@ async function upgradeCommand(step: UpgradeStep | undefined): Promise<void> {
   await takeUpgradeStep(step, checkedRealProject, removeCapture);
 }
 
+// kubectl on a workload cluster from the node of the management cluster, after the checks of the target: the kubeconfig
+// goes from its Secret to a file of that node, for its root alone, which ends with the command. It reaches neither this
+// process nor what it prints.
+const ON_WORKLOAD = [
+  "set -euo pipefail",
+  "umask 077",
+  "file=$(mktemp)",
+  `trap 'rm -f "$file"' EXIT`,
+  "namespace=$1 cluster=$2",
+  "shift 2",
+  `kubectl --kubeconfig /etc/kubernetes/admin.conf --namespace "$namespace" get secret "$cluster-kubeconfig" --output 'jsonpath={.data.value}' | base64 -d > "$file"`,
+  `kubectl --kubeconfig "$file" "$@"`,
+].join("\n");
+
+function onWorkload(namespace: string, cluster: string, args: string[]): string {
+  verifyTarget(MANAGEMENT);
+
+  const node = recordedNode(MANAGEMENT);
+
+  ensure(node, `The state folder has no record of the node of ${MANAGEMENT.name}`);
+  return run("docker", ["exec", node, "bash", "-c", ON_WORKLOAD, "bash", namespace, cluster, ...args], { quiet: true });
+}
+
+// Brings Clusters of the fleet of the demo to the start (SPEC-0027, "The demo, the pictures and the video"), after the
+// checks that `capture` makes of the environment.
+async function fleetCommand(clusters: readonly FleetCluster[]): Promise<void> {
+  await bringFleet({ ...(await checkedRealProject()), onWorkload }, clusters);
+  console.log(kubectl(MANAGEMENT, ["get", "clusters.v1beta2.cluster.x-k8s.io", "--all-namespaces"]).trimEnd());
+}
+
 export const COMMAND_NAMES = [
   "up",
   "up-definitions",
@@ -2635,6 +2669,7 @@ export const COMMAND_NAMES = [
   "fixtures-down",
   "fixtures-check",
   "upgrade",
+  "fleet",
 ] as const;
 
 type CommandName = (typeof COMMAND_NAMES)[number];
@@ -2648,6 +2683,8 @@ export interface ParsedCommand {
   kamajiStates: KamajiState[];
   // The step of the upgrade that `upgrade` takes (SPEC-0012, "Manual verification"); undefined for every other command.
   upgradeStep?: UpgradeStep;
+  // The Clusters that `fleet` brings to the start (SPEC-0027); undefined for every other command.
+  fleet?: FleetCluster[];
 }
 
 // Each command, whether `main` checks Docker for it first, and the states it takes: none, at least one, or, when none
@@ -2660,7 +2697,7 @@ const COMMANDS: Record<
   {
     run: (parsed: ParsedCommand) => void | Promise<void>;
     docker: boolean;
-    states: "none" | "required" | "optional" | "kamaji" | "upgrade";
+    states: "none" | "required" | "optional" | "kamaji" | "upgrade" | "fleet";
   }
 > = {
   up: { run: up, docker: true, states: "none" },
@@ -2676,6 +2713,7 @@ const COMMANDS: Record<
   "fixtures-down": { run: (parsed) => fixturesDown(parsed.states), docker: true, states: "optional" },
   "fixtures-check": { run: (parsed) => fixturesCheck(parsed.states), docker: true, states: "optional" },
   upgrade: { run: (parsed) => upgradeCommand(parsed.upgradeStep), docker: true, states: "upgrade" },
+  fleet: { run: (parsed) => fleetCommand(parsed.fleet ?? []), docker: true, states: "fleet" },
 };
 
 // The command of the arguments, which must be one of the commands, and the states that follow it, which must be
@@ -2699,6 +2737,9 @@ export function parseCommand(argv: readonly string[]): ParsedCommand {
   );
   if (command.states === "upgrade") {
     return { name: name as CommandName, states: [], kamajiStates: [], upgradeStep: upgradeStepOf(rest) };
+  }
+  if (command.states === "fleet") {
+    return { name: name as CommandName, states: [], kamajiStates: [], fleet: fleetOf(rest) };
   }
   if (command.states === "kamaji") {
     return { name: name as CommandName, states: [], kamajiStates: kamajiStatesOf(rest) };
