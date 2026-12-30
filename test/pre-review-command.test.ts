@@ -5,6 +5,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import {
   ArgumentRefusal,
@@ -40,6 +41,7 @@ import {
   startEnvironment,
   stillThere,
   themesOf,
+  versionOfApplication,
   walkSessionsOf,
   walkSettingOf,
   walkSizes,
@@ -365,6 +367,23 @@ describe("the folders and the profile of a run (P2, P13)", () => {
     expect(profileTakenProblems("/tmp/pass-1/FreelensDev", "/tmp/pass-1", true)).toEqual([
       "The application took the profile /tmp/pass-1/FreelensDev, not the one of the pass, /tmp/pass-1/Freelens",
     ]);
+  });
+});
+
+describe("the version that the application says (SPEC-0027, P10)", () => {
+  // The page runs the text of the function, with its own globals and with nothing of the module.
+  const said = (globals: object): unknown => runInNewContext(`(${versionOfApplication})()`, globals);
+
+  it("is nothing before the API of the extensions is there, and nothing while its read throws, and then the version", () => {
+    const starting = {
+      get version(): string {
+        throw new Error('Tried to inject "build-version" before initialization was complete');
+      },
+    };
+
+    expect(said({})).toBeUndefined();
+    expect(said({ FreelensExtensionApi: { Common: { App: starting } } })).toBeUndefined();
+    expect(said({ FreelensExtensionApi: { Common: { App: { version: "2.2.0" } } } })).toBe("2.2.0");
   });
 });
 

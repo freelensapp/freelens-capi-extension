@@ -64,6 +64,7 @@ import {
   startEnvironment,
   stillThere,
   themeFolder,
+  versionOfApplication,
   walkSettingOf,
   walkSizes,
   writeReportFile,
@@ -217,8 +218,8 @@ async function clusterUp(cluster: WalkCluster): Promise<string | undefined> {
 }
 
 // What the application says of itself, read in its root frame, which has Node (F11): the user data directory that it took
-// and its version.
-async function applicationAt(endpoint: string): Promise<{ userData: string; version: string } | undefined> {
+// and its version, once it can say it.
+async function applicationAt(endpoint: string): Promise<{ userData: string; version: string | undefined } | undefined> {
   const browser = await chromium.connectOverCDP(endpoint);
 
   try {
@@ -229,20 +230,16 @@ async function applicationAt(endpoint: string): Promise<{ userData: string; vers
         .find((each) => URL.canParse(each.url()) && new URL(each.url()).hostname === "renderer.freelens.app");
 
       if (page !== undefined) {
-        await page.waitForFunction(() => "FreelensExtensionApi" in globalThis);
-        return await page.evaluate(async () => {
+        const version = await (await page.waitForFunction(versionOfApplication)).jsonValue();
+        const userData = await page.evaluate(async () => {
           const electron = require("electron") as {
             ipcRenderer: { invoke(channel: string): Promise<{ userData: string }> };
           };
-          const { FreelensExtensionApi: api } = globalThis as unknown as {
-            FreelensExtensionApi: { Common: { App: { version: string } } };
-          };
 
-          return {
-            userData: (await electron.ipcRenderer.invoke("app-paths")).userData,
-            version: api.Common.App.version,
-          };
+          return (await electron.ipcRenderer.invoke("app-paths")).userData;
         });
+
+        return { userData, version };
       }
       await pause(500);
     }

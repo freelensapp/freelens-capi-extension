@@ -494,6 +494,21 @@ export function profileTakenProblems(userData: string | undefined, folder: strin
     : [`The application took the profile ${userData ?? "none"}, not the one of the pass, ${profile}`];
 }
 
+// The version that the application says of itself, and nothing until it can: the API of the extensions is there before the
+// renderer has ended its initialization, and until then the read of its version throws. The page runs the text of this
+// function, so it names nothing of this module (SPEC-0027, P10).
+export function versionOfApplication(): string | undefined {
+  const { FreelensExtensionApi: api } = globalThis as unknown as {
+    FreelensExtensionApi?: { Common: { App: { version: string } } };
+  };
+
+  try {
+    return api?.Common.App.version;
+  } catch {
+    return undefined;
+  }
+}
+
 // The environment of a start of Freelens dev: that of the command, with the folder of the profile and
 // `TURBO_LOG_ORDER=stream`, on a workstation as in CI, without which turbo holds the output of `dev` until it ends (P2).
 export function startEnvironment(env: Record<string, string | undefined>, profile: string): Record<string, string> {
