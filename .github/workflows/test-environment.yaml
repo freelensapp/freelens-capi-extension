@@ -1,10 +1,10 @@
 name: Test environment
 
 # The fixtures of the test environment on the definitions alone, each set
-# applied, read back at the version of its file and compared with it, in about
-# eight minutes (docs/development/TESTING.md, "Continuous integration"). It runs
-# when a path below changes: the fixtures, the scripts that apply them, and the
-# pins of the definitions. The integration tests apply every fixture on every
+# applied, read back at the version of its file and compared with it, in a few
+# minutes (docs/development/TESTING.md, "Continuous integration"). It runs when
+# a path below changes: the fixtures, the scripts that apply them, and the pins
+# of the definitions. The integration tests apply every fixture on every
 # pull request, so a fixture that the API server refuses fails there too. The
 # real project, its captures and the sessions on it run on a workstation alone
 # (integration-tests.yaml says why).
