@@ -324,6 +324,7 @@ pnpm trunk:fix            # Auto-fix TOML, shell, and the Biome formats
 pnpm lint:check           # Alias for biome:check
 pnpm lint:fix             # Alias for biome:fix
 pnpm knip:check           # Unused files, unused and unlisted dependencies (knip)
+pnpm package:check        # The package that `pnpm build` made: its files, its paths, its licenses, its sizes; after a build
 
 # Tests
 pnpm test:unit            # vitest
@@ -2665,7 +2666,7 @@ problem does not show.
 | Workflow                 | Runs                                                                                                                              |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
 | `type-check.yaml`        | `pnpm type:check`                                                                                                                 |
-| `check.yaml`             | `pnpm build`, `pnpm lint:check`, `pnpm knip:check`                                                                                |
+| `check.yaml`             | `pnpm build`, `pnpm package:check`, `pnpm lint:check`, `pnpm knip:check`                                                          |
 | `unit-tests.yaml`        | `pnpm test:unit`                                                                                                                  |
 | `trunk-check.yaml`       | `trunk check --all`                                                                                                               |
 | `integration-tests.yaml` | the short scope of the integration tests in `integration/`, against Freelens dev                                                  |

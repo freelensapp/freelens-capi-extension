@@ -18,8 +18,10 @@ The extension is built for Freelens 2.2.0. It follows Cluster API `v1.15.1`;
 
 ## Releases
 
-- **`1.0.0-0`**: a prerelease of M1 to M3, without an announcement, only to
-  try the release workflows and the installation from the official package.
+- **`1.0.0-1`** and the prereleases after it: M1 to M3, without an announcement,
+  only to try the release workflows and the installation from npm in the official
+  package. `1.0.0-0` is the version of the development, which the workflows do not
+  publish (SPEC-0027).
 - **`1.0.0`**: M1 to M4, the first release.
 
 ## Feature inventory and milestones
@@ -112,9 +114,9 @@ against the real project.
 
 ### M4 - The release
 
-| Feature                                                                      | Spec      | Status  |
-| ---------------------------------------------------------------------------- | --------- | ------- |
-| README with screenshots and a demo video, the walkthrough, release readiness | SPEC-0027 | Planned |
+| Feature                                                                      | Spec                                           | Status                     |
+| ---------------------------------------------------------------------------- | ---------------------------------------------- | -------------------------- |
+| README with screenshots and a demo video, the walkthrough, release readiness | [SPEC-0027](../specs/SPEC-0027-the-release.md) | In PR, the second of seven |
 
 Exit of M4: `1.0.0` published by the release workflow, installed from the
 official package and tried there.
