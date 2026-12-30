@@ -34,7 +34,9 @@
   // The widths were measured in Freelens 2.2.0 while the Activity had 6em and the Condition 8.25em: in the order of the
   // columns 137, 173, 82, 110, 85, 117, 137 and 63 px at 1280 px, and 91, 91, 77, 80, 73, 108, 63 and 63 px at 1024 px,
   // and nothing scrolled sideways. At 1280 px they cut the last letters of "Unknown" and of "Paused": the Activity took
-  // their room from the Condition, and the sum is the same.
+  // their room from the Condition, and the sum is the same. In the window that Freelens opens, 1440 px wide, they have
+  // 164, 212, 88, 116, 109, 128, 164 and 63 px beside a scrollbar, where "Paused 14m", from 109 px, and "Healthy" with
+  // "stale" are whole.
   //
   // Every column but the Age shrinks: the name, the endpoint and the Status, which hold free text, first, and those of
   // state less.
@@ -43,46 +45,47 @@
     overflow: hidden;
 
     &.name {
-      flex: 3 2 9.5em;
+      flex: 6 2 9.5em;
       min-width: 6.5em;
     }
 
     // "Service <namespace>/<name>:443" is longer than any column: its start is in sight, and its tooltip carries it
     // whole.
     &.endpoint {
-      flex: 4 2 12em;
+      flex: 8.5 2 12em;
       min-width: 6.5em;
     }
 
     // The title, whole at both widths: the number under it is short.
     &.handlers {
-      flex: 1 0.5 5.75em;
+      flex: 1.5 0.5 5.75em;
       min-width: 5.5em;
     }
 
     // "12 selected" whole at 1280 px, and "Selector not valid" cut.
     &.namespaces {
-      flex: 1 1 7.75em;
+      flex: 1.5 1 7.75em;
       min-width: 5.5em;
     }
 
     // The first mark of the cell: "Unknown" and, before the ellipsis of their duration, "Paused" and "Deleting", the
     // longest, whole at 1280 px, and "Idle" at both widths; the tooltip carries what comes after it.
     &.activity {
-      flex: 1 0.5 6.6em;
+      flex: 3.25 0.5 6.6em;
       min-width: 4.75em;
     }
 
-    // The word of every health whole at 1280 px, "Unhealthy", the longest, among them, with the ellipsis of "stale" after
-    // it.
+    // The word of every health whole at 1280 px, "Unhealthy", the longest, among them, with the ellipsis of "stale"
+    // after it, which is whole from 1440 px up.
     &.condition {
-      flex: 1 0.25 7.65em;
+      flex: 4 0.25 7.65em;
       min-width: 6.25em;
+      max-width: 10.1em;
     }
 
     // The start of a message, whole in the tooltip; "Discovered", what an extension that works says, whole at 1280 px.
     &.status {
-      flex: 3 2 9.5em;
+      flex: 6 2 9.5em;
       min-width: 4.5em;
     }
 

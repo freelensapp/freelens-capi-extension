@@ -27,9 +27,13 @@
   // carries it whole. So is a title of the head (see below), rather than kept whole by the minimum of its column.
   //
   // The numbers are in em of the font of the list, 14 px, by the method of the list of the control planes
-  // (`control-planes-page.module.scss`), whose row has 886 px, 63.3em, for its columns in a window 1280 px wide and
-  // 622 px in one 1016 px wide. The bases add up to 62.75em, so that each column is at its basis at 1280 px, and the
-  // minimums to 44em, so that nothing scrolls sideways from 1016 px up. They are worked out, and not measured yet.
+  // (`control-planes-page.module.scss`), whose row has 886 px, 63.3em, for its columns in a window 1280 px wide and 622
+  // px in one 1016 px wide. The bases add up to 62.75em, so that each column is at its basis at 1280 px, and the
+  // minimums to 44em, so that nothing scrolls sideways from 1016 px up. In the window that Freelens opens, 1440 px
+  // wide, they have 166, 112, 86, 89, 105, 109, 127, 187 and 63 px beside a scrollbar, as measured in Freelens 2.2.0,
+  // and 259, 126, 99, 94, 122, 151, 141, 280 and 63 px at 1728 px: the title "Namespace", by which the list is sorted
+  // as it opens, is whole at 1440 px beside the arrow of the sort, from 114 px of the head, and so are "Paused 14m",
+  // from 109 px, and "Healthy" with "stale".
   //
   // Every column but the Age shrinks: the namespace first, and the columns of state less than those of the domain, down
   // to a minimum that keeps the start of what they show (SPEC-0004, P7).
@@ -39,25 +43,27 @@
 
     // The name, cut, whole in its tooltip.
     &.name {
-      flex: 3 1 9em;
+      flex: 5.5 1 9em;
       min-width: 5.5em;
     }
 
-    // Its title is cut, as in the other lists: the namespace filter of the host says which namespaces the list reads.
+    // Its title is cut at 1280 px, as in the other lists: the namespace filter of the host says which namespaces the
+    // list reads. In a wide window it grows up to about 15 characters.
     &.namespace {
-      flex: 1 2 6em;
+      flex: 3.75 2 6em;
       min-width: 3.25em;
+      max-width: 9em;
     }
 
     // Two numbers, such as `2 of 3`, whole at every width.
     &.clusters {
-      flex: 1 1 5.75em;
+      flex: 0.75 1 5.75em;
       min-width: 4.25em;
     }
 
     // One number.
     &.resources {
-      flex: 0.5 1 6.25em;
+      flex: 0.25 1 6.25em;
       min-width: 4em;
     }
 
@@ -69,19 +75,21 @@
 
     // The first mark of the cell; the tooltip carries what comes after it.
     &.activity {
-      flex: 1 0.5 6.5em;
+      flex: 2.5 0.5 6.5em;
       min-width: 5.25em;
     }
 
-    // The word of every health whole at 1280 px, as in the list of the control planes.
+    // The word of every health whole at 1280 px, as in the list of the control planes, and with "stale" after it from
+    // 1440 px up.
     &.condition {
-      flex: 1 0.25 7.25em;
+      flex: 3.5 0.25 7.25em;
       min-width: 6.25em;
+      max-width: 10.1em;
     }
 
-    // The start of a message, whole in the tooltip; it takes three parts of the room of a wide window, as the name does.
+    // The start of a message, whole in the tooltip; in a wide window it grows as much as the name.
     &.status {
-      flex: 3 1 10.5em;
+      flex: 5.5 1 10.5em;
       min-width: 6.5em;
     }
 

@@ -55,17 +55,29 @@ function colorsOf(text: string): string[] {
   return found;
 }
 
-// The flex of each column of the list, from the classes of the head cells that the layout copies to the cells.
-function columnsOf(text: string): Map<string, { grow: number; shrink: number; basis: string; minWidth?: string }> {
-  const columns = new Map<string, { grow: number; shrink: number; basis: string; minWidth?: string }>();
+// What the rule of a column of a list sets: its flex, and the least and the most that it takes.
+interface ColumnRule {
+  grow: number;
+  shrink: number;
+  basis: string;
+  minWidth?: string;
+  maxWidth?: string;
+}
+
+// The rule of each column of the list, from the classes of the head cells that the layout copies to the cells.
+function columnsOf(text: string): Map<string, ColumnRule> {
+  const columns = new Map<string, ColumnRule>();
 
   for (const match of text.matchAll(/((?:&\.\w+\s*,?\s*)+)\{([^}]*)\}/g)) {
     const flex = /flex:\s*([\d.]+)\s+([\d.]+)\s+([^;]+);/.exec(match[2]);
     const minWidth = /min-width:\s*([^;]+);/.exec(match[2])?.[1];
+    const maxWidth = /max-width:\s*([^;]+);/.exec(match[2])?.[1];
 
     if (!flex) continue;
     for (const name of match[1].matchAll(/&\.(\w+)/g)) {
-      columns.set(name[1], { grow: Number(flex[1]), shrink: Number(flex[2]), basis: flex[3].trim(), minWidth });
+      const [grow, shrink] = [Number(flex[1]), Number(flex[2])];
+
+      columns.set(name[1], { grow, shrink, basis: flex[3].trim(), minWidth, maxWidth });
     }
   }
   return columns;
@@ -519,15 +531,17 @@ describe("the table of the MachineSets of a rollout in the details (SPEC-0009, P
 
 // The widths that the columns of a row take in the room that it has for them, in pixels, by the rules of a flex line
 // (CSS Flexible Box Layout, "Resolving Flexible Lengths"): what is left is shared by the grow factors, what is missing
-// by the shrink factors, each multiplied by its basis, and a column that would go under its minimum stays at it while the
-// others share again. For the lists that were measured it gives the measured widths, within the pixels of a rounding.
-function widthsIn(room: number, columns: ReturnType<typeof columnsOf>): Map<string, number> {
+// by the shrink factors, each multiplied by its basis. A column that would go under its minimum stays at it, or, when
+// those that would go over their maximum have more to give back, each of these at its own, while the others share
+// again. For the lists that were measured it gives the measured widths, within the pixels of a rounding.
+function widthsIn(room: number, columns: ReadonlyMap<string, ColumnRule>): Map<string, number> {
   const parts = [...columns].map(([name, column]) => ({
     name,
     grow: column.grow,
     shrink: column.shrink,
     basis: pixelsOf(column.basis),
     smallest: pixelsOf(column.minWidth),
+    largest: column.maxWidth === undefined ? Number.POSITIVE_INFINITY : pixelsOf(column.maxWidth),
   }));
   const sum = (widths: readonly number[]) => widths.reduce((total, width) => total + width, 0);
   const grows = sum(parts.map(({ basis }) => basis)) < room;
@@ -538,14 +552,18 @@ function widthsIn(room: number, columns: ReturnType<typeof columnsOf>): Map<stri
     const left = room - sum([...held.values()]) - sum(free.map(({ basis }) => basis));
     const weightOf = (part: (typeof parts)[number]) => (grows ? part.grow : part.shrink * part.basis);
     const weights = sum(free.map(weightOf));
-    const widths = free.map((part) => ({
-      ...part,
-      width: part.basis + (weights === 0 ? 0 : (left * weightOf(part)) / weights),
-    }));
-    const under = widths.filter(({ width, smallest }) => width < smallest - 0.001);
+    const widths = free.map((part) => {
+      const share = part.basis + (weights === 0 ? 0 : (left * weightOf(part)) / weights);
+      const width = Math.min(Math.max(share, part.smallest), part.largest);
 
-    if (under.length === 0) return new Map([...held, ...widths.map(({ name, width }) => [name, width] as const)]);
-    for (const { name, smallest } of under) held.set(name, smallest);
+      return { name: part.name, width, given: width - share };
+    });
+    const given = sum(widths.map((column) => column.given));
+
+    if (Math.abs(given) < 0.001) return new Map([...held, ...widths.map(({ name, width }) => [name, width] as const)]);
+    for (const column of widths) {
+      if (column.given * given > 0) held.set(column.name, column.width);
+    }
   }
 }
 
@@ -554,6 +572,10 @@ function widthsIn(room: number, columns: ReturnType<typeof columnsOf>): Map<stri
 // deviations", the widths of the list).
 const ROW_ROOM = { at1280: 886, at1024: 630 };
 const ROW_ROOM_OF_THE_PROVIDERS = { at1280: 958, at1024: 701 };
+
+function columnsOfList(list: string): Map<string, ColumnRule> {
+  return columnsOf(readFileSync(join(RENDERER, "pages", `${list}-page.module.scss`), "utf8"));
+}
 
 describe("the columns of the lists whose kinds can read Provisioning (SPEC-0004, P7, Notes and deviations)", () => {
   // The cell of "Provisioning" with its badge takes 108 px, and the ellipsis of the duration after it about 9 px more,
@@ -569,8 +591,6 @@ describe("the columns of the lists whose kinds can read Provisioning (SPEC-0004,
     ["ip-addresses", ROW_ROOM],
     ["providers", ROW_ROOM_OF_THE_PROVIDERS],
   ] as const;
-  const columnsOfList = (list: string) =>
-    columnsOf(readFileSync(join(RENDERER, "pages", `${list}-page.module.scss`), "utf8"));
 
   it.each(lists)("hold the word whole in the Activity of the list of the %s in a window 1280 px wide", (list, room) => {
     expect(widthsIn(room.at1280, columnsOfList(list)).get("activity")).toBeGreaterThanOrEqual(PROVISIONING);
@@ -617,8 +637,140 @@ describe("the columns of the lists whose kinds can read Provisioning (SPEC-0004,
   });
 });
 
+// The room of a row beside the scrollbar of its list in the window that Freelens opens, 1440 px wide, as measured in
+// Freelens 2.2.0. The head has no scrollbar and 16 px more, and so has a row of a list that is short.
+describe("the lists in the window that Freelens opens (SPEC-0004, P7, Notes and deviations)", () => {
+  const ROOM = { ofRow: 1046, ofHead: 1062 };
+  // Its rows have no cell of a menu.
+  const MORE_OF_THE_PROVIDERS = 56;
+  // The pixels from which a cell shows each whole, its padding and the badges of its marks included, as measured there.
+  // A mark that a cell does not hold whole is not there at all: an ellipsis takes its place.
+  const NAMESPACE = 90.7;
+  const NAMESPACE_AND_SORT = 113.7;
+  const CONTROL_PLANE = 98.9;
+  const PROVISIONING_FOR_HOURS = 154.7;
+  const HEALTHY_AND_STALE = 126.6;
+  const UNHEALTHY_AND_STALE = 141.2;
+  // The longest activity of each kind, with its minutes. Of a MachineDeployment "Rollout paused" is longer, and loses
+  // its duration there.
+  const SCALING_DOWN = ["Scaling down 14m", 145.5] as const;
+  const REMEDIATING = ["Remediating 14m", 140.5] as const;
+  const PROVISIONING = ["Provisioning 14m", 139.1] as const;
+  const PAUSED = ["Paused 14m", 108.9] as const;
+  const withNamespace = [
+    "clusters",
+    "machines",
+    "control-planes",
+    "machine-deployments",
+    "machine-sets",
+    "machine-pools",
+    "machine-health-checks",
+    "machine-drain-rules",
+    "cluster-classes",
+    "cluster-resource-sets",
+    "ip-addresses",
+    "providers",
+  ];
+  const roomIn = (room: number, list: string) => room + (list === "providers" ? MORE_OF_THE_PROVIDERS : 0);
+
+  it.each(withNamespace)("show the title Namespace whole over the list of the %s", (list) => {
+    expect(widthsIn(roomIn(ROOM.ofHead, list), columnsOfList(list)).get("namespace")).toBeGreaterThanOrEqual(NAMESPACE);
+  });
+
+  it("show the title Namespace whole beside the arrow of the sort over the list of the ClusterResourceSets, which opens sorted by it", () => {
+    expect(widthsIn(ROOM.ofHead, columnsOfList("cluster-resource-sets")).get("namespace")).toBeGreaterThanOrEqual(
+      NAMESPACE_AND_SORT,
+    );
+  });
+
+  it("show the title Control plane whole over the list of the Clusters", () => {
+    expect(widthsIn(ROOM.ofHead, columnsOfList("clusters")).get("controlPlane")).toBeGreaterThanOrEqual(CONTROL_PLANE);
+  });
+
+  it.each([
+    // A row of a long list of Clusters, beside its scrollbar, cuts the duration.
+    [...PROVISIONING, "clusters", ROOM.ofHead],
+    [...REMEDIATING, "machines", ROOM.ofRow],
+    [...SCALING_DOWN, "control-planes", ROOM.ofRow],
+    [...SCALING_DOWN, "machine-deployments", ROOM.ofRow],
+    [...SCALING_DOWN, "machine-sets", ROOM.ofRow],
+    [...SCALING_DOWN, "machine-pools", ROOM.ofRow],
+    [...PROVISIONING, "ip-addresses", ROOM.ofRow],
+    [...PAUSED, "machine-health-checks", ROOM.ofRow],
+    [...PAUSED, "cluster-classes", ROOM.ofRow],
+    [...PAUSED, "cluster-resource-sets", ROOM.ofRow],
+    [...PAUSED, "runtime-extensions", ROOM.ofRow],
+  ])('show "%s", from %s px, whole in the list of the %s', (_, needed, list, room) => {
+    expect(widthsIn(room, columnsOfList(list)).get("activity")).toBeGreaterThanOrEqual(needed);
+  });
+
+  it('show "Control plane" whole in the column Role of the Machines, and leave no more than its room to it', () => {
+    const columns = columnsOfList("machines");
+
+    expect(widthsIn(ROOM.ofRow, columns).get("role")).toBeGreaterThanOrEqual(CONTROL_PLANE);
+    expect(widthsIn(ROOM.ofRow + 480, columns).get("role")).toBeLessThan(CONTROL_PLANE + 1);
+  });
+
+  // An object of these kinds has one activity at a time as a rule, while a Cluster can have two for minutes.
+  it.each(["machines", "machine-sets", "ip-addresses"])(
+    'show "Provisioning 3h40m" whole in the list of the %s in a window 1728 px wide, with no more room than that',
+    (list) => {
+      const width = widthsIn(ROOM.ofRow + 288, columnsOfList(list)).get("activity");
+
+      expect(width).toBeGreaterThanOrEqual(PROVISIONING_FOR_HOURS);
+      expect(width).toBeLessThan(PROVISIONING_FOR_HOURS + 3);
+    },
+  );
+
+  // The widest of each, 23 and 22 characters, that was whole there on the fleet of the demo before the Namespace, the
+  // Role and the marks had their room.
+  it.each([
+    ["Node of a control plane Machine", "machines", "node", 171.5],
+    ["MachineDeployment", "machine-sets", "machineDeployment", 164.4],
+  ])("show the name of a %s whole in the list of the %s in a window 1728 px wide", (_, list, column, needed) => {
+    expect(widthsIn(ROOM.ofRow + 288, columnsOfList(list)).get(column)).toBeGreaterThanOrEqual(needed);
+  });
+
+  // What a column that gave up a few pixels more would cut, on the fleet of the demo and on the fixtures.
+  it.each([
+    ["payments-prod", "control-planes", "cluster", 109.4],
+    ["VariablesReady", "cluster-classes", "status", 112],
+    ["fd00:10:10::11/64", "ip-addresses", "address", 126.5],
+  ])('show "%s" whole in the list of the %s', (_, list, column, needed) => {
+    expect(widthsIn(ROOM.ofRow, columnsOfList(list)).get(column)).toBeGreaterThanOrEqual(needed);
+  });
+
+  // The list of the Clusters holds the two at every width, and the drain rules have no health.
+  it.each([
+    ...withNamespace.filter((list) => list !== "clusters" && list !== "machine-drain-rules"),
+    "runtime-extensions",
+  ])(
+    'show the mark "stale" beside "Healthy" in the list of the %s, and beside "Unhealthy" in a window 1920 px wide, with no more room than that',
+    (list) => {
+      const columns = columnsOfList(list);
+      const room = roomIn(ROOM.ofRow, list);
+      const wide = widthsIn(room + 480, columns).get("condition");
+
+      expect(widthsIn(room, columns).get("condition")).toBeGreaterThanOrEqual(HEALTHY_AND_STALE);
+      expect(wide).toBeGreaterThanOrEqual(UNHEALTHY_AND_STALE);
+      expect(wide).toBeLessThan(UNHEALTHY_AND_STALE + 3);
+    },
+  );
+
+  // 126 px hold about 15 characters, more than the names of most namespaces.
+  it.each(["machines", "control-planes", "machine-deployments", "machine-sets", "machine-pools", "ip-addresses"])(
+    "leave to the Name of the list of the %s, in a window 1920 px wide, what the Namespace does not need",
+    (list) => {
+      const widths = widthsIn(ROOM.ofRow + 480, columnsOfList(list));
+
+      expect(widths.get("namespace")).toBeLessThanOrEqual(126);
+      expect(widths.get("name")).toBeGreaterThan(180);
+    },
+  );
+});
+
 describe("the columns of the list (P7)", () => {
-  const columns = columnsOf(readFileSync(join(RENDERER, "pages", "clusters-page.module.scss"), "utf8"));
+  const columns = columnsOfList("clusters");
   const state = ["activity", "condition", "status"];
   const domain = ["name", "namespace", "controlPlane", "workers", "version", "clusterClass", "age"];
 
@@ -735,6 +887,18 @@ describe("the tree of a Cluster (SPEC-0005, P9, P18; SPEC-0017, P10)", () => {
     expect(sum([...columns.values()].map((column) => pixelsOf(column.basis)))).toBeLessThanOrEqual(ROOM.at1280);
     expect(sum([...columns.values()].map(smallestOf))).toBeLessThanOrEqual(ROOM.at1100);
     expect(sum([...withoutEvents.values()].map(smallestOf))).toBeLessThanOrEqual(ROOM.at1016);
+  });
+
+  it("shows the title Replicas whole from a window 1280 px wide up, 68.9 px with the padding of its cell, as measured", () => {
+    expect(widthsIn(ROOM.at1280, columns).get("replicas")).toBeGreaterThanOrEqual(68.9);
+  });
+
+  // A row of the tree has the 87 px more at 1440 px that it has at 1280 px.
+  it("shows the longest activity but one whole in the window that Freelens opens, 1440 px wide, and the name as wide as before the title Replicas had its room", () => {
+    const widths = widthsIn(ROOM.at1280 + 160, columns);
+
+    expect(widths.get("activity")).toBeGreaterThanOrEqual(145.5);
+    expect(widths.get("name")).toBeGreaterThanOrEqual(297);
   });
 
   it("holds a version whole at every width, and gives the name the room of the column Events at 1024 px", () => {

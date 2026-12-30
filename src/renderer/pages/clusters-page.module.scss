@@ -33,10 +33,13 @@
   //
   // A row has for its ten columns 886 px in a window 1280 px wide and 630 px in one 1024 px wide, beside its scrollbar,
   // its padding and the menu cell of the host, as measured on the list of the Machines (`machines-page.module.scss`).
-  // The bases add up to 73em, 1022 px, and the minimums to 55.75em, 780.5 px: in a window narrower than about 1175 px
-  // the list scrolls sideways, as it did, by 143 px at 1024 px. Measured in Freelens 2.2.0 with the tabs over the page,
-  // the columns have, in their order, 157, 64, 70, 59, 68, 63, 119, 140, 84 and 63 px at 1280 px, and 84, 56, 56, 56, 67,
-  // 56, 119, 140, 84 and 63 px at 1024 px.
+  // The bases add up to 71.95em, 1007 px, and the minimums to 55.85em, 782 px: in a window narrower than about 1176 px
+  // the list scrolls sideways, as it did, by 144 px at 1024 px. In the window that Freelens opens, 1440 px wide, a row
+  // has 1046 px, and 1062 px in a list that is short, with no scrollbar, as the head: there every title is whole, that
+  // of the Control Plane from 99 px, and so is "Provisioning 14m", from 139 px (SPEC-0004, "Notes and deviations").
+  // Measured in Freelens 2.2.0 in a list that is short, the columns have, in their order, 158, 61, 83, 59, 68, 65, 119,
+  // 141, 84 and 63 px at 1280 px, 84, 56, 56, 56, 67, 56, 119, 141, 84 and 63 px at 1024 px, and 176, 102, 101, 71, 71,
+  // 103, 140, 145, 89 and 64 px at 1440 px.
   :global(.Table) :global(.TableCell) {
     white-space: nowrap;
     overflow: hidden;
@@ -48,18 +51,19 @@
       min-width: 6em;
     }
 
-    // 9em holds a namespace of about 15 characters. It gives its room first, down to 4em, about 5 characters: the
-    // namespace filter of the host says which namespaces the list reads.
+    // 6.75em, 95 px, holds the title and a namespace of about 11 characters, and it grows as much as the name. It gives
+    // its room first, down to 4em, about 5 characters: the namespace filter of the host says which namespaces the list
+    // reads.
     &.namespace {
-      flex: 2 4 9em;
+      flex: 3 3.2 6.75em;
       min-width: 4em;
     }
 
-    // 5em holds the title "Workers", and 4em the counters of either column, such as `1/3`. The title "Control
-    // plane", 13 characters, takes about 7em in the font of the host, a little more than the basis of its column:
-    // the badge of a title cuts it with an ellipsis wherever its column is narrower than the title.
+    // 5em holds the title "Workers", and 4em the counters of either column, such as `1/3`. 7.1em, 99 px, holds the
+    // title "Control plane", 13 characters: the badge of a title cuts it with an ellipsis wherever its column is
+    // narrower than the title.
     &.controlPlane {
-      flex: 0.5 1.5 6em;
+      flex: 0.5 1.5 7.1em;
       min-width: 4em;
     }
 
@@ -78,22 +82,25 @@
     // 7em holds the title "ClusterClass" and a class such as `quick-start`. It gives its room after the namespace, its
     // title cut.
     &.clusterClass {
-      flex: 1 3 7em;
+      flex: 1.75 3 7em;
       min-width: 4em;
     }
 
-    // 8.5em holds the first mark of the widest word of the closed set of activities, "Provisioning", with its badge
-    // and the start of its duration; the other marks are cut, and the tooltip carries them all.
+    // 8.5em holds the first mark of an activity such as "Provisioning" with its badge, but for its duration; "Scaling
+    // down", the widest word of a Cluster, loses its last letter. The other marks are cut, and the tooltip carries them
+    // all. A Cluster has more activities at once than any other object, so the column takes the most of the room of a
+    // wide window: 26em, 364 px, hold the three of a Cluster in the middle of a rollout.
     &.activity {
-      flex: 2 0 8.5em;
+      flex: 8 0 8.5em;
       min-width: 8.5em;
+      max-width: 26em;
     }
 
-    // 10em holds the word of a health and the word "stale", each in its badge, such as "Healthy stale"; the note of
-    // the MachinePools of unknown health is cut, and the tooltip carries it.
+    // 10.1em, 141 px, holds the word of a health and the word "stale", each in its badge, "Unhealthy stale" too; the
+    // note of the MachinePools of unknown health is cut, and the tooltip carries it.
     &.condition {
-      flex: 1.5 0 10em;
-      min-width: 10em;
+      flex: 1.5 0 10.1em;
+      min-width: 10.1em;
     }
 
     // 6em holds "Available", the status of a Cluster that is available; a longer headline is cut.

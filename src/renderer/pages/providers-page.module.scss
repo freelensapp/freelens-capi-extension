@@ -56,52 +56,58 @@
   // which give the widths measured, the columns now have, in their order, 161, 84, 63, 99, 73, 112, 119, 103, 81 and
   // 63 px at 1280 px, and 101, 66, 35, 66, 42, 83, 97, 91, 56 and 63 px at 1024 px, as measured in Freelens 2.2.0, within
   // one.
+  //
+  // In the window that Freelens opens, 1440 px wide, the title "Namespace" and "Healthy" with "stale" are whole, by the
+  // grow factors, as in the list of the Machines (`machines-page.module.scss`), and what the two take the other columns
+  // share: in their order the columns have 160, 81, 71, 98, 71, 113, 119, 107, 74 and 63 px at 1280 px, and 198, 87,
+  // 99, 110, 73, 129, 130, 130, 99 and 63 px at 1440 px.
   :global(.Table) :global(.TableCell) {
     white-space: nowrap;
     overflow: hidden;
 
     &.name {
-      flex: 3 1 10.2em;
+      flex: 5 1 10.2em;
       min-width: 5em;
     }
 
     &.version {
-      flex: 1 0.75 5.6em;
+      flex: 0.75 0.75 5.6em;
       min-width: 4.75em;
     }
 
     &.namespace {
-      flex: 1 2 4.1em;
+      flex: 3.75 2 4.1em;
       min-width: 2.5em;
     }
 
     &.recordedBy {
-      flex: 1 1 6.65em;
+      flex: 1.5 1 6.65em;
       min-width: 4em;
     }
 
     &.clusters {
-      flex: 0.5 1.5 5em;
+      flex: 0.25 1.5 5em;
       min-width: 3em;
     }
 
     &.controller {
-      flex: 1 0.75 7.6em;
+      flex: 2 0.75 7.6em;
       min-width: 4.75em;
     }
 
     &.activity {
-      flex: 1 0.5 8.1em;
+      flex: 1.5 0.5 8.1em;
       min-width: 4.75em;
     }
 
     &.condition {
-      flex: 1 0.25 6.9em;
+      flex: 3 0.25 6.9em;
       min-width: 6.5em;
+      max-width: 10.1em;
     }
 
     &.status {
-      flex: 3 0.5 4.5em;
+      flex: 3.25 0.5 4.5em;
       min-width: 4em;
     }
 

@@ -41,6 +41,11 @@
   // the Cluster and from the Machine. A second measure found its last letter under the ellipsis of the duration that
   // follows it: the Activity took the room of the ellipsis from the Condition and from the Pool. The sum is the same.
   //
+  // In the window that Freelens opens, 1440 px wide, the title "Namespace", "Provisioning 14m" and "Healthy" with
+  // "stale" are whole, by the grow factors, as in the list of the Machines (`machines-page.module.scss`): the columns
+  // have 125, 89, 95, 82, 116, 127, 140, 128, 82 and 63 px there beside a scrollbar, and 206, 126, 131, 86, 156, 172,
+  // 158, 141, 95 and 63 px at 1728 px.
+  //
   // Every column but the Age shrinks: the namespace first; the columns of state less than those of the domain, down to
   // a minimum that keeps the start of what they show; and the Address, which says nothing once its last digits are cut,
   // less than every other of the domain (SPEC-0004, P7).
@@ -50,14 +55,16 @@
 
     // A provider names a claim as the machine of its infrastructure, or longer: it is cut, whole in its tooltip.
     &.name {
-      flex: 3 1 7em;
+      flex: 4.5 1 7em;
       min-width: 4.25em;
     }
 
-    // Its title is cut, as in the other lists: the namespace filter of the host says which namespaces the list reads.
+    // Its title is cut at 1280 px, as in the other lists, and whole from 1440 px up: the namespace filter of the host
+    // says which namespaces the list reads. In a wide window it grows the most, up to about 15 characters.
     &.namespace {
-      flex: 1 2 4em;
+      flex: 5.5 2 4em;
       min-width: 2.5em;
+      max-width: 9em;
     }
 
     &.cluster {
@@ -66,40 +73,44 @@
     }
 
     &.machine {
-      flex: 2 1 5.75em;
+      flex: 0.25 1 5.75em;
       min-width: 4em;
     }
 
     // The kind and the start of the name of a pool, such as `AddressPool r`, whole in the tooltip with its group.
     &.pool {
-      flex: 2 1 7.3em;
+      flex: 2.25 1 7.3em;
       min-width: 4em;
     }
 
     // An IPv4 address with its prefix, such as `10.10.0.11/24`, whole at 1280 px; a longer one, and one of IPv6, is cut,
     // whole in the tooltip.
     &.address {
-      flex: 2 0.25 8em;
+      flex: 2.5 0.25 8em;
       min-width: 6em;
     }
 
-    // The first mark of the cell: "Provisioning" before the ellipsis of its duration, whole at 1280 px, which takes about
-    // 117 px, 77 of its letters, 9 of the ellipsis, 15 of its badge and 16 of the cell, and "Idle" at both widths; the
-    // tooltip carries what comes after it.
+    // The first mark of the cell: "Provisioning" before the ellipsis of its duration, whole at 1280 px, which takes
+    // about 117 px, 77 of its letters, 9 of the ellipsis, 15 of its badge and 16 of the cell, and "Idle" at both
+    // widths; the tooltip carries what comes after it. In a wide window it grows up to 11.25em, as in the list of the
+    // Machines.
     &.activity {
-      flex: 1 0.5 8.5em;
+      flex: 3.5 0.5 8.5em;
       min-width: 4.75em;
+      max-width: 11.25em;
     }
 
-    // The word of every health whole at 1280 px, "Unhealthy", the longest, among them, which takes about 93 px.
+    // The word of every health whole at 1280 px, "Unhealthy", the longest, among them, which takes about 93 px; and
+    // with "stale" after it in a wide window, 141 px.
     &.condition {
-      flex: 1 0.25 6.75em;
+      flex: 5.5 0.25 6.75em;
       min-width: 6.25em;
+      max-width: 10.1em;
     }
 
     // The start of a message, whole in the tooltip; it takes three parts of the room of a wide window, as the name does.
     &.status {
-      flex: 3 1 5.5em;
+      flex: 0.75 1 5.5em;
       min-width: 4em;
     }
 

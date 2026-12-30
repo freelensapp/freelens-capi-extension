@@ -41,40 +41,49 @@
   // have, in their order, 109, 49, 126, 81, 88, 70, 119, 102, 81 and 63 px at 1280 px, as measured in Freelens 2.2.0, and
   // at 1024 px what they had.
   //
+  // In the window that Freelens opens, 1440 px wide, the title "Namespace", "Scaling down 14m", from 146 px, and
+  // "Healthy" with "stale" are whole, by the grow factors, as in the list of the Machines: the columns have 147, 88,
+  // 136, 82, 89, 72, 148, 127, 93 and 63 px there beside a scrollbar, and 243, 126, 160, 86, 93, 76, 220, 141, 125 and
+  // 63 px at 1728 px. "Rollout paused", the longest activity, which this kind alone has, is whole there without its
+  // duration.
+  //
   // Every column but the Age shrinks, the columns of state less than those of the domain, down to a minimum that keeps
   // the start of what they show (SPEC-0004, P7). The Replicas and the Up to date, whose values are short, have the
   // bases of their titles, and give their room first after the namespace; the room of the title "Up to date" comes from
   // the name, from the Cluster and from the Status.
   //
-  // At 1280 px every title is whole but "Namespace"; at 1024 px "Namespace", "Replicas" and "Up to date" are cut. In
-  // the column that is sorted the title leaves the arrow of the sort its room, the 31 px before the end of the cell,
-  // and is cut before it where it has less than that beside it (`column-head.module.scss`): "Cluster", the default, at
-  // 1024 px, "Replicas" and "Up to date" at 1280 px, and "Version" also at 1600 px, when the list is sorted by them.
+  // At 1280 px every title is whole but "Namespace", which is whole from 1440 px up; at 1024 px "Namespace", "Replicas"
+  // and "Up to date" are cut. In the column that is sorted the title leaves the arrow of the sort its room, the 31 px
+  // before the end of the cell, and is cut before it where it has less than that beside it (`column-head.module.scss`):
+  // "Cluster", the default, at 1024 px, "Replicas" and "Up to date" at 1280 px, and "Version" also at 1600 px, when the
+  // list is sorted by them.
   :global(.Table) :global(.TableCell) {
     white-space: nowrap;
     overflow: hidden;
 
     // 7.75em, 109 px at 1280 px, holds the first 13 characters of a name; a name of a MachineDeployment, such as
     // `freelens-capi-healthy-md-0-m9x7h`, is longer, and is cut, whole in its tooltip. At its minimum, 5em, 70 px at
-    // 1024 px, it shows 7. It takes three parts of the room of a wide window: 189 px at 1600 px, 24 to 27 characters,
-    // where the names of the 24 rows are still cut.
+    // 1024 px, it shows 7. In a wide window it takes the most, 191 px at 1600 px, about 24 characters, where the names
+    // of the 24 rows are still cut.
     &.name {
-      flex: 3 1 7.75em;
+      flex: 6 1 7.75em;
       min-width: 5em;
     }
 
     // 3.5em, 49 px, holds 4 to 5 characters of a namespace, its title cut, as in the two other lists. It gives its room
     // first, twice as fast as the name, down to 2.75em, 39 px at 1024 px, 2 characters: the namespace filter of the
-    // host says which namespaces the list reads.
+    // host says which namespaces the list reads. In a wide window it grows the most, up to 9em, 126 px, about 15
+    // characters.
     &.namespace {
-      flex: 1 2 3.5em;
+      flex: 6 2 3.5em;
       min-width: 2.75em;
+      max-width: 9em;
     }
 
     // 9em, 126 px, holds 15 to 17 characters of the name of a Cluster, such as `freelens-capi-rollout-states`, which is
     // cut, whole in its tooltip; at its minimum, 4.75em, 67 px at 1024 px, it shows 6, its link cut with an ellipsis.
     &.cluster {
-      flex: 2 1 9em;
+      flex: 1.5 1 9em;
       min-width: 4.75em;
     }
 
@@ -82,7 +91,7 @@
     // less: `N/A/2`, 55 px. It shrinks one and a half times as fast as the name, down to 3.5em, 49 px at 1024 px, where
     // its title is cut and so is `N/A/2`, one value of the 24, its counters in words in the tooltip.
     &.replicas {
-      flex: 0.5 1.5 5.75em;
+      flex: 0.25 1.5 5.75em;
       min-width: 3.5em;
     }
 
@@ -90,7 +99,7 @@
     // length of theirs, and it shrinks as they do, down to the same 49 px at 1024 px, where its title and one value of
     // the 24 are cut.
     &.upToDate {
-      flex: 0.5 1.5 6.25em;
+      flex: 0.25 1.5 6.25em;
       min-width: 3.5em;
     }
 
@@ -98,34 +107,37 @@
     // shrinks a quarter as fast as the name. "wanted v1.37.0, reported v1.36.4", about 33 characters, which no row of
     // the measure had, is cut, whole in the tooltip (SPEC-0009, P3).
     &.version {
-      flex: 0.5 0.25 5em;
+      flex: 0.25 0.25 5em;
       min-width: 4.75em;
     }
 
-    // 8.5em, 119 px, holds "Provisioning", the widest word of the closed set, whole at 1280 px: 108 px with its badge and
-    // the padding of the cell, and about 9 for the ellipsis of the duration that follows it (SPEC-0015, "Notes and
-    // deviations", the widths of the two lists); the marks after it are cut, and the tooltip carries them all. It shrinks
-    // three quarters as fast as the name: at 1024 px, 75 px, over its minimum, 5.25em, "Idle" is still whole, and
-    // any other first mark shows 4 to 6 characters.
+    // 8.5em, 119 px, holds "Provisioning" whole at 1280 px: 108 px with its badge and the padding of the cell, and
+    // about 9 for the ellipsis of the duration that follows it (SPEC-0015, "Notes and deviations", the widths of the
+    // two lists). "Scaling down", the widest word of a kind with replicas, 114 px, loses its last letter there. The
+    // marks after the first are cut, and the tooltip carries them all. It shrinks three quarters as fast as the name:
+    // at 1024 px, 75 px, over its minimum, 5.25em, "Idle" is still whole, and any other first mark shows 4 to 6
+    // characters.
     &.activity {
-      flex: 1 0.75 8.5em;
+      flex: 4.5 0.75 8.5em;
       min-width: 5.25em;
     }
 
     // 7.25em, 102 px, holds the word of a health whole, with "stale" after it cut. It shrinks a quarter as fast as the
     // name: at 1024 px, 89 px, over its minimum, 6em, "Healthy" and "Unknown" are still whole, and "Unhealthy" and
-    // "Degraded" lose their last two letters.
+    // "Degraded" lose their last two letters. In a wide window it grows up to 10.1em, 141 px, which hold "Unhealthy"
+    // with "stale".
     &.condition {
-      flex: 1 0.25 7.25em;
+      flex: 4 0.25 7.25em;
       min-width: 6em;
+      max-width: 10.1em;
     }
 
     // 5.75em, 81 px, holds "Available", the word of an object that is available, whole; a longer message is cut after 8
     // or 9 characters, whole in the tooltip. At its minimum, 4.5em, 63 px at 1024 px, it shows 6 characters, and
-    // "Available" is cut too. It takes three parts of the room of a wide window, as the name does: 157 px at 1600 px,
-    // 22 characters.
+    // "Available" is cut too. In a wide window it grows a third as much as the name: 108 px at 1600 px, about 13
+    // characters.
     &.status {
-      flex: 3 1 5.75em;
+      flex: 2 1 5.75em;
       min-width: 4.5em;
     }
 

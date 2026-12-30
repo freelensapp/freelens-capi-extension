@@ -40,11 +40,19 @@
   // scrolls sideways, as any list of the host does when its columns cannot shrink.
   //
   // The widths were measured while the Activity had 7.25em, 100 px, which cut "Provisioning" at 1280 px: it took the
-  // room of that word from the Namespace, from the Node, which repeats the name, and from the Name. By the rules of a
-  // flex line, which give the measured widths to the pixel, the columns now have, in their order, 105, 49, 137, 63, 119,
-  // 70, 119, 102, 60 and 63 px at 1280 px, and 70, 38, 68, 49, 56, 66, 74, 89, 56 and 63 px at 1024 px. Measured in
-  // Freelens 2.2.0 with 11 rows, which leave the list no scrollbar, they are 108, 50, 139, 64, 121, 71, 120, 103, 63 and
-  // 63 px, and 70, 39, 76, 49, 56, 67, 80, 91, 56 and 63 px.
+  // room of that word from the Namespace, from the Node, which repeats the name, and from the Name, which later took 21
+  // px of the Cluster, with whose name it begins. By the rules of a flex line, which give the measured widths to the
+  // pixel, the columns now have, in their order, 126, 49, 116, 63, 119, 70, 119, 102, 60 and 63 px at 1280 px, and 70,
+  // 39, 67, 49, 56, 67, 75, 89, 56 and 63 px at 1024 px, beside a scrollbar.
+  //
+  // A wider window leaves room beyond the bases, which the grow factors share. They are those with which four words
+  // that a few pixels cut are whole in the window that Freelens opens, 1440 px wide (SPEC-0004, "Notes and
+  // deviations"): the title "Namespace", from 91 px of the head, whose columns have the room of the scrollbar too;
+  // "Control plane", from 99 px; "Remediating 14m", the longest activity of a Machine, from 141 px; and "Healthy" with
+  // the mark "stale", from 127 px, since a cell that does not hold that mark whole shows an ellipsis in its place. The
+  // Namespace, the Role, the Activity and the Condition stop at the width of their longest usual words, and in a wider
+  // window the others share the rest. The columns have, in their order, 144, 87, 118, 99, 129, 71, 141, 128, 65 and 63
+  // px at 1440 px beside a scrollbar, and 250, 126, 133, 99, 190, 79, 158, 141, 95 and 63 px at 1728 px.
   //
   // The columns of state shrink less than those of the domain, down to a minimum that keeps the first word of their
   // first mark, so that the state of every row stays in view (SPEC-0004, P7). Those of the domain give their room in
@@ -55,40 +63,46 @@
     white-space: nowrap;
     overflow: hidden;
 
-    // 7.5em, 105 px at 1280 px, holds the first 13 characters of a name; a name of a Machine, such as
+    // 9em, 126 px at 1280 px, holds the first 15 characters of a name; a name of a Machine, such as
     // `freelens-capi-healthy-d2lgq-zqlcx`, is longer, and is cut, whole in its tooltip. At its minimum, 5em, 70 px at
-    // 1024 px, it shows 7. It takes three parts of the room of a wide window, 237 px at 1920 px.
+    // 1024 px, it shows 7. In a wide window it grows the most of the text, and from about 1570 px up, with 172 px, it
+    // holds the 23 characters of the name of a control plane Machine; the room that it takes at 1280 px is of the
+    // Cluster, whose name it begins with.
     &.name {
-      flex: 3 1 7.5em;
+      flex: 3.5 1 9em;
       min-width: 5em;
     }
 
-    // 3.5em, 49 px, holds 4 to 5 characters of a namespace. It gives its room first, twice as fast as the name, down
-    // to 2.75em, 39 px, 3 characters: the namespace filter of the host says which namespaces the list reads.
+    // 3.5em, 49 px, holds 4 to 5 characters of a namespace. It gives its room first, twice as fast as the name, down to
+    // 2.75em, 39 px, 3 characters: the namespace filter of the host says which namespaces the list reads. In a wide
+    // window it grows the most, up to 9em, 126 px, about 15 characters.
     &.namespace {
-      flex: 1 2 3.5em;
+      flex: 7.25 2 3.5em;
       min-width: 2.75em;
+      max-width: 9em;
     }
 
-    // 9.75em, 137 px, holds 17 to 18 characters of the name of a Cluster, such as `freelens-capi-healthy`, nearly whole;
-    // at its minimum, 4.75em, 67 px, it shows 7, its link cut with an ellipsis.
+    // 8.25em, 116 px, holds 14 characters of the name of a Cluster, such as `payments-prod`; a longer one is cut, whole
+    // in its tooltip; at its minimum, 4.75em, 67 px, it shows 7, its link cut with an ellipsis.
     &.cluster {
-      flex: 2 1 9.75em;
+      flex: 0.5 1 8.25em;
       min-width: 4.75em;
     }
 
-    // 4.5em, 62 px, holds "Worker" whole and the start of "Control plane", which is whole from 106 px, in a window
-    // 1920 px wide: the badge of the cell cuts it with an ellipsis, and its tooltip carries it whole. At its minimum,
-    // 3.5em, 49 px, it shows 4 characters.
+    // 4.5em, 62 px, holds "Worker" whole and the start of "Control plane": the badge of the cell cuts it with an
+    // ellipsis, and its tooltip carries it whole. In a wide window it grows up to 7.1em, 99 px, which hold it whole,
+    // from 1440 px up. At its minimum, 3.5em, 49 px, it shows 4 characters.
     &.role {
-      flex: 1 1 4.5em;
+      flex: 11 1 4.5em;
       min-width: 3.5em;
+      max-width: 7.1em;
     }
 
     // 8.5em, 119 px, holds 14 to 15 characters of the name of a Node, which the project names as its Machine, 40
     // characters or more, such as `freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg`; it is cut, whole in its tooltip. It
-    // gives its room after the namespace, one and a half times as fast as the name, which it repeats, down to 4em,
-    // 56 px: 5 characters, or N/A, or the mark Gone, which stands before the name.
+    // gives its room after the namespace, one and a half times as fast as the name, which it repeats, down to 4em, 56
+    // px: 5 characters, or N/A, or the mark Gone, which stands before the name; in a wide window it grows more than
+    // half as much, and at 1728 px, 190 px, it holds about 24 characters, such as those of a control plane Machine.
     &.node {
       flex: 2 1.5 8.5em;
       min-width: 4em;
@@ -98,31 +112,35 @@
     // the least and the last of the domain, a quarter as fast as the name. "wanted v1.37.0, reported v1.36.4", about
     // 33 characters, is cut after its mark, whole in the tooltip (P4).
     &.version {
-      flex: 0.5 0.25 5em;
+      flex: 0.25 0.25 5em;
       min-width: 4.75em;
     }
 
-    // 8.5em, 119 px, holds "Provisioning", the widest word of the closed set, whole at 1280 px: 108 px with its badge and
-    // the padding of the cell, and about 9 for the ellipsis of the duration that follows it (SPEC-0015, "Notes and
-    // deviations", the widths of the two lists). What is cut the tooltip carries. It shrinks three quarters as fast as
-    // the name, down to 5.25em, 74 px at 1024 px, the start of the first word.
+    // 8.5em, 119 px, holds "Provisioning" and "Remediating", the longest activities of a Machine, whole at 1280 px: 109
+    // px with the badge and the padding of the cell, and about 9 for the ellipsis of the duration that follows
+    // (SPEC-0015, "Notes and deviations", the widths of the two lists). What is cut the tooltip carries. It shrinks
+    // three quarters as fast as the name, down to 5.25em, 74 px at 1024 px, the start of the first word. In a wide
+    // window it grows up to 11.25em, 158 px, which hold "Provisioning" with hours and minutes, 155 px.
     &.activity {
-      flex: 1 0.75 8.5em;
+      flex: 4.25 0.75 8.5em;
       min-width: 5.25em;
+      max-width: 11.25em;
     }
 
-    // 7.25em, 101 px, holds the word of a health whole and the start of the word "stale" after it; it shrinks a
-    // quarter as fast as the name, down to 6em, and at 1024 px, 89 px, "Healthy" is still whole.
+    // 7.25em, 101 px, holds the word of a health whole, with an ellipsis in the place of the mark "stale" after it; it
+    // shrinks a quarter as fast as the name, down to 6em, and at 1024 px, 89 px, "Healthy" is still whole. In a wide
+    // window it grows up to 10.1em, which hold "Unhealthy", the longest, with "stale", 141 px.
     &.condition {
-      flex: 1 0.25 7.25em;
+      flex: 5 0.25 7.25em;
       min-width: 6em;
+      max-width: 10.1em;
     }
 
     // 4.25em, 58 px, holds "Ready", the status of a Machine that is ready, whole, and so does its minimum, 4em, 56 px;
-    // a longer headline is cut, whole in its tooltip. It takes three parts of the room of a wide window, as the name
-    // does: 188 px, 25 characters, at 1920 px.
+    // a longer headline is cut, whole in its tooltip. In a wide window it grows less than the name: 121 px, about 15
+    // characters, at 1920 px.
     &.status {
-      flex: 3 1 4.25em;
+      flex: 1 1 4.25em;
       min-width: 4em;
     }
 
