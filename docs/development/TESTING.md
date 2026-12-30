@@ -5140,6 +5140,10 @@ remediation that never end.
   applies the fixtures last, once Freelens dev answers. Its last job,
   "integration tests", is the check that the branch rules require: it passes
   when every job of the matrix did, and fails when one failed or was cancelled.
+  It writes the summary of the run too, before that check, which runs last
+  whatever the summary did. Docker takes the image of the nodes from a mirror of
+  Docker Hub, which refuses anonymous pulls at times, and from Docker Hub when
+  the mirror fails, as in `test-environment.yaml`.
   The version of kind of every workflow and of the scripts is the `kind_version`
   of its env ("The pins").
 - `test-environment.yaml` runs `pnpm e2e:fixtures:check` on the cluster of the
@@ -5148,6 +5152,8 @@ remediation that never end.
 - `e2e-pins-check.yaml` runs `pnpm e2e:pins:check` when the pins or the scripts
   change.
 - `unit-tests.yaml` runs `pnpm test:unit`.
+- `test-report.yaml` runs when one of these two ended on a pull request, and
+  writes their report there ("The report of the tests").
 - `check.yaml` runs `pnpm package:check` once it built the extension: the package
   has the files that Freelens and npm need and no other, it names neither a folder
   of a user nor the checkout that it was built from, the code of others in each
@@ -5158,7 +5164,61 @@ remediation that never end.
 A push to a pull request ends the run of `integration-tests.yaml` and of
 `test-environment.yaml` that the push before it started. No workflow uploads the
 state folder of the scripts, a kubeconfig, a Secret, a screenshot or any other
-file of a cluster.
+file of a cluster: what they upload is the report of the tests, with the names of
+the cases, why one failed and what they wrote to the log of the job.
+
+### The report of the tests
+
+The job of `unit-tests.yaml` and each job of the matrix of
+`integration-tests.yaml` write the JUnit XML of Vitest next to its GitHub Actions
+reporter, which annotates the failed tests, one file for each run of Vitest, and
+upload the folder as an artifact named `junit-` and the job, kept for seven days.
+The folder also holds `job.txt` with the name of the job as GitHub shows it,
+written by the first step of the job, so that a job that fails before its tests
+still has a row in the report, "no report", and the table never reads better than
+the run. The name links the row to the job.
+
+`.github/scripts/test-report.mjs`, the script of the template of the Freelens
+extensions but for its marks, which are words here (AGENTS.md, "Text rules"),
+turns the artifacts of a run into one table for all its jobs, with the tests that
+failed below it. It has no dependencies, so the jobs that run it install none. It
+runs in the job of the unit tests and in "integration tests", for the summary of
+the run, and in `test-report.yaml`, for the comment on the pull request: one for
+each workflow, which each run edits.
+
+`test-report.yaml` is a workflow of its own, started by the end of the other two
+(`workflow_run`), because the run of a pull request of a fork has a token that
+cannot comment, and one that starts so has a token that can, since it is the
+workflow of `main`. That makes its XML an input that nobody reviewed, read with a
+token that writes. So it checks out `main`, runs nothing of the pull request and
+reads the XML as text alone, and the script puts every value that it takes from
+it into a code span, where GitHub renders neither Markdown, HTML nor a mention.
+It looks the pull request up by the head of the run, never from an artifact, also
+among the closed ones, since a merge can come before it, and says nothing when a
+newer commit is the head by then. A change of it takes effect once it is merged:
+the run of a pull request shows the summaries alone.
+`test/workflows.test.ts` holds the names, the files and the words of the report,
+and that the workflows which start it have the names that it asks for.
+
+### The usage of the workflow agent
+
+After the agent of the `claude` job, in both of its modes, a step writes what the
+run used to the log of the job, and as a footer to the comment that the action
+keeps during the run: its result, its turns and its duration, the tokens of each
+model with their cost at the prices of the API, which the subscription does not
+charge, and the use of each window of the plan at the first answer of the session,
+and again when the run reports a later state. The step takes everything from the
+messages of the session that the action writes to a file (`execution_file`), with
+`.github/scripts/claude-usage.mjs`, and runs no other agent.
+
+The log and the footer are as public as the repository, so the script prints the
+fields that it names, never a message as a whole, which also carries the
+configuration of the session. The one exception is the state of the limits of an
+event, in the log alone, as it came: it holds the limits only, and shows which
+windows the session reported. The step runs after the agent, which can write to
+the checkout, so it uses the copy of the script that `main` had before the agent
+started, as the hook of the tool log does; its values are escaped before they go
+into the footer; and it never fails the job.
 
 ### The refused loads of a frame
 
@@ -6566,8 +6626,8 @@ it, and it follows these rules:
   API server and the authority of the kubeconfig of the scripts and one context
   of its own name, in the folder that `TEST_RESTRICTED_KUBECONFIG_FOLDER` names,
   which the profile of Freelens dev syncs; the session refuses a folder inside
-  the repository. It is never logged, and the folder is never uploaded as an
-  artifact of CI: no workflow uploads one. Locally, make a folder outside every
+  the repository. It is never logged, and no workflow runs this session or
+  uploads the folder. Locally, make a folder outside every
   repository, readable by you alone, add it once in Kubeconfig Syncs of the
   profile of Freelens dev, and name it in the variable; without it the session
   skips with a warning, and with `CI` set it fails.
