@@ -173,7 +173,7 @@ export function rolloutPauseSteps(inputs: PauseStepInputs) {
       ).toEqual([]);
       expect(await dialog.getByTestId(ACTION_NAME).count(), "the field of a name").toBe(0);
       await page.confirm(dialog, LABELS[verb]);
-      await dialog.waitFor({ state: "detached", ...viewTimeout });
+      await page.untilClosed(dialog);
       await expect
         .poll(() => page.notificationsOf(frame), { timeout: 10 * 1000, interval: 100, message: "what was told" })
         .toEqual([{ status: "ok", text: `Asked to ${verb} the rollouts of MachineDeployment ${name}.` }]);
