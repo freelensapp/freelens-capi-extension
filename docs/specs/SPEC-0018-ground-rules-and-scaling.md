@@ -178,7 +178,10 @@ frame sent by hand. Paths of the project are at `v1.15.1`; `freelens:` is the ho
   `desired_state.go:1139-1143,1476-1480`). Measured: a number that it sets,
   written on the MachineDeployment itself, is put back after one to three
   seconds, and that is not without harm: from 1 to 0, the one running worker was
-  deleted meanwhile. So P3 never writes there.
+  deleted meanwhile. So P3 never writes there. A control plane that carries the
+  annotation of a pause is the exception: no change of it makes the topology
+  look at it (`controllers/external/tracker.go:59-64`), and a number written
+  there can stay until the pause ends.
 - **F9.** Removing `replicas` from a MachineDeployment, a MachineSet or a
   MachinePool sets 1, unless both autoscaler annotations are there
   (`core/webhooks/admission/machinedeployment.go:361-431`).
@@ -1295,10 +1298,18 @@ the focus of the button in Parts among it, is still to be seen in Freelens.
   confirm, and cancels: nothing is written in the restricted session.
 - **R1 and R3** log what the row Desired says on the way, "which asks for" included,
   and check neither it nor the activity, which are too short to be met at every run.
+- **R1, the MachinePool** is done when `status.replicas`, its Machines and the row
+  Current say the number. The row Available never does: `freelens-capi-mp` has no
+  network add-on, so none of its replicas is ever available.
 - **R3, the number that is put back**: `kubectl` holds the controller of the control
-  plane by the annotation of its pause first, so that no member is made or deleted
-  for the number of a moment. The topology puts the number back all the same, since
-  it looks at the pause of the Cluster alone.
+  plane by the annotation of its pause, then writes the number and takes the
+  annotation off in one request, so that no member is made or deleted for the number
+  of a moment. The controller first says that its pause is over, and does nothing
+  else in that round
+  (`controlplane/kubeadm/reconcilers/kubeadmcontrolplane/kubeadmcontrolplane_controller.go:255-257`),
+  and the topology puts the number back meanwhile. Written while the annotation is
+  there, it stays: the first run waited 30 seconds for it, on 2026-12-30, and the
+  topology put it back as the annotation went.
 - **A number that a failed case left** in a topology is put back by `kubectl`, with
   the same tests of the uid, of the name and of the value as the write of the
   extension.

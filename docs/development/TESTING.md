@@ -4567,13 +4567,16 @@ back, with `kubectl` when a case fails on its way:
 - **The workers** (R1): the MachineDeployment of `freelens-capi-md`, then the
   MachinePool of `freelens-capi-mp`, one more and back, from the row Desired of
   their pages. `kubectl` reads the number in the Cluster, then in the object, then
-  the counters and the Machines, and the view says the same with no reload.
+  the counters and the Machines, and the view says the same with no reload. The pool
+  is done when it counts the replicas, with the row Current: `freelens-capi-mp` has no
+  network add-on, so none of them is ever available.
 - **The control plane** (R3) of `freelens-capi-md`: 2 is refused by the check with
   the words of the project, and neither the Cluster nor the control plane has a new
   generation; then 3, and 1 again with the name typed, one member at a time, with
   the Cluster Available at each end; last, a number that `kubectl` writes on the
-  control plane itself is seen put back. An annotation holds its controller
-  meanwhile, which would make a member and delete one.
+  control plane itself is seen put back. An annotation holds its controller, which
+  would make a member and delete one, and the request with the number takes it off:
+  the topology hears nothing of a control plane that is paused.
 
 The steps wait for the counters and never for the activity "Scaling up", which
 lasts about 3 seconds. Their limits are twice or more what was measured by hand on

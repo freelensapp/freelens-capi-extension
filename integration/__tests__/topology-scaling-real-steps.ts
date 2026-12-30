@@ -12,8 +12,8 @@
 //    some three seconds, so what the row and the activities said on the way is a line of the log and no check;
 // 2. R3: the control plane of `freelens-capi-md`: 2 is refused by the check with the words of the KubeadmControlPlane, and
 //    nothing is written; then 3, and 1 again, one member at a time. Last, a number that `kubectl` writes on the
-//    KubeadmControlPlane is seen put back by the topology, while an annotation holds its controller, which would make a
-//    member and delete one meanwhile.
+//    KubeadmControlPlane is seen put back by the topology. An annotation holds its controller until that write, which takes
+//    it off: the controller says first that its pause is over, and so has no time to make a member.
 //
 // The containers of the Machines come and go, so the watches of the frame that a change of the network of the machine
 // aborts are left out of the errors from the start of a case to its end, and counted.
@@ -215,19 +215,25 @@ export function realTopologyScalingSteps({ opened, project, named }: RealUpgrade
       return sentAt;
     }
 
-    // What is not yet as a number leaves workers: the counters of their object, its Machines and the row Available.
+    // What is not yet as a number leaves workers: the counters of their object, its Machines and the row of the last
+    // counter. No replica of the MachinePool is ever available, since `freelens-capi-mp` has no network add-on: the project
+    // is done with it when it counts the replicas.
     async function workersNotSettled(view: Locator, target: WrittenTarget, machines: KubeObject[], wanted: number) {
       const { status } = read(target) as { status?: { replicas?: number; availableReplicas?: number } };
-      const cell = target.kind === "MachinePool" ? "capi-machine-pool" : "capi-machine-deployment";
-      const shown = ((await view.getByTestId(`${cell}-counter-available-value`).textContent()) ?? "").trim();
+      const [cell, row, counters] =
+        target.kind === "MachinePool"
+          ? (["capi-machine-pool", "Current", ["replicas"]] as const)
+          : (["capi-machine-deployment", "Available", ["replicas", "availableReplicas"]] as const);
+      const shown = ((await view.getByTestId(`${cell}-counter-${row.toLowerCase()}-value`).textContent()) ?? "").trim();
       const running = machines.filter(isRunning).length;
 
       return [
-        ...((status?.replicas ?? 0) === wanted ? [] : [`it says ${status?.replicas} replicas`]),
-        ...((status?.availableReplicas ?? 0) === wanted ? [] : [`it says ${status?.availableReplicas} available`]),
+        ...counters.flatMap((counter) =>
+          (status?.[counter] ?? 0) === wanted ? [] : [`its ${counter} are ${status?.[counter]}`],
+        ),
         ...(machines.length === wanted ? [] : [`${machines.length} Machines, not ${wanted}`]),
         ...(running === wanted ? [] : [`${running} Machines Running, not ${wanted}`]),
-        ...(new RegExp(`^${wanted}\\b`).test(shown) ? [] : [`the row Available says ${shown}`]),
+        ...(new RegExp(`^${wanted}\\b`).test(shown) ? [] : [`the row ${row} says ${shown}`]),
       ];
     }
 
@@ -394,7 +400,6 @@ export function realTopologyScalingSteps({ opened, project, named }: RealUpgrade
         const hold = (value: string | null) => patch(target, { metadata: { annotations: { [PAUSED]: value } } });
 
         expect(object.spec?.replicas, `the number of ${target.name}`).toBe(1);
-        // Its controller holds still, so that the number of a moment makes no member and deletes none.
         hold("true");
         try {
           await expect
@@ -403,7 +408,9 @@ export function realTopologyScalingSteps({ opened, project, named }: RealUpgrade
               message: "the pause of the control plane",
             })
             .toBe("True");
-          patch(target, { spec: { replicas: 3 } });
+          // The number and the end of the pause in one write. No event of a paused object reaches the topology, which
+          // puts the number back once the pause ends, while the controller of the control plane says first that it ended.
+          patch(target, { metadata: { annotations: { [PAUSED]: null } }, spec: { replicas: 3 } });
 
           const written = Date.now();
 
