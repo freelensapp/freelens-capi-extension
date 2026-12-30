@@ -28,6 +28,7 @@ import {
   confirmationOf,
   notificationsOf,
   stateOf,
+  untilClosed,
   untilState,
 } from "./actions-page";
 import {
@@ -210,7 +211,7 @@ async function untilPart(dialog: Locator, title: string, lines: readonly string[
 export async function confirmDeletion(dialog: Locator, { name }: DeletedCluster): Promise<void> {
   await dialog.getByTestId(ACTION_NAME).fill(name);
   await confirm(dialog, "Delete Cluster");
-  await dialog.waitFor({ state: "detached", ...viewTimeout });
+  await untilClosed(dialog);
 }
 
 /** The notifications of a deletion: exactly these. */

@@ -29,6 +29,7 @@ import {
   confirmationOf,
   notificationsOf,
   stateOf,
+  untilClosed,
   untilState,
 } from "./actions-page";
 import {
@@ -256,7 +257,7 @@ async function expectSaid(dialog: Locator, words: readonly string[]): Promise<vo
   for (const each of words) expect(said).toContain(each);
 }
 
-const gone = (dialog: Locator): Promise<void> => dialog.waitFor({ state: "detached", ...viewTimeout });
+const gone = untilClosed;
 
 // One wrong letter keeps the button off, also under Enter; the confirmation then waits with that name.
 async function typeWrong(dialog: Locator, { name }: RestartedTarget): Promise<void> {

@@ -21,7 +21,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openUpgradeWorkload } from "../../e2e/scripts/commands.mts";
 import { UPGRADE_NAMESPACE } from "../../e2e/scripts/upgrade.mts";
 import { namedWrites } from "./actions-objects";
-import { cancel, closeNotifications, confirm, notificationsOf, untilState } from "./actions-page";
+import { cancel, closeNotifications, confirm, notificationsOf, untilClosed, untilState } from "./actions-page";
 import { openClusterDetails, readTopology } from "./cluster-topology-page";
 import { openExtensionPage, recordRequests, selectNamespaces, untilQuiet } from "./extension-helpers";
 import { requestsBetween } from "./request-checks";
@@ -134,7 +134,7 @@ export function realUpgradeSteps({ opened, project, named }: RealUpgradeInputs):
       await acknowledge(dialog);
       await untilState(dialog, "ready");
       await confirm(dialog, `Upgrade to ${version}`);
-      await dialog.waitFor({ state: "detached", ...viewTimeout });
+      await untilClosed(dialog);
       expect(await notificationsOf(frame)).toEqual([
         {
           status: "ok",

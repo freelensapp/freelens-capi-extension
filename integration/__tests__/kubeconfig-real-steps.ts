@@ -21,7 +21,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync }
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeNotifications, confirm, notificationsOf, untilState } from "./actions-page";
+import { closeNotifications, confirm, notificationsOf, untilClosed, untilState } from "./actions-page";
 import { openClusterDetails } from "./cluster-topology-page";
 import { navigateCluster } from "./extension-helpers";
 import {
@@ -126,7 +126,7 @@ export function kubeconfigRealSteps({ real, opened, named, namespace, name }: Re
       if (button !== "remove") named.push(secretReviewOf(namespace, name));
       await send(async () => {
         await confirm(dialog, label);
-        await dialog.waitFor({ state: "detached", ...viewTimeout });
+        await untilClosed(dialog);
       });
       expect(await notificationsOf(frame)).toEqual([{ status: "ok", text: words }]);
       await closeNotifications(frame);

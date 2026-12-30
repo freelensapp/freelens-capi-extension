@@ -41,6 +41,7 @@ import {
   confirmationOf,
   notificationsOf,
   stateOf,
+  untilClosed,
   untilState,
 } from "./actions-page";
 import { openClusterDetails, readTopology } from "./cluster-topology-page";
@@ -257,7 +258,7 @@ export function upgradeSteps(inputs: UpgradeStepInputs): void {
     }
 
     async function gone(dialog: Locator) {
-      await dialog.waitFor({ state: "detached", ...viewTimeout });
+      await untilClosed(dialog);
     }
 
     // Waits until the confirmation says each of these, in its one line of text.

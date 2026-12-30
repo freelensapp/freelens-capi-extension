@@ -90,6 +90,7 @@ import {
   SCALE_NOW,
   SCALE_PROBLEM,
   stateOf,
+  untilClosed,
   untilState,
 } from "./actions-page";
 import { restartSteps } from "./actions-restart";
@@ -277,7 +278,7 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
   }
 
   async function gone(dialog: Locator) {
-    await dialog.waitFor({ state: "detached", ...viewTimeout });
+    await untilClosed(dialog);
   }
 
   // A step of a case, with every request that is no GET that the frame sends in it, in their order and each whole, and the

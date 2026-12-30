@@ -25,6 +25,7 @@ import {
   confirm,
   confirmationOf,
   notificationsOf,
+  untilClosed,
   untilState,
 } from "./actions-page";
 import { hostLists, navigateCluster, recordRequests, selectNamespaces, untilQuiet } from "./extension-helpers";
@@ -228,7 +229,7 @@ export function markSteps(inputs: Pick<MachineStepInputs, "opened" | "kubectl">,
       set ? markOf(machine, uidOf(before), mark, isBare(before)) : unmarkOf(machine, uidOf(before), mark, value ?? ""),
     );
     await confirm(dialog, label);
-    await dialog.waitFor({ state: "detached", ...viewTimeout });
+    await untilClosed(dialog);
     await expect
       .poll(() => notificationsOf(opened().frame), { timeout: 10 * 1000, interval: 100, message: "what was told" })
       .toEqual([{ status: "ok", text: acceptedOf(mark, set, name) }]);
@@ -375,6 +376,9 @@ export function machineMarkCases(inputs: MachineCaseInputs): void {
             { lines: ["The health check judges it again. A Machine that is healthy stays."], never },
             send,
           );
+          // A write is made from the object that the view holds: until the watch brings the one with no annotations left,
+          // the API server refuses it, and the confirmation stays open and asks to send it again ("What is written").
+          await untilMarked(view, [], "once the remediation is withdrawn");
           await change(drawer, name, "skip", true, { lines: [LEFT_OUT] }, send);
           await untilMarked(view, [ROW.skip], "of a Machine left out");
           await change(drawer, name, "skip", false, { lines: [LOOKED_AT_AGAIN], never }, send);

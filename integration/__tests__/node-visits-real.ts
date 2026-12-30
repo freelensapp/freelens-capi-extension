@@ -23,7 +23,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { closeNotifications, confirm, notificationsOf, untilState } from "./actions-page";
+import { closeNotifications, confirm, notificationsOf, untilClosed, untilState } from "./actions-page";
 import { openClusterDetails } from "./cluster-topology-page";
 import {
   catalogLists,
@@ -214,7 +214,7 @@ export function nodeVisitRealCases(host: NodeVisitRealHost): void {
       added = id;
       noMetricsOf(id);
       await confirm(dialog, "Add to Freelens");
-      await dialog.waitFor({ state: "detached", ...viewTimeout });
+      await untilClosed(dialog);
       expect(await notificationsOf(frame)).toEqual([
         { status: "ok", text: `The cluster ${cluster} is in Freelens. Open it from its details or from the catalog.` },
       ]);
