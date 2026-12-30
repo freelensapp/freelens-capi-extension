@@ -469,6 +469,7 @@ it. Run again, it uses the kind cluster that it created.
 | `pnpm e2e:cluster:down`                       | Deletes the kind clusters that the scripts created and the containers of their workload clusters, gives the host back the setting that the cluster of the captures changed, and checks what is left |
 | `pnpm e2e:pins:check`                         | Downloads every pinned file from its source and checks it against its pin, with no cluster and no Docker                                                                                            |
 | `pnpm demo:up`                                | `pnpm e2e:cluster:up`, then says how to open the cluster in Freelens ([TRY-IT.md](TRY-IT.md))                                                                                                       |
+| `pnpm demo:fleet [<cluster>...]`              | Makes the five workload clusters of the demo, each in a state of its own, or brings those named back to their start ("The fleet of the demo")                                                       |
 | `pnpm demo:down`                              | `pnpm e2e:cluster:down`                                                                                                                                                                             |
 | `pnpm e2e:fixtures:capture <state>...`        | Captures the fixtures of each state named, or of every state that it captures with `all`, from the real project ("The fixtures")                                                                    |
 | `pnpm e2e:fixtures:capture:kamaji <state>...` | Captures the fixtures of each Kamaji state named, or of all, from the cluster of the captures ("The captures of Kamaji")                                                                            |
@@ -477,6 +478,7 @@ it. Run again, it uses the kind cluster that it created.
 | `pnpm e2e:fixtures:check [<state>...]`        | Applies the fixtures of each state, reads them back and compares them with their files, then removes them                                                                                           |
 | `pnpm e2e:upgrade <step>`                     | Takes a step of the upgrade of a workload cluster of its own on the real project, to follow in the app: `start`, `defer`, `ask`, `resume` or `end`, as below                                        |
 | `pnpm pre-review`                             | The pass before a milestone review, in its three forms ("The walk of the pass before a milestone review", "The command of the pass")                                                                |
+| `pnpm screenshots [<picture>...]`             | Takes the pictures of the README again, or those named, in the official Freelens ("The pictures of the README")                                                                                     |
 
 The four kind clusters have different names and can be up at the same time.
 The demo is the cluster of the real project.
@@ -512,6 +514,59 @@ The session of the actions on the real project makes the same workload cluster
 and deletes it ("The steps of the upgrade of a Cluster"). It deletes first one
 that is there, so end a review before running that session on the same machine.
 
+### The fleet of the demo
+
+`pnpm demo:fleet` makes five workload clusters on the real project, once
+`pnpm demo:up` has made it, for the pictures of the README, the video and the
+tour of [TRY-IT.md](TRY-IT.md) (SPEC-0027). They are named as a team would name
+them, in namespaces of their own, and their ClusterClasses, with the templates
+of these, are in the namespace `platform`:
+
+| Cluster                  | State                                                    | Machines |
+| ------------------------ | -------------------------------------------------------- | -------- |
+| `payments/payments-prod` | Healthy, at the older version, so an upgrade can be made | 1 and 2  |
+| `data/data-prod`         | Degraded: the Node of one worker is not ready            | 3 and 3  |
+| `data/data-dev`          | Being created: its control plane never starts            | 1 and 2  |
+| `web/web-staging`        | Paused, at the older version                             | 1 and 2  |
+| `web/web-prod`           | Rolling out, one worker at a time, three minutes each    | 3 and 8  |
+
+`payments-prod` runs in containers of Docker, since only a real cluster has a
+Node to open. The development provider keeps the others in its own memory, with
+the API server of each, and they take no container.
+
+Run again, the command deletes the five, and every other Cluster of the three
+namespaces, as one that the form of the extension made, and makes them again:
+the rollout, which ends by itself in about half an hour, is then at its start.
+With names it brings back those alone. The Node that is not ready is a condition
+that the scripts write on it, as a kubelet writes it whose container runtime
+does not answer, from the node of the management cluster: the kubeconfig of the
+workload cluster never leaves that node.
+
+### The pictures of the README
+
+`pnpm screenshots` takes the pictures of `docs/screenshots/` again, at a release,
+over the fleet, run just before (SPEC-0027, P7). It starts the official Freelens
+with a profile of its own, whose one cluster is that of the demo, installs
+`@freelensapp/capi-extension@next` from npm, brings each view to its state and
+takes the window alone, 1440x900 at scale 2. It confirms no action, so it writes
+nothing to the cluster. Then it ends the application and removes the profile.
+
+- `--freelens <program>` names the program of Freelens where the installer did
+  not put it at its usual place, and on Windows.
+- `--extension <name or package>` installs another version, or a package on the
+  disk with its `.sha256` beside it.
+- `<picture>...` are the files to take, as `scale-dark.png`, and every one when
+  there is none.
+
+Before each picture it reads the text of the window, and it stops, with no file
+written, at the name of the computer or of its user, a folder of a user, an
+address that no object of the demo holds, or a credential (P8). The check cannot
+see what is drawn and not written, so somebody looks at each picture before its
+commit. On Linux with no screen it needs `xvfb-run`. `pnpm screenshots:take`
+takes them in a Freelens that is up, at `FREELENS_CDP_URL`.
+
+### The modules of the scripts
+
 The scripts are `e2e/scripts/*.mts`, run by Node as they are. `environment.mts`
 is the entry that the scripts of `package.json` run, and `commands.mts` has the
 commands; the others are what the commands use, and what the unit tests check:
@@ -523,7 +578,8 @@ the commands they run, `manifests.mts` what they give kind, kubectl and
 clusterctl, `states.mts` the states of the fixtures and how each one is
 captured, `kamaji.mts` the states of the captures of Kamaji, how each one is
 held and read, the row of `clusterctl describe cluster` and the README of their
-sets, `upgrade.mts` the steps of `pnpm e2e:upgrade`, `sets.mts` the states whose
+sets, `upgrade.mts` the steps of `pnpm e2e:upgrade`, `fleet.mts` the fleet of the demo,
+`sets.mts` the states whose
 sets are in the repository, those of both,
 which the commands of the fixtures and the sessions take, `fixtures.mts` what a
 capture and an apply do to an object, and `yaml.mts` the YAML of the fixtures.
