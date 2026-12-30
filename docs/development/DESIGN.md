@@ -3355,8 +3355,8 @@ and a part, a state or a box that an action does not give is not there.
   on its way, which goes on. As it closes, the button that opened it has the
   focus again.
 - **The button of an action beside a field**, as "Scale", "Restart rollout" and
-  "Pause rollouts" are (SPEC-0018, P2, P4; SPEC-0020, P1, P4; SPEC-0019, P7), ends the row of the field that it
-  writes, after its value and who sets it, in the drawer of the page, in the panel
+  "Pause rollouts" are (SPEC-0018, P2, P4; SPEC-0020, P1, P4; SPEC-0019, P7),
+  ends the row of the field that it writes, after its value and who sets it, in the drawer of the page, in the panel
   of the details of Freelens and in the node of the tree: for "Scale" the row
   Desired of the section Replicas, and the cell Replicas of each row of the table
   Parts in the details of a Cluster, for "Restart rollout" the row Rollout after of
@@ -3809,8 +3809,11 @@ for the rollouts: it is the pause of a whole Cluster.
   are paused already." or "Its rollouts are not paused any more.", with no button.
 - **How many are up to date** comes from the counters of the status, those of the
   section Replicas. They are not known while one is not written, while the status
-  is older than the spec, and while they are equal though a change waits. Under
-  `OnDelete`, or paused as a whole, that they are not known is not said.
+  is older than the spec, and while they are equal though the status model says
+  that a change waits. For about a second after a change the status can be of the
+  new spec with the counters of before, and nothing tells it: a confirmation open
+  then says "All its Machines are as its template asks.", and corrects itself.
+  Under `OnDelete`, or paused as a whole, that they are not known is not said.
 
 What it says under "What happens then":
 

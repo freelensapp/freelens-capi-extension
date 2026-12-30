@@ -468,7 +468,8 @@ Resume rollouts its `spec.paused`
 the demo has its number from the topology of its Cluster, so its button Scale
 writes there, in the Cluster. No step asks for a scaling or for a restart. What each part shows is in
 [DESIGN.md](DESIGN.md). Steps 6 to 8 write to the demo cluster with the tools of
-the project, so that the pages have something to follow.
+the project, step 7 with its button too, so that the pages have something to
+follow.
 
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: machine-deployments demo -->

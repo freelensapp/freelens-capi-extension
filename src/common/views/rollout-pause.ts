@@ -136,7 +136,8 @@ export function rolloutsPauseOf(
 
 /**
  * How many Machines are up to date, as the section Replicas counts them. For a moment after a change its counters are
- * those of before, and equal: then the spec is newer than the status, or the model already says that a change waits.
+ * those of before, and equal: they are not taken while the spec is newer than the status, nor once the model says that a
+ * change waits. Between the two, for about a second, nothing in the object tells them from counters that are true.
  */
 function machinesOf(deployment: KubeObjectData, status: ObjectStatus): RolloutsFacts["machines"] {
   const counters = fieldsOf(deployment.status);

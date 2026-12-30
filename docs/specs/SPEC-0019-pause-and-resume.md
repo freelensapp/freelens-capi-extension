@@ -587,7 +587,8 @@ Decided while implementing the second pull request, under the delegation for
 milestone 3 and not by the maintainer:
 
 - **The module** of the rollouts is `src/common/views/rollout-pause.ts`, and not
-  `pause.ts`, which is of the Cluster: the two share the type of the plan alone.
+  `pause.ts`, which is of the Cluster: the two share the type of the plan and the
+  words of the states of the confirmation, and no function.
   So the cases of U2 and U3 for them are in `rollout-pause.test.ts` and in
   `rollouts-item.test.tsx`.
 - **How many are up to date** is read from the counters of the status,
@@ -600,8 +601,11 @@ milestone 3 and not by the maintainer:
   while the model says that a change waits, by Rollout paused or, under
   `OnDelete`, by its note that Machines differ from the spec: `RollingOut` and the
   counters do not agree for about a second after a change (measured on a real
-  project). So no confirmation says by mistake that every Machine is as the
-  template asks.
+  project). One moment is left: from the generation observed, at 0.08 seconds, to
+  `RollingOut`, at 1.07, the counters are still those of before and nothing in the
+  object says so. A Resume opened then says "All its Machines are as its template
+  asks.", and corrects itself as the object changes. It is a line of words: what
+  is written is the same.
 - **"The upgrade of the Cluster waits for it."** is said of a MachineDeployment of
   the topology alone, by its label `topology.cluster.x-k8s.io/owned`: the upgrade
   of a Cluster goes over those, and waits for no other
@@ -632,4 +636,15 @@ milestone 3 and not by the maintainer:
 - **R3 makes a MachineDeployment of its own**, as R2 does, and not that of the
   session, with a MachineHealthCheck and a copy of its infrastructure template.
   The change of its template is the name of that copy, which rolls out and depends
-  on no image.
+  on no image. The MachineHealthCheck is written whole, from the selector of the
+  MachineDeployment. After each write the step compares the rest of the spec, and
+  not of the annotations, since the controller changes that of the revision as the
+  rollouts go on.
+- **The order of the lines**: a Pause says what waits, then why no rollout goes on
+  by itself, or else that the rollout stops halfway, then the upgrade; a Resume
+  that all is as the template asks, when it holds, before the same reasons.
+- **"No unhealthy Machine is replaced until the resume."** is said once the
+  MachineSets of the MachineDeployment were read and none is the current one: with
+  none of them, or while they load or could not be read, the row does not say it.
+- **D4 has a case more**: another tool that wrote the field last is named, and a
+  field that goes while the confirmation of Resume is open leaves nothing to do.

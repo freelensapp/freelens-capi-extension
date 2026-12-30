@@ -799,8 +799,8 @@ whose one `broadcast` has no argument.
   request can change two fields of an object, the second in `also`, and every
   `test` of it comes before every change (SPEC-0019, P1 to P6, "The requests").
 - **The pause of the rollouts** of a MachineDeployment (SPEC-0019, P7) is another
-  field of another object, and shares with the pause of a Cluster the type of its
-  plan alone, `PausePlan`. `src/common/views/rollout-pause.ts`, pure, gives the row
+  field of another object, and shares with the pause of a Cluster no function, but
+  the type of its plan, `PausePlan`, and the words of `PAUSE_ACTION_WORDS`. `src/common/views/rollout-pause.ts`, pure, gives the row
   Rollouts (`rolloutsRowOf`), which action it ends with and why it is off
   (`rolloutsPauseOf`), and the request with the words of its confirmation
   (`rolloutsPlanOf`), over the object, the results of the status model for it and

@@ -2371,8 +2371,9 @@ Freelens"; SPEC-0018, "Tests").
   the sessions before it count the MachineDeployments and the Machines of that
   Cluster. With the steps of the other actions, which join it, its 25 cases took
   1452 seconds in CI on 2026-12-29, half of the step of these sessions; the walk
-  of the demo took 657. The four cases of the marks of a Machine came after that,
-  and are not measured yet.
+  of the demo took 657. The cases of the marks of a Machine, of the scaling through
+  a topology and of the pause of the rollouts came after that, and are not measured
+  yet.
 
 The development provider makes each Machine of a workload cluster a container
 of the machine that runs the session. The deletion of a worker and the creation
@@ -2814,10 +2815,10 @@ those of "Safety" what it writes; here is what each one checks.
   sections Rollout and Machines "Not read." with the message and the permission;
   and the Clusters refused, the Cluster column text on both pages, the row
   Desired "Not read.", the button Restart rollout off, since who sets the date is
-  not known (SPEC-0020, P4), and the KubeadmConfigTemplate text with why. Case 63,
-  between cases 35 and 36, has nothing refused, and presses Restart rollout on the
-  MachineDeployment of `without-topology`, which that identity may not patch
-  (SPEC-0020, D5). Case 37
+  not known (SPEC-0020, P4), and the KubeadmConfigTemplate text with why. Case 65,
+  between cases 35 and 36, has nothing refused, and presses Restart rollout, then
+  Pause rollouts, on the MachineDeployment of `without-topology`, which that
+  identity may not patch (SPEC-0020 and SPEC-0019, D5 of each). Case 37
   runs after case 43, before case 11, in the frame that may not list the definitions,
   with that of the DevMachineTemplates refused: the infrastructure machine
   template is text with why, the KubeadmConfigTemplate stays a button to its

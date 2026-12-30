@@ -3705,6 +3705,6 @@ always there: it reads "not paused", or "paused by spec.paused" with the words o
 P9, and ends with the button "Pause rollouts" or "Resume rollouts". While the
 rollouts are paused and none of its MachineSets is the current one, it adds "No
 unhealthy Machine is replaced until the resume." (SPEC-0019, F12, P7). The search
-finds the same objects as before. The pause of the rollouts is so in the roadmap,
-with SPEC-0019; the annotation that pauses one MachineDeployment or one MachineSet
+finds the same objects as before. The row of SPEC-0019 in the roadmap names the
+pause of the rollouts now; the annotation that pauses one MachineDeployment or one MachineSet
 whole is offered by no view.

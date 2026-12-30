@@ -5402,6 +5402,10 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   namespace; with more than one the form has no namespace and asks nothing. No dry
   run leaves, since the name is missing. That question is the exception that
   SPEC-0018, "Safety", makes, by its path.
+- Amended by SPEC-0019, in its second pull request, for P11: the button Pause rollouts or Resume rollouts, one at a time,
+  on or off, is a stop of Tab that the extension gives, so `keyboardControlsOf` names both for each place that shows the
+  details of a MachineDeployment. For P2, the catalog has no entry more: the places of those details show the button
+  already, and the entry of the confirmation is that of SPEC-0018. The walk never presses it.
 - Amended by the decision of the maintainer of 2026-12-30 (SPEC-0002, "Notes and
   deviations"), for P4 and P13: the workflow of the pass, `pre-review.yaml`, is
   gone, since the long suites do not run on the hosted runners. The pass in full
