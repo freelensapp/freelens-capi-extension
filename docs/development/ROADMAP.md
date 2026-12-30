@@ -210,9 +210,15 @@ official package and tried there.
   ever read. And M3 has no write mode to turn on, against the recommendation of
   the kit: each action shows what it writes and asks for a confirmation
   (SPEC-0018, G5). Decided by the maintainer.
+- 2026-12-30: the second criterion of the release says where its tests run. It
+  asked for every test green in CI, and the maintainer decided that day that the
+  long suites run on a workstation and no longer there (SPEC-0002, "Notes and
+  deviations"). It asks for the same tests as before.
 
 ## Release criteria for v1.0.0
 
 - Every milestone implemented, each feature behind an approved spec.
-- Every feature covered by non-regression tests that run green in CI.
+- Every feature covered by non-regression tests, all green: those of a pull
+  request in CI, and the two long suites, with the real project, on a
+  workstation, on the commit that the version is made from (SPEC-0027, C2).
 - The documents (specs, architecture, roadmap) aligned with what ships.

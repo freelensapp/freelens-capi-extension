@@ -65,6 +65,12 @@ under `$XDG_STATE_HOME`):
 Run again, it resumes where it stopped, and changes nothing that is already
 there.
 
+A restart of Docker, as after one of the computer, breaks the workload clusters
+whose machines are containers, these two and `payments-prod` of the fleet: their
+load balancers stay stopped, the other containers can come back with another
+address, and the Clusters read Unhealthy from then on. Take the demo down, and
+bring it up again.
+
 | Namespace                                                                                          | What is in it                                                                                                                                                                                                                                      |
 | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `cert-manager`                                                                                     | cert-manager, which the webhooks of Cluster API need                                                                                                                                                                                               |
@@ -1622,11 +1628,12 @@ not start that application: start it yourself, once for each theme, with a profi
 of its own that has the theme and the kubeconfigs of the two clusters, and with
 its port for the tests open, as "The command of the pass" of
 [TESTING.md](TESTING.md) says. Then one walk for each cluster, which installs the
-package that it names, and at the end one report from the folder of the walks:
+package that it names, with `--sizes all` in the first theme alone, and at the end
+one report from the folder of the walks:
 
 ```sh
 pnpm pre-review walk --attach http://127.0.0.1:9223 --profile <profile> \
-  --theme freelens:dark --cluster demo --output <folder> \
+  --theme freelens:dark --cluster demo --output <folder> --sizes all \
   --packaged @freelensapp/capi-extension@next
 pnpm pre-review report <folder>
 ```
