@@ -2640,7 +2640,11 @@ deviations").
   in one of columns at least 440 px wide, which the two share whole, also where a
   third would fit (`auto-fit`); the cells of its tables and of its
   list hold one line and cut what overflows with an ellipsis, as those of the
-  list of the Clusters (`src/renderer/styles.test.ts:120-161`); the page, the
+  list of the Clusters (`src/renderer/styles.test.ts:120-161`); the columns of
+  its three tables, as those of every table of the host that a view draws, take
+  their width from a rule that names the cell of the host too, fit at their
+  smallest in the narrowest table that a window gives them, and show the longest
+  kind, health, activity and instant whole in a window 1728 px wide; the page, the
   list and the list layout form a chain of flexible boxes, each with
   `min-height: 0`; its buttons show their focus with the outline of DESIGN.md,
   as those of the page of the Clusters (`src/renderer/styles.test.ts:163-178`);
@@ -5352,3 +5356,25 @@ stays:
   known" until every view of the extension was closed. One case stays: a source
   refused over the whole cluster follows the filter alone, also when accessible
   namespaces are set later.
+- **The widths of the columns of the three tables** (P8 to P10). Corrected on
+  2026-12-30, seen in the pictures of the demo. The host gives every cell of a
+  table one width, with a rule of three classes, `.Table.autoSize .TableCell`
+  (freelens:packages/core/src/renderer/components/table/table.scss:10-14 at
+  v2.2.0), which outweighs the class of a column alone. The widths of "Why", of
+  "What is changing" and of the providers were written so, and only their
+  minimums ever counted: each column was as wide as the others, and in a window
+  1728 px wide "Unhealthy, in progress" and `KubeadmControlPlane` were cut beside
+  two columns of one digit. Now:
+  - a rule names the cell of the host too, as those of the details did already,
+    and a unit case holds it for every table of the host that a view draws, seen
+    failing on the stylesheet before;
+  - a column of numbers has the room of its title, those of kinds, of states and
+    of instants that of their longest usual word, and what a group rests on, the
+    part of the column Through and the namespace of a provider take the rest;
+  - in a narrow window the columns of state give their room last, and never under
+    10em, and Since gives its own first, since the activity beside it says for how
+    long. The measure of "Why" at 1280 px above holds: its columns need 412 px at
+    their smallest, the narrowest table that a window gives them;
+  - a part in the column Through that its cell does not hold ends with an ellipsis
+    and has a tooltip that carries it whole, as a name of a list, where the edge
+    of the cell cut it.

@@ -1003,17 +1003,23 @@ function ChangesView({
               </TableCell>
               <TableCell className={styles.through}>
                 {row.through.state === "part" ? (
-                  <button
-                    type="button"
-                    className={styles.door}
-                    data-testid="capi-overview-change-through"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      openPart(row);
-                    }}
+                  <WithTooltip
+                    expandable={false}
+                    tooltip={`${row.through.part.kind ?? ""} ${row.through.part.name ?? ""}`}
+                    data-testid="capi-overview-change-part"
                   >
-                    {`${row.through.part.kind ?? ""} ${row.through.part.name ?? ""}`}
-                  </button>
+                    <button
+                      type="button"
+                      className={`${styles.nameButton} ${styles.door}`}
+                      data-testid="capi-overview-change-through"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        openPart(row);
+                      }}
+                    >
+                      {`${row.through.part.kind ?? ""} ${row.through.part.name ?? ""}`}
+                    </button>
+                  </WithTooltip>
                 ) : (
                   <WithTooltip expandable={false} tooltip={row.through.from}>
                     N/A

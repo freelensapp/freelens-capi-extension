@@ -88,17 +88,18 @@ function blockOf(text: string, selector: string): string {
   return "";
 }
 
-// The flex of each column of the tables of the parts of the overview, from the rules of their classes nested in
-// `.table`: a class, or several in a list, with the flex and the minimum width that their cells take.
+// The flex of each column of the tables of the parts of the overview, from the rules nested in `.table` that name the
+// cell of the host and the class of the column, `:global(.TableCell).<class>`, one or several in a list: a rule of the
+// class alone gives no width, since that of the host weighs more (below, "the columns of a table of the host").
 function partColumnsOf(text: string): Map<string, { grow: number; shrink: number; basis: string; minWidth?: string }> {
   const columns = new Map<string, { grow: number; shrink: number; basis: string; minWidth?: string }>();
 
-  for (const match of blockOf(text, ".table").matchAll(/((?:\.\w+\s*,\s*)*\.\w+)\s*\{([^{}]*)\}/g)) {
+  for (const match of blockOf(text, ".table").matchAll(/((?::global\(\.TableCell\)\.\w+[\s,]*)+)\{([^{}]*)\}/g)) {
     const flex = /flex:\s*([\d.]+)\s+([\d.]+)\s+([^;]+);/.exec(match[2]);
     const minWidth = /min-width:\s*([^;]+);/.exec(match[2])?.[1];
 
     if (!flex) continue;
-    for (const name of match[1].matchAll(/\.(\w+)/g)) {
+    for (const name of match[1].matchAll(/:global\(\.TableCell\)\.(\w+)/g)) {
       columns.set(name[1], { grow: Number(flex[1]), shrink: Number(flex[2]), basis: flex[3].trim(), minWidth });
     }
   }
@@ -1339,44 +1340,190 @@ function acrossPaddingOf(declarations: string): number {
   return pixelsOf(right) + pixelsOf(left);
 }
 
-describe("the table of Why of the overview (SPEC-0006, P8, P9)", () => {
+// The rules of a stylesheet that give a width to a class alone, `.<class>` with nothing beside it in its last compound,
+// and the classes that a view gives the cells of its tables of the host.
+function widthsOfClassesAlone(text: string): string[] {
+  const css = text.replace(/\/\/.*$/gm, "");
+  const found: string[] = [];
+
+  for (const match of css.matchAll(/([^{};]+)\{([^{}]*)/g)) {
+    if (!/(?:^|\s)(?:flex(?:-basis|-grow|-shrink)?|width):/.test(match[2])) continue;
+    for (const selector of match[1].split(",")) {
+      const alone = /(?:^|\s)\.(\w+)$/.exec(selector.trim())?.[1];
+
+      if (alone !== undefined) found.push(alone);
+    }
+  }
+  return found;
+}
+
+function cellClassesOf(view: string): string[] {
+  const cells = /<TableCell(?:\s+(?!className)[\w-]+=(?:"[^"]*"|\{[^{}]*\}))*\s+className=\{((?:[^{}]|\{[^{}]*\})*)\}/g;
+
+  return [...view.matchAll(cells)].flatMap((match) =>
+    [...match[1].matchAll(/\bstyles\.(\w+)/g)].map((each) => each[1]),
+  );
+}
+
+// The host gives every cell of a table one width, with a rule of three classes, `.Table.autoSize .TableCell`
+// (freelens:packages/core/src/renderer/components/table/table.scss:10-14, at v2.2.0): a rule of the class of a column
+// alone, or of two, loses to it, and only its `min-width` counts. The tables of the overview were drawn so, every column
+// as wide as the others, until the pictures of the demo showed it on 2026-12-30.
+describe("the columns of the tables of the host that the views draw", () => {
+  const views = readdirSync(RENDERER, { recursive: true, encoding: "utf8" })
+    .filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"))
+    .map((name) => ({ name, code: readFileSync(join(RENDERER, name), "utf8") }))
+    // A table with no `autoSize` has not that rule of the host.
+    .filter(({ code }) => cellClassesOf(code).length > 0 && !/<Table\b[^>]*autoSize=\{false\}/.test(code));
+
+  it("are found, those of the overview and of the details among them", () => {
+    expect(views.map(({ name }) => name)).toEqual(
+      expect.arrayContaining([
+        join("details", "cluster-details-v1beta2.tsx"),
+        join("details", "upgrade-button.tsx"),
+        join("pages", "overview-page.tsx"),
+      ]),
+    );
+  });
+
+  it.each(views.map(({ name, code }) => [name, code]))(
+    "of %s take their width from a rule that names the cell of the host too, which outweighs the one width of the host",
+    (name, code) => {
+      const sheet = /import styles from "(\.[^"]+\.module\.scss)";/.exec(code)?.[1] ?? "";
+      const alone = widthsOfClassesAlone(readFileSync(join(RENDERER, name, "..", sheet), "utf8"));
+
+      expect(cellClassesOf(code).filter((column) => alone.includes(column))).toEqual([]);
+    },
+  );
+});
+
+// The widths that a row gives its columns, by the rules of a flex line (CSS Flexible Box Layout, 9.7): the bases, then
+// what is left or what is missing shared by the grow factors, or by the shrink factors times the bases, and a column that
+// goes under its minimum is held at it while the others share again.
+function widthsAt(
+  row: readonly { grow: number; shrink: number; basis: string; minWidth?: string }[],
+  room: number,
+): number[] {
+  const columns = row.map(({ grow, shrink, basis, minWidth }) => ({
+    grow,
+    shrink,
+    basis: pixelsOf(basis),
+    floor: minWidth === undefined ? 0 : pixelsOf(minWidth),
+  }));
+  const held = new Map<number, number>();
+
+  for (;;) {
+    const free = columns.filter((_column, index) => !held.has(index));
+    const sum = (of: (column: (typeof columns)[number]) => number) => free.reduce((all, column) => all + of(column), 0);
+    const left = room - [...held.values()].reduce((all, width) => all + width, 0) - sum(({ basis }) => basis);
+    const parts = left >= 0 ? sum(({ grow }) => grow) : sum(({ shrink, basis }) => shrink * basis);
+    const widths = columns.map(({ grow, shrink, basis }, index) => {
+      if (held.has(index)) return held.get(index) as number;
+      return parts === 0 ? basis : basis + (left * (left >= 0 ? grow : shrink * basis)) / parts;
+    });
+    const under = columns.flatMap(({ floor }, index) => (!held.has(index) && widths[index] < floor ? [index] : []));
+
+    if (under.length === 0) return widths;
+    for (const index of under) held.set(index, columns[index].floor);
+  }
+}
+
+// The three tables of the parts, each with the narrowest width that a window gives it. "Why" and "What is changing" lie
+// in the grid of the parts, which gives a part 440 px at the least, in one column or in two, and the part takes 1em of
+// padding on each side of its table, 14 px each at 14 px to the em: 440 - 2 * 14 = 412 px, both read from the
+// stylesheet. In a window 1280 px wide, beside "What is changing", the table of "Why" had 429 px and its columns at their
+// smallest needed 434 px, as measured on the page in Freelens 2.1.0. The providers have the whole row, 673 px in a window
+// 1024 px wide, as the list of the overview (above), less the same padding.
+describe("the tables of the parts of the overview (SPEC-0006, P8 to P10)", () => {
   const overview = readFileSync(join(RENDERER, "pages", "overview-page.module.scss"), "utf8");
   const page = readFileSync(join(RENDERER, "pages", "overview-page.tsx"), "utf8");
   const columns = partColumnsOf(overview);
-  // The classes of the cells of its head, one for each column, in the order in which the page draws them.
-  const head = /tableId="capi-overview-why">\s*<TableHead>([\s\S]*?)<\/TableHead>/.exec(page)?.[1] ?? "";
-  const drawn = [...head.matchAll(/className=\{styles\.(\w+)\}/g)].map((match) => match[1]);
+  const padding = acrossPaddingOf(declarationsOf(overview, ".part"));
+  // The classes of the cells of the head of a table, one for each column, in the order in which the page draws them.
+  const drawnIn = (id: string) => {
+    const head = new RegExp(`tableId="${id}">\\s*<TableHead>([\\s\\S]*?)</TableHead>`).exec(page)?.[1] ?? "";
 
-  it("draws the columns that the case below adds up: the kind, the health, what it rests on, the objects and the Clusters", () => {
-    expect(drawn).toEqual(["kind", "health", "restsOn", "number", "number"]);
+    return [...head.matchAll(/className=\{styles\.(\w+)\}/g)].map((match) => match[1]);
+  };
+  const ruleOf = (name: string) => {
+    const column = columns.get(name);
+
+    if (column === undefined) throw new Error(`No rule for the column ${name}`);
+    return column;
+  };
+  const why = "capi-overview-why";
+  const changes = "capi-overview-changes";
+  const providers = "capi-overview-providers";
+
+  it.each([
+    [why, ["kind", "health", "restsOn", "number", "number"]],
+    [changes, ["cluster", "activityPart", "since", "through"]],
+    [providers, ["provider", "type", "version", "namespace", "number", "contract", "controller", "number"]],
+  ])("draw in %s the columns that the cases below add up", (id, names) => {
+    expect(drawnIn(id)).toEqual(names);
   });
 
-  it("keeps the room of its column of state, Health, which never shrinks", () => {
-    expect(columns.get("health")?.shrink).toBe(0);
-    expect(columns.get("health")?.minWidth).toBeDefined();
+  // The page would scroll its table inside itself otherwise (P8 to P10).
+  it.each([
+    [why, () => gridMinimumOf(declarationsOf(overview, ".parts"))],
+    [changes, () => gridMinimumOf(declarationsOf(overview, ".parts"))],
+    [providers, () => 673],
+  ])("hold the columns of %s, at their smallest, in the narrowest table that a window gives it", (id, part) => {
+    const smallest = drawnIn(id).map((name) => smallestOf(ruleOf(name)));
+
+    expect(smallest.reduce((sum, width) => sum + width, 0)).toBeLessThanOrEqual(part() - padding);
   });
 
-  // The narrowest table that its part can give it, in any window: the grid of the parts gives a part 440 px at the
-  // least, in one column or in two, and the part takes 1em of padding on each side of its table, 14 px each at 14 px to
-  // the em, so 440 - 2 * 14 = 412 px, both read from the stylesheet. In a window 1280 px wide, beside "What is
-  // changing", the table had 429 px and its columns at their smallest needed 434 px, as measured on the page in
-  // Freelens 2.1.0: the five minimums at 14 px to the em, 84, 140, 84, 63 and 63 px, which add up to the 434 px, so that
-  // the measure holds no padding or border beside them. The columns at their smallest fit in the narrowest table, and
-  // so in the 429 px of that window and in every other, or the table scrolls inside itself (P8, P9).
-  it("holds its columns, at their smallest, in the narrowest table that its part can give it, in any window, so that it does not scroll inside itself (P8, P9)", () => {
-    const gridMinimum = gridMinimumOf(declarationsOf(overview, ".parts"));
-    const padding = acrossPaddingOf(declarationsOf(overview, ".part"));
-    const smallest = drawn.map((name) => {
-      const column = columns.get(name);
+  it("keep the room of their columns of state, 10em, which give theirs after the others", () => {
+    for (const [id, name] of [
+      [why, "health"],
+      [changes, "activityPart"],
+      [providers, "controller"],
+    ]) {
+      expect(smallestOf(ruleOf(name)), name).toBeGreaterThanOrEqual(140);
+      for (const other of drawnIn(id).filter((column) => column !== name && column !== "number")) {
+        expect(ruleOf(name).shrink, `${name} and ${other}`).toBeLessThan(ruleOf(other).shrink);
+      }
+    }
+  });
 
-      if (column === undefined) throw new Error(`No rule for the column ${name}`);
-      return smallestOf(column);
-    });
+  // The pixels from which a cell shows a text whole: its letters at 14 px, and 16 px of the cell, and in a mark 15 px of
+  // the badge. The tables have 653 px each in a window 1728 px wide, that of the pictures of the README, and the
+  // providers 902 px in one 1280 px wide.
+  it.each([
+    ["KubeadmControlPlane", why, "kind", 157, 653],
+    ["Unhealthy, in progress", why, "health", 168, 653],
+    ["Clusters", why, "number", 67, 653],
+    ["Clusters", why, "number", 67, 412],
+    ["Provisioning 2m57s", changes, "activityPart", 154, 653],
+    ["2026-12-30T16:16:00Z", changes, "since", 157, 653],
+    ["control-plane-kubeadm", providers, "provider", 164, 902],
+    ["v1beta2, v1beta1", providers, "contract", 123, 902],
+  ])(
+    'show "%s" whole in %s, column %s, which needs %s px, where the table has %s px',
+    (_text, id, name, pixels, room) => {
+      const drawn = drawnIn(id);
 
-    expect(
-      smallest.reduce((sum, width) => sum + width, 0),
-      `the columns at their smallest, in the narrowest table, ${gridMinimum} px of the grid less ${padding} px of padding`,
-    ).toBeLessThanOrEqual(gridMinimum - padding);
+      expect(widthsAt(drawn.map(ruleOf), room)[drawn.indexOf(name)]).toBeGreaterThanOrEqual(pixels);
+    },
+  );
+
+  it("give what a group rests on, the longest text of Why, more than any other column of a wide table", () => {
+    const drawn = drawnIn(why);
+    const widths = widthsAt(drawn.map(ruleOf), 653);
+
+    expect(Math.max(...widths)).toBe(widths[drawn.indexOf("restsOn")]);
+  });
+
+  // A link longer than its column ended at the edge of its cell with no ellipsis, the cell of the host being a flex box.
+  it("cut the part of the column Through with an ellipsis, as a name of a list", () => {
+    const button = blockOf(overview, ".nameButton");
+
+    expect(page).toMatch(
+      /className=\{`\$\{styles\.nameButton\} \$\{styles\.door\}`\}\s*data-testid="capi-overview-change-through"/,
+    );
+    expect(button).toMatch(/max-width: 100%;/);
+    expect(button).toMatch(/text-overflow: ellipsis;/);
   });
 });
 
@@ -1396,11 +1543,12 @@ describe("the table of the plan of an upgrade in its confirmation (SPEC-0025, P6
     expect(floor).toBeLessThanOrEqual(width - 2 * side - 16);
   });
 
-  it("holds its columns in its smallest width, and the kind of a control plane, 141 px, on one line", () => {
+  it("holds its columns in its smallest width, with the kind of a control plane, 141 px, and the title Machines, 62 px, each on one line", () => {
     expect(["part", "now", "machines", "happens"].reduce((sum, name) => sum + basisOf(name), 0)).toBeLessThanOrEqual(
       floor,
     );
     expect(basisOf("part")).toBeGreaterThanOrEqual(141 + 2 * 8);
+    expect(basisOf("machines")).toBeGreaterThanOrEqual(62 + 2 * 8);
   });
 });
 

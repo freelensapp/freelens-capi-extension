@@ -3260,7 +3260,12 @@ the way from it to the objects behind it, as the overview does (SPEC-0006):
   growing, since no part scrolls inside; a click on a row does what its door
   does, that of a provider what its label does, and a click on a button in a row
   stops at it; the rows take no stop of Tab, their buttons do (SPEC-0006, P8,
-  P9, P10, P14).
+  P9, P10, P14). A column has the room of the longest of its usual words in a
+  window 1728 px wide, and one of numbers that of its title; in a narrow window
+  the columns of state give their room last. As in every table of the host, the
+  rule of a width names the cell of the host beside the class of the column,
+  since the host gives every cell one width with a rule that weighs more than a
+  class (SPEC-0006, "Notes and deviations", the widths of the columns).
 - **Live.** The parts follow the watches of the list and of the read of the
   providers, with no interval and no refresh of their own, and the model is
   evaluated at the time of its evaluation and again at the earliest time

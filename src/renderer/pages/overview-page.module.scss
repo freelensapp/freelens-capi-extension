@@ -107,6 +107,14 @@
 
 // The tables of the parts: every cell one line, cut with an ellipsis, its tooltip carrying it whole (kit,
 // `docs/design.md`, "Lists").
+//
+// The host gives the cells of a table one width, with a rule of three classes (`.Table.autoSize .TableCell`,
+// freelens:table.scss:10-14 at v2.2.0) that outweighs the class of a column alone, so the width of a column names its
+// table and its cell too, as in the details (`cluster-details.module.scss`). The numbers are in em of the font of the
+// table, 14 px, and a cell has 16 px less than its column, its padding. "Why" and "What is changing" have 653 px each in
+// a window 1728 px wide, 429 px in one 1280 px wide, and never less than 412 px, the 440 px of the grid of the parts less
+// the 1em of padding of the part on each side; the providers have 902 px at 1280 px and 645 px at 1024 px. The columns
+// fit in the narrowest at their smallest, so that no table scrolls inside itself (P8 to P10).
 .table {
   :global(.TableCell) {
     white-space: nowrap;
@@ -114,53 +122,85 @@
     text-overflow: ellipsis;
   }
 
-  // The table of "Why" fits in the narrowest part that the grid of the parts gives it, in any window: 440 px less the
-  // 1em of padding of the part on each side, 412 px (it had 429 px in a window 1280 px wide, in Freelens 2.1.0, where
-  // its columns needed 434 px at their smallest). The column of state, Health, keeps its room, 10em, and the kind and
-  // what the group rests on, which no other table draws, shrink to 5em each, so that its columns need 406 px at their
-  // smallest and the table does not scroll inside itself (P8, P9).
-  .kind {
-    flex: 2 1 8em;
-    min-width: 5em;
+  // "Why". 11.25em holds `KubeadmControlPlane`, the longest kind of a part.
+  :global(.TableCell).kind {
+    flex: 0 2 11.25em;
+    min-width: 4.8em;
   }
 
-  .provider,
-  .cluster {
-    flex: 2 1 8em;
-    min-width: 6em;
-  }
-
-  .health,
-  .activityPart,
-  .controller {
-    flex: 2 0 10em;
+  // The column of state gives its room last, and never under 10em, which holds "Unhealthy, in pr" in its badge: 12.25em
+  // hold "Unhealthy, in progress".
+  :global(.TableCell).health {
+    flex: 0 1 12.25em;
     min-width: 10em;
   }
 
-  // What the group rests on, the second column of "Why" that shrinks to 5em: the column Through of "What is changing"
-  // keeps its 6em.
-  .restsOn {
-    flex: 3 1 10em;
+  // What a group rests on, the longest text of the table, takes the room that the others leave.
+  :global(.TableCell).restsOn {
+    flex: 1 2 10em;
     min-width: 5em;
   }
 
-  .through {
+  // A number, under the title "Clusters", 51 px.
+  :global(.TableCell).number {
+    flex: 0 0 4.8em;
+    min-width: 4.8em;
+  }
+
+  // "What is changing".
+  :global(.TableCell).cluster {
+    flex: 2 1 12em;
+    min-width: 6em;
+  }
+
+  // 11.5em holds an activity with its time, such as "Provisioning 12m57s", in its badge.
+  :global(.TableCell).activityPart {
+    flex: 0 0.5 11.5em;
+    min-width: 10em;
+  }
+
+  // 11.5em holds an instant down to its seconds. It gives its room first: the activity beside it says for how long.
+  :global(.TableCell).since {
+    flex: 1 3 11.5em;
+    min-width: 5em;
+  }
+
+  :global(.TableCell).through {
     flex: 3 1 10em;
     min-width: 6em;
   }
 
-  .type,
-  .version,
-  .namespace,
-  .contract,
-  .since {
-    flex: 1.5 1 7em;
+  // The providers. 12.6em holds "control-plane-kubeadm" and 11.5em "InfrastructureProvider"; 15em with what the row has
+  // left hold "capi-kubeadm-control-plane-system" in a wide window, and 9.25em the two versions of a contract.
+  :global(.TableCell).provider {
+    flex: 2 0.5 12.6em;
+    min-width: 6em;
+  }
+
+  :global(.TableCell).type {
+    flex: 1 2 11.5em;
     min-width: 5em;
   }
 
-  .number {
-    flex: 0.5 0 4.5em;
-    min-width: 4.5em;
+  :global(.TableCell).version {
+    flex: 0.5 0.5 5.5em;
+    min-width: 4.75em;
+  }
+
+  :global(.TableCell).namespace {
+    flex: 3 3 15em;
+    min-width: 5em;
+  }
+
+  :global(.TableCell).contract {
+    flex: 1 0.25 9.25em;
+    min-width: 5em;
+  }
+
+  // The column of state keeps its room.
+  :global(.TableCell).controller {
+    flex: 1 0 10em;
+    min-width: 10em;
   }
 }
 
