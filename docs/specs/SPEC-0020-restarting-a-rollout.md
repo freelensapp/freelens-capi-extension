@@ -565,3 +565,14 @@ the maintainer:
   count never goes back and ends at all of them.
 - **The walk of SPEC-0007** gets no entry for this confirmation: a restart sends no
   other kind of request than the action that it opens already.
+
+For the second pull request, the date in the topology: SPEC-0018 brought the write
+of an item of a list, and its third and fourth pull requests are on one branch.
+`placeOfItem` of `src/common/views/write-requests.ts` gives the guard on the name of
+the entry and the path of the write from the list, the index, the name and the rest
+of the pointer, `/rollout/after` for this spec, and `itemOf`, `placeOfPath`,
+`indexOfItem` and `atIndex` are what `cluster-writes.ts` uses to hold it to the
+closed list and to find the entry again after the write. A line of `ALLOWED_WRITES` has `<n>` in the
+place of the index, as
+`/spec/topology/workers/machineDeployments/<n>/rollout/after`. The control plane
+has no list: its line is `/spec/topology/controlPlane/rollout/after`.

@@ -37,6 +37,7 @@
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { clusterStatusesOf } from "../../common/views/action-facts";
 import { healthCell } from "../../common/views/cluster-cells";
 import { messageLines, readFailuresOf } from "../../common/views/cluster-details";
 import { clusterViewOf } from "../../common/views/cluster-view";
@@ -105,7 +106,7 @@ import {
 
 import type { ReactElement } from "react";
 
-import type { MachinePoolObject } from "../../common/status/index";
+import type { MachinePoolObject, ObjectStatus } from "../../common/status/index";
 import type { CountedUnit } from "../../common/views/cluster-cells";
 import type { ReadFailureView } from "../../common/views/cluster-details";
 import type { KindObjects, MachinePoolRow, ProviderKindObjects } from "../../common/views/context";
@@ -521,6 +522,8 @@ export interface MachinePoolSectionsProps {
   // The refresh of the MachinePools that failed and left this one as it was last read, which the Status says
   // (SPEC-0004, P25, P26): none in the tree, which says it in its notices.
   readonly reads?: readonly ReadFailureView[];
+  // What the model computed for its Cluster, which can hold back a number that its topology gives (SPEC-0018, P7).
+  readonly clusterStatus?: ObjectStatus;
   // The namespace no longer holds the pool, and the view keeps what it showed: its button Scale is off (SPEC-0018, P4).
   readonly gone?: boolean;
 }
@@ -536,6 +539,7 @@ export function MachinePoolSections({
   place,
   providers,
   reads,
+  clusterStatus,
   gone = false,
 }: MachinePoolSectionsProps) {
   const { pool, replicas, template } = details;
@@ -544,8 +548,16 @@ export function MachinePoolSections({
   const resetKey = versionOf(pool);
   const scale = scalingOf(
     pool,
-    // The control plane holds back no Machine of a pool, which its provider adds.
-    { kind: "MachinePool", status: row.status, setBy: replicas.setBy, unit, controlPlane: undefined, gone },
+    {
+      kind: "MachinePool",
+      status: row.status,
+      setBy: replicas.setBy,
+      unit,
+      // It holds back no Machine of a pool, which its provider adds.
+      controlPlane: undefined,
+      clusterStatus,
+      gone,
+    },
     row.cluster,
   );
   const section = (children: ReactElement) => <Section resetKey={resetKey}>{children}</Section>;
@@ -652,7 +664,7 @@ export const NodeMachinePoolSections = observer(
 
     memo.sweep();
 
-    const details = machinePoolDetailsOf({
+    const input = {
       index: context.index,
       row,
       now: Date.now(),
@@ -660,7 +672,8 @@ export const NodeMachinePoolSections = observer(
       kinds: context.objects,
       infrastructure,
       statusOf,
-    });
+    };
+    const details = machinePoolDetailsOf(input);
     const doorOf = (node: string): Door => ({ open: () => openNode(node), opens: `node:${node}` });
     const poolLinks: MachinePoolLinks = {
       cluster: (_namespace, name) => doorOf(addressOf(CORE, "Cluster", name)),
@@ -687,6 +700,7 @@ export const NodeMachinePoolSections = observer(
           unit={unitOf(infrastructure)}
           place={false}
           providers={providers}
+          clusterStatus={clusterStatusesOf(input, row.cluster).cluster}
         />
       </>
     );
@@ -719,6 +733,7 @@ interface Shown {
   readonly row: MachinePoolRow;
   readonly details: MachinePoolDetails;
   readonly unit: CountedUnit;
+  readonly clusterStatus: ObjectStatus | undefined;
 }
 
 // The view of one MachinePool: its state, or its sections, from the reads of a source. Its states are those of a view
@@ -751,6 +766,7 @@ export const MachinePoolView = observer(({ source, namespace, name, host, metada
       row,
       details: machinePoolDetailsOf({ index, row, now, memo, kinds, infrastructure }),
       unit: unitOf(infrastructure),
+      clusterStatus: clusterStatusesOf({ index, now, memo }, row.cluster).cluster,
     };
   } else if (kept.current?.key !== key) {
     kept.current = undefined;
@@ -772,7 +788,7 @@ export const MachinePoolView = observer(({ source, namespace, name, host, metada
     );
   }
 
-  const { row, details, unit } = shown;
+  const { row, details, unit, clusterStatus } = shown;
   const { cluster } = details.place;
   const resetKey = versionOf(row.pool);
   // The MachinePools alone: the kinds of the context of this one are said in the sections that need them.
@@ -827,6 +843,7 @@ export const MachinePoolView = observer(({ source, namespace, name, host, metada
         place={true}
         providers={{ lines: providersLines(providers), readOnce: readOnceAt(providers) }}
         reads={reads}
+        clusterStatus={clusterStatus}
         gone={pool === undefined}
       />
     </>

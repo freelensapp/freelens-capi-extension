@@ -551,6 +551,27 @@ describe("who sets the replicas of a control plane (P8; SPEC-0009, P8)", () => {
     }
   });
 
+  // SPEC-0018, P9.
+  it("holds the number that the topology asks for, only while the control plane has another", () => {
+    const asks = (replicas: unknown) =>
+      replicasSetBy(
+        rowOf(
+          "healthy",
+          topology((all) => ({ ...all, controlPlane: { replicas } })),
+        ),
+      ).answers[0];
+    const SET = "set by the topology of its Cluster";
+
+    expect(asks(3)).toStrictEqual({ text: SET, tooltip: [], target: "cluster", asks: 3 });
+    expect(asks(1)).toStrictEqual({ text: SET, tooltip: [], target: "cluster" });
+    expect(asks(undefined)).not.toHaveProperty("asks");
+    for (const state of STATES) {
+      for (const row of rowsOf(fixtureSet(state))) {
+        for (const answer of replicasSetBy(row).answers) expect(answer, state).not.toHaveProperty("asks");
+      }
+    }
+  });
+
   it("is no topology found when its Cluster has none", () => {
     expect(
       answerOf(

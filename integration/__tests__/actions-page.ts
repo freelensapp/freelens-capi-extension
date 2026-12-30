@@ -17,6 +17,8 @@ export const SCALE_BUTTON = "capi-scale";
 export const SCALE_FIELD = "capi-scale-replicas";
 export const SCALE_NOW = "capi-scale-now";
 export const SCALE_PROBLEM = "capi-scale-problem";
+/** The words of a number that the form takes, and that the project can refuse. */
+export const SCALE_HINT = "capi-scale-hint";
 
 /** The confirmation of the frame, the line of its state, which carries `data-state`, and its controls. */
 export const ACTION = "capi-action";
@@ -37,11 +39,43 @@ export function confirmationOf(frame: Frame): Locator {
   return frame.getByTestId(ACTION);
 }
 
-/** Presses the button Scale of a view of an object and gives the confirmation, whose field holds the focus. */
-export async function openScale(frame: Frame, view: Locator): Promise<Locator> {
+/** What a button Scale scales, by which its name tells it from the others of the table Parts. */
+export interface ScaledByButton {
+  readonly kind: string;
+  readonly name: string;
+}
+
+/** The button Scale of an object in a view, by its name: the details of a Cluster have one for each part. */
+export function scaleButtonOf(view: Locator, { kind, name }: ScaledByButton): Locator {
+  return view.locator(`[data-testid="${SCALE_BUTTON}"][aria-label="Scale ${kind} ${name}"]`);
+}
+
+/** Whether a button Scale is on, and why when it is off; undefined where the view has none, or more than one. */
+export async function scaleButtonState(
+  button: Locator,
+): Promise<{ readonly on: boolean; readonly why: string | undefined } | undefined> {
+  const states = await button.evaluateAll((elements) =>
+    elements.map((element) => {
+      const why = element.getAttribute("aria-describedby");
+
+      return {
+        on: element.getAttribute("aria-disabled") !== "true",
+        why: why === null ? undefined : (document.getElementById(why)?.textContent ?? "").trim(),
+      };
+    }),
+  );
+
+  return states.length === 1 ? states[0] : undefined;
+}
+
+/**
+ * Presses the button Scale of a view of an object and gives the confirmation, whose field holds the focus. `scaled`
+ * names the object, in a view that has more than one button.
+ */
+export async function openScale(frame: Frame, view: Locator, scaled?: ScaledByButton): Promise<Locator> {
   const dialog = confirmationOf(frame);
 
-  await view.getByTestId(SCALE_BUTTON).click(viewTimeout);
+  await (scaled === undefined ? view.getByTestId(SCALE_BUTTON) : scaleButtonOf(view, scaled)).click(viewTimeout);
   await dialog.getByTestId(SCALE_FIELD).waitFor(viewTimeout);
   return dialog;
 }

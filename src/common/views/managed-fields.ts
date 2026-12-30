@@ -60,6 +60,7 @@ export const MANAGED_FIELDS = {
   markFirst: ["f:metadata", "f:annotations", "f:cluster.x-k8s.io/delete-machine"],
   markRemediate: ["f:metadata", "f:annotations", "f:cluster.x-k8s.io/remediate-machine"],
   markSkip: ["f:metadata", "f:annotations", "f:cluster.x-k8s.io/skip-remediation"],
+  topologyControlPlaneReplicas: ["f:spec", "f:topology", "f:controlPlane", "f:replicas"],
 } as const;
 
 export type ManagedField = keyof typeof MANAGED_FIELDS;
@@ -68,9 +69,21 @@ export type ManagedField = keyof typeof MANAGED_FIELDS;
 // has no fraction, and the API server lists what was applied before what was updated, so nothing tells which of two in
 // one second came last: the one that can write again is named then.
 export function lastManagerOf(object: KubeObjectData, field: ManagedField): string | undefined {
-  const entries = entriesOfField(object, field);
+  return lastOf(entriesOfField(object, MANAGED_FIELDS[field]));
+}
 
+function lastOf(entries: readonly EntryOfField[]): string | undefined {
   return entries.find(({ manager, instant }) => instant === entries[0]?.instant && canWriteAgain(manager))?.manager;
+}
+
+// The same, of the number that an entry of the workers of a topology holds, by the name that keys the entry in its list.
+// The key is compared as the object `{"name":"<name>"}` and leaves this module in no form (SPEC-0011, P4).
+export function lastManagerOfEntry(
+  cluster: KubeObjectData,
+  list: "machineDeployments" | "machinePools",
+  name: string,
+): string | undefined {
+  return lastOf(entriesOfField(cluster, ["f:spec", "f:topology", "f:workers", `f:${list}`, { name }, "f:replicas"]));
 }
 
 // Whether a manager of that name holds a field, as `capi-topology` holds a date of the class (SPEC-0020, F7).
@@ -84,8 +97,11 @@ export function isManagedBy(object: KubeObjectData, field: ManagedField, manager
 // counts as older than any with one, but for that of an apply, which is the last: the API server gives no time to an
 // apply that changed nothing, and a change of the value takes the field from the entry of whoever applied another.
 export function managersOfField(object: KubeObjectData, field: ManagedField): readonly string[] {
-  return [...new Set(entriesOfField(object, field).map(({ manager }) => manager))];
+  return [...new Set(entriesOfField(object, MANAGED_FIELDS[field]).map(({ manager }) => manager))];
 }
+
+/** A key of the fields of an entry: as it is written, or that of the item of a list that is keyed by its name alone. */
+type FieldKey = string | { readonly name: string };
 
 interface EntryOfField {
   readonly manager: string;
@@ -94,12 +110,12 @@ interface EntryOfField {
 }
 
 // The entries that hold a field, the last first, as `managersOfField` says.
-function entriesOfField(object: KubeObjectData, field: ManagedField): readonly EntryOfField[] {
+function entriesOfField(object: KubeObjectData, keys: readonly FieldKey[]): readonly EntryOfField[] {
   const entries = listOf(fieldsOf(object.metadata)?.managedFields).flatMap((item) => {
     const entry = fieldsOf(item);
     const manager = textOf(entry?.manager);
 
-    if (!manager || !holdsField(entry?.fieldsV1, MANAGED_FIELDS[field])) return [];
+    if (!manager || !holdsField(entry?.fieldsV1, keys)) return [];
 
     const time = parseTime(entry?.time);
     const isApplied = time.state === "absent" && entry?.operation === "Apply";
@@ -136,16 +152,30 @@ function compareInstants(one: number, other: number): number {
 }
 
 // Whether the fields of an entry hold a field, by its keys from the root of the object.
-function holdsField(fieldsV1: unknown, keys: readonly string[]): boolean {
+function holdsField(fieldsV1: unknown, keys: readonly FieldKey[]): boolean {
   let at = fieldsV1;
 
   for (const key of keys) {
-    const fields = fieldsOf(at);
+    const fields = fieldsOf(at) ?? {};
+    const found = Object.keys(fields).find((each) => (typeof key === "string" ? each === key : isItem(each, key.name)));
 
-    if (fields === undefined || !Object.hasOwn(fields, key)) return false;
-    at = fields[key];
+    if (found === undefined) return false;
+    at = fields[found];
   }
   return true;
+}
+
+// Whether a key is that of the item of a list with that name: `k:` and the fields that key the list, as JSON.
+function isItem(key: string, name: string): boolean {
+  if (!key.startsWith("k:")) return false;
+  try {
+    const fields = fieldsOf(JSON.parse(key.slice(2))) ?? {};
+
+    return Object.keys(fields).length === 1 && fields.name === name;
+  } catch {
+    // Its error repeats a piece of the key.
+    return false;
+  }
 }
 
 // Whether the confirmation names a manager as one that can write the field again (SPEC-0018, G3): it is neither of the

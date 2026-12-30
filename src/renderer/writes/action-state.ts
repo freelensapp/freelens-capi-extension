@@ -233,13 +233,19 @@ export function closeAction(): void {
   openerNow(closing.opener)?.focus();
 }
 
-/** The button that opened the action, or the one of the same test id when the view drew it anew. */
+/**
+ * The button that opened the action, or, when the view drew it anew, the one of the same test id and the same name, since
+ * a table can have one for each of its rows (SPEC-0018, P2); with none of that name, the first of the test id.
+ */
 function openerNow(opener: HTMLElement): HTMLElement | undefined {
   if (opener.isConnected) return opener;
 
-  return [...document.querySelectorAll<HTMLElement>("[data-testid]")].find(
+  const name = opener.getAttribute("aria-label");
+  const drawn = [...document.querySelectorAll<HTMLElement>("[data-testid]")].filter(
     ({ dataset }) => dataset.testid === opener.dataset.testid,
   );
+
+  return drawn.find((button) => button.getAttribute("aria-label") === name) ?? drawn[0];
 }
 
 export type FieldValue = FieldPatch["from"];

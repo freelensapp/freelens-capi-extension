@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { CAPTURE, fixtureSet, STATES } from "../../../test/fixture-sets";
 import { withMetadata, withSpec } from "../../../test/status-objects";
 import { ObjectSet } from "../../../test/status-views";
+import { hostObjects, RESOLVED, sourceOf } from "../../../test/view-sources";
+import { clusterStatusesOf } from "./action-facts";
+import { controlPlaneRowOf, listedControlPlanesOf, StatusMemo } from "./context";
+import { replicasSetBy as controlPlaneSetBy } from "./control-plane-cells";
 import { REPLICAS_MANAGED_BY, replicasSetBy } from "./machine-pool-cells";
 import { ownersOf } from "./objects";
 import {
@@ -11,17 +15,20 @@ import {
   replicasSetByOwner,
   replicasSetByTopology,
 } from "./replica-cells";
-import { numberOfNow, scalePlanOf, scalingOf } from "./scaling";
+import { controlPlaneScalingOf, goneScaling, numberOfNow, scalePlanOf, scalingOf } from "./scaling";
+import { controlPlaneNodeUnit } from "./tree-cells";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
+import type { SourceOptions } from "../../../test/view-sources";
 import type { ActivityName, KubeObjectData, ObjectStatus } from "../status/index";
 import type { MachineClusterInput } from "./context";
+import type { ResolvedReference } from "./references";
 import type { ReplicasSetBy } from "./replica-cells";
-import type { OfferedScaling, ScaledKind, ScaledRow, ScaleFacts, Scaling } from "./scaling";
+import type { OfferedScaling, ScaledControlPlane, ScaledKind, ScaledRow, ScaleFacts, Scaling } from "./scaling";
 
-// The cases of SPEC-0018, "Tests", U3, for the kinds of the workers: who may be scaled, on every object of the fixtures
-// and on copies with one thing changed, and each row of "What the form refuses" and of "What the confirmation says" that
-// names these kinds.
+// The cases of SPEC-0018, "Tests", U3: who may be scaled, on every object of the fixtures and on copies with one thing
+// changed, and each row of "What the form refuses" and of "What the confirmation says"; the kinds of the workers first,
+// then the number that a topology sets, then the control planes.
 
 const KINDS: readonly ScaledKind[] = ["MachineDeployment", "MachineSet", "MachinePool"];
 
@@ -30,6 +37,8 @@ const SETS = new Map(STATES.map((state) => [state, new ObjectSet(state, fixtureS
 const OWNER = "Its MachineDeployment sets this number back. Scale the MachineDeployment.";
 const NO_ENTRY = "The topology of its Cluster has no entry for it.";
 const NOT_READ = "Its Cluster was not read, so who sets this number is not known.";
+const SET = (kind: string) =>
+  `The topology of the Cluster sets it, so it is written there, and the topology gives it to the ${kind}.`;
 const UNSET = "The topology of the Cluster leaves this number unset, and does not put it back.";
 
 interface Options {
@@ -98,6 +107,9 @@ function offeredIn(state: string, kind: ScaledKind, name: string, options: Optio
 }
 
 const answerOf = (scaling: Scaling) => (scaling.state === "off" ? scaling.why : scaling.state);
+/** The same, which tells a number that is written in the topology of the Cluster. */
+const placeOf = (scaling: Scaling) =>
+  scaling.state === "offered" && scaling.target.kind === "Cluster" ? "in the topology" : answerOf(scaling);
 
 const DELETED = "2025-12-31T23:59:00Z";
 const deleted = <T extends object>(object: T): T => withMetadata(object, { deletionTimestamp: DELETED });
@@ -131,7 +143,7 @@ describe("who may be scaled, on the objects of every set of the fixtures (P1 to 
     KINDS.flatMap((kind) =>
       set
         .ofKind(kind)
-        .map(({ metadata: { name } }) => ({ state, kind, name, answer: answerOf(scalingIn(state, kind, name)) })),
+        .map(({ metadata: { name } }) => ({ state, kind, name, answer: placeOf(scalingIn(state, kind, name)) })),
     ),
   );
   const countsOf = (kind: ScaledKind) => {
@@ -143,9 +155,10 @@ describe("who may be scaled, on the objects of every set of the fixtures (P1 to 
 
   it("answers for each kind as many times as the sets hold it", () => {
     expect(Object.fromEntries(KINDS.map((kind) => [kind, countsOf(kind)]))).toEqual({
-      MachineDeployment: { none: 24, offered: 14 },
+      // The one that is being deleted is of a topology too.
+      MachineDeployment: { "in the topology": 23, offered: 14, "The MachineDeployment is being deleted.": 1 },
       MachineSet: { [OWNER]: 40, offered: 3 },
-      MachinePool: { none: 4, offered: 8, [NO_ENTRY]: 1 },
+      MachinePool: { "in the topology": 4, offered: 8, [NO_ENTRY]: 1 },
     });
   });
 
@@ -171,8 +184,25 @@ describe("who may be scaled, on the objects of every set of the fixtures (P1 to 
 });
 
 describe("the button (P4, 'Who owns the number')", () => {
-  it.each(SET_BY_TOPOLOGY)("is not there in %s for the %s %s, whose topology sets the number", (...of) => {
-    expect(scalingIn(...of)).toMatchObject({ state: "none", object: { kind: of[1], name: of[2] } });
+  it.each(SET_BY_TOPOLOGY)("is on in %s for the %s %s, whose topology sets the number", (...of) => {
+    expect(offeredIn(...of)).toMatchObject({ object: { kind: of[1], name: of[2] }, facts: { writers: [SET(of[1])] } });
+  });
+
+  it.each(SET_BY_TOPOLOGY)("is off in %s for the %s %s as for any other, whose Cluster it needs", (...of) => {
+    const [state, kind, name] = of;
+    const { object: cluster } = clusterIn(state, objectIn(state, kind, name)) as { readonly object: KubeObject };
+
+    expect(answerOf(scalingIn(...of, { cluster: "pending" }))).toBe("Its Cluster is still loading.");
+    expect(answerOf(scalingIn(...of, { cluster: "not-found" }))).toBe(NOT_READ);
+    expect(answerOf(scalingIn(...of, { change: deleted }))).toBe(`The ${kind} is being deleted.`);
+    expect(
+      answerOf(scalingIn(...of, { cluster: { object: deleted(cluster) } as unknown as MachineClusterInput })),
+    ).toBe("Its Cluster is being deleted.");
+    expect(scalingIn(...of, { row: { gone: true } })).toMatchObject({
+      state: "off",
+      why: `The ${kind} is not there any more.`,
+      gone: true,
+    });
   });
 
   it.each(LEFT_UNSET)("is on in %s for the %s %s, whose topology leaves the number unset", (...of) => {
@@ -240,9 +270,6 @@ describe("the button (P4, 'Who owns the number')", () => {
   it("says one reason alone when two hold: gone, then who sets the number, then a deletion", () => {
     const gone = { row: { gone: true } };
 
-    // An object with no button gains none by being gone, or deleted.
-    expect(scalingIn(...SET_BY_TOPOLOGY[0], gone).state).toBe("none");
-    expect(scalingIn(...SET_BY_TOPOLOGY[0], { change: deleted }).state).toBe("none");
     expect(answerOf(scalingIn(...LEFT_UNSET[0], { ...gone, cluster: "pending" }))).toBe(
       "The MachineDeployment is not there any more.",
     );
@@ -677,11 +704,663 @@ describe("the plan of a scaling", () => {
       problem: "The MachineSet is being deleted.",
     });
     expect(scalePlanOf(scalingIn(state, kind, name, { change: deleted }), "5")).not.toHaveProperty("gone");
-    expect(scalePlanOf(scalingIn(...SET_BY_TOPOLOGY[0]), "5")).toMatchObject({
+  });
+});
+
+describe("a number that the topology sets (P3, 'Who owns the number')", () => {
+  type Entries = Partial<Record<"machineDeployments" | "machinePools", readonly object[]>>;
+
+  /** The Cluster of a set, with the workers of its topology in the place of its own. */
+  const withWorkers = (state: string, workers: Entries, more: Partial<KubeObject["metadata"]> = {}) => {
+    const cluster = SETS.get(state)?.ofKind("Cluster")[0] as KubeObject;
+    const { topology } = (cluster as unknown as { spec: { topology: object } }).spec;
+
+    return {
+      object: withMetadata(withSpec(cluster, { topology: { ...topology, workers } }), { uid: "uid-c", ...more }),
+    } as unknown as MachineClusterInput;
+  };
+  const DEPLOYMENT = SET_BY_TOPOLOGY[0];
+  const POOL = SET_BY_TOPOLOGY[1];
+  const deployments = (...machineDeployments: object[]) => ({
+    cluster: withWorkers("healthy", { machineDeployments }),
+  });
+  const MD = { name: "md-0", class: "default-worker" };
+
+  it("is written in the Cluster, at the entry that is found by its name, whose name is tested", () => {
+    const scaling = offeredIn(...DEPLOYMENT, deployments({ ...MD, name: "md-9", replicas: 9 }, { ...MD, replicas: 3 }));
+    const target = {
+      group: "cluster.x-k8s.io",
+      version: "v1beta2",
+      resource: "clusters",
+      kind: "Cluster",
+      namespace: "freelens-capi-healthy",
+      name: "freelens-capi-healthy",
+      uid: "uid-c",
+    };
+
+    // The object is what shrinks and what the titles name; the Cluster is what is written.
+    expect(scaling.object).toMatchObject({ kind: "MachineDeployment", name: DEPLOYMENT[2] });
+    expect(scalePlanOf(scaling, "5")).toEqual({
+      writes: [
+        {
+          verb: "patch",
+          target,
+          guards: [{ path: "/spec/topology/workers/machineDeployments/1/name", value: "md-0" }],
+          path: "/spec/topology/workers/machineDeployments/1/replicas",
+          label: "spec.topology.workers.machineDeployments[md-0].replicas",
+          from: 3,
+          to: 5,
+        },
+      ],
+      then: ["2 more Machines are created, all together."],
+      others: [SET("MachineDeployment")],
+      notUndone: [],
+      confirm: "Scale to 5",
+      accepted: `Asked for 5 Machines for MachineDeployment ${DEPLOYMENT[2]}. Its details show how far it is.`,
+      acceptedLate: `The cluster has the number: 5 Machines are asked for MachineDeployment ${DEPLOYMENT[2]}.`,
+    });
+  });
+
+  it("is, for a MachinePool, in the list of the pools, whatever the other list has of the same name", () => {
+    const cluster = withWorkers("machine-pools", {
+      machineDeployments: [{ name: "mp-0", replicas: 7 }],
+      machinePools: [
+        { name: "mp-1", replicas: 8 },
+        { name: "mp-0", replicas: 2 },
+      ],
+    });
+
+    expect(offeredIn(...POOL, { cluster })).toMatchObject({
+      from: 2,
+      place: {
+        guards: [{ path: "/spec/topology/workers/machinePools/1/name", value: "mp-0" }],
+        path: "/spec/topology/workers/machinePools/1/replicas",
+        label: "spec.topology.workers.machinePools[mp-0].replicas",
+      },
+    });
+  });
+
+  it("asks for the name of the object that goes to 0, and never for that of the Cluster (P8)", () => {
+    const scaling = offeredIn(...DEPLOYMENT, deployments({ ...MD, replicas: 3 }));
+
+    expect(scalePlanOf(scaling, "0").typedName).toBe(DEPLOYMENT[2]);
+    expect(scalePlanOf(scaling, "1")).not.toHaveProperty("typedName");
+  });
+
+  it("starts from the number of the entry, 0 too, while the object still has another", () => {
+    expect(offeredIn(...DEPLOYMENT, deployments({ ...MD, replicas: 0 })).from).toBe(0);
+    expect(scalePlanOf(offeredIn(...DEPLOYMENT, deployments({ ...MD, replicas: 4 })), "4").problem).toBe(
+      "It is the number of now.",
+    );
+  });
+
+  it("follows an entry whose index changed while the confirmation was open, under the same label", () => {
+    const opened = offeredIn(...DEPLOYMENT, deployments({ ...MD, replicas: 3 }));
+    const now = offeredIn(...DEPLOYMENT, deployments({ name: "md-9" }, { name: "md-8" }, { ...MD, replicas: 3 }));
+    const [before] = scalePlanOf(opened, "5", opened).writes;
+    const plan = scalePlanOf(now, "5", opened);
+
+    expect(plan).not.toHaveProperty("problem");
+    expect(plan.writes).toEqual([
+      {
+        ...before,
+        guards: [{ path: "/spec/topology/workers/machineDeployments/2/name", value: "md-0" }],
+        path: "/spec/topology/workers/machineDeployments/2/replicas",
+      },
+    ]);
+  });
+
+  it("writes nothing once its entry is gone, or once who sets the number changed, and says which", () => {
+    const opened = offeredIn(...DEPLOYMENT, deployments({ ...MD, replicas: 3 }));
+    const unset = offeredIn(...DEPLOYMENT, deployments(MD));
+    const nothing = { writes: [], then: [], others: [], notUndone: [], confirm: "Scale" };
+
+    expect(scalePlanOf(scalingIn(...DEPLOYMENT, deployments()), "5", opened)).toMatchObject({
+      ...nothing,
+      problem: NO_ENTRY,
+    });
+    expect(scalePlanOf(unset, "5", opened)).toMatchObject({
+      ...nothing,
+      problem: "The topology of the Cluster does not set this number any more.",
+    });
+    expect(scalePlanOf(opened, "5", unset)).toMatchObject({
       ...nothing,
       problem: "The topology of the Cluster sets this number now.",
     });
+    expect(scalePlanOf(unset, "5", unset)).not.toHaveProperty("problem");
   });
+
+  it("names who wrote the number of that entry last, read on the Cluster, and no manager of the object", () => {
+    const wrote = (manager: string, fields: object) => ({ manager, time: DELETED, fieldsV1: { "f:spec": fields } });
+    const entry = (name: string) => ({
+      "f:topology": { "f:workers": { "f:machineDeployments": { [`k:{"name":"${name}"}`]: { "f:replicas": {} } } } },
+    });
+    const writersIn = (...managedFields: object[]) =>
+      offeredIn(...DEPLOYMENT, {
+        change: (object) =>
+          withMetadata(object, { managedFields: [wrote("of-the-object", { "f:replicas": {} })] as never }),
+        cluster: withWorkers("healthy", { machineDeployments: [{ ...MD, replicas: 3 }] }, {
+          managedFields,
+        } as Partial<KubeObject["metadata"]>),
+      }).facts.writers;
+
+    expect(writersIn(wrote("a-pipeline", entry("md-0")))).toEqual([
+      SET("MachineDeployment"),
+      "a-pipeline wrote this number last, and can write it again.",
+    ]);
+    expect(writersIn(wrote("a-pipeline", entry("md-9")))).toEqual([SET("MachineDeployment")]);
+  });
+
+  it("is off when the row found an entry that its Cluster has not, whatever read gave it", () => {
+    const setBy = setByOf("MachineDeployment", objectIn(...DEPLOYMENT) as unknown as KubeObjectData, {
+      ...(deployments({ ...MD, replicas: 3 }).cluster as { readonly object: never }),
+    });
+
+    expect(answerOf(scalingIn(...DEPLOYMENT, { ...deployments(), row: { setBy } }))).toBe(NO_ENTRY);
+    expect(answerOf(scalingIn(...DEPLOYMENT, { cluster: "not-found", row: { setBy } }))).toBe(NO_ENTRY);
+  });
+
+  describe("the facts of its Cluster, from the status model (F8, F13)", () => {
+    const NONE = { paused: false, upgrading: false, deferred: false, failing: false };
+    const topologyIn = (state: string, change = (cluster: KubeObject) => cluster) => {
+      const set = SETS.get(state) as ObjectSet;
+      const [found] = set.ofKind("Cluster");
+      const cluster = change(found);
+      const [{ metadata }] = set
+        .ofKind("MachineDeployment")
+        .filter((each) => placeOf(scalingIn(state, "MachineDeployment", each.metadata.name)) === "in the topology");
+      const changed = set.with(found, cluster);
+
+      return offeredIn(state, "MachineDeployment", metadata.name, {
+        cluster: { object: cluster } as unknown as MachineClusterInput,
+        row: { clusterStatus: changed.statusOf(cluster, CAPTURE) },
+      }).facts.topology;
+    };
+
+    it.each([
+      ["healthy", {}],
+      ["paused", { paused: true }],
+      ["upgrading", { upgrading: true }],
+      ["topology-deferred", { upgrading: true, deferred: true }],
+      ["topology-failed", { failing: true }],
+    ])("are, in %s, %j", (state, facts) => {
+      expect(topologyIn(state)).toEqual({ ...NONE, ...facts });
+    });
+
+    it("say of a Cluster that it is paused by its field and by its annotation", () => {
+      expect(topologyIn("healthy", (cluster) => withSpec(cluster, { paused: true }))?.paused).toBe(true);
+      expect(
+        topologyIn("healthy", (cluster) =>
+          withMetadata(cluster, { annotations: { "cluster.x-k8s.io/paused": "true" } }),
+        )?.paused,
+      ).toBe(true);
+    });
+
+    it("are none in a view that has no status of the Cluster, and not there for a number that no topology sets", () => {
+      expect(offeredIn(...DEPLOYMENT).facts.topology).toEqual(NONE);
+      expect(offeredIn(...OFFERED.MachineDeployment).facts).not.toHaveProperty("topology");
+      expect(offeredIn(...LEFT_UNSET[0]).facts).not.toHaveProperty("topology");
+    });
+  });
+
+  describe("says what holds it ('What the confirmation says')", () => {
+    const NONE = { paused: false, upgrading: false, deferred: false, failing: false };
+    const thenWith = (topology: Partial<typeof NONE>, more: Partial<ScaleFacts> = {}) => {
+      const scaling = offeredIn(...DEPLOYMENT, deployments({ ...MD, replicas: 3 }));
+
+      return scalePlanOf(
+        { ...scaling, facts: { ...scaling.facts, ...more, topology: { ...NONE, ...topology } } },
+        "4",
+      ).then.slice(1);
+    };
+    const TOPOLOGY_PAUSED =
+      "The topology of the Cluster is paused: the MachineDeployment gets the number when the pause ends.";
+    const UPGRADING =
+      "The Cluster is upgrading: the topology can hold the number until the turn of this MachineDeployment.";
+    const DEFERRED =
+      "An upgrade of the Cluster is deferred: a MachineDeployment that waits for it gets the number only when somebody lets it go on.";
+    const FAILING =
+      "The topology of the Cluster is failing, so the number may wait: see its condition TopologyReconciled.";
+    const OBJECT_PAUSED =
+      "The MachineDeployment is paused, by itself or with its Cluster: the number is written, and nothing moves until the pause ends.";
+    const ROLLOUT = "A rollout is on, and goes on with the new number.";
+
+    it("each while its case holds, and nothing while none does", () => {
+      expect(thenWith({})).toEqual([]);
+      expect(thenWith({ paused: true })).toEqual([TOPOLOGY_PAUSED]);
+      expect(thenWith({ upgrading: true })).toEqual([UPGRADING]);
+      expect(thenWith({ upgrading: true, deferred: true })).toEqual([DEFERRED]);
+      expect(thenWith({ failing: true })).toEqual([FAILING]);
+    });
+
+    it("the pause of the object in the place of that of the topology, since spec.paused of the Cluster is both", () => {
+      expect(thenWith({ paused: true }, { paused: true })).toEqual([OBJECT_PAUSED]);
+    });
+
+    it("in the order of the table when all hold", () => {
+      expect(thenWith({ paused: true, upgrading: true, deferred: true, failing: true }, { rollingOut: true })).toEqual([
+        TOPOLOGY_PAUSED,
+        ROLLOUT,
+        DEFERRED,
+        FAILING,
+      ]);
+    });
+  });
+});
+
+describe("a control plane (P1 to P8, F16)", () => {
+  interface ControlPlaneOptions {
+    readonly change?: (object: KubeObject) => KubeObject;
+    readonly source?: SourceOptions;
+    readonly known?: Partial<ScaledControlPlane>;
+  }
+
+  /** The scaling of the one control plane of a set, by the row of its page, as its details compute it. */
+  function controlPlaneIn(
+    state: string,
+    { change = (each) => each, source, known }: ControlPlaneOptions = {},
+  ): Scaling {
+    const objects = hostObjects(fixtureSet(state).map(change));
+    const index = sourceOf(objects, source).index();
+    const memo = new StatusMemo();
+    const [listed] = listedControlPlanesOf(index);
+
+    if (listed === undefined) throw new Error(`No control plane in ${state}`);
+
+    const row = controlPlaneRowOf(index, listed, CAPTURE, memo);
+
+    return controlPlaneScalingOf(row, {
+      setBy: controlPlaneSetBy(row),
+      unit: controlPlaneNodeUnit(row),
+      clusterStatus:
+        row.cluster.state === "named"
+          ? clusterStatusesOf({ index, now: CAPTURE, memo }, { object: row.cluster.object }).cluster
+          : undefined,
+      resolution: index.objects.controlPlanes.get(listed.id)?.resolution,
+      gone: false,
+      ...known,
+    });
+  }
+
+  function offeredControlPlane(state: string, options: ControlPlaneOptions = {}): OfferedScaling {
+    const scaling = controlPlaneIn(state, options);
+
+    if (scaling.state !== "offered") throw new Error(`${state} is ${JSON.stringify(scaling)}`);
+    return scaling;
+  }
+
+  const ofKind = (kind: string, change: (object: KubeObject) => KubeObject) => (object: KubeObject) =>
+    object.kind === kind ? change(object) : object;
+  const ofKubeadm = (change: (object: KubeObject) => KubeObject) => ofKind("KubeadmControlPlane", change);
+  const ofCluster = (change: (object: KubeObject) => KubeObject) => ofKind("Cluster", change);
+  const topologyOf = (cluster: KubeObject) => (cluster as unknown as { spec: { topology: object } }).spec.topology;
+  /** The number that the topology of the Cluster asks of its control plane. */
+  const asking = (replicas: unknown) =>
+    ofCluster((cluster) => withSpec(cluster, { topology: { ...topologyOf(cluster), controlPlane: { replicas } } }));
+
+  it("answers on every set that has one", () => {
+    const answers = Object.fromEntries(
+      STATES.filter((state) =>
+        fixtureSet(state).some(({ kind }) => kind === "KubeadmControlPlane" || kind === "KamajiControlPlane"),
+      ).map((state) => {
+        const scaling = controlPlaneIn(state);
+
+        return [state, scaling.state === "offered" ? `${placeOf(scaling)}, ${scaling.from}` : placeOf(scaling)];
+      }),
+    );
+
+    // The sets whose Cluster has a topology write its number, which all of them set; the others write the object.
+    expect(answers).toEqual({
+      "bootstrap-content": "offered, 1",
+      "control-plane-external-etcd": "in the topology, 1",
+      "control-plane-remediating": "in the topology, 3",
+      "control-plane-single": "in the topology, 1",
+      deleting: "Its Cluster is being deleted.",
+      "health-check-states": "offered, 1",
+      healthy: "in the topology, 1",
+      "ip-addresses": "offered, 1",
+      "kamaji-deleting": "The KamajiControlPlane is being deleted.",
+      "kamaji-healthy": "offered, 1",
+      "kamaji-not-ready": "offered, 1",
+      "kamaji-paused": "offered, 1",
+      "kamaji-provisioning": "offered, 1",
+      "kamaji-scaling": "offered, 3",
+      "kamaji-sleeping": "offered, 0",
+      "kamaji-upgrading": "offered, 1",
+      "kamaji-version-refused": "offered, 1",
+      "machine-pool-states": "in the topology, 1",
+      "machine-pool-without-machines": "in the topology, 1",
+      "machine-pools": "in the topology, 1",
+      "machine-states": "in the topology, 3",
+      "machine-without-node": "in the topology, 1",
+      "no-status": "offered, 1",
+      paused: "in the topology, 1",
+      provisioning: "in the topology, 1",
+      remediation: "in the topology, 1",
+      "rolling-out": "in the topology, 1",
+      "rollout-states": "offered, 1",
+      "scaling-down": "in the topology, 1",
+      "scaling-up": "in the topology, 3",
+      "scaling-up-held": "in the topology, 1",
+      "topology-deferred": "in the topology, 1",
+      "topology-failed": "in the topology, 1",
+      "topology-hook-blocked": "in the topology, 1",
+      "topology-pending": "in the topology, 1",
+      "topology-shared-class": "in the topology, 1",
+      "topology-states": "in the topology, 1",
+      upgrading: "in the topology, 1",
+      "without-topology": "offered, 1",
+    });
+  });
+
+  it("is written itself, by the definition of its kind, when no topology sets its number", () => {
+    const uid = (object: KubeObject) => withMetadata(object, { uid: "uid-cp" });
+
+    expect(offeredControlPlane("without-topology", { change: ofKubeadm(uid) })).toMatchObject({
+      object: {
+        kind: "KubeadmControlPlane",
+        name: "freelens-capi-without-topology-control-plane",
+        cluster: "freelens-capi-without-topology",
+      },
+      target: {
+        group: "controlplane.cluster.x-k8s.io",
+        version: "v1beta2",
+        resource: "kubeadmcontrolplanes",
+        kind: "KubeadmControlPlane",
+        namespace: "freelens-capi-without-topology",
+        name: "freelens-capi-without-topology-control-plane",
+        uid: "uid-cp",
+      },
+      controlPlane: "kubeadm",
+    });
+
+    const other = offeredControlPlane("kamaji-healthy", { change: ofKind("KamajiControlPlane", uid) });
+
+    expect(other).toMatchObject({
+      target: {
+        group: "controlplane.cluster.x-k8s.io",
+        version: "v1alpha2",
+        resource: "kamajicontrolplanes",
+        kind: "KamajiControlPlane",
+        name: "freelens-capi-kamaji-healthy",
+        uid: "uid-cp",
+      },
+      controlPlane: "other",
+    });
+    for (const member of ["place", "check"]) expect(other).not.toHaveProperty(member);
+    expect(scalePlanOf(other, "5").writes).toMatchObject([
+      { guards: [], path: "/spec/replicas", label: "spec.replicas", from: 1, to: 5 },
+    ]);
+  });
+
+  it("is written in the topology that sets its number, with the dry run on itself at its own number (G10, P6)", () => {
+    const uids = (object: KubeObject) => withMetadata(object, { uid: `uid-${object.kind}` });
+    const scaling = offeredControlPlane("healthy", { change: (object) => uids(asking(5)(object)) });
+    const name = "freelens-capi-healthy-d2lgq";
+    const plan = scalePlanOf(scaling, "7");
+    const own = { guards: [], path: "/spec/replicas", label: "spec.replicas" };
+
+    expect(scaling.object).toMatchObject({ kind: "KubeadmControlPlane", name });
+    expect(plan.writes).toEqual([
+      {
+        verb: "patch",
+        target: expect.objectContaining({ resource: "clusters", kind: "Cluster", uid: "uid-Cluster" }),
+        guards: [],
+        path: "/spec/topology/controlPlane/replicas",
+        label: "spec.topology.controlPlane.replicas",
+        from: 5,
+        to: 7,
+      },
+    ]);
+    expect(plan.check).toEqual({
+      verb: "patch",
+      target: expect.objectContaining({ resource: "kubeadmcontrolplanes", name, uid: "uid-KubeadmControlPlane" }),
+      ...own,
+      from: 1,
+      to: 7,
+    });
+    expect(plan.others).toEqual([SET("KubeadmControlPlane")]);
+    // Nothing goes for a number that the form refuses, nor for a control plane that the write itself meets.
+    for (const typed of ["", "5", "0"]) expect(scalePlanOf(scaling, typed), typed).not.toHaveProperty("check");
+    expect(scalePlanOf(offeredControlPlane("without-topology"), "3")).not.toHaveProperty("check");
+  });
+
+  it("has a button by its number or by its scale, and none with neither, or with no plural (P1, F16)", () => {
+    const resolved = RESOLVED.kamajiControlPlanes as Extract<ResolvedReference, { readonly state: "resolved" }>;
+    const without = ofKind("KamajiControlPlane", (object) => withSpec(object, { replicas: undefined }));
+    const scales = { ...resolved, scalesReplicas: true } as const;
+    const pending = { state: "pending", reference: resolved.reference } as const;
+
+    expect(controlPlaneIn("kamaji-healthy", { change: without }).state).toBe("none");
+    expect(controlPlaneIn("kamaji-healthy", { change: without, known: { resolution: scales } })).toMatchObject({
+      state: "offered",
+      from: null,
+    });
+    for (const resolution of [undefined, pending]) {
+      expect(controlPlaneIn("kamaji-healthy", { known: { resolution } }).state).toBe("none");
+      // The plural of a kubeadm one needs no definition.
+      expect(offeredControlPlane("without-topology", { known: { resolution } }).target.resource).toBe(
+        "kubeadmcontrolplanes",
+      );
+    }
+    // The version is the one that its kind was resolved to, which is not always that of the object.
+    const apiVersion = "controlplane.cluster.x-k8s.io/v1beta9";
+
+    expect(
+      offeredControlPlane("kamaji-healthy", { known: { resolution: { ...resolved, apiVersion } } }).target,
+    ).toMatchObject({ group: "controlplane.cluster.x-k8s.io", version: "v1beta9", resource: resolved.plural });
+    // One with no button gains none by being gone.
+    expect(controlPlaneIn("kamaji-healthy", { change: without, known: { gone: true } }).state).toBe("none");
+  });
+
+  it("is off with its reason, the first that holds (P4)", () => {
+    const answer = (options: ControlPlaneOptions) => answerOf(controlPlaneIn("healthy", options));
+
+    expect(answer({ known: { gone: true } })).toBe("The KubeadmControlPlane is not there any more.");
+    expect(answer({ source: { pending: ["clusters"] } })).toBe("Its Cluster is still loading.");
+    expect(answer({ source: { failures: { clusters: [{ refused: true, message: "clusters is forbidden" }] } } })).toBe(
+      NOT_READ,
+    );
+    expect(answer({ change: ofCluster((cluster) => withSpec(cluster, { topology: undefined })) })).toBe(NO_ENTRY);
+    expect(answer({ change: ofKubeadm(deleted) })).toBe("The KubeadmControlPlane is being deleted.");
+    expect(answer({ change: ofCluster(deleted) })).toBe("Its Cluster is being deleted.");
+  });
+
+  it("says who else writes the number: the topology that leaves it unset, and the last manager where it is written", () => {
+    const wrote = (manager: string, fields: object) =>
+      [{ manager, time: DELETED, fieldsV1: { "f:spec": fields } }] as never;
+    const change = (object: KubeObject) =>
+      object.kind === "Cluster"
+        ? withMetadata(object, {
+            managedFields: wrote("a-pipeline", { "f:topology": { "f:controlPlane": { "f:replicas": {} } } }),
+          })
+        : ofKubeadm((each) => withMetadata(each, { managedFields: wrote("a-tool", { "f:replicas": {} }) }))(object);
+
+    expect(offeredControlPlane("healthy", { change }).facts.writers).toEqual([
+      SET("KubeadmControlPlane"),
+      "a-pipeline wrote this number last, and can write it again.",
+    ]);
+    expect(
+      offeredControlPlane("healthy", { change: (object) => change(asking(undefined)(object)) }).facts.writers,
+    ).toEqual([UNSET, "a-tool wrote this number last, and can write it again."]);
+  });
+
+  it("has the facts that the model gives, the health and the drain of a kubeadm one alone (P7)", () => {
+    const drained = (object: KubeObject) =>
+      withSpec(object, { machineTemplate: { spec: { deletion: { nodeDrainTimeoutSeconds: 600 } } } });
+
+    expect(offeredControlPlane("without-topology").facts).toEqual({
+      unit: "Machines",
+      paused: false,
+      rollingOut: false,
+      rolloutPaused: false,
+      controlPlane: undefined,
+      nodeDrainSeconds: undefined,
+      deletionOrder: "Random",
+      bounds: undefined,
+      writers: [],
+    });
+    expect(offeredControlPlane("without-topology", { change: ofKubeadm(drained) }).facts.nodeDrainSeconds).toBe(600);
+    expect(offeredControlPlane("scaling-up").facts.health).toBe("degraded");
+    expect(offeredControlPlane("machine-states").facts.rollingOut).toBe(true);
+    // Paused by its Cluster, whose field it is or whose annotation, which stops the topology alone.
+    expect(offeredControlPlane("kamaji-paused").facts.paused).toBe(true);
+    expect(
+      offeredControlPlane("healthy", { change: ofCluster((cluster) => withSpec(cluster, { paused: true })) }).facts,
+    ).toMatchObject({ paused: true, topology: { paused: true } });
+    expect(
+      offeredControlPlane("healthy", {
+        change: ofCluster((cluster) => withMetadata(cluster, { annotations: { "cluster.x-k8s.io/paused": "true" } })),
+      }).facts,
+    ).toMatchObject({ paused: false, topology: { paused: true } });
+    // The provider of another one decides both: its health is not Healthy.
+    for (const change of [ofKind("KamajiControlPlane", drained)]) {
+      const { facts } = offeredControlPlane("kamaji-scaling", { change });
+
+      expect(facts).not.toHaveProperty("health");
+      expect(facts.nodeDrainSeconds).toBeUndefined();
+    }
+  });
+
+  describe("the plan of its scaling", () => {
+    const kubeadm = (from: number | null, more: Partial<ScaleFacts> = {}): OfferedScaling => {
+      const scaling = offeredControlPlane("without-topology");
+
+      return { ...scaling, from, facts: { ...scaling.facts, ...more } };
+    };
+    const other = (from: number | null, more: Partial<ScaleFacts> = {}): OfferedScaling => {
+      const scaling = offeredControlPlane("kamaji-healthy");
+
+      return { ...scaling, from, facts: { ...scaling.facts, ...more } };
+    };
+    const NO_LIMIT = "The Node of each is drained first, with no limit of time.";
+    const HEALTHY_FIRST =
+      "while the others are healthy: first one marked to go first, else the oldest of the failure domain that has most.";
+    const ONE_LEFT = "Then one is left, and the control plane does not survive its loss.";
+    const TWO_ON_THE_WAY = `On the way it has 2 members, and with an etcd of its own the loss of either stops the control plane. ${ONE_LEFT}`;
+
+    it("refuses 0 of a kubeadm one, and says of an even number that it can be refused, and takes it (P5, F2)", () => {
+      const EVEN = "An even number is refused, unless this control plane uses an external etcd.";
+
+      expect(scalePlanOf(kubeadm(3), "0")).toMatchObject({
+        problem: "A kubeadm control plane has at least one Machine.",
+        then: [],
+        confirm: "Scale",
+      });
+      for (const typed of ["2", "4"]) {
+        expect(scalePlanOf(kubeadm(3), typed)).toMatchObject({ hint: EVEN, confirm: `Scale to ${typed}` });
+        expect(scalePlanOf(kubeadm(3), typed)).not.toHaveProperty("problem");
+      }
+      // Neither beside a problem, nor of an odd number, nor of another control plane, which takes 0 too.
+      for (const [scaling, typed] of [
+        [kubeadm(3), "0"],
+        [kubeadm(2), "2"],
+        [kubeadm(3), "5"],
+        [other(3), "2"],
+        [other(3), "0"],
+      ] as const) {
+        expect(scalePlanOf(scaling, typed)).not.toHaveProperty("hint");
+      }
+      expect(scalePlanOf(other(3), "0")).not.toHaveProperty("problem");
+    });
+
+    it("says how a kubeadm one adds and deletes its members, one at a time", () => {
+      expect(scalePlanOf(kubeadm(1), "3").then).toEqual([
+        "2 more Machines are created, one at a time, each once the others are healthy.",
+      ]);
+      expect(scalePlanOf(kubeadm(3), "4").then).toEqual(["1 more Machine is created, once the others are healthy."]);
+      expect(scalePlanOf(kubeadm(5), "3").then).toEqual([
+        `2 members of the control plane are deleted, one at a time, ${HEALTHY_FIRST}`,
+        NO_LIMIT,
+      ]);
+      expect(scalePlanOf(kubeadm(5, { nodeDrainSeconds: 600 }), "4").then).toEqual([
+        `1 member of the control plane is deleted, ${HEALTHY_FIRST}`,
+        "The Node of each is drained first, for 10 minutes at most.",
+      ]);
+    });
+
+    it("says what is at stake of a kubeadm one that goes to 1, which passes through 2 only from more", () => {
+      expect(scalePlanOf(kubeadm(3), "1").then.slice(1)).toEqual([TWO_ON_THE_WAY, NO_LIMIT]);
+      expect(scalePlanOf(kubeadm(2), "1").then.slice(1)).toEqual([ONE_LEFT, NO_LIMIT]);
+      expect(scalePlanOf(kubeadm(null), "1").then).toHaveLength(1);
+    });
+
+    it("leaves the way of another one to its provider, with no drain, and says what 0 leaves", () => {
+      const NONE_LEFT =
+        "No member of the control plane is left: the workload cluster cannot be managed until the number goes up again.";
+
+      expect(scalePlanOf(other(1), "5").then).toEqual(["Its provider brings it to 5 replicas, in its own way."]);
+      expect(scalePlanOf(other(3), "1").then).toEqual([
+        "2 members of the control plane go away.",
+        "Its provider brings it to 1 replica, in its own way.",
+      ]);
+      expect(scalePlanOf(other(1), "0").then).toEqual([
+        "1 member of the control plane goes away.",
+        "Its provider brings it to 0 replicas, in its own way.",
+        NONE_LEFT,
+      ]);
+      // It had none before.
+      expect(scalePlanOf(other(null), "0").then).toEqual(["Its provider brings it to 0 replicas, in its own way."]);
+    });
+
+    it("says last what holds a kubeadm one: its pause or its rollout, its topology, then its health", () => {
+      const topology = { paused: false, upgrading: true, deferred: false, failing: false };
+      const holds = { rollingOut: true, health: "degraded", topology };
+      const UPGRADING =
+        "The Cluster is upgrading: the topology can hold the number until the turn of this KubeadmControlPlane.";
+      const DEGRADED = "The control plane is degraded: a step starts only when its Machines are healthy.";
+
+      expect(scalePlanOf(kubeadm(1, holds), "3").then.slice(1)).toEqual([
+        "A rollout is on, and goes on with the new number.",
+        UPGRADING,
+        DEGRADED,
+      ]);
+      expect(scalePlanOf(kubeadm(1, { ...holds, paused: true }), "3").then.slice(1)).toEqual([
+        "The KubeadmControlPlane is paused, by itself or with its Cluster: the number is written, and nothing moves until the pause ends.",
+        UPGRADING,
+        DEGRADED,
+      ]);
+      // How another one rolls out is its own.
+      expect(scalePlanOf(other(1, { rollingOut: true }), "3").then).toHaveLength(1);
+    });
+
+    it("asks for its name whenever it goes to fewer, and not when it grows (P8)", () => {
+      for (const scaling of [kubeadm(5), other(5)]) {
+        expect(scalePlanOf(scaling, "3").typedName).toBe(scaling.object.name);
+        expect(scalePlanOf(scaling, "7")).not.toHaveProperty("typedName");
+      }
+
+      // In a topology too, where the Cluster is what is written.
+      const inTopology = offeredControlPlane("scaling-up");
+
+      expect([inTopology.target.kind, scalePlanOf(inTopology, "1").typedName]).toEqual([
+        "Cluster",
+        "freelens-capi-scaling-up-dzqt7",
+      ]);
+    });
+
+    it("writes nothing once it lost its number, and says so", () => {
+      const change = ofKind("KamajiControlPlane", (object) => withSpec(object, { replicas: undefined }));
+
+      expect(scalePlanOf(controlPlaneIn("kamaji-healthy", { change }), "5", other(1))).toMatchObject({
+        problem: "The KamajiControlPlane has no number of replicas any more.",
+        writes: [],
+        confirm: "Scale",
+      });
+    });
+  });
+});
+
+it("turns the button of an object that is gone off, and gives none to one that has none", () => {
+  const { object } = offeredIn(...OFFERED.MachinePool);
+
+  expect(goneScaling(offeredIn(...OFFERED.MachinePool))).toEqual({
+    state: "off",
+    object,
+    why: "The MachinePool is not there any more.",
+    gone: true,
+  });
+  expect(goneScaling({ state: "none", object })).toEqual({ state: "none", object });
 });
 
 it("says the number of now beside the field (P5)", () => {

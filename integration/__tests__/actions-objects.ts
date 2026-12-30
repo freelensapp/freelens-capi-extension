@@ -28,6 +28,11 @@ export interface ScaledTarget {
   readonly name: string;
 }
 
+/** The same, or what else a scaling writes: a Cluster, for a number of its topology, or a control plane. */
+export type WrittenTarget = Omit<ScaledTarget, "kind"> & {
+  readonly kind: ScaledTarget["kind"] | "Cluster" | "KubeadmControlPlane" | "KamajiControlPlane";
+};
+
 const inActions = (kind: ScaledTarget["kind"], name: string): ScaledTarget => ({
   kind,
   namespace: ACTIONS_NAMESPACE,
@@ -47,7 +52,7 @@ export const AUTOSCALED = inActions("MachineDeployment", "freelens-capi-rollout-
 export const REFUSED = inActions("MachineDeployment", "freelens-capi-rollout-states-paused");
 /** One of 2 replicas, which goes to 0 (D6). */
 export const EMPTIED = inActions("MachineDeployment", "freelens-capi-rollout-states-on-delete");
-/** Two whose number the topology of their Cluster sets, which have no button. */
+/** Two whose number the topology of their Cluster sets, whose button writes it there. */
 export const TOPOLOGY_DEPLOYMENT = inActions("MachineDeployment", "freelens-capi-healthy-md-0-m9x7h");
 export const TOPOLOGY_POOL = inActions("MachinePool", "freelens-capi-machine-pools-mp-0-th24z");
 
@@ -278,13 +283,30 @@ export function policyObjects(): KubeObject[] {
 // The requests that a step names
 
 /** The plural of a kind, as the paths and `kubectl` have it. */
-export function resourceOf({ kind }: Pick<ScaledTarget, "kind">): string {
+export function resourceOf({ kind }: Pick<WrittenTarget, "kind">): string {
   return `${kind.toLowerCase()}s`;
 }
 
+const CORE = { group: "cluster.x-k8s.io", version: "v1beta2" };
+// The group and the version of the kinds that are not of the core.
+const CONTROL_PLANES: Partial<Record<WrittenTarget["kind"], typeof CORE>> = {
+  KubeadmControlPlane: { group: "controlplane.cluster.x-k8s.io", version: "v1beta2" },
+  KamajiControlPlane: { group: "controlplane.cluster.x-k8s.io", version: "v1alpha2" },
+};
+const servedOf = ({ kind }: Pick<WrittenTarget, "kind">) => CONTROL_PLANES[kind] ?? CORE;
+
+/** The plural of a kind with its version and its group, as `kubectl` takes it. */
+export function versionedResourceOf(target: Pick<WrittenTarget, "kind">): string {
+  const { group, version } = servedOf(target);
+
+  return `${resourceOf(target)}.${version}.${group}`;
+}
+
 /** The path of an object in the API of the cluster. */
-export function pathOf(target: ScaledTarget): string {
-  return `/apis/cluster.x-k8s.io/v1beta2/namespaces/${target.namespace}/${resourceOf(target)}/${target.name}`;
+export function pathOf(target: WrittenTarget): string {
+  const { group, version } = servedOf(target);
+
+  return `/apis/${group}/${version}/namespaces/${target.namespace}/${resourceOf(target)}/${target.name}`;
 }
 
 /** A request that is no GET, whole: its method, its path on the frame, its query and its body. */
@@ -296,7 +318,7 @@ export interface NamedWrite {
 }
 
 /** The question about the permission that a confirmation asks once as it opens (SPEC-0018, G6). */
-export function reviewOf({ kind, namespace, name }: ScaledTarget): NamedWrite {
+export function reviewOf({ kind, namespace, name }: WrittenTarget): NamedWrite {
   return {
     method: "POST",
     path: `${API_KUBE_PREFIX}${ACCESS_REVIEWS}`,
@@ -307,7 +329,7 @@ export function reviewOf({ kind, namespace, name }: ScaledTarget): NamedWrite {
       spec: {
         resourceAttributes: {
           verb: "patch",
-          group: "cluster.x-k8s.io",
+          group: servedOf({ kind }).group,
           resource: resourceOf({ kind }),
           namespace,
           name,
@@ -318,7 +340,7 @@ export function reviewOf({ kind, namespace, name }: ScaledTarget): NamedWrite {
 }
 
 /** The PATCH of a scaling: the uid and the number shown, tested, then the new number (SPEC-0018, G2). */
-export function scaleOf(target: ScaledTarget, uid: string, from: number, to: number): NamedWrite {
+export function scaleOf(target: WrittenTarget, uid: string, from: number, to: number): NamedWrite {
   return {
     method: "PATCH",
     path: `${API_KUBE_PREFIX}${pathOf(target)}`,

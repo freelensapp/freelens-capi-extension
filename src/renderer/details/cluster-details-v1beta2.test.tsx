@@ -2600,6 +2600,7 @@ describe("the section Topology (SPEC-0012, P11, P12)", () => {
     viewSection({ parts: [noObject, notRead] });
     expect(eachPart("capi-details-topology-part-versions")).toEqual(["no object yet", "Not read. The reason."]);
     expect(tooltipOf(screen.getAllByTestId("capi-details-topology-part-versions")[1])).toBe("forbidden");
+    // Neither opens a node, and with no scaling given neither has a button Scale.
     expect(within(screen.getByTestId("capi-details-topology-parts")).queryAllByRole("button")).toEqual([]);
     expect(eachPart("capi-details-topology-part-name")).toEqual(["md-0", "md-1"]);
     cleanup();
@@ -2820,6 +2821,8 @@ describe("the button Upgrade of the row Version asked (SPEC-0025, P1, P2)", () =
     viewOf(sourceOf(plain), clusterOf(plain));
     expect(screen.queryByTestId("capi-details-section-topology")).toBeNull();
     expect(upgrade()).toBeNull();
+    // Nor any button Scale, which only the parts of a topology have here (SPEC-0018, P2).
+    expect(screen.queryByTestId("capi-scale")).toBeNull();
   });
 
   it("goes away with the Cluster, and the confirmation that it opened says so", async () => {
@@ -2838,6 +2841,99 @@ describe("the button Upgrade of the row Version asked (SPEC-0025, P1, P2)", () =
     expect(screen.getByTestId("capi-details-gone")).toBeDefined();
     expect(upgrade()).toBeNull();
     expect(openedAction()?.action.plan("").gone).toBe("The Cluster is not there any more.");
+  });
+});
+
+// The one table with an action in its cells: who sizes a Cluster sees its parts side by side (SPEC-0018, P2, P4).
+describe("the button Scale of each part of the topology", () => {
+  const buttons = () =>
+    within(screen.getByTestId("capi-details-topology-parts")).queryAllByTestId<HTMLButtonElement>("capi-scale");
+  const names = () => buttons().map((button) => button.getAttribute("aria-label"));
+  const whys = () =>
+    buttons().map((button) => document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent);
+  const numbers = () => screen.getAllByTestId("capi-details-topology-part-replicas").map((each) => each.textContent);
+  const viewOfGone = (source: ClusterSource, objects: HostObject[]) => (
+    <ClusterView
+      source={source}
+      namespace={clusterOf(objects).getNs() ?? ""}
+      name={clusterOf(objects).getName()}
+      host={viewHostOfMocks()}
+      metadata
+    />
+  );
+
+  it("stands after the number in the cell Replicas of every entry, with the name of its object, and leaves the number alone to who reads it", () => {
+    const objects = objectsOfStates(["machine-pools"]);
+
+    viewOf(sourceOf(objects), clusterOf(objects));
+
+    const rows = screen.getAllByTestId("capi-details-topology-part");
+
+    expect(rows.length).toBeGreaterThan(1);
+    expect(new Set(names()).size).toBe(rows.length);
+    expect(names()).toEqual([
+      expect.stringMatching(/^Scale KubeadmControlPlane ./),
+      ...names()
+        .slice(1, -1)
+        .map(() => expect.stringMatching(/^Scale MachineDeployment ./)),
+      expect.stringMatching(/^Scale MachinePool ./),
+    ]);
+    expect(whys()).toEqual(rows.map(() => undefined));
+    for (const [at, row] of rows.entries()) {
+      const number = within(row).getByTestId("capi-details-topology-part-replicas");
+
+      expect(number.textContent).toMatch(/^(\d+|not set by the topology)$/);
+      expect(number.parentElement).toBe(buttons()[at].parentElement);
+      expect(number.compareDocumentPosition(buttons()[at])).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    }
+  });
+
+  it("writes the number of its own entry", () => {
+    const objects = objectsOfStates(["healthy"]);
+
+    viewOf(sourceOf(objects), clusterOf(objects));
+    onTestFinished(() => act(() => closeAction()));
+
+    const labels = buttons().map((button) => {
+      fireEvent.click(button);
+
+      const written = openedAction()
+        ?.action.plan("9")
+        .writes.map((write) => ("label" in write ? write.label : ""));
+
+      act(() => closeAction());
+      return written;
+    });
+
+    expect(labels).toEqual([
+      ["spec.topology.controlPlane.replicas"],
+      ["spec.topology.workers.machineDeployments[md-0].replicas"],
+    ]);
+  });
+
+  it("is off with why for an entry whose object is not there, with the name of the entry", () => {
+    const objects = objectsOfStates(["healthy"]).filter(({ kind }) => kind !== "MachineDeployment");
+
+    viewOf(sourceOf(objects), clusterOf(objects));
+    expect(names().at(-1)).toBe("Scale md-0");
+    expect(whys()).toEqual([undefined, "There is no object to scale yet."]);
+    expect(numbers()).toHaveLength(2);
+  });
+
+  it("goes off with the Cluster, and the confirmation that it opened says so", async () => {
+    const objects = objectsOfStates(["healthy"]);
+    const loaded = [clusterOf(objects).getNs() ?? ""];
+    const { rerender } = render(viewOfGone(sourceOf(objects, { loaded }), objects));
+
+    onTestFinished(() => act(() => closeAction()));
+    expect(whys()).toEqual([undefined, undefined]);
+    await act(async () => buttons()[1].click());
+    expect(openedAction()?.action.plan("9").gone).toBeUndefined();
+
+    rerender(viewOfGone(sourceOf([], { loaded }), objects));
+    expect(screen.getByTestId("capi-details-gone")).toBeDefined();
+    expect(whys()).toEqual(Array(2).fill("The Cluster is not there any more."));
+    expect(openedAction()?.action.plan("9").gone).toBe("The Cluster is not there any more.");
   });
 });
 
@@ -3252,6 +3348,10 @@ describe("a Cluster that is not there any more (The states that are not the happ
       const version = section.querySelector('[data-testid="capi-details-topology-version-asked"]');
 
       while (version?.nextSibling) version.nextSibling.remove();
+      // Those of the parts of the topology too (SPEC-0018, P4).
+      for (const button of section.querySelectorAll('[data-testid="capi-scale"][aria-disabled="true"]')) {
+        button.nextElementSibling?.remove();
+      }
       return [name, section.textContent];
     });
 

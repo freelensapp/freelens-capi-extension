@@ -341,7 +341,7 @@ describe("the sections of the details of a MachineDeployment (SPEC-0009, The det
       `Selector: cluster.x-k8s.io/cluster-name=${ROLLING},topology.cluster.x-k8s.io/deployment-name=md-0,topology.cluster.x-k8s.io/owned=`,
     ]);
     expect(rows("replicas")).toEqual([
-      "Desired: 2 Machines, set by the topology of its Cluster",
+      "Desired: 2 Machines, set by the topology of its Cluster Scale",
       "Current: 3 Machines",
       "Ready: 2 Machines",
       "Available: 2 Machines",
@@ -673,7 +673,9 @@ describe("the section Place and the metadata (SPEC-0009, The details, 1 and 3)",
     expect(targetsIn("replicas")).toEqual([cluster]);
     expect(wordsOf(screen.getByTestId("capi-details-owners"))).toContain(`Cluster ${ROLLING}Cluster ${ROLLING}`);
     for (const section of ["metadata", "place", "replicas"] as const) {
-      fireEvent.click(within(screen.getByTestId(SECTIONS[section])).getByRole("button", { name: /freelens|set by/ }));
+      fireEvent.click(
+        within(screen.getByTestId(SECTIONS[section])).getByRole("button", { name: /^(freelens|set by)/ }),
+      );
     }
     expect(viewHost.openCluster.mock.calls).toEqual(Array.from({ length: 3 }, () => [ROLLING, ROLLING]));
     expect(written.mock.calls).toEqual([]);
@@ -1214,7 +1216,7 @@ describe("the button Scale (SPEC-0018, P1, P2, P4)", () => {
     }
   });
 
-  it("is in none of the three where the topology of its Cluster sets the number", async () => {
+  it("is on in the three where the topology of its Cluster sets the number, and writes the entry of the Cluster", async () => {
     const view = viewOf("rolling-out");
 
     published(sourceOf(view));
@@ -1222,8 +1224,16 @@ describe("the button Scale (SPEC-0018, P1, P2, P4)", () => {
       const { unmount } = show();
 
       await settle();
-      expect(rows("replicas")[0]).toBe("Desired: 2 Machines, set by the topology of its Cluster");
-      expect(scaleSays()).toBeUndefined();
+      expect(rows("replicas")[0]).toBe("Desired: 2 Machines, set by the topology of its Cluster Scale");
+      expect(scaleSays()).toBe("on");
+      thenOf("9");
+      expect(openedAction()?.action.plan("9").writes).toEqual([
+        expect.objectContaining({
+          target: expect.objectContaining({ kind: "Cluster", name: ROLLING }),
+          label: "spec.topology.workers.machineDeployments[md-0].replicas",
+        }),
+      ]);
+      act(() => closeAction());
       unmount();
     }
   });
@@ -1277,6 +1287,43 @@ describe("the button Scale (SPEC-0018, P1, P2, P4)", () => {
     rerender(of({ ...source, machineDeployments: () => ({ ...source.machineDeployments(), items: [] }) }));
     expect(screen.getByTestId("capi-details-gone")).toBeDefined();
     expect(scaleSays()).toBe("The MachineDeployment is not there any more.");
+  });
+
+  it("follows in the row Desired a number that the topology asks for and that the MachineDeployment does not have yet (P9)", () => {
+    const view = viewOf("rolling-out", (objects) => {
+      named(objects, "Cluster").spec.topology.workers.machineDeployments[0].replicas = 5;
+    });
+
+    for (const show of [page, inTree] as const) {
+      const { unmount } = show(view);
+
+      expect(rows("replicas")[0]).toBe(
+        "Desired: 2 Machines, set by the topology of its Cluster, which asks for 5 Scale",
+      );
+      // The confirmation starts from the number of the entry.
+      expect(thenOf("6")).toContain("1 more Machine is created.");
+      act(() => closeAction());
+      unmount();
+    }
+  });
+
+  it("says on the page, in the panel and in the tree that the topology of a paused Cluster holds the number", async () => {
+    const view = viewOf("rolling-out", (objects) => {
+      Object.assign(named(objects, "Cluster").metadata, { annotations: { "cluster.x-k8s.io/paused": "" } });
+    });
+    const held = "The topology of the Cluster is paused: the MachineDeployment gets the number when the pause ends.";
+
+    published(sourceOf(view));
+    for (const show of [() => page(view), () => panelOf(view, viewHostOfMocks()), () => inTree(view)]) {
+      const { unmount } = show();
+
+      await settle();
+      expect(thenOf("9")).toContain(held);
+      act(() => closeAction());
+      unmount();
+    }
+    page(viewOf("rolling-out"));
+    expect(thenOf("9")).not.toContain(held);
   });
 
   it("says in the tree alone, which reads the control plane, that new Machines can wait for it", () => {
@@ -1401,9 +1448,13 @@ describe("the states of a view of one MachineDeployment (SPEC-0009, The states t
     expect(screen.getByTestId("capi-details-gone").textContent).toBe(
       "This MachineDeployment is not there any more: what it showed is kept until the details close.",
     );
-    // Nothing can be asked of it any more: the button of its rollout is off, and says why (SPEC-0020, P4).
+    // Nothing can be asked of it any more: its two buttons are off, and say why (SPEC-0018, SPEC-0020, P4).
     expect(sharedWords(container)).toEqual({
       ...shown,
+      [SECTIONS.replicas]: shown[SECTIONS.replicas].replace(
+        " Scale",
+        " ScaleThe MachineDeployment is not there any more.",
+      ),
       [SECTIONS.rollout]: shown[SECTIONS.rollout].replace(
         "Restart rollout",
         "Restart rolloutThe MachineDeployment is not there any more.",

@@ -370,6 +370,58 @@ describe("a write (SPEC-0018, G1, G7)", () => {
     },
   );
 
+  // SPEC-0018, D4: an entry of a topology, whose label stays while its index changes.
+  it("goes again where the entry is by now after a write that found it moved, with one more click", async () => {
+    const LIST = "/spec/topology/workers/machineDeployments";
+    const place = observable.box(0);
+    const inTopology = withPlan(({ writes: [write] }) => ({
+      writes: [
+        {
+          ...(write as FieldPatch),
+          guards: [{ path: `${LIST}/${place.get()}/name`, value: "md-0" }],
+          path: `${LIST}/${place.get()}/replicas`,
+          label: "spec.topology.workers.machineDeployments[md-0].replicas",
+        },
+      ],
+    }));
+
+    await open(inTopology);
+    await sendFive({ state: "moved" });
+    expect([stateName(), said().textContent, confirm().disabled]).toEqual([
+      "moved",
+      "The list in the topology changed meanwhile, and nothing was written. Send it again.",
+      false,
+    ]);
+    expect(host.notifications).toEqual([]);
+
+    vi.mocked(sendWrite).mockResolvedValue(ACCEPTED);
+    await act(async () => runInAction(() => place.set(2)));
+    expect([field().value, confirm().disabled]).toEqual(["5", false]);
+    await enter();
+    expect(vi.mocked(sendWrite).mock.calls.map(([request]) => (request as FieldPatch).path)).toEqual([
+      `${LIST}/0/replicas`,
+      `${LIST}/2/replicas`,
+    ]);
+    expect(vi.mocked(sendWrite).mock.calls[1][0]).toMatchObject({
+      guards: [{ path: `${LIST}/2/name`, value: "md-0" }],
+      from: 3,
+      to: 5,
+    });
+    expect(dialog()).toBeNull();
+    // The label is the same, so nothing more is asked about the permission.
+    expect(mayWrite).toHaveBeenCalledTimes(1);
+  });
+
+  it("turns the button off when the entry left the topology, and says which", async () => {
+    await open();
+    await sendFive({ state: "gone", item: "md-0" });
+    expect([stateName(), said().textContent, confirm().disabled]).toEqual([
+      "gone",
+      "The entry md-0 is not in the topology of the Cluster any more.",
+      true,
+    ]);
+  });
+
   it("turns the button off for good when the object is gone", async () => {
     await open();
     await sendFive({ state: "gone" });
@@ -558,6 +610,24 @@ describe("the dry run (SPEC-0018, G10)", () => {
     expect(said().textContent).toBe(
       "Not checked with the control plane:Your account may not patch kubeadmcontrolplanes in the namespace default.If it refuses the number, the topology of the Cluster stops, its workers included.",
     );
+  });
+
+  it("says beside a hint that the control plane would refuse the number, with its words and the button off", async () => {
+    const message = "spec.replicas: Forbidden: cannot be an even number when etcd is stacked";
+
+    vi.mocked(checkWrite).mockResolvedValueOnce({ state: "refused", code: 422, message });
+    await open(withPlan((plan, typed) => ({ check: CHECKED.plan(typed).check, hint: `${plan.confirm}?` })));
+    await type("4");
+    await wait(1000);
+    expect([stateName(), confirm().disabled]).toEqual(["refused-by-check", true]);
+    expect(said().textContent).toBe(`The control plane would refuse this. Nothing was written.${message}`);
+    expect(screen.getByTestId("under-field").textContent).toBe("Scale to 4?");
+    // An etcd of its own is not told by the number: a check that takes it leaves the hint and the button.
+    await type("6");
+    await wait(1000);
+    expect([stateName(), confirm().disabled]).toEqual(["ready", false]);
+    expect(screen.getByTestId("under-field").textContent).toBe("Scale to 6?");
+    expect(sendWrite).not.toHaveBeenCalled();
   });
 
   it.each([

@@ -1185,3 +1185,69 @@ milestone 3 and not by the maintainer:
   which this read and the read after a write share.
 - **In G4**, an upgrade takes no typed name, since the Machines that it replaces
   come back. A box to tick stands in its place, since the version cannot.
+
+Decided while implementing the third and the fourth pull request, which are one,
+the workers of a topology and the control planes, under the delegation for
+milestone 3 and not by the maintainer:
+
+- **An object whose topology sets the number has the button now**, on, and what it
+  writes is the topology. The note above that says that it has none held until this
+  pull request. The one object with no button is a control plane whose kind has no
+  number to write (P1), or whose definition was not read.
+- **A change of who sets the number while the confirmation is open** is a `problem`
+  and writes nothing, both ways: "The topology of the Cluster sets this number now."
+  and "The topology of the Cluster does not set this number any more." What is
+  written never changes from one object to another under the eyes of the user. An
+  entry that only moved in its list is not such a change: the plan follows its
+  index.
+- **An entry that is gone after a send** has words of its own, with its name: "The
+  entry md-0 is not in the topology of the Cluster any more." While the confirmation
+  is open, before a send, it is the reason of the button that is off, "The topology
+  of its Cluster has no entry for it."
+- **Which of the outcomes a 422 is**, for an item of a list, is told by the read
+  after it alone: a `test` that failed has the same bytes for another name and for an
+  index past the end (measured). An entry that moved and has another number too is
+  "Changed" and not "Moved". An entry of the same name in the other list is never
+  taken for it. After an end that says nothing, with the number of before at another
+  index, the outcome is "Not known", since the request can still arrive.
+- **Words that this spec does not give**: for a part whose object is still loading,
+  whose button is off, "Its object is still loading."; for every part of a Cluster
+  that went, "The Cluster is not there any more."; and, in a confirmation of another
+  control plane that lost its number meanwhile, "The <kind> has no number of replicas
+  any more."
+- **A MachinePool counts "replicas" in Parts**, since the details of a Cluster do not
+  read its infrastructure, which says whether it has Machines (SPEC-0010, P4). In its
+  own details it counts as there.
+- **The control plane that holds new Machines back** is named in Parts too, beside the
+  tree: the details of the Cluster have its status.
+- **The drain and the rollout** are said of a kubeadm control plane as of a
+  MachineDeployment, but for `maxUnavailable`: the drain by the limit of its template,
+  and "A rollout is on, and goes on with the new number." (F11).
+- **From 2 members to 1** the confirmation of a kubeadm control plane says "Then one
+  is left, and the control plane does not survive its loss." alone, since it has 2
+  already.
+- **One member more or fewer** is said in the singular with no "one at a time".
+- **The last writer of a number in a topology** (G3) is read on the Cluster, in the
+  entry of `managedFields` of that item, by its name, `lastManagerOfEntry`. The
+  entry of a write from here stands beside that of who applied the Cluster
+  (measured).
+- **Another control plane whose definition was not read** has no button: the plural
+  of its kind is not known, so there is no request to send.
+- **A control plane with the label of a topology whose Cluster has none** has the
+  button off, with "The topology of its Cluster has no entry for it."
+- **"which asks for 5"** (P9) is in the row Desired alone. The lists and the
+  searches keep their words, and Parts shows the number of the entry itself. It
+  shows also while the object holds no number.
+- **The line of `ALLOWED_WRITES` for the number of another control plane** is a
+  write on any group and any resource, under the limits of the rule on its group
+  ("The modules"). The guard of the kind is `controlPlaneScalingOf`, which is given
+  the control plane that a Cluster names and nothing else.
+- **`ALLOWED_WRITES` gains five lines**: the numbers of the two lists of the workers,
+  with `<n>` in the place of the index, that of the control plane in the topology,
+  and `/spec/replicas` of `kubeadmcontrolplanes` and of another control plane. A path
+  through a list with no guard on the name of its item throws before anything
+  leaves (G2).
+- **The scale of a definition** (F16) is read with the rest of the reference: a
+  version whose `specReplicasPath` is `.spec.replicas`. No read is added.
+- **The place where the focus goes back** in Parts is the button of the same accessible
+  name, since every row has one.

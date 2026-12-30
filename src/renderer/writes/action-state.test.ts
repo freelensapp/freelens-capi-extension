@@ -903,6 +903,31 @@ describe("the open action of the frame", () => {
     expect(document.activeElement).toBe(again);
   });
 
+  // The table Parts has one for each entry (SPEC-0018, P2).
+  it("gives it to the button of the same name among those of the same test id, and to the first when none has it", () => {
+    const named = (name: string) => {
+      const drawn = button("scale");
+
+      drawn.setAttribute("aria-label", name);
+      return drawn;
+    };
+    const first = named("Scale md-0");
+    const opener = named("Scale md-1");
+
+    openAction(action, opener);
+    opener.remove();
+
+    const again = named("Scale md-1");
+
+    closeAction();
+    expect(document.activeElement).toBe(again);
+
+    openAction(action, again);
+    again.remove();
+    closeAction();
+    expect(document.activeElement).toBe(first);
+  });
+
   it("gives it to nothing when the button is gone and had no test id", () => {
     const opener = button();
 

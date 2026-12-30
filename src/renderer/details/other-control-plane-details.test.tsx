@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { CAPTURE, fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
 import { host, Renderer } from "../../../test/freelens-extensions";
@@ -11,7 +11,8 @@ import { controlPlaneRowOf, listedControlPlanesOf, StatusMemo } from "../../comm
 import { nodeDetailsOf } from "../../common/views/node-details";
 import { otherControlPlaneDetailsOf } from "../../common/views/other-control-plane-details";
 import { isKubeadmControlPlane } from "../../common/views/references";
-import { NodeControlPlaneSections } from "./control-plane-details";
+import { closeAction, openedAction } from "../writes/action-state";
+import { NodeControlPlaneSections, scaleOfControlPlane } from "./control-plane-details";
 import { OtherControlPlaneSections } from "./other-control-plane-details";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
@@ -80,11 +81,14 @@ function viewOf(state: string, change: Change = () => undefined, options: TreeSo
   const [listed] = listedControlPlanesOf(index.context);
   const row = controlPlaneRowOf(index.context, listed, CAPTURE, memo);
   const input = { index: index.context, row, kinds, now: CAPTURE, memo };
+  const details = otherControlPlaneDetailsOf(input);
 
   return {
-    onPage: (links: Partial<ControlPlaneLinks> = {}) => (
+    onPage: (links: Partial<ControlPlaneLinks> = {}, gone = false) => (
       <OtherControlPlaneSections
-        details={otherControlPlaneDetailsOf(input)}
+        details={details}
+        scaling={scaleOfControlPlane(input, details)}
+        gone={gone}
         links={{ ...PAGE_LINKS, ...links }}
         inTree={false}
         providers={NO_PROVIDERS}
@@ -288,6 +292,36 @@ describe("the sections of a control plane of another provider (SPEC-0011, P14)",
     expect(section.querySelector("[data-drawer-item-name]")?.textContent).toBe("Replicas");
     expect(valueOf("capi-control-plane-no-replicas")).toBe("N/A");
     expect(tooltipOf("capi-control-plane-no-replicas")).toEqual(["a kind that keeps no replicas"]);
+    // Nor a button beside it (SPEC-0018, P1).
+    expect(screen.queryByTestId("capi-scale")).toBeNull();
+  });
+
+  it("end the row Desired with the button Scale, which writes the number of the control plane, on the page and in the tree, off once it is gone (SPEC-0018, P1, P2, P4)", () => {
+    const view = viewOf("kamaji-healthy");
+    const button = () => screen.getByRole("button", { name: `Scale KamajiControlPlane ${NAME}` });
+
+    onTestFinished(() => act(() => closeAction()));
+    for (const place of [view.onPage(), view.inTree()]) {
+      const { unmount } = render(place);
+
+      expect(valueOf("capi-control-plane-counter-desired")).toBe("1 replica Scale");
+      fireEvent.click(button());
+      expect(openedAction()?.action.plan("3").writes).toEqual([
+        expect.objectContaining({
+          target: expect.objectContaining({ kind: "KamajiControlPlane", resource: "kamajicontrolplanes", name: NAME }),
+          path: "/spec/replicas",
+        }),
+      ]);
+      // In the unit of its counters.
+      expect(openedAction()?.action.plan("3").then).toContain("Its provider brings it to 3 replicas, in its own way.");
+      act(() => closeAction());
+      unmount();
+    }
+    render(view.onPage({}, true));
+    expect(button().getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(button().getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "The KamajiControlPlane is not there any more.",
+    );
   });
 
   it("say how the available of the contract v1beta1 is computed", () => {
@@ -321,7 +355,7 @@ describe("the sections of a control plane of another provider (SPEC-0011, P14)",
     unmount();
     render(view.inTree());
     expect(doors()).toEqual([`node:cluster.x-k8s.io/Cluster/${NAME}`]);
-    fireEvent.click(within(screen.getByTestId(REPLICAS)).getByRole("button"));
+    fireEvent.click(within(screen.getByTestId(REPLICAS)).getByRole("button", { name: /^set by/ }));
     expect(opened).toHaveBeenCalledWith(`cluster.x-k8s.io/Cluster/${NAME}`);
   });
 

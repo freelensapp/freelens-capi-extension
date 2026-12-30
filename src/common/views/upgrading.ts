@@ -330,7 +330,12 @@ function whyKept(back: NonNullable<UpgradePart["keptBack"]>): string {
 }
 
 /** The object of a request, at its own version. */
-function targetOf(object: KubeObjectData, namespace: string, resource: string, apiVersion?: string): WriteTarget {
+export function targetOf(
+  object: KubeObjectData,
+  namespace: string,
+  resource: string,
+  apiVersion?: string,
+): WriteTarget {
   const version = apiVersion ?? textOf(object.apiVersion) ?? "";
 
   return {
@@ -389,7 +394,7 @@ function factsOf(
 }
 
 /** The object of a part, as the section found it: the one that the Cluster names, or by the label of its entry. */
-function objectOfPart(part: TopologyPart, details: ClusterDetails, parts: ClusterParts): Part | undefined {
+export function objectOfPart(part: TopologyPart, details: ClusterDetails, parts: ClusterParts): Part | undefined {
   if (part.role === "control-plane") {
     const read = details.controlPlane?.reference?.read;
 

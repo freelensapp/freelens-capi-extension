@@ -318,6 +318,10 @@ const OTHER_SECTIONS = [
   "capi-details-section-events",
 ];
 
+// The words of a section of one that is not there any more: its button Scale is off, and says why (SPEC-0018, P4).
+const withScaleOff = (words: string | null) =>
+  words?.replace(/(?<= )Scale/, "ScaleThe KamajiControlPlane is not there any more.") ?? null;
+
 // The kinds that the details of a KamajiControlPlane read through stores of their own (P15), sorted.
 const OTHER_KINDS = ["Cluster", "KamajiControlPlane", "Machine", "MachineHealthCheck"];
 
@@ -976,6 +980,26 @@ describe("what a read that is pending shows (SPEC-0011, The states that are not 
     expect(cellOf(KUBEADM_PLANE, "health")).toBe("Healthy");
   });
 
+  it("says in the row Desired of the details, and not in the list, the number that the topology asks for and the control plane does not have yet (SPEC-0018, P9)", async () => {
+    const { stores } = await opened(KUBEADM_ADDRESS, ["healthy"]);
+    const desired = () => screen.getByTestId("capi-control-plane-set-by").textContent;
+    const set = "set by the topology of its Cluster";
+
+    expect(desired()).toBe(set);
+
+    const asking = objectsOf(["healthy"], "Cluster", (object) => {
+      const { topology } = object.spec as { topology: { controlPlane?: Fields } };
+
+      return withFields(object, "spec", {
+        topology: { ...topology, controlPlane: { ...topology.controlPlane, replicas: 3 } },
+      });
+    });
+
+    act(() => stores.clusters?.set(asking));
+    expect(desired()).toBe(`${set}, which asks for 3`);
+    expect(linesOf(KUBEADM_PLANE, "replicas")[0]).toBe(`Desired: 1 Machine, ${set}`);
+  });
+
   it("shows the spinner in the place of who sets the replicas while the Clusters load, with the Cluster as the text of its label, and the words once they are read (P2, P8)", async () => {
     const stores = serving();
 
@@ -1455,10 +1479,10 @@ describe("the details of the extension (SPEC-0011, P7, Pull requests, 1; SPEC-00
     expect(title()).toBe(`KubeadmControlPlane: ${KUBEADM_PLANE}`);
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
     expect(sectionsShown()).toEqual(KUBEADM_SECTIONS);
-    // But for the button of its rollout, which is off and says why (SPEC-0020, P4).
+    // But for its two buttons, which are off and say why (SPEC-0018, SPEC-0020, P4).
     expect(shown()).toEqual(
       before.map((words) =>
-        words?.replace("Restart rollout", "Restart rolloutThe KubeadmControlPlane is not there any more."),
+        words?.replace(/(?<= )(Scale|Restart rollout)/, "$1The KubeadmControlPlane is not there any more."),
       ),
     );
 
@@ -1566,7 +1590,7 @@ describe("the details of the extension (SPEC-0011, P7, Pull requests, 1; SPEC-00
       "No Cluster that the view read names this KamajiControlPlane any more: what it showed is kept until the details close.",
     );
     expect(sectionsShown()).toEqual(OTHER_SECTIONS);
-    expect(contents()).toEqual(before);
+    expect(contents()).toEqual(before.map(withScaleOff));
   });
 
   it.each([
@@ -1943,7 +1967,7 @@ describe("the details of a control plane of another provider outside the namespa
 
     expect(screen.getByTestId("capi-details-gone").textContent).toBe(words);
     expect(sectionsShown()).toEqual(OTHER_SECTIONS);
-    expect(contents()).toEqual(before);
+    expect(contents()).toEqual(before.map(withScaleOff));
   });
 
   it("link the tenant of a KamajiControlPlane from a store of their own, the last one (SPEC-0028, P16, P17)", async () => {

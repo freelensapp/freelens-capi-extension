@@ -12,8 +12,8 @@
 //    of the host, and a MachinePool from its node in the tree, each with one PATCH, one notification, its number read
 //    back and the rest of its spec as it was (D1); and the manager under which the API server keeps that number (G3);
 // 2. who else writes a number, in the words of the confirmation: an autoscaler, a topology that leaves it unset, another
-//    tool; the button that is off on the MachineSet of a MachineDeployment; and no button where the topology sets the
-//    number (D2);
+//    tool; the button that is off on the MachineSet of a MachineDeployment; and the one that is on where the topology
+//    sets the number, which the steps of `topology-scaling-steps.ts` press (D2);
 // 3. a number that a policy of the session refuses, with the sentence of the policy, then another from the same
 //    confirmation (D3);
 // 4. a number that changes while the confirmation is open, and while the request is on its way; a 500 after the write was
@@ -34,6 +34,8 @@
 //    is at `v1beta1`, and none is for a subresource `scale`.
 //
 // Before 6 it runs the steps of the upgrade of a Cluster, in a namespace of their own (`upgrade-steps.ts`; SPEC-0025).
+// After them, those that scale through the topology of a Cluster and the control planes, in a namespace of their own too
+// (`topology-scaling-steps.ts`; SPEC-0018, D1, D2, D4, D6, D7).
 //
 // At the end of each step the requests that are no GET are exactly those that it names, whole, and `kubectl` reads the
 // object back. D5 of each action, of an identity that may only read, is in `clusters-restricted.tests.ts`.
@@ -89,6 +91,8 @@ import {
   SCALE_FIELD,
   SCALE_NOW,
   SCALE_PROBLEM,
+  scaleButtonOf,
+  scaleButtonState,
   stateOf,
   untilClosed,
   untilState,
@@ -123,6 +127,7 @@ import { MACHINE_POOL_LIST, machinePoolDetailsOf, openMachinePoolsPage } from ".
 import { nodeVisitCases } from "./node-visits";
 import { pauseCases } from "./pause-steps";
 import { requestLines, requestsBetween, scaleRequests, secretRequests, v1beta1Requests } from "./request-checks";
+import { topologyScalingSteps } from "./topology-scaling-steps";
 import { detailsOf, openTree, titleOf, until } from "./tree-page";
 import { upgradeSteps } from "./upgrade-steps";
 
@@ -621,7 +626,7 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
   );
 
   it(
-    "D2: the button of the MachineSet of a MachineDeployment is off and says why, with the way to that MachineDeployment beside it; an object whose topology sets the number has none, and nothing is sent (scenario 8; P1, P4)",
+    "D2: the button of the MachineSet of a MachineDeployment is off and says why, with the way to that MachineDeployment beside it; that of an object whose topology sets the number is on, and nothing is sent (scenario 8; P1, P4)",
     async () => {
       const { frame } = opened();
 
@@ -645,17 +650,20 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
         ).toContain("MachineDeployment");
 
         for (const target of [TOPOLOGY_DEPLOYMENT, TOPOLOGY_POOL]) {
-          const without = await onItsPage(target);
+          const managed = await onItsPage(target);
 
           await until(`the row Desired of ${target.name} to say who sets it`, async () =>
             (
-              (await without
+              (await managed
                 .getByTestId(`${cellsOf(target)}-set-by`)
                 .first()
                 .textContent()) ?? ""
             ).includes("topology"),
           );
-          expect(await without.getByTestId(SCALE_BUTTON).count(), `the button of ${target.name}`).toBe(0);
+          expect(await scaleButtonState(scaleButtonOf(managed, target)), `the button of ${target.name}`).toEqual({
+            on: true,
+            why: undefined,
+          });
         }
         return [];
       });
@@ -915,6 +923,13 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
   upgradeSteps({
     opened,
     // A skipped session registers its cases too, with no cluster.
+    kubectl: (args, options) => cluster.kubectl(args, options),
+    namespace: ACTIONS_NAMESPACE,
+    named: (writes) => named.push(...writes),
+  });
+
+  topologyScalingSteps({
+    opened,
     kubectl: (args, options) => cluster.kubectl(args, options),
     namespace: ACTIONS_NAMESPACE,
     named: (writes) => named.push(...writes),

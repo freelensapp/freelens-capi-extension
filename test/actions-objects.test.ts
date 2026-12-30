@@ -33,6 +33,7 @@ import {
   TOPOLOGY_DEPLOYMENT,
   TOPOLOGY_POOL,
   UNSET_POOL,
+  versionedResourceOf,
 } from "../integration/__tests__/actions-objects";
 import { replicasSetBy } from "../src/common/views/machine-pool-cells";
 import { ownersOf } from "../src/common/views/objects";
@@ -46,7 +47,7 @@ import { jsonPatchOf } from "../src/common/views/write-requests";
 import { fixtureSet } from "./fixture-sets";
 
 import type { KubeObject } from "../e2e/scripts/fixtures.mts";
-import type { ScaledTarget } from "../integration/__tests__/actions-objects";
+import type { ScaledTarget, WrittenTarget } from "../integration/__tests__/actions-objects";
 import type { ObjectStatus } from "../src/common/status/index";
 import type { MachineClusterInput } from "../src/common/views/context";
 import type { Scaling } from "../src/common/views/scaling";
@@ -142,14 +143,24 @@ describe("the objects of the session of the actions", () => {
     }
   });
 
-  it("hold the MachineSet whose button is off, under the MachineDeployment of the first case, and two objects with no button", () => {
+  it("hold the MachineSet whose button is off, under the MachineDeployment of the first case, and two objects whose button writes the topology of their Cluster", () => {
     expect(scalingOfTarget(SET_OF_DEPLOYMENT)).toMatchObject({
       state: "off",
       why: "Its MachineDeployment sets this number back. Scale the MachineDeployment.",
     });
     expect(ownersOf(objectOf(SET_OF_DEPLOYMENT)).map(({ name }) => name)).toEqual([DEPLOYMENT.name]);
-    expect(scalingOfTarget(TOPOLOGY_DEPLOYMENT).state).toBe("none");
-    expect(scalingOfTarget(TOPOLOGY_POOL).state).toBe("none");
+    expect(scalingOfTarget(TOPOLOGY_DEPLOYMENT)).toMatchObject({
+      state: "offered",
+      from: 2,
+      target: { kind: "Cluster", name: "freelens-capi-healthy" },
+      place: { path: "/spec/topology/workers/machineDeployments/0/replicas" },
+    });
+    expect(scalingOfTarget(TOPOLOGY_POOL)).toMatchObject({
+      state: "offered",
+      from: 1,
+      target: { kind: "Cluster", name: "freelens-capi-machine-pools" },
+      place: { path: "/spec/topology/workers/machinePools/0/replicas" },
+    });
   });
 
   it("hold a MachineSet that its Cluster owns and nothing controls, under a selector that no Machine of the sets has", () => {
@@ -330,6 +341,36 @@ describe("the requests that a step names", () => {
       { method: "PATCH", path: PATCHED, query: "?dryRun=All", body: "no JSON" },
       { method: "DELETE", path: PATCHED, query: "", body: undefined },
     ]);
+  });
+
+  it("are at the group and the version of a control plane, and of the Cluster whose topology is written", () => {
+    const of = (kind: WrittenTarget["kind"]) => ({ kind, namespace: "ns", name: "one" });
+
+    expect(
+      (["Cluster", "KubeadmControlPlane", "KamajiControlPlane", "MachinePool"] as const).map((kind) => [
+        pathOf(of(kind)),
+        versionedResourceOf(of(kind)),
+      ]),
+    ).toEqual([
+      ["/apis/cluster.x-k8s.io/v1beta2/namespaces/ns/clusters/one", "clusters.v1beta2.cluster.x-k8s.io"],
+      [
+        "/apis/controlplane.cluster.x-k8s.io/v1beta2/namespaces/ns/kubeadmcontrolplanes/one",
+        "kubeadmcontrolplanes.v1beta2.controlplane.cluster.x-k8s.io",
+      ],
+      [
+        "/apis/controlplane.cluster.x-k8s.io/v1alpha2/namespaces/ns/kamajicontrolplanes/one",
+        "kamajicontrolplanes.v1alpha2.controlplane.cluster.x-k8s.io",
+      ],
+      ["/apis/cluster.x-k8s.io/v1beta2/namespaces/ns/machinepools/one", "machinepools.v1beta2.cluster.x-k8s.io"],
+    ]);
+    expect(scaleOf(of("KamajiControlPlane"), "u-1", 1, 0).path).toBe(`/api-kube${pathOf(of("KamajiControlPlane"))}`);
+    expect((reviewOf(of("KubeadmControlPlane")).body as Fields).spec.resourceAttributes).toEqual({
+      verb: "patch",
+      group: "controlplane.cluster.x-k8s.io",
+      resource: "kubeadmcontrolplanes",
+      namespace: "ns",
+      name: "one",
+    });
   });
 
   it("ask for the permission to patch that one object", () => {

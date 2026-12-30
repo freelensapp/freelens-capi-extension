@@ -5,9 +5,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { host } from "../../../test/freelens-extensions";
 import { ActionDialog } from "../writes/action-dialog";
 import { closeAction, openedAction } from "../writes/action-state";
-import { SCALE_BUTTON, SCALE_FIELD, SCALE_NOW, SCALE_PROBLEM, ScaleButton } from "./scale-button";
+import {
+  PartScaleButton,
+  SCALE_BUTTON,
+  SCALE_FIELD,
+  SCALE_HINT,
+  SCALE_NOW,
+  SCALE_PROBLEM,
+  ScaleButton,
+} from "./scale-button";
 
 import type { StubAnswer } from "../../../test/freelens-extensions";
+import type { PartScaling } from "../../common/views/part-scaling";
 import type { OfferedScaling, Scaling } from "../../common/views/scaling";
 import type { Action } from "../writes/action-state";
 
@@ -45,6 +54,31 @@ const OFFERED: OfferedScaling = {
   },
 };
 const NONE: Scaling = { state: "none", object: OBJECT };
+const CLUSTER_PATH = "/apis/cluster.x-k8s.io/v1beta2/namespaces/default/clusters/md";
+const ENTRY = "/spec/topology/workers/machineDeployments/0";
+// The same object, whose number the topology of its Cluster sets, in the first entry of the list.
+const OF_TOPOLOGY: OfferedScaling = {
+  ...OFFERED,
+  target: { ...OFFERED.target, resource: "clusters", kind: "Cluster", name: "md", uid: "uid-md" },
+  place: {
+    guards: [{ path: `${ENTRY}/name`, value: "md-0" }],
+    path: `${ENTRY}/replicas`,
+    label: "spec.topology.workers.machineDeployments[md-0].replicas",
+  },
+};
+// A control plane that no topology sizes.
+const CONTROL_PLANE: OfferedScaling = {
+  ...OFFERED,
+  object: { ...OBJECT, kind: "KubeadmControlPlane", name: "md-cp" },
+  target: {
+    ...OFFERED.target,
+    group: "controlplane.cluster.x-k8s.io",
+    resource: "kubeadmcontrolplanes",
+    kind: "KubeadmControlPlane",
+    name: "md-cp",
+  },
+  controlPlane: "kubeadm",
+};
 
 function off(why: string, gone = false): Scaling {
   return { state: "off", object: OBJECT, why, gone };
@@ -110,7 +144,7 @@ afterEach(() => {
 });
 
 describe("the button (SPEC-0018, P2, P4)", () => {
-  it("is not there for an object whose number the topology of its Cluster sets", () => {
+  it("is not there for an object that has no number to write", () => {
     show(NONE);
     expect(screen.getByTestId("row").innerHTML).toBe("");
   });
@@ -258,6 +292,34 @@ describe("the form (SPEC-0018, P5)", () => {
   });
 });
 
+describe("what the form says of a number that it takes (SPEC-0018, P5)", () => {
+  const hint = () => screen.queryByTestId(SCALE_HINT)?.textContent;
+
+  it("warns of an even number of a kubeadm control plane, under the field and tied to it, with the field valid and the number confirmed", async () => {
+    show(CONTROL_PLANE);
+    await press();
+    expect(hint()).toBeUndefined();
+    await type("4");
+    expect(hint()).toBe("An even number is refused, unless this control plane uses an external etcd.");
+    expect(field().getAttribute("aria-describedby")?.split(" ")).toEqual([
+      screen.getByTestId(SCALE_NOW).id,
+      screen.getByTestId(SCALE_HINT).id,
+    ]);
+    expect(screen.getByTestId(SCALE_HINT).closest('[role="status"]')).not.toBeNull();
+    expect([problem(), field().getAttribute("aria-invalid")]).toEqual([undefined, "false"]);
+    expect([confirm().textContent, confirm().disabled]).toEqual(["Scale to 4", false]);
+  });
+
+  it("says nothing of an odd one, and refuses 0 with a problem and no hint", async () => {
+    show(CONTROL_PLANE);
+    await press();
+    await type("5");
+    expect([hint(), problem()]).toEqual([undefined, undefined]);
+    await type("0");
+    expect([hint(), problem()]).toEqual([undefined, "A kubeadm control plane has at least one Machine."]);
+  });
+});
+
 describe("the write (SPEC-0018, P3, G1, G2)", () => {
   it("is one request after an Enter, after the question about the permission, and gives one notification", async () => {
     show(OFFERED);
@@ -376,7 +438,27 @@ describe("an open confirmation follows the object (SPEC-0018, G2)", () => {
     expect(confirm().disabled).toBe(true);
   });
 
-  it("offers no write once the topology of the Cluster sets the number", async () => {
+  it.each([
+    ["sets the number", OFFERED, OF_TOPOLOGY, "The topology of the Cluster sets this number now."],
+    [
+      "does not set it any more",
+      OF_TOPOLOGY,
+      OFFERED,
+      "The topology of the Cluster does not set this number any more.",
+    ],
+  ])("offers no write once the topology of the Cluster %s, and says so", async (_what, first, then, says) => {
+    const { becomes } = show(first);
+
+    await press();
+    await type("5");
+    expect(words()).toContain("What is written");
+    await becomes(then);
+    expect(problem()).toBe(says);
+    expect(words()).not.toContain("What is written");
+    expect(confirm().disabled).toBe(true);
+  });
+
+  it("offers no write once the object has no number to write", async () => {
     const { becomes } = show(OFFERED);
 
     await press();
@@ -425,5 +507,95 @@ describe("an open confirmation follows the object (SPEC-0018, G2)", () => {
     expect(within(dialog() as HTMLElement).getByTestId(SCALE_NOW).textContent).toBe("3 now");
     await enter();
     expect(host.requests.map(({ method }) => method)).toEqual(["POST", "PATCH"]);
+  });
+});
+
+// A cell of the table Parts for each entry of a topology (SPEC-0018, P2, P4).
+describe("the button of an entry of the topology", () => {
+  const partOf = (name: string, change: Partial<OfferedScaling> = {}): PartScaling => ({
+    state: "of-object",
+    scaling: { ...OF_TOPOLOGY, object: { ...OBJECT, name }, ...change },
+  });
+  const LOADING: PartScaling = { state: "no-object", name: "md-0", why: "Its object is still loading." };
+  // The entries, each drawn anew by another `drawn`.
+  const partsOf = (parts: readonly PartScaling[], drawn = "first") => (
+    <>
+      <ActionDialog />
+      {parts.map((part, at) => (
+        <PartScaleButton key={`${drawn}-${at}`} scaling={part} />
+      ))}
+    </>
+  );
+
+  it("has the name of its object, and writes the entry of the Cluster", async () => {
+    render(partsOf([partOf("md-md-0")]));
+    expect(screen.getByRole("button", { name: "Scale MachineDeployment md-md-0" }).textContent).toBe("Scale");
+    await press();
+    await type("5");
+    expect(words()).toContain(
+      "PATCH Cluster default/mdspec.topology.workers.machineDeployments[md-0].replicas: 3 -> 5",
+    );
+    await enter();
+    expect(host.requests.filter(({ method }) => method === "PATCH")).toEqual([
+      expect.objectContaining({ url: CLUSTER_PATH }),
+    ]);
+    expect(host.requests.find(({ method }) => method === "PATCH")).toMatchObject({
+      body: [
+        { op: "test", path: "/metadata/uid", value: "uid-md" },
+        { op: "test", path: `${ENTRY}/name`, value: "md-0" },
+        { op: "test", path: `${ENTRY}/replicas`, value: 3 },
+        { op: "replace", path: `${ENTRY}/replicas`, value: 5 },
+      ],
+    });
+  });
+
+  it("is off with why and the name of the entry while it has no object, and opens nothing", async () => {
+    render(partsOf([{ state: "no-object", name: "md-0", why: "There is no object to scale yet." }]));
+
+    const off = screen.getByRole("button", { name: "Scale md-0" });
+
+    expect([off.getAttribute("aria-disabled"), off.hasAttribute("disabled")]).toEqual(["true", false]);
+    expect(document.getElementById(off.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "There is no object to scale yet.",
+    );
+    await press();
+    expect(dialog()).toBeNull();
+  });
+
+  it("is not there for a control plane that has no number to write, and has no name but its word for an entry with none", () => {
+    render(partsOf([{ state: "of-object", scaling: NONE }]));
+    expect(screen.queryByTestId(SCALE_BUTTON)).toBeNull();
+    cleanup();
+    render(partsOf([{ state: "no-object", name: "", why: "Its object was not read." }]));
+    expect(button().getAttribute("aria-label")).toBe("Scale");
+  });
+
+  it("leaves its open confirmation as it was while its object is read again, and has it follow the object after", async () => {
+    const { rerender } = render(partsOf([partOf("md-md-0")]));
+
+    await press();
+    await type("5");
+    await act(async () => rerender(partsOf([LOADING])));
+    expect([screen.getByTestId(SCALE_NOW).textContent, confirm().disabled]).toEqual(["3 now", false]);
+    await act(async () => rerender(partsOf([partOf("md-md-0", { from: 4 })])));
+    expect([screen.getByTestId(SCALE_NOW).textContent, stateName()]).toEqual(["4 now", "changed"]);
+    // Never the object of the next entry that takes its place.
+    await act(async () => rerender(partsOf([partOf("md-md-1", { from: 9 })])));
+    expect(screen.getByTestId(SCALE_NOW).textContent).toBe("4 now");
+  });
+
+  it("has the focus again among the others as its confirmation closes, also when the view drew them all anew", async () => {
+    const parts = [partOf("md-md-0"), partOf("md-md-1"), partOf("md-md-2")];
+    const second = () => screen.getByRole("button", { name: "Scale MachineDeployment md-md-1" });
+    const { rerender } = render(partsOf(parts));
+    const first = second();
+
+    for (const drawn of ["first", "again"]) {
+      await act(async () => second().click());
+      await act(async () => rerender(partsOf(parts, drawn)));
+      await act(async () => screen.getByTestId("capi-action-cancel").click());
+      expect(document.activeElement, drawn).toBe(second());
+    }
+    expect(second()).not.toBe(first);
   });
 });

@@ -147,8 +147,8 @@ export type WriteOutcome =
   | { readonly state: "changed"; readonly now: unknown }
   /** The same value, at another index of its list. */
   | { readonly state: "moved" }
-  /** A 404, another uid, or no item of that name. */
-  | { readonly state: "gone" }
+  /** A 404, another uid, or no item of that name, which `item` then has. */
+  | { readonly state: "gone"; readonly item?: string }
   /** `read`: the read after it found the value of before. `sent`: the date that was written for `SERVER_NOW`. */
   | { readonly state: "unknown"; readonly message: string; readonly read: boolean; readonly sent?: string };
 
@@ -169,6 +169,78 @@ type FieldChange = Pick<FieldPatch, "path" | "label" | "from" | "to">;
 /** Every field that a write changes: its own, then those of `also`. */
 export function changesOf(request: FieldPatch): readonly FieldChange[] {
   return [request, ...(request.also ?? [])];
+}
+
+/** What stands for the index of an item in the paths of `ALLOWED_WRITES`. */
+export const ITEM = "<n>";
+
+/** The item of a list that a write goes through, by its index of the plan and by the name that its guard tests (G2). */
+export interface ItemOfList {
+  /** The pointer of the list: `/spec/topology/workers/machineDeployments`. */
+  readonly list: string;
+  readonly index: number;
+  readonly name: string;
+  /** The rest of the pointer, from the item: `/replicas`. */
+  readonly rest: string;
+}
+
+/** The item that the path of a write goes through; undefined for one through no list, or with no guard on its name. */
+export function itemOf({ path, guards }: Pick<FieldPatch, "path" | "guards">): ItemOfList | undefined {
+  for (const { 0: segment, 1: index, index: at } of path.matchAll(/\/(\d+)(?=\/)/g)) {
+    const list = path.slice(0, at);
+    const name = guards.find((guard) => guard.path === `${list}/${index}/name`)?.value;
+
+    if (typeof name === "string") {
+      return { list, index: Number(index), name, rest: path.slice(at + segment.length) };
+    }
+  }
+  return undefined;
+}
+
+/** A path with `ITEM` in the place of the index of an item, as `ALLOWED_WRITES` has it. */
+export function placeOfPath(path: string): string {
+  return path.replaceAll(/\/\d+(?=\/|$)/g, `/${ITEM}`);
+}
+
+/** The index of now of the item of that name in a list of an object, by the pointer of the list. */
+export function indexOfItem(object: unknown, list: string, name: string): number | undefined {
+  const index = listOf(valueAt(object, list)).findIndex((item) => textOf(fieldsOf(item)?.name) === name);
+
+  return index === -1 ? undefined : index;
+}
+
+/** The value of a field by its JSON pointer, through the items of a list too; null for one that is not set. */
+export function valueAt(object: unknown, path: string): unknown {
+  const keys = path
+    .split("/")
+    .slice(1)
+    .map((key) => key.replaceAll("~1", "/").replaceAll("~0", "~"));
+
+  return (
+    keys.reduce<unknown>(
+      (parent, key) =>
+        Array.isArray(parent) ? (/^\d+$/.test(key) ? parent[Number(key)] : undefined) : fieldsOf(parent)?.[key],
+      object,
+    ) ?? null
+  );
+}
+
+/** The guard and the path of a field of an item, by the index that the view found: the one place that writes them. */
+export function placeOfItem({ list, index, name, rest }: ItemOfList): Pick<FieldPatch, "guards" | "path"> {
+  return { guards: [{ path: `${list}/${index}/name`, value: name }], path: `${list}/${index}${rest}` };
+}
+
+/** The same write, by another index of its item: that of now, by which the object is read again (G7). */
+export function atIndex(request: FieldPatch, { list, index }: ItemOfList, now: number): FieldPatch {
+  const item = `${list}/${index}/`;
+  const moved = <T extends { readonly path: string }>(field: T): T =>
+    field.path.startsWith(item) ? { ...field, path: `${list}/${now}/${field.path.slice(item.length)}` } : field;
+
+  return {
+    ...moved(request),
+    guards: request.guards.map(moved),
+    ...(request.also === undefined ? {} : { also: request.also.map(moved) }),
+  };
 }
 
 /** The operations of a write: the uid, each guard, the value shown of each field, then every change (G2; SPEC-0019, P1). */
@@ -412,6 +484,9 @@ export function outcomeWordsOf(
 ): OutcomeWords {
   switch (outcome.state) {
     case "gone":
+      if (outcome.item !== undefined) {
+        return { words: `The entry ${outcome.item} is not in the topology of the Cluster any more.` };
+      }
       return { words: `The ${shown.kind} is not there any more.` };
     case "changed":
       if (shown.verb === "annotate") return { words: changedMarkWordsOf(outcome.now, shown) };

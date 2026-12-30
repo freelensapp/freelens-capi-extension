@@ -1,19 +1,25 @@
 import { describe, expect, it } from "vitest";
 import {
+  atIndex,
   bodyProblemOf,
   causesOf,
   changesNothing,
   deleteOptionsOf,
   fromOf,
   holdsEveryValue,
+  indexOfItem,
+  itemOf,
   jsonPatchOf,
   jsonPatchOfAnnotation,
   jsonPatchOfCheck,
   outcomeWordsOf,
+  placeOfItem,
+  placeOfPath,
   questionOf,
   quietRefusalOf,
   SERVER_NOW,
   shownOf,
+  valueAt,
   valueWordsOf,
   warningsOf,
   writeLineOf,
@@ -102,6 +108,104 @@ describe("the operations of a write", () => {
   });
 });
 
+// The write of an item of a list by its name (SPEC-0018, G2).
+describe("the item of a list that a write goes through", () => {
+  const LIST = "/spec/topology/workers/machineDeployments";
+  const item = { list: LIST, index: 0, name: "md-0", rest: "/replicas" };
+  const pathOf = (path: string, ...guards: FieldPatch["guards"][number][]) => itemOf({ path, guards });
+
+  it("is told by the guard on its name, and by no index alone", () => {
+    expect(itemOf(inTopology)).toEqual(item);
+    expect(pathOf(`${LIST}/12/rollout/after`, { path: `${LIST}/12/name`, value: "0" })).toEqual({
+      list: LIST,
+      index: 12,
+      name: "0",
+      rest: "/rollout/after",
+    });
+    for (const guards of [
+      [],
+      [{ path: `${LIST}/1/name`, value: "md-0" }],
+      [{ path: `${LIST}/0/class`, value: "md-0" }],
+      [{ path: `${LIST}/0/name`, value: null }],
+      [{ path: "/spec/topology/workers/machinePools/0/name", value: "md-0" }],
+    ]) {
+      expect(itemOf({ ...inTopology, guards }), JSON.stringify(guards)).toBeUndefined();
+    }
+  });
+
+  it("is the first with such a guard, and none of a path with no item", () => {
+    expect(pathOf("/spec/0/items/3/x", { path: "/spec/0/items/3/name", value: "a" })).toMatchObject({
+      list: "/spec/0/items",
+      index: 3,
+    });
+    expect(pathOf("/spec/replicas", { path: "/spec/name", value: "a" })).toBeUndefined();
+    expect(pathOf(`${LIST}/0`, { path: `${LIST}/0/name`, value: "a" })).toBeUndefined();
+  });
+
+  it("gives its guard and its path, which tell it again", () => {
+    expect(placeOfItem(item)).toEqual({ guards: inTopology.guards, path: inTopology.path });
+    expect(itemOf(placeOfItem({ ...item, index: 4, rest: "/rollout/after" }))).toEqual({
+      ...item,
+      index: 4,
+      rest: "/rollout/after",
+    });
+  });
+
+  it("has a place with no index, which a whole segment of digits alone is", () => {
+    expect(placeOfPath(inTopology.path)).toBe(`${LIST}/<n>/replicas`);
+    expect(placeOfPath("/spec/items/10/list/2")).toBe("/spec/items/<n>/list/<n>");
+    for (const path of ["/spec/replicas", "/spec/v1/1a", "/metadata/annotations/a.io~12", ""]) {
+      expect(placeOfPath(path)).toBe(path);
+    }
+  });
+
+  it("is found by its name in its list alone, wherever it is", () => {
+    const object = {
+      spec: {
+        topology: {
+          workers: { machineDeployments: [null, { name: "md-1" }, { name: "md-0" }], machinePools: [{ name: "mp-0" }] },
+        },
+      },
+    };
+
+    expect(indexOfItem(object, LIST, "md-0")).toBe(2);
+    expect(indexOfItem(object, LIST, "md-1")).toBe(1);
+    expect(indexOfItem(object, LIST, "mp-0")).toBeUndefined();
+    expect(indexOfItem({ spec: {} }, LIST, "md-0")).toBeUndefined();
+    expect(indexOfItem({ spec: { topology: { workers: "none" } } }, LIST, "md-0")).toBeUndefined();
+  });
+
+  it("holds a value that a pointer reads through it, null for one that is not there", () => {
+    const object = { spec: { items: [{ name: "a" }, { name: "b", "x/y": { "z~": 2 } }], "0": "of an object" } };
+
+    expect(valueAt(object, "/spec/items/1/x~1y/z~0")).toBe(2);
+    expect(valueAt(object, "/spec/0")).toBe("of an object");
+    for (const path of [
+      "/spec/items/2/name",
+      "/spec/items/length",
+      "/spec/items/-/name",
+      "/spec/items/0/x",
+      "/status/x",
+    ]) {
+      expect(valueAt(object, path), path).toBeNull();
+    }
+  });
+
+  it("is written at another index with all that is of it, and nothing else moved", () => {
+    const paused = { path: "/spec/paused", value: null };
+    const more = { path: `${LIST}/0/class`, label: "the class", from: "a", to: "b" };
+    const other = { path: `${LIST}/01/replicas`, label: "another", from: 1, to: 2 };
+
+    expect(atIndex({ ...inTopology, guards: [...inTopology.guards, paused], also: [more, other] }, item, 7)).toEqual({
+      ...inTopology,
+      path: `${LIST}/7/replicas`,
+      guards: [{ path: `${LIST}/7/name`, value: "md-0" }, paused],
+      also: [{ ...more, path: `${LIST}/7/class` }, other],
+    });
+    expect(atIndex(inTopology, item, 7)).not.toHaveProperty("also");
+  });
+});
+
 describe("the line of a write", () => {
   it("names the verb, the object, the field and the two values", () => {
     expect(writeLineOf(inTopology)).toEqual({
@@ -146,6 +250,12 @@ describe("the words of an outcome", () => {
     expect(outcomeWordsOf({ state: "gone" }, shown)).toEqual({ words: "The MachineDeployment is not there any more." });
     expect(outcomeWordsOf({ state: "gone" }, { ...shown, kind: "Cluster" })).toEqual({
       words: "The Cluster is not there any more.",
+    });
+  });
+
+  it("says which entry of the topology is gone, and not that the Cluster is", () => {
+    expect(outcomeWordsOf({ state: "gone", item: "md-0" }, shownOf(inTopology))).toEqual({
+      words: "The entry md-0 is not in the topology of the Cluster any more.",
     });
   });
 

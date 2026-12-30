@@ -19,6 +19,7 @@ import { CONTROL_PLANE_DETAIL_WORDS, MACHINE_DETAIL_WORDS } from "../../common/v
 import { KUBEADM_CONTROL_PLANE_VIEW_KINDS } from "../reads/cluster-namespace-read";
 import { mountedPageSource, publishPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
+import { closeAction, openedAction } from "../writes/action-state";
 import { hearServerDate } from "../writes/server-clock";
 import styles from "./cluster-details.module.scss";
 import { ControlPlaneDetailsDrawer, ControlPlanePanel } from "./control-plane-details-drawer";
@@ -361,7 +362,7 @@ describe("the shared sections of a KubeadmControlPlane (SPEC-0011, P5, The detai
       "Made from: KubeadmControlPlaneTemplate quick-start-control-plane",
     ]);
     expect(rowsOf("capi-control-plane-section-replicas")).toEqual([
-      "Desired: 1 Machine, set by the topology of its Cluster",
+      "Desired: 1 Machine, set by the topology of its Cluster Scale",
       "Current: 1 Machine",
       "Ready: 1 Machine",
       "Available: 1 Machine",
@@ -579,6 +580,110 @@ describe("the clock of the details (P12; SPEC-0003, How a view uses it)", () => 
     rerender({ ...gone });
     expect(left()).toBe(`in ${first - 4}h`);
   });
+});
+
+// The number of a control plane, in the topology of its Cluster or in the control plane itself (SPEC-0018, P1, P2, P4).
+describe("the button Scale", () => {
+  const EVERY_PLACE = [...PLACES, ["the panel in the details of the host", panelOverPage]] as const;
+  const button = () => screen.queryByTestId("capi-scale");
+  const why = () => document.getElementById(button()?.getAttribute("aria-describedby") ?? "")?.textContent;
+  const planOf = (typed: string) => {
+    fireEvent.click(button() as HTMLElement);
+    onTestFinished(() => act(() => closeAction()));
+    return openedAction()?.action.plan(typed);
+  };
+  // One that no topology sizes.
+  const alone = (plane: KubeObject) => {
+    const { [`topology.cluster.x-k8s.io/owned`]: _owned, ...labels } = plane.metadata.labels ?? {};
+
+    return { ...plane, metadata: { ...plane.metadata, labels } } as KubeObject;
+  };
+
+  it.each(EVERY_PLACE)(
+    "ends the row Desired in %s, and writes the number of the topology of the Cluster, after a check of the control plane",
+    (_name, place) => {
+      const view = viewOf("healthy");
+
+      render(place(view));
+
+      const { name } = view.row.object.metadata;
+      const row = button()?.closest('[data-testid="capi-control-plane-counter-desired"] .value');
+
+      expect(screen.getByRole("button", { name: `Scale KubeadmControlPlane ${name}` })).toBe(button());
+      expect(row?.lastElementChild).toBe(button());
+
+      const plan = planOf("3");
+
+      expect(plan?.writes).toEqual([
+        expect.objectContaining({
+          target: expect.objectContaining({ kind: "Cluster", name: HEALTHY }),
+          label: "spec.topology.controlPlane.replicas",
+        }),
+      ]);
+      expect(plan?.check).toMatchObject({ target: { kind: KIND, name }, path: "/spec/replicas" });
+    },
+  );
+
+  it.each(EVERY_PLACE)(
+    "writes in %s the number of one that no topology sizes in itself, with no check",
+    (_name, place) => {
+      const view = viewOf("healthy", changingPlane(alone));
+
+      render(place(view));
+
+      const plan = planOf("3");
+
+      expect(plan?.writes).toEqual([
+        expect.objectContaining({
+          target: expect.objectContaining({ kind: KIND, name: view.row.object.metadata.name }),
+          path: "/spec/replicas",
+        }),
+      ]);
+      expect(plan?.check).toBeUndefined();
+    },
+  );
+
+  it.each(EVERY_PLACE)("says in %s that the topology of a paused Cluster holds the number", (_name, place) => {
+    const held = "The topology of the Cluster is paused: the KubeadmControlPlane gets the number when the pause ends.";
+    const paused = changingCluster((cluster) =>
+      withMetadata(cluster, { annotations: { "cluster.x-k8s.io/paused": "" } }),
+    );
+
+    render(place(viewOf("healthy", paused)));
+    expect(planOf("3")?.then).toContain(held);
+    cleanup();
+    render(place(viewOf("healthy")));
+    expect(planOf("3")?.then).not.toContain(held);
+  });
+
+  it.each(EVERY_PLACE)("is on in %s, and off with why while its Cluster is being deleted", (_name, place) => {
+    render(place(viewOf("healthy")));
+    expect(button()?.getAttribute("aria-disabled")).toBeNull();
+    cleanup();
+    render(place(viewOf("deleting")));
+    expect(button()?.getAttribute("aria-disabled")).toBe("true");
+    expect(why()).toBe("Its Cluster is being deleted.");
+  });
+
+  it.each([
+    ["healthy", "KubeadmControlPlane"],
+    ["kamaji-healthy", "KamajiControlPlane"],
+  ])(
+    "is off in the drawer of the control plane of %s that is not there any more, or that no Cluster names",
+    (state, kind) => {
+      const view = viewOf(state);
+      const { namespace = "", name = "" } = view.row.object.metadata;
+      const address = { state: "object", group: GROUP, kind, namespace, name } as const;
+      const { rerender } = render(drawerOf(view));
+
+      expect(button()?.getAttribute("aria-disabled")).toBeNull();
+      for (const of of ["not-found", "unnamed"] as const) {
+        rerender(drawerOf(view, { state: of, address }));
+        expect(screen.getByTestId("capi-details-gone")).toBeDefined();
+        expect(why()).toBe(`The ${kind} is not there any more.`);
+      }
+    },
+  );
 });
 
 describe("the restart of its rollout (SPEC-0020, P1, P3, P4, P7)", () => {

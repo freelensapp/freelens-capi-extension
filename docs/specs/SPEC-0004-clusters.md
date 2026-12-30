@@ -3830,3 +3830,10 @@ page gives the host `onAdd` and `addTooltip` beside its own key `onRemove`, whic
 still holds `undefined`, so that no button that removes shows. The namespace that
 the page shows goes to the form when it is one. The list, its rows and its reads
 do not change: the form reads through stores of its own while it is open.
+
+Amended by SPEC-0018, with the scaling of the workers of a topology and of the
+control planes, for "Goal" and the section Topology: that the view only reads
+stays true of what this spec specifies. The cell Replicas of each row of the table
+Parts ends with the button Scale, in the details from the list and in the panel in
+the details of the host (SPEC-0018, P2). The toolbar of the drawer is not changed
+by it, and no request is added to open the details.

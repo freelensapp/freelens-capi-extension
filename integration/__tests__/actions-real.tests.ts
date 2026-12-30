@@ -3,7 +3,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// The session of the actions on the real project (SPEC-0018, "Tests", R2), a session of the real tier, which the long
+// The session of the actions on the real project (SPEC-0018, "Tests", R1 to R3), a session of the real tier, which the long
 // suite runs in Freelens dev, and nothing else (SPEC-0004, P33). It is the last of the tier, and the only one whose
 // frame writes. The scripts make in `freelens-capi-md`, whose topology says nothing of them, a MachineDeployment and a
 // MachineSet of 0 replicas each, with the templates of the MachineDeployment that the project has there (`apartFrom` of
@@ -28,6 +28,9 @@
 // is the check of "Safety": every request of the frame that is no GET is one that a step names.
 //
 // Before 4 it runs the steps of the upgrade of a workload cluster of their own (`upgrade-real-steps.ts`; SPEC-0025).
+// Before the last case, those that scale the workers of `freelens-capi-md` and of `freelens-capi-mp`, and the control
+// plane of the first, through the topology of their Cluster, and put each number back (`topology-scaling-real-steps.ts`;
+// SPEC-0018, R1 and R3).
 //
 // The end of the session, also when a step failed, deletes the two objects and waits until nothing of them is left; its
 // start deletes first what a run that was killed left.
@@ -75,6 +78,7 @@ import {
 import { machineMarkRealCases } from "./machine-marks-real-steps";
 import { nodeVisitRealCases } from "./node-visits-real";
 import { pauseRealCases } from "./pause-real-steps";
+import { realTopologyScalingSteps } from "./topology-scaling-real-steps";
 import { realUpgradeSteps } from "./upgrade-real-steps";
 
 import type { Frame, Locator } from "playwright";
@@ -327,6 +331,8 @@ describe.skipIf(project === undefined)("the actions on the real project", () => 
     cluster: () => real,
     named: (requests) => void named.push(...requests),
   });
+
+  realTopologyScalingSteps({ opened, project: real, named: (writes) => named.push(...writes) });
 
   it("sends no request that is no GET but those that the steps name (Safety)", () => {
     const requests = recorder?.requests() ?? [];

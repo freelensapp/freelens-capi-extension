@@ -3689,3 +3689,11 @@ the date has passed it counts the Machines created since, and it ends with the
 button Restart rollout where the topology of the Cluster does not set the date
 (SPEC-0020, P1, P4, P7). The strategy is still shown as written: a percentage is
 resolved in the confirmation of a restart alone.
+
+Amended by SPEC-0018, with the scaling of the workers of a topology, for P7 and
+P8: the button Scale is there also for a MachineDeployment whose number the
+topology of its Cluster sets, and writes the number of its entry in the topology.
+While the entry and the object hold two numbers, the row Desired goes on with
+", which asks for 5", outside the button that opens the Cluster, and its tooltip
+has one line more (SPEC-0018, P9). The words of the lists and of their searches do
+not change, and the scale subresource is still never requested.

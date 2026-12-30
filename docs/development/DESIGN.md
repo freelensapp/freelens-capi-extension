@@ -294,7 +294,7 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   tables of the details stand in the same box, but for that of the Members,
   which has its own, and those of the events, which wrap down to any width:
   among them the parts of a Cluster, with a floor of 448 px, and the parts of
-  its topology, 322 px, or 532 px while an upgrade is on (SPEC-0004 and
+  its topology, 343 px, or 553 px while an upgrade is on (SPEC-0004 and
   SPEC-0012, "Notes and deviations").
 - A value of the details wraps, a text with a tooltip too, where a cell of a
   list cuts it with an ellipsis; a mark keeps its line (SPEC-0004, "Notes and
@@ -972,6 +972,13 @@ variable (SPEC-0006, P4, P16).
   autoscaler. In the details of a control plane the same words stand after the
   number of the row Desired, where "set by the topology of its Cluster" is a
   button that opens that Cluster (SPEC-0011, P8).
+- While the topology of a Cluster asks one number of an object and the object
+  holds another, or none, the row Desired of its details goes on, after "set by
+  the topology of its Cluster" and outside that button, with ", which asks for 5",
+  and the tooltip has one line more, "The topology has not given this number to
+  the object yet." The lists and their searches say who sets the number and not
+  this, and the table Parts shows the number of the topology itself (SPEC-0018,
+  P9).
 - The search of the list of the control planes matches, beside the fields of
   the host and the words that its columns show, the group of the kind,
   "Initialized: Yes", "Initialized: No" or "Initialized: Unknown", "externally
@@ -1722,9 +1729,11 @@ variable (SPEC-0006, P4, P16).
   project and computes none: only the confirmation of an upgrade does, before
   the project has one (SPEC-0025, P5).
 - A row of the parts of a topology says "not set by the topology" in the place
-  of a number of replicas that the topology leaves unset, the control plane has
-  N/A in the place of its class, with "The control plane of a topology names no
-  class: a ClusterClass defines one control plane." in its tooltip, and a part
+  of a number of replicas that the topology leaves unset, and its cell Replicas
+  ends with the button "Scale" of the object of that part ("Actions"); the
+  control plane has N/A in the place of its class, with "The control plane of a
+  topology names no class: a ClusterClass defines one control plane." in its
+  tooltip, and a part
   whose object is not among those that the view read says "no object yet", or
   "Not read." with why where its kind was not read. Its version is the one that
   its object asks, N/A where it asks none, and, where the object reports
@@ -3262,9 +3271,10 @@ the way from it to the objects behind it, as the overview does (SPEC-0006):
 An action writes to the management cluster, after a confirmation that lists what
 it writes. The rules are G1 to G12 of
 [SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md), and bind the actions
-of every later spec. The first are "Scale", for a MachineDeployment, a
-MachineSet and a MachinePool, "Restart rollout", for a MachineDeployment and a
-KubeadmControlPlane ([SPEC-0020](../specs/SPEC-0020-restarting-a-rollout.md)), and
+of every later spec. The first are "Scale", for a control plane, a
+MachineDeployment, a MachineSet and a MachinePool, "Restart rollout", for a
+MachineDeployment and a KubeadmControlPlane
+([SPEC-0020](../specs/SPEC-0020-restarting-a-rollout.md)), and
 "Pause" and "Resume", for a Cluster. "Create Cluster"
 ([SPEC-0024](../specs/SPEC-0024-creating-a-cluster.md)) has a form with rules of its
 own, at the end of this section. What follows is what the confirmation takes,
@@ -3273,8 +3283,10 @@ and a part, a state or a box that an action does not give is not there.
 - **Where an action is** (G11): at the field that it writes, in the details of
   the object, as a button of the extension; an action on the object as a whole is
   in the toolbar of the drawer. No action is in a cell of a list or of the tree,
-  in the overview, or on many objects. An object that is being deleted offers
-  none, but one that the spec of the action keeps, with its reason.
+  in the overview, or on many objects. The table Parts of the details of a Cluster
+  is the one table with a button that writes, "Scale", since each of its rows is
+  where the topology holds the number of a part (SPEC-0018, P2). An object that is
+  being deleted offers none, but one that the spec of the action keeps, with its reason.
 - **One confirmation for the frame**, in the `Dialog` of the host, 560 px wide,
   or 1120 px when the action has a pane beside its form, with the rows of the
   details and the color of their values; its middle scrolls, and the line of its
@@ -3340,19 +3352,25 @@ and a part, a state or a box that an action does not give is not there.
   (SPEC-0018, P2, P4; SPEC-0020, P1, P4), ends the row of the field that it
   writes, after its value and who sets it, in the drawer of the page, in the panel
   of the details of Freelens and in the node of the tree: for "Scale" the row
-  Desired of the section Replicas, for "Restart rollout" the row Rollout after of
+  Desired of the section Replicas, and the cell Replicas of each row of the table
+  Parts in the details of a Cluster, for "Restart rollout" the row Rollout after of
   the section Rollout. It has a frame, which tells it from the text buttons beside
   it that only open something. Its accessible name begins with the words that it
-  shows and says the kind and the object, "Scale MachineDeployment md-md-0-x7k2p".
+  shows and says the kind and the object, "Scale MachineDeployment md-md-0-x7k2p",
+  which tells apart the buttons of the parts of a topology. In Parts too it is the
+  name of the object, and that of the entry for a part with no object.
   It has three states:
-  - **on**, when the object is what is written;
+  - **on**, when it can be written: in the object or, for "Scale", in the topology
+    of the Cluster when that sets the number;
   - **off**, when nothing can be written from there now, as while the object is
     being deleted or its Cluster was not read: it keeps its place and its stop of
     Tab, with `aria-disabled`, its frame is dashed, and its reason is its tooltip,
     on hover and on focus, and its description for a screen reader, as "Its
     MachineDeployment sets this number back. Scale the MachineDeployment.";
-  - **not there**, when the topology of the Cluster sets the value: the row says
-    so already, and its link opens the Cluster.
+  - **not there**: for "Restart rollout" when the topology of the Cluster sets the
+    date, since the row says so already and its link opens the Cluster; for "Scale"
+    on a control plane of another provider whose kind keeps no number to write, or
+    whose definition was not read.
 - **The form of a number** (SPEC-0018, P5) is one field, focused and selected as
   it opens, which starts at the number of now, with "3 now" beside it, or empty,
   with "not set now". What it refuses is said under the field, tied to it, from
@@ -3360,6 +3378,17 @@ and a part, a state or a box that an action does not give is not there.
   now." The confirming button is off from the start, since nothing would change
   yet. When the button of the action goes off while its confirmation is open, its
   reason is said there at once.
+- **A hint of the form** (SPEC-0018, P5) is said in the place of what it refuses,
+  tied to the field in the same way, and leaves the button on and the field valid:
+  an even number for a kubeadm control plane, which only an external etcd allows.
+- **A control plane that a topology sizes** is asked first (SPEC-0018, P6): half a
+  second after the last change of a number that the form accepts, a dry run on the
+  control plane says whether it would take it, in the states "Checking", "Refused
+  by a check" and "Not checked" below. A refusal turns the button off, and nothing
+  is written in the topology.
+- **When who sets the number changes** while the confirmation is open, it says so
+  under the field and writes nothing: what it would write is no longer what it
+  showed. An entry that only moved in its list is followed to its new place.
 - **A guarded form** is a long one, and departs from that in two ways
   (SPEC-0024, "The confirmation"). Enter in a field sends nothing. A click
   outside does nothing, and Escape closes at once only while nothing was typed:
@@ -3412,6 +3441,38 @@ MachinePool that counts them, and one is said in the singular.
 | What is not undone          | Down                                                                                                 | "A higher number later makes new Machines: one that is being deleted does not come back."                                                                |
 | The notification            | Accepted                                                                                             | "Asked for 5 Machines for MachineDeployment md-md-0-x7k2p. Its details show how far it is."                                                              |
 | The same                    | Accepted, found by the read after the write                                                          | "The cluster has the number: 5 Machines are asked for MachineDeployment md-md-0-x7k2p."                                                                  |
+
+Those of a control plane, and of an object whose number the topology sets:
+
+| Where                                 | When                                                                             | The words                                                                                                                                                                     |
+| ------------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The button that is off                | An entry of Parts with no object yet, or whose object loads or was not read      | "There is no object to scale yet.", "Its object is still loading.", "Its object was not read."                                                                                |
+| Under the field                       | 0, for a KubeadmControlPlane                                                     | "A kubeadm control plane has at least one Machine."                                                                                                                           |
+| The same, a hint that refuses nothing | An even number, for a KubeadmControlPlane                                        | "An even number is refused, unless this control plane uses an external etcd."                                                                                                 |
+| The same                              | The topology set the number as the confirmation opened, and does not any more    | "The topology of the Cluster does not set this number any more."                                                                                                              |
+| Who else writes this number           | The topology sets it                                                             | "The topology of the Cluster sets it, so it is written there, and the topology gives it to the MachineDeployment."                                                            |
+| What happens then                     | KubeadmControlPlane, up                                                          | "2 more Machines are created, one at a time, each once the others are healthy.", or "1 more Machine is created, once the others are healthy."                                 |
+| The same                              | KubeadmControlPlane, down                                                        | "2 members of the control plane are deleted, one at a time, while the others are healthy: first one marked to go first, else the oldest of the failure domain that has most." |
+| The same                              | KubeadmControlPlane, to 1 from more than 2                                       | "On the way it has 2 members, and with an etcd of its own the loss of either stops the control plane. Then one is left, and the control plane does not survive its loss."     |
+| The same                              | KubeadmControlPlane, to 1 from 2                                                 | "Then one is left, and the control plane does not survive its loss."                                                                                                          |
+| The same                              | KubeadmControlPlane that is not Healthy                                          | "The control plane is degraded: a step starts only when its Machines are healthy."                                                                                            |
+| The same                              | Another control plane, down, before the next line                                | "2 members of the control plane go away."                                                                                                                                     |
+| The same                              | Another control plane                                                            | "Its provider brings it to 5 replicas, in its own way."                                                                                                                       |
+| The same                              | Another control plane, to 0                                                      | "No member of the control plane is left: the workload cluster cannot be managed until the number goes up again."                                                              |
+| The same                              | The topology sets the number, and the Cluster alone is paused, by its annotation | "The topology of the Cluster is paused: the MachineDeployment gets the number when the pause ends."                                                                           |
+| The same                              | The topology sets it, and the Cluster is upgrading                               | "The Cluster is upgrading: the topology can hold the number until the turn of this MachineDeployment."                                                                        |
+| The same, in its place                | That upgrade is Blocked, since a part defers it                                  | "An upgrade of the Cluster is deferred: a MachineDeployment that waits for it gets the number only when somebody lets it go on."                                              |
+| The same                              | The topology sets it, and its last reconcile failed                              | "The topology of the Cluster is failing, so the number may wait: see its condition TopologyReconciled."                                                                       |
+
+The name to type is that of the object that shrinks, also when the Cluster is what
+is written: for any kind going to 0 from more, and for a control plane going to
+fewer (SPEC-0018, P8). The notification too names that object and not the Cluster.
+When the entry of the topology went while the write was on its way, the state "Gone"
+says "The entry md-0 is not in the topology of the Cluster any more." A kubeadm
+control plane has the lines of the first table on the drain and on a rollout that is
+on too. In the table Parts, a Cluster that went turns every button off, with "The
+Cluster is not there any more.", and a MachinePool counts "replicas", since those
+details do not read whether it has Machines.
 
 The two sentences on a rollout, on or paused, are left out while the object is
 paused by itself or with its Cluster, since that pause stops the rollout and the

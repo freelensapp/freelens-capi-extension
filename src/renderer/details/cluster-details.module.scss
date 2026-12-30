@@ -260,14 +260,14 @@ div.remark:not(:last-child) {
 // The table of the parts of a topology (SPEC-0012, P11, P12): a row takes as many lines as it needs, and no cell is cut.
 // The widths, in em of the font of the table as above, share the 47em that the details open with between six columns
 // while an upgrade is on; they wait for their own measure in the running app. The `min-width` is the floor under which
-// its box, `.tableBox` below, scrolls sideways alone: the smallest widths of its columns, summed, 322 px, and 532 px
+// its box, `.tableBox` below, scrolls sideways alone: the smallest widths of its columns, summed, 343 px, and 553 px
 // with the two columns of an upgrade.
 .topologyParts {
-  min-width: 23em;
+  min-width: 24.5em;
   margin: 0.25em 0 0.5em;
 
   &.upgradedParts {
-    min-width: 38em;
+    min-width: 39.5em;
   }
 
   // The host breaks the words of a cell anywhere and centers its content (table-cell.scss, at v2.2.0).
@@ -289,9 +289,9 @@ div.remark:not(:last-child) {
     min-width: 4.5em;
   }
 
-  // 5.5em holds the title of the column, "Replicas".
+  // 7em holds a number of two digits and the button "Scale" on a line, in the room of the name (SPEC-0018, P2).
   :global(.TableCell).partReplicas {
-    flex: 0 0 5.5em;
+    flex: 0 0 7em;
   }
 
   // 8em holds a version reported with its number, "v1.36.4: 2,", on a line.

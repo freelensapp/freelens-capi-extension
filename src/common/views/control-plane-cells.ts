@@ -16,7 +16,7 @@ import { activityCell, healthCell, statusCell as summaryCell } from "./cluster-c
 import { clusterLinkWords } from "./machine-cells";
 import { fieldsOf, labelOf, nameOf, namespaceOf, textOf } from "./objects";
 import { isKubeadmControlPlane } from "./references";
-import { LAST, noVersionWords, setByAnswers, TOPOLOGY_OWNED, versionCellOf } from "./replica-cells";
+import { LAST, noVersionWords, numberOfTopology, setByAnswers, TOPOLOGY_OWNED, versionCellOf } from "./replica-cells";
 import { controlPlaneNodeUnit, replicaCounters, replicasOf } from "./tree-cells";
 import { CONTROL_PLANE_WORDS, MACHINE_POOL_WORDS, REPLICA_WORDS } from "./words";
 
@@ -38,7 +38,7 @@ export interface ControlPlaneClusterCell {
 
 // Why the view has no Cluster for a control plane: none of its namespace, which was read, names it (P2); else in the
 // words of the lists of the Machines and of the MachinePools for Clusters that the view did not read.
-function noClusterWords({ cluster, object }: ControlPlaneRow): readonly string[] {
+function noClusterWords({ cluster, object }: Pick<ControlPlaneRow, "cluster" | "object">): readonly string[] {
   const namespace = namespaceOf(object) ?? "";
 
   if (cluster.state === "named") return [];
@@ -101,7 +101,7 @@ export function kindCell({ group, kind, object }: ControlPlaneRow): ControlPlane
 // answer; and "pending" while the Clusters load, the spinner of the host in its place. It is an answer of the kinds with
 // replicas (`topologyAnswer` of `replica-cells.ts`), which look for the entry of an object in a list of the topology; a
 // control plane is no entry of a list.
-function topologyAnswerOf(row: ControlPlaneRow): ReplicasAnswer | "pending" | undefined {
+function topologyAnswerOf(row: Pick<ControlPlaneRow, "cluster" | "object">): ReplicasAnswer | "pending" | undefined {
   const { cluster } = row;
 
   if (labelOf(row.object, TOPOLOGY_OWNED) === undefined) return undefined;
@@ -112,16 +112,12 @@ function topologyAnswerOf(row: ControlPlaneRow): ReplicasAnswer | "pending" | un
 
   if (topology === undefined) return { text: REPLICA_WORDS.noTopology, tooltip: [] };
 
-  const replicas = fieldsOf(topology.controlPlane)?.replicas;
-
-  return replicas === undefined || replicas === null
-    ? { text: REPLICA_WORDS.notSetByTopology, tooltip: [] }
-    : { text: REPLICA_WORDS.setByTopology, tooltip: [], target: "cluster" };
+  return numberOfTopology(fieldsOf(topology.controlPlane)?.replicas, row.object);
 }
 
 // Who sets the replicas of a control plane, for the row Desired of its details (P8): the answer above, its Cluster the
 // target when the topology sets the number, and no bounds of an autoscaler.
-export function replicasSetBy(row: ControlPlaneRow): ReplicasSetBy {
+export function replicasSetBy(row: Pick<ControlPlaneRow, "cluster" | "object">): ReplicasSetBy {
   return setByAnswers(topologyAnswerOf(row));
 }
 

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
 import { READ_NO_DEPLOYMENT } from "../../../test/provider-sources";
+import { withCondition } from "../../../test/status-objects";
 import { treeSourceOf } from "../../../test/tree-sources";
-import { clusterStatusesOf, drainWords, isDeleting, isDoing, writeTargetOf } from "./action-facts";
+import { clusterStatusesOf, drainWords, isDeleting, isDoing, topologyFactsOf, writeTargetOf } from "./action-facts";
 import { indexContext, StatusMemo } from "./context";
 
 import type { ClusterObject, KubeObjectData, ObjectStatus } from "../status/index";
@@ -81,6 +82,50 @@ describe("what the model says of it", () => {
     for (const state of ["pending", "not-found"] as const) {
       expect(clusterStatusesOf(read, state)).toEqual({ cluster: undefined, controlPlane: undefined });
     }
+  });
+});
+
+// The states of the fixtures, with their pauses, are in `scaling.test.ts`, by the number that they hold back.
+describe("what holds back a number of the topology (SPEC-0018, F8, F13)", () => {
+  const NONE = { paused: false, upgrading: false, deferred: false, failing: false };
+  const clusterIn = (state: string) =>
+    (fixtureSet(state) as unknown as ClusterObject[]).find(({ kind }) => kind === "Cluster") as ClusterObject;
+  const doing = (...activities: object[]) => ({ activities: { state: "read", activities } }) as unknown as ObjectStatus;
+  const factsOf = (...activities: object[]) => topologyFactsOf(clusterIn("healthy"), doing(...activities));
+
+  it("is nothing of a Cluster that does nothing, or whose status is not there", () => {
+    expect(factsOf()).toEqual(NONE);
+    expect(topologyFactsOf(clusterIn("topology-failed"), undefined)).toEqual(NONE);
+  });
+
+  it("is an upgrade, deferred when it is Blocked by one of the two reasons, and by no message", () => {
+    const upgrading = (state: string, reason: string, message = "") => ({
+      name: "Upgrading",
+      state,
+      condition: { type: "TopologyReconciled", reason, message },
+    });
+
+    for (const reason of ["MachineDeploymentsUpgradeDeferred", "MachinePoolsUpgradeDeferred"]) {
+      expect(factsOf(upgrading("Blocked", reason))).toEqual({ ...NONE, upgrading: true, deferred: true });
+      expect(factsOf(upgrading("Progressing", reason)).deferred).toBe(false);
+    }
+    // One that waits for a hook is Blocked too.
+    expect(factsOf(upgrading("Blocked", "ClusterUpgrading", "MachineDeploymentsUpgradeDeferred"))).toEqual({
+      ...NONE,
+      upgrading: true,
+    });
+    expect(factsOf({ name: "Upgrading", state: "Blocked" })).toEqual({ ...NONE, upgrading: true });
+    expect(factsOf({ ...upgrading("Blocked", "MachinePoolsUpgradeDeferred"), name: "Rolling out" })).toEqual(NONE);
+  });
+
+  it("is a topology that fails, by the condition TopologyReconciled that is False with its reason alone", () => {
+    const failed = clusterIn("topology-failed");
+    const failing = (cluster: ClusterObject) => topologyFactsOf(cluster, doing()).failing;
+
+    expect(failing(failed)).toBe(true);
+    expect(failing(withCondition(failed, "TopologyReconciled", { status: "Unknown" }))).toBe(false);
+    expect(failing(withCondition(failed, "TopologyReconciled", { reason: "ClusterUpgrading" }))).toBe(false);
+    expect(failing(withCondition(failed, "TopologyReconciled", { type: "Available" }))).toBe(false);
   });
 });
 

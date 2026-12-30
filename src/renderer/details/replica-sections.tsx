@@ -17,6 +17,7 @@ import { ownerAddressOf } from "../../common/views/owner-address";
 import { contractReferenceOf } from "../../common/views/references";
 import { answerTexts } from "../../common/views/replica-cells";
 import { addressOf } from "../../common/views/tree-address";
+import { REPLICA_WORDS } from "../../common/views/words";
 import styles from "./cluster-details.module.scss";
 import { Deprecated, Pending, TextButton } from "./cluster-details-v1beta2";
 import { Refusal } from "./reference-sections";
@@ -77,7 +78,8 @@ export type ReplicasTargets = Partial<Readonly<Record<NonNullable<ReplicasAnswer
 
 // Who sets the replicas, after the number of the row Desired (SPEC-0010, P7; SPEC-0009, P8): the answers, joined by a
 // comma, the spinner of the host while the object that answers loads, and the bounds of an autoscaler on a line of
-// their own.
+// their own. After the topology, out of its link, the number that it asks for while the object holds another, with why
+// in the tooltip (SPEC-0018, P9).
 function SetBy({ setBy, targets, testIds }: { setBy: ReplicasSetBy; targets: ReplicasTargets; testIds: string }) {
   const texts = answerTexts(setBy.answers);
 
@@ -85,21 +87,31 @@ function SetBy({ setBy, targets, testIds }: { setBy: ReplicasSetBy; targets: Rep
     <>
       {setBy.answers.map((answer, index) => {
         const target = answer.target === undefined ? undefined : targets[answer.target];
+        const { asks } = answer;
+        const words =
+          target === undefined ? (
+            texts[index]
+          ) : (
+            <TextButton onOpen={target.open} opens={target.opens}>
+              {texts[index]}
+            </TextButton>
+          );
 
         return (
           <Fragment key={answer.text}>
             {", "}
             <Words
               text={
-                target === undefined ? (
-                  texts[index]
+                asks === undefined ? (
+                  words
                 ) : (
-                  <TextButton onOpen={target.open} opens={target.opens}>
-                    {texts[index]}
-                  </TextButton>
+                  <>
+                    {words}
+                    {REPLICA_WORDS.asksFor(asks)}
+                  </>
                 )
               }
-              lines={answer.tooltip}
+              lines={asks === undefined ? answer.tooltip : [...answer.tooltip, REPLICA_WORDS.asksForNote]}
               testId={`${testIds}-set-by`}
             />
           </Fragment>
