@@ -1285,8 +1285,9 @@ milestone 3 and not by the maintainer:
   neither of the two fails for the other.
 
 Of the sessions, decided while implementing the same pull request and not by the
-maintainer. None of these steps was run yet: what they say of the app, the look and
-the focus of the button in Parts among it, is still to be seen in Freelens.
+maintainer. Every one of these steps ran on a workstation on 2026-12-30, with
+Freelens `v2.2.0`, before the merge: those on the definitions, the focus of the
+button in Parts among them, and R1 and R3 on the real project at `v1.15.1`.
 
 - **D4** has beside the entry of a MachineDeployment one of the same name, with
   another number, in the list of the MachinePools, and reads that it is never

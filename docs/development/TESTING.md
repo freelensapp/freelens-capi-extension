@@ -4582,8 +4582,10 @@ The steps wait for the counters and never for the activity "Scaling up", which
 lasts about 3 seconds. Their limits are twice or more what was measured by hand on
 2026-12-28: a new worker available in 38 to 56 seconds, the control plane from 1
 to 3 in 101 seconds and back in about two minutes and a half. Those of the
-MachinePool are the ones of `machine-pools-real.tests.ts`. No run has measured these
-steps yet.
+MachinePool are the ones of `machine-pools-real.tests.ts`. The steps themselves, on
+a workstation on 2026-12-30, saw one worker more after 41 seconds and gone
+after 8, one Machine more of the pool after 13 and gone after 7, and
+the control plane at 3 after 112 and back at 1 after 14.
 
 ### The steps of the upgrade of a Cluster
 
