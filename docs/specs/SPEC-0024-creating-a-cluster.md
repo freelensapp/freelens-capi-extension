@@ -465,9 +465,9 @@ words of the cluster, which can hold a value (F17, P13): an exception to G7.
 When the dialog is still open at the answer, the details of the new Cluster open
 on the page of the Clusters as soon as a store has it, or after 5 seconds all
 the same. After a close in flight, or when the address changed or another action
-was opened meanwhile, they do not: the user is elsewhere, and a change of the
-address closes any dialog (SPEC-0018, H6). They show what they show of any
-Cluster:
+was opened meanwhile, they do not, also when the user is back by then: the user
+is elsewhere, and a change of the address closes any dialog (SPEC-0018, H6).
+They show what they show of any Cluster:
 
 | When                            | What the user reads                                                                                                    | From                     |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------ |
@@ -887,3 +887,8 @@ by the maintainer:
   since they hold no control (SPEC-0018), and goes on to the buttons from there.
 - **SPEC-0003 and SPEC-0018** have their amendments in the first pull request,
   which needed them first.
+- **A user who comes back** within the 5 seconds of "After it" stays elsewhere: the
+  form looks every 100 ms, and not only as the wait ends. On the real project, on
+  2026-12-30, a Cluster that was deleted a second after its create reached no store,
+  another was created from the same class at once, and the details of the first
+  opened in the place of those of the second.

@@ -80,8 +80,10 @@ const {
  */
 export const CREATE_CLUSTER = "Create Cluster";
 
-// How long the details of the new Cluster wait for a store to have it (SPEC-0024, "After it").
+// How long the details of the new Cluster wait for a store to have it, and how often the form looks meanwhile whether the
+// user is still there (SPEC-0024, "After it").
 const HELD_WITHIN = 5000;
+const LOOKED_EVERY = 100;
 
 const TARGET = { group: "cluster.x-k8s.io", version: "v1beta2", resource: "clusters", kind: "Cluster" } as const;
 
@@ -226,9 +228,17 @@ export function createClusterAction(start: CreationStart): Action<CreationInput>
     },
     accepted: (_outcome, { target: { namespace, name } }) => {
       const address = window.location.href;
-      // The user is elsewhere once the address changed or another action opened ("After it").
+      let isElsewhere = false;
+      // The user is elsewhere once the address changed or another action opened, and stays so when they come back ("After
+      // it"): the Cluster that they create next opens by itself.
+      const look = () => {
+        isElsewhere ||= openedAction() !== undefined || window.location.href !== address;
+      };
+      const looking = setInterval(look, LOOKED_EVERY);
       const open = () => {
-        if (openedAction() === undefined && window.location.href === address) start.openCluster(namespace, name);
+        clearInterval(looking);
+        look();
+        if (!isElsewhere) start.openCluster(namespace, name);
       };
 
       void reads.whenHeld(namespace, name, HELD_WITHIN).then(open, open);
