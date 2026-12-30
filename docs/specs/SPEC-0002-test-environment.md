@@ -941,10 +941,10 @@ fixtures, and the jobs of CI of the two tiers.
   of its command (SPEC-0007, "Notes and deviations").
 - Decided while implementing on 2026-12-30, and not by the maintainer, to apply
   the decision above:
-  - `integration-tests.yaml` has the short scope alone, about ten minutes of its
-    job, the setup included. To stay there it leaves out, beside the walk and
-    the restricted session, the session of the two extensions together, that of
-    the controllers, the cluster with no definition of Cluster API, the large
+  - `integration-tests.yaml` has the short scope alone, about seven minutes of
+    its job, the setup included. To stay there it leaves out, beside the walk
+    and the restricted session, the session of the two extensions together, that
+    of the controllers, the cluster with no definition of Cluster API, the large
     Cluster of the tree and the trees of all but twelve states. In their place
     the session of the fixtures opens once each page whose own session runs in
     the long suite, with the details of an object of its list. The limits of its

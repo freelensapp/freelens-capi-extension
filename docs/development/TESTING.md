@@ -4986,8 +4986,8 @@ Every pull request, and every push to `main`, runs the checks, the types, the
 unit tests and the short scope of the integration tests, and the two workflows
 of the test environment when it changes one of their paths ("The workflows").
 
-The short scope takes about ten minutes of a hosted runner, on one apply of the
-fixtures of every state:
+The short scope takes about seven minutes of a hosted runner, the setup
+included, on one apply of the fixtures of every state:
 
 - **`pnpm test:integration` with `TEST_SCOPE=short`**
   (`integration/__tests__/scope.ts`): the sessions of the extension itself, of
@@ -5004,8 +5004,8 @@ fixtures of every state:
 - **`pnpm test:integration:machines`**, in a step of its own, last, since one of
   its cases deletes a Machine of the fixtures.
 
-A new session, or new cases of one, that would take the short scope past those
-ten minutes go to the long suite, and the pull request that brings them says so.
+A new session, or new cases of one, that would take the short scope past ten
+minutes go to the long suite, and the pull request that brings them says so.
 
 The marks and the rows of the fixtures hold for 25 minutes after their apply,
 1500 seconds, and the workflow applies them once: 180 seconds for the apply, 600
@@ -5079,6 +5079,13 @@ needs fails instead of skipping. `TEST_RESTRICTED_KUBECONFIG_FOLDER` and
 another endpoint. When `restricted` fails, the command removes the namespace
 `freelens-capi-controllers`, which a session cut in one of its cases leaves
 ("Safety").
+
+While it runs, make, stop or delete no other kind cluster on that machine, and
+install no packages in another checkout. The first changes the network, and
+Chromium aborts the requests that the app has open, with
+`net::ERR_NETWORK_CHANGED`, which the sessions count as errors; the second can
+touch files that the checkouts share, and Freelens dev starts again in the
+middle of a session.
 
 One session runs alone with its own command, on the variables that the sections
 of this document name, and without `CI` it skips with a warning when it does not

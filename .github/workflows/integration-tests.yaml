@@ -1,7 +1,7 @@
 name: Integration tests
 
 # The sessions of Freelens dev that every pull request and every push to main
-# run, in about ten minutes (docs/development/TESTING.md, "Continuous
+# run, in about seven minutes (docs/development/TESTING.md, "Continuous
 # integration"): the short scope of `pnpm test:integration`, then the session of
 # the Machines, on one apply of the fixtures. Every other session, and the real
 # project, run on a workstation, with `pnpm test:long`: the repositories of the
