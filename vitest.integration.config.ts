@@ -161,6 +161,18 @@ export const IP_ADDRESSES_SESSIONS = ["integration/__tests__/ip-addresses.tests.
 // through vitest.integration-actions.config.ts: its frame writes, on objects of a namespace of its own.
 export const ACTIONS_SESSIONS = ["integration/__tests__/actions.tests.ts"];
 
+// The sessions of `pnpm test:integration` that its short scope, the one of a pull request, leaves out whole
+// (`integration/__tests__/scope.ts`; docs/development/TESTING.md, "What a pull request runs"): the walk of the pass before
+// a milestone review, with its planted cases, the restricted session, the session of the two extensions together, which
+// downloads the package of the other one, and that of the controllers.
+export const LONG_SCOPE_SESSIONS = [
+  "integration/__tests__/pre-review.tests.ts",
+  "integration/__tests__/pre-review-plants.tests.ts",
+  "integration/__tests__/clusters-restricted.tests.ts",
+  "integration/__tests__/clusters-kamaji.tests.ts",
+  "integration/__tests__/controllers.tests.ts",
+];
+
 // The session of the overview reads the fixtures of every state as they are at the capture, which holds until the
 // deletions of `deleting` and `kamaji-deleting` pass their 15 minutes, about 14 minutes and 47 seconds after the apply:
 // it runs first, in the order that Vitest gives the others (SPEC-0006, "Notes and deviations", the fourth pull request).
@@ -194,6 +206,7 @@ export default defineConfig({
       ...PROVIDERS_SESSIONS,
       ...IP_ADDRESSES_SESSIONS,
       ...ACTIONS_SESSIONS,
+      ...(process.env.TEST_SCOPE === "short" ? LONG_SCOPE_SESSIONS : []),
     ],
     // One app, one session at a time: each session installs the extension in
     // it, and the session of the fixtures opens its cluster.

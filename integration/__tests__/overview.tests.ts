@@ -120,6 +120,7 @@ import { showEntries } from "./pre-review-walk";
 import { DEFINITIONS_PROVIDER_TYPES, DEFINITIONS_PROVIDERS } from "./provider-expectations";
 import { openWatches, waitingWatches, watchedNamespaces } from "./request-checks";
 import { listPath, OVERVIEW_KINDS } from "./restricted-access";
+import { SHORT_SCOPE } from "./scope";
 import { partsProblems } from "./tree-checks";
 import { TREE_CLUSTERS } from "./tree-expectations";
 import { detailsOf, rendered, TREE_PAGE, titleOf, tooltipLines, treeOf, until } from "./tree-page";
@@ -2087,7 +2088,8 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
     }).toEqual({ writes: [], changed: [] });
   });
 
-  it(
+  // Not in the short scope, whose workflow makes no such cluster (`scope.ts`).
+  it.skipIf(SHORT_SCOPE)(
     "step 11: says on the cluster with no definition of Cluster API that it is not installed, what installs it and what the definitions say, and sends no request to Cluster API, to the operator or for the Deployments of the providers (P3, P15, P18; SPEC-0004, P20)",
     async () => {
       const { session } = opened();

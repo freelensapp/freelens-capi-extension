@@ -84,25 +84,36 @@ async function pause(milliseconds: number): Promise<void> {
   await new Promise((done) => setTimeout(done, milliseconds));
 }
 
-// Installs the handlers of SIGINT, SIGTERM and SIGHUP for the whole run, whatever it is running (P2).
-export function interruptsOf(say: (line: string) => void = (line) => console.error(line)): Interrupts {
+// What a run says of a signal: of the first, and once of another that comes while its end runs.
+interface InterruptWords {
+  readonly first: (signal: NodeJS.Signals) => string;
+  readonly again: (first: NodeJS.Signals, signal: NodeJS.Signals) => string;
+}
+
+const PASS_WORDS: InterruptWords = {
+  first: (signal) =>
+    `Error: the run was interrupted by ${signal}: what it runs is ended, then the application, and the report is written`,
+  again: (first, signal) =>
+    `The run is ending on ${first}: ${signal} does not cut that end, which ends the application and writes the report`,
+};
+
+// Installs the handlers of SIGINT, SIGTERM and SIGHUP for the whole run, whatever it is running (P2), with the words of
+// the pass unless another command gives its own.
+export function interruptsOf(
+  say: (line: string) => void = (line) => console.error(line),
+  words = PASS_WORDS,
+): Interrupts {
   let first: NodeJS.Signals | undefined;
   let told = false;
   const groups = new Set<number>();
   const handler = (signal: NodeJS.Signals) => {
     if (first !== undefined) {
-      if (!told) {
-        say(
-          `The run is ending on ${first}: ${signal} does not cut that end, which ends the application and writes the report`,
-        );
-      }
+      if (!told) say(words.again(first, signal));
       told = true;
       return;
     }
     first = signal;
-    say(
-      `Error: the run was interrupted by ${signal}: what it runs is ended, then the application, and the report is written`,
-    );
+    say(words.first(signal));
     for (const group of groups) signalGroup(group, "SIGTERM");
   };
 
