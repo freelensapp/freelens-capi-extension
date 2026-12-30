@@ -77,13 +77,10 @@ import type { WalkTarget } from "./pre-review-walk";
 // The size of the window of the walk, the base size of the screenshots of P12.
 const VIEWPORT = { width: 1280, height: 900 };
 
-// The limits of the walk fit in the step of the job of the real project, which gives the sessions of the real tier 4200
-// seconds together (F7): its start 300, the health of both Clusters 2 times 240, its places 1600 and the case of every
-// node 300, 2680 seconds at most, which leaves 1520 to the other sessions of the real tier, the four that took 86
-// seconds in the run of `main` at `f4104c3` and the sessions of the control planes, of the ClusterClasses, of the
-// providers, of the health checks, of the MachineDeployments, of the MachinePools and of the Machines on the real
-// project.
-// The health that the walk waits for, for each Cluster of the demo (P6; F12), and how long.
+// The limits of the walk fit in the step of the sessions of the real tier, 9000 seconds for them all
+// (`e2e/scripts/long-suite-steps.mts`; F7): its start 300, the health of both Clusters 2 times 240, its places 1600 and
+// the case of every node 300, 2680 seconds at most, which leaves 6320 to the others, which took 2189 seconds in the
+// whole run of 2026-12-29. The health that the walk waits for, for each Cluster of the demo (P6; F12), and how long.
 const SETTLED: Readonly<Record<string, string>> = { "demo-md": "Healthy", "demo-mp": "Degraded" };
 const SETTLE_MILLISECONDS = 4 * 60 * 1000;
 

@@ -2,9 +2,9 @@ import { defineConfig } from "vitest/config";
 import { IP_ADDRESSES_SESSIONS } from "./vitest.integration.config";
 
 // The session of the IP addresses and of the runtime extensions in Freelens dev (SPEC-0015, "Tests", "In Freelens"), on
-// the cluster of the definitions, with the fixtures of `ip-addresses` and the ExtensionConfigs applied right before it. It
-// is not part of `pnpm test:integration` and runs only via `pnpm test:integration:ip-addresses`, which the integration
-// workflow runs in a step of its own of its full scope (docs/development/TESTING.md, "Continuous integration").
+// the cluster of the definitions, with the fixtures of `ip-addresses` and the ExtensionConfigs applied right before it.
+// It is not part of `pnpm test:integration` and runs only via `pnpm test:integration:ip-addresses`, a step of the long
+// suite (docs/development/TESTING.md, "The long suite").
 export default defineConfig({
   test: {
     name: "integration-ip-addresses",

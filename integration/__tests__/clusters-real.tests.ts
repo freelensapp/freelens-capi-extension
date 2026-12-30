@@ -4,11 +4,11 @@
  */
 
 // The session of the Clusters on the real project (SPEC-0004, "With the real project", `clusters-real.tests.ts`), a
-// session of the real tier, which the job of the real project of test-environment.yaml runs in Freelens dev on each
-// release of the integration tests, and nothing else runs (P33). It opens the cluster of the real project, through the
-// copy of the kubeconfig of the scripts that the profile of Freelens dev syncs, and compares what the view says of its
-// two workload clusters with what `clusterctl describe cluster`, the tool of the project, prints of them, run by the
-// scripts with the pinned clusterctl and the kubeconfig of the scripts (kit, `docs/testing.md`, "Domain correctness"):
+// session of the real tier, which the long suite runs in Freelens dev, and nothing else (P33). It opens the cluster of
+// the real project, through the copy of the kubeconfig of the scripts that the profile of Freelens dev syncs, and
+// compares what the view says of its two workload clusters with what `clusterctl describe cluster`, the tool of the
+// project, prints of them, run by the scripts with the pinned clusterctl and the kubeconfig of the scripts (kit,
+// `docs/testing.md`, "Domain correctness"):
 //
 // 1. the details of `freelens-capi-md` and the row of its Cluster give the same status and reason of `Available`, and
 //    the counters of the control plane and of the workers add up to the replicas and to the available, ready and up to

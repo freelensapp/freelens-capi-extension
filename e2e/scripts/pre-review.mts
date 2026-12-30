@@ -5,13 +5,13 @@
 
 // The command of the pass before a milestone review, `pnpm pre-review` (SPEC-0007, P2), in its three forms: the pass on
 // a workstation, which owns the application and starts it once for each theme; one walk against an application that
-// whoever started it named, for the workflow of the pass; and the report of the folders of several walks. What it decides
+// whoever started it named, on this machine or another; and the report of the folders of several walks. What it decides
 // is in `pre-review-command.mts`, the report in `pre-review-report.mts`, as functions with no effect, which their unit
 // cases try; what it runs that a case can call, the signals, its children each in a group of its own, the sessions of a
-// walk and the report of the folders of a run, in `pre-review-run.mts`; this entry acts: it reads the checkouts, builds,
-// starts and ends Freelens dev, runs the sessions one file in each invocation of Vitest with the reporter of the pass,
-// and writes the report. It writes to no cluster: the fixtures
-// are applied through the scripts, which check their target ("Safety").
+// walk and the report of the folders of a run, in `pre-review-run.mts`; this entry acts: it reads the checkouts,
+// builds, starts and ends Freelens dev, runs the sessions one file in each invocation of Vitest with the reporter of
+// the pass, and writes the report. It writes to no cluster: the fixtures are applied through the scripts, which check
+// their target ("Safety").
 
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -121,8 +121,8 @@ const MACHINE = {
   ),
 };
 // The limits of P2, revised from the measures of three runs, the first form on a workstation with Linux and 16 CPUs at
-// 55e2f0a and the first two runs of the workflow of the pass in CI (F7), each at least one and a half times the slowest
-// of them: a start of Freelens dev, 15 minutes for at most 10 seconds; the build, 5 minutes for under a second on the
+// 55e2f0a and the first two runs of the pass on hosted runners (F7), each at least one and a half times the slowest of
+// them: a start of Freelens dev, 15 minutes for at most 10 seconds; the build, 5 minutes for under a second on the
 // workstation; the apply of the fixtures of every state, 10 minutes for 206 seconds at most; the sessions of a walk on
 // the demo cluster, 40 minutes for 370 seconds at most (the walk 324, the two sessions of the real tier 17 and 29); and
 // on the cluster of the definitions 70 minutes, with the apply of the fixtures between the two laps of the walk (P6;
@@ -883,8 +883,8 @@ async function main(argv: readonly string[]): Promise<number> {
   );
 
   if (refused.length > 0) throw new ArgumentRefusal(refused.join("; "));
-  // The walks that the run asked, those of the full pass unless `--theme`, `--cluster` and `--walk-only` name them, as
-  // the last job of the workflow of the pass gives them from the inputs of a dispatch (P4, P16).
+  // The walks that the run asked, those of the full pass unless `--theme`, `--cluster` and `--walk-only` name them (P4,
+  // P16).
   return report(args.folders, reportRunOf(args));
 }
 

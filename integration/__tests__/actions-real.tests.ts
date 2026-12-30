@@ -3,11 +3,11 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// The session of the actions on the real project (SPEC-0018, "Tests", R2), a session of the real tier, which the job of
-// the real project of test-environment.yaml runs in Freelens dev on each release of the integration tests, and nothing
-// else runs (SPEC-0004, P33). It is the last of the tier, and the only one whose frame writes. The scripts make in
-// `freelens-capi-md`, whose topology says nothing of them, a MachineDeployment and a MachineSet of 0 replicas each, with
-// the templates of the MachineDeployment that the project has there (`apartFrom` of `actions-objects.ts`). For each:
+// The session of the actions on the real project (SPEC-0018, "Tests", R2), a session of the real tier, which the long
+// suite runs in Freelens dev, and nothing else (SPEC-0004, P33). It is the last of the tier, and the only one whose
+// frame writes. The scripts make in `freelens-capi-md`, whose topology says nothing of them, a MachineDeployment and a
+// MachineSet of 0 replicas each, with the templates of the MachineDeployment that the project has there (`apartFrom` of
+// `actions-objects.ts`). For each:
 //
 // 1. the view scales it from 0 to 1, and the project makes its Machine: `kubectl` reads one replica, then one available,
 //    and the row Available of the view follows with no reload;

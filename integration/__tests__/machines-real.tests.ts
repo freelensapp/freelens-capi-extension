@@ -4,10 +4,10 @@
  */
 
 // The session of the Machines on the real project (SPEC-0008, "With the real project", `machines-real.tests.ts`), a
-// session of the real tier, which the job of the real project of test-environment.yaml runs in Freelens dev on each
-// release of the integration tests, and nothing else runs (SPEC-0004, P33). It opens the cluster of the real project,
-// through the copy of the kubeconfig of the scripts that the profile of Freelens dev syncs, and compares the page of the
-// Machines and the details of a Machine with what kubectl, the tool of the project, reads through the scripts:
+// session of the real tier, which the long suite runs in Freelens dev, and nothing else (SPEC-0004, P33). It opens the
+// cluster of the real project, through the copy of the kubeconfig of the scripts that the profile of Freelens dev
+// syncs, and compares the page of the Machines and the details of a Machine with what kubectl, the tool of the project,
+// reads through the scripts:
 //
 // 1. the Machines of `freelens-capi-md` and of `freelens-capi-mp` in the list and in their details are those that
 //    `kubectl get machines --output wide` prints, with their Clusters, their Nodes, their addresses, their provider

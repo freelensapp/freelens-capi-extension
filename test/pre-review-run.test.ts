@@ -976,7 +976,7 @@ describe("the head of the report of a run of both forms (SPEC-0007, P14)", () =>
     const output = runFolder({ width: 1280, height: 900 });
 
     try {
-      // A walk of the second form beside the walk of the first, as the workflow of the pass runs them.
+      // A walk of the second form beside the walk of the first.
       mkdirSync(join(output, "high-contrast-dark"));
       appendFileSync(
         join(output, "run.jsonl"),

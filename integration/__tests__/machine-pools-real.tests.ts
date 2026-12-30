@@ -4,12 +4,11 @@
  */
 
 // The session of the MachinePools on the real project (SPEC-0010, "With the real project",
-// `machine-pools-real.tests.ts`), a session of the real tier, which the job of the real project of test-environment.yaml
-// runs in Freelens dev on each release of the integration tests, and nothing else runs (SPEC-0004, P33). It opens the
-// cluster of the real project, whose workload cluster `freelens-capi-mp` has one MachinePool of one replica, with a
-// Machine, since the development provider keeps them, and a Node that never becomes ready (TESTING.md, "The real
-// project"), and compares the page of the MachinePools and the details of that pool with what the tools of the project
-// read through the scripts:
+// `machine-pools-real.tests.ts`), a session of the real tier, which the long suite runs in Freelens dev, and nothing
+// else (SPEC-0004, P33). It opens the cluster of the real project, whose workload cluster `freelens-capi-mp` has one
+// MachinePool of one replica, with a Machine, since the development provider keeps them, and a Node that never becomes
+// ready (TESTING.md, "The real project"), and compares the page of the MachinePools and the details of that pool with
+// what the tools of the project read through the scripts:
 //
 // 1. the row of the pool, with the counters in the tooltip of its Replicas and the names in that of its Nodes, against
 //    `kubectl get machinepools` with a jsonpath: the replicas asked, the four counters of the status, the version of its

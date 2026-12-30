@@ -47,6 +47,9 @@
 // the pass before a milestone review takes each of the nine that it took, under its command (SPEC-0007, P8); with
 // TEST_THEME and TEST_THEME_VARIANT set it checks the theme that the profile names.
 //
+// In the short scope, that of a pull request (`scope.ts`), step 1 reads the trees of twelve states and step 9 does not
+// run.
+//
 // Step 1 holds while the fixtures are young: the session fails at its start, saying so, when the Clusters of the
 // fixtures were created more than 25 minutes before it (SPEC-0004, "Notes and deviations").
 //
@@ -78,6 +81,7 @@ import {
 } from "./extension-helpers";
 import { LARGE_NAMESPACE, largeCluster, warningPagesOf, warningPagesProblems } from "./large-cluster";
 import { KAMAJI_GROUP, kamajiRequests, requestLines, requestsBetween, secretRequests } from "./request-checks";
+import { SHORT_SCOPE, SHORT_SCOPE_TREES } from "./scope";
 import { checkTheme } from "./theme-shots";
 import {
   accessibilityOfTree,
@@ -195,6 +199,8 @@ interface RowLayout {
 
 const states = statesOf(["all"]);
 const namespaces = states.map((state) => state.namespace);
+// The states of step 1: every one, or those that the short scope reads.
+const treesRead = states.filter((state) => !SHORT_SCOPE || SHORT_SCOPE_TREES.includes(state.name));
 const repository = path.resolve(import.meta.dirname, "..", "..");
 
 // The namespace and the name of the Cluster of a state.
@@ -491,7 +497,7 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
       const { session, frame } = opened();
       const problems: string[] = [];
 
-      for (const state of states) {
+      for (const state of treesRead) {
         const { namespace, name } = clusterOf(state.name);
         const tree = await openTree(frame, namespace, name);
 
@@ -1749,7 +1755,7 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
     expect(failed).toEqual([]);
   });
 
-  describe("a large Cluster (9; P16, P22)", () => {
+  describe.skipIf(SHORT_SCOPE)("a large Cluster (9; P16, P22)", () => {
     const large = largeCluster(readFixtureSet(path.join(repository, FIXTURES_FOLDER, "healthy")));
     const machine = `cluster.x-k8s.io/Machine/${large.workers[199]}`;
     const machineSet = `cluster.x-k8s.io/MachineSet/${large.machineSet}`;

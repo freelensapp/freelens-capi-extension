@@ -61,6 +61,7 @@
     "test:integration:ip-addresses": "vitest run --config vitest.integration-ip-addresses.config.ts",
     "test:integration:actions": "vitest run --config vitest.integration-actions.config.ts",
     "test:real-project": "vitest run --config vitest.real-project.config.ts",
+    "test:long": "node e2e/scripts/long-suite.mts",
     "e2e:cluster:up": "node e2e/scripts/environment.mts up",
     "e2e:cluster:up:definitions": "node e2e/scripts/environment.mts up-definitions",
     "e2e:cluster:up:kamaji": "node e2e/scripts/environment.mts up-kamaji",

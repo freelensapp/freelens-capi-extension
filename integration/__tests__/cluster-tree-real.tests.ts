@@ -4,12 +4,12 @@
  */
 
 // The session of the tree on the real project (SPEC-0005, "With the real project", `cluster-tree-real.tests.ts`), a
-// session of the real tier, which the job of the real project of test-environment.yaml runs in Freelens dev on each
-// release of the integration tests, and nothing else runs (SPEC-0004, P33). It opens the cluster of the real project,
-// through the copy of the kubeconfig of the scripts that the profile of Freelens dev syncs, and compares the tree of its
-// two workload clusters, every node expanded, with what `clusterctl describe cluster` prints of them with
-// `--show-machinesets`, `--show-templates`, `--show-resourcesets`, `--echo` and `--grouping=false`, run by the scripts
-// with the pinned clusterctl, which checks for no newer one (kit, `docs/testing.md`, "Domain correctness"):
+// session of the real tier, which the long suite runs in Freelens dev, and nothing else (SPEC-0004, P33). It opens the
+// cluster of the real project, through the copy of the kubeconfig of the scripts that the profile of Freelens dev
+// syncs, and compares the tree of its two workload clusters, every node expanded, with what
+// `clusterctl describe cluster` prints of them with `--show-machinesets`, `--show-templates`, `--show-resourcesets`,
+// `--echo` and `--grouping=false`, run by the scripts with the pinned clusterctl, which checks for no newer one (kit,
+// `docs/testing.md`, "Domain correctness"):
 //
 // 1. every row of an object that the tool prints is a node of the tree with its kind and its name, under the node of
 //    the row that holds it in the tool, at its depth, the virtual rows Workers, ClusterResourceSets and Templates read as

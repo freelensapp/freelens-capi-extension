@@ -656,16 +656,9 @@ export function describedClusterRow(output: string, namespace: string, name: str
   ) as DescribedRow;
 }
 
-// The run of CI that captured a set, from the variables that GitHub Actions sets, or undefined outside CI.
-export function ciRun(env: Record<string, string | undefined>): string | undefined {
-  const { GITHUB_ACTIONS, GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT } = env;
-
-  if (GITHUB_ACTIONS !== "true" || !GITHUB_SERVER_URL || !GITHUB_REPOSITORY || !GITHUB_RUN_ID) return undefined;
-  return `${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT ?? "1"}`;
-}
-
-// What the README of a Kamaji set holds besides its objects: the versions, the run of CI, the row that
-// `clusterctl describe cluster` printed for its Cluster, and the files of the set as the capture wrote them.
+// What the README of a Kamaji set holds besides its objects: the versions, the run of CI that captured it, which a set
+// captured on a workstation has not, the row that `clusterctl describe cluster` printed for its Cluster, and the files of
+// the set as the capture wrote them.
 export interface KamajiReadmeDetails {
   versions: KamajiVersions;
   run: string | undefined;
@@ -706,7 +699,7 @@ export function kamajiReadme(
       : "The DevCluster has no endpoint.",
     run
       ? `Captured by the run ${run} of the workflow \`kamaji-capture.yaml\`.`
-      : "Captured outside CI, by no run of the workflow `kamaji-capture.yaml`.",
+      : "Captured on a workstation, by no run of CI.",
     `\`pnpm e2e:fixtures:capture:kamaji ${state.name}\` captures them again, on the cluster of the captures, and \`pnpm e2e:fixtures:up ${state.name}\` applies them to the cluster of the definitions (\`docs/development/TESTING.md\`).`,
   ].join(" ");
   const cleaning = [

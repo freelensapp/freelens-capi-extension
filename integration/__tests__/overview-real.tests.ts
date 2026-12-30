@@ -4,12 +4,11 @@
  */
 
 // The session of the overview on the real project (SPEC-0006, "With the real project", `overview-real.tests.ts`), a
-// session of the real tier, which the job of the real project of test-environment.yaml runs in Freelens dev on each
-// release of the integration tests. It opens the cluster of the real project, through the copy of the kubeconfig of
-// the scripts that the profile of Freelens dev syncs, with the namespace of the two workload clusters alone selected,
-// and compares the overview with the tools of the project, run by the scripts with the pinned clusterctl, its
-// configuration with the local repository of the scripts and no check for a newer clusterctl (kit, `docs/testing.md`,
-// "Domain correctness"):
+// session of the real tier, which the long suite runs in Freelens dev. It opens the cluster of the real project,
+// through the copy of the kubeconfig of the scripts that the profile of Freelens dev syncs, with the namespace of the
+// two workload clusters alone selected, and compares the overview with the tools of the project, run by the scripts
+// with the pinned clusterctl, its configuration with the local repository of the scripts and no check for a newer
+// clusterctl (kit, `docs/testing.md`, "Domain correctness"):
 //
 // 1. the providers: every row that `clusterctl upgrade plan` prints, NAME, NAMESPACE, TYPE and CURRENT VERSION, is a
 //    row of the part of the providers with the same label, namespace, type and version, and the part has no other row;

@@ -4,10 +4,10 @@
  */
 
 // The session of the health checks and of the drain rules on the real project (SPEC-0013, "With the real project",
-// `machine-health-checks-real.tests.ts`), a session of the real tier, which the job of the real project of
-// test-environment.yaml runs in Freelens dev on each release of the integration tests, and nothing else runs (SPEC-0004,
-// P33). It opens the cluster of the real project, through the copy of the kubeconfig of the scripts that the profile of
-// Freelens dev syncs, and compares the two pages with what kubectl, the tool of the project, reads through the scripts:
+// `machine-health-checks-real.tests.ts`), a session of the real tier, which the long suite runs in Freelens dev, and
+// nothing else (SPEC-0004, P33). It opens the cluster of the real project, through the copy of the kubeconfig of the
+// scripts that the profile of Freelens dev syncs, and compares the two pages with what kubectl, the tool of the
+// project, reads through the scripts:
 //
 // 1. the MachineHealthChecks of the workload clusters in the list are those that kubectl prints, with their Clusters, the
 //    healthy of their targets and whether they allow a remediation (`healthCheckDifferences` of `real-project-checks.ts`);

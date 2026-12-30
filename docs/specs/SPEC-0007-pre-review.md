@@ -1018,28 +1018,28 @@ on what `system` resolves to on its machine (F2).
   (.github/workflows/integration-tests.yaml:3-10, 353-360), and
   `pre-review-real.tests.ts` in the job of the real project, whose paths gain
   the files of the pass, on `main` and every night
-  (.github/workflows/test-environment.yaml:14-53); as amended on 2026-12-23, both
-  at night on `main` and by hand alone ("Notes and deviations"). This is the
-  pass as "one more suite of the views, taken by the same rule" (kit,
-  `docs/review.md`, "The pre-review pass"). There the walk shares the application, the profile and the
-  step with the other sessions, in the order that Vitest picks (R15), so two
-  things differ from the walk under the command: the resize of a column does not
-  run (P10), and a group of entries that would be opened past the window of the
-  fixtures fails its case, naming the window, where under the command it is
-  `not run` (P6). The step of the tests has 1500 seconds, which is also the
-  window, and takes 7.8 minutes today
+  (.github/workflows/test-environment.yaml:14-53); as amended on 2026-12-23 and
+  on 2026-12-30, both in the long suite, on a workstation ("Notes and
+  deviations"). This is the pass as "one more suite of the views, taken by the
+  same rule" (kit, `docs/review.md`, "The pre-review pass"). There the walk
+  shares the application, the profile and the step with the other sessions, in
+  the order that Vitest picks (R15), so two things differ from the walk under
+  the command: the resize of a column does not run (P10), and a group of entries
+  that would be opened past the window of the fixtures fails its case, naming
+  the window, where under the command it is `not run` (P6). The step of the
+  tests has 1500 seconds, which is also the window, and takes 7.8 minutes today
   (.github/workflows/integration-tests.yaml:348-354): the first pull request
   measures what the walk adds and revises the limit of the step, or gives the
   walk a step of its own after an apply of the fixtures, if the measure asks it
   (F7).
 - **In CI, in full**, in a workflow of its own,
-  `.github/workflows/pre-review.yaml`, which runs when it is dispatched, and
-  on a pull request that changes the workflow or the command; as amended on
-  2026-12-23, only when it is dispatched ("Notes and deviations"). It has a walk
-  for each theme and each cluster, eight in all, in seven jobs: those of
-  the cluster of the definitions on `ubuntu-24.04-arm`, as the integration
-  tests, and those of the demo cluster on `ubuntu-24.04`, as the real
-  project (.github/workflows/integration-tests.yaml:31;
+  `.github/workflows/pre-review.yaml`, which runs when it is dispatched, and on
+  a pull request that changes the workflow or the command; as amended on
+  2026-12-23, only when it is dispatched, and gone since 2026-12-30 ("Notes and
+  deviations"). It has a walk for each theme and each cluster, eight in all, in
+  seven jobs: those of the cluster of the definitions on `ubuntu-24.04-arm`, as
+  the integration tests, and those of the demo cluster on `ubuntu-24.04`, as the
+  real project (.github/workflows/integration-tests.yaml:31;
   .github/workflows/test-environment.yaml:149).
 
 The jobs of the workflow of the pass:
@@ -5390,6 +5390,28 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   namespace; with more than one the form has no namespace and asks nothing. No dry
   run leaves, since the name is missing. That question is the exception that
   SPEC-0018, "Safety", makes, by its path.
+- Amended by the decision of the maintainer of 2026-12-30 (SPEC-0002, "Notes and
+  deviations"), for P4 and P13: the workflow of the pass, `pre-review.yaml`, is
+  gone, since the long suites do not run on the hosted runners. The pass in full
+  runs on a workstation, with the first form of its command.
+- Decided while implementing on 2026-12-30, and not by the maintainer, to apply
+  it:
+  - the command keeps its three forms. The second and the third are for walks
+    made apart, against an application that is open already or on another
+    machine, and no workflow runs them: `test/workflows.test.ts` refuses one
+    that does;
+  - what the review of a milestone reads (P17) is the report of a full pass on a
+    workstation, from a clean checkout of the commit under review, which its
+    head names. So the last sentence of "In CI" of P13 and its 30 days hold no
+    more: the folder of the run stays on that machine until the outcome of the
+    review is recorded, and the report and the screenshots are brought to the
+    maintainer on a private page, as decided on 2026-12-01;
+  - the walk as a suite is a step of the long suite, on the cluster of the
+    definitions and among the sessions of the real project (TESTING.md, "The
+    long suite"): what the entries above say of the full scope, of the night and
+    of a run started by hand holds of that suite since then. A pull request that
+    changes a view, the catalog, the readers or the checks has the step `walk`
+    run on its branch before the merge.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

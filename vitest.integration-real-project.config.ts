@@ -6,9 +6,8 @@ import type { TestSpecification } from "vitest/node";
 
 // The sessions of the real tier in Freelens dev (SPEC-0004, "With the real project"; docs/development/TESTING.md,
 // "Tests of the real tier"), which open the cluster of the real project and reach it through the scripts of the test
-// environment. They are not part of `pnpm test:integration` and run only via `pnpm test:integration:real-project`,
-// which the job of the real project of test-environment.yaml runs, on each release of Freelens of the integration
-// tests, before it takes the environment down.
+// environment. They are not part of `pnpm test:integration` and run only via `pnpm test:integration:real-project`, a
+// step of the long suite.
 
 // The sessions that write a state of the real project last, after the others in the order that Vitest gives them, with
 // that of the IP addresses and of the runtime extensions, which makes objects of its own and removes them (SPEC-0015,

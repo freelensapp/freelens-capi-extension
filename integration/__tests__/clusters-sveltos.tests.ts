@@ -4,10 +4,10 @@
  */
 
 // S6 of SPEC-0001 (SPEC-0004, "With the real project", `clusters-sveltos.tests.ts`; P29), a session of the real tier,
-// which the job of the real project of test-environment.yaml runs in Freelens dev on each release of the integration
-// tests, and nothing else runs (P33): with the Sveltos extension installed next to this one, both list the same
-// Clusters, and neither watch disturbs the other. The Sveltos extension reads the Clusters at `v1beta1`, which only the
-// conversion webhook of the real project serves, and this one at `v1beta2`, each through a store of the host of its own.
+// which the long suite runs in Freelens dev, and nothing else (P33): with the Sveltos extension installed next to this
+// one, both list the same Clusters, and neither watch disturbs the other. The Sveltos extension reads the Clusters at
+// `v1beta1`, which only the conversion webhook of the real project serves, and this one at `v1beta2`, each through a
+// store of the host of its own.
 //
 // 1. It installs the Sveltos extension from the file of its official package, which the scripts download and check
 //    against its pin, from the Extensions page, with the `.sha256` beside it that the host checks it against, and

@@ -25,7 +25,7 @@ jobs:
     name: test environment pins
 
     runs-on: ubuntu-26.04-arm
-    timeout-minutes: 30
+    timeout-minutes: 20
 
     steps:
       - name: Checkout

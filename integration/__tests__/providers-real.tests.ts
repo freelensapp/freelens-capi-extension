@@ -3,11 +3,10 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// The session of the providers on the real project (SPEC-0016, "In Freelens", `providers-real.tests.ts`), a
-// session of the real tier, which the job of the real project of test-environment.yaml runs in Freelens dev on each
-// release of the integration tests, and nothing else runs (SPEC-0004, P33). It opens the cluster of the real project,
-// whose providers `clusterctl` installed (TESTING.md, "The real project"), and compares the page of the providers and the
-// details of one of them with what the tools of the project read through the scripts:
+// The session of the providers on the real project (SPEC-0016, "In Freelens", `providers-real.tests.ts`), a session of
+// the real tier, which the long suite runs in Freelens dev, and nothing else (SPEC-0004, P33). It opens the cluster of
+// the real project, whose providers `clusterctl` installed (TESTING.md, "The real project"), and compares the page of
+// the providers and the details of one of them with what the tools of the project read through the scripts:
 //
 // 1. the rows against `clusterctl upgrade plan`: the name, the namespace and the version of each provider, and no other
 //    row, each recorded by clusterctl with its controller available;

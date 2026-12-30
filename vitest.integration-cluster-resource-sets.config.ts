@@ -3,8 +3,8 @@ import { CLUSTER_RESOURCE_SETS_SESSIONS } from "./vitest.integration.config";
 
 // The session of the ClusterResourceSets in Freelens dev (SPEC-0014, "Tests", "In Freelens"), on the cluster of the
 // definitions, in a namespace of its own, with no state of the fixtures. It is not part of `pnpm test:integration` and
-// runs only via `pnpm test:integration:cluster-resource-sets`, which the integration workflow runs in a step of its own
-// of its full scope (docs/development/TESTING.md, "Continuous integration").
+// runs only via `pnpm test:integration:cluster-resource-sets`, a step of the long suite (docs/development/TESTING.md,
+// "The long suite").
 export default defineConfig({
   test: {
     name: "integration-cluster-resource-sets",

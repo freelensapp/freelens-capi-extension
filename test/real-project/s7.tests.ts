@@ -1,8 +1,8 @@
 // S7 of SPEC-0001 tried on the real project (SPEC-0003, "With the real project: S7", P32): a test of the real tier of
-// SPEC-0002, which the job of the real project of test-environment.yaml runs before it takes the environment down,
-// and nothing else runs (docs/development/TESTING.md, "Tests of the real tier"). It reaches the cluster of the real
-// project through the scripts of the test environment, which check it before every request and refuse any other,
-// and writes to it alone, in a namespace of its own that it deletes at the end with its objects:
+// SPEC-0002, which the long suite runs, and nothing else (docs/development/TESTING.md, "Tests of the real tier"). It
+// reaches the cluster of the real project through the scripts of the test environment, which check it before every
+// request and refuse any other, and writes to it alone, in a namespace of its own that it deletes at the end with its
+// objects:
 //
 // 1. a server-side dry run of a Cluster with neither reference nor topology;
 // 2. a Cluster with an infrastructure reference only, labelled for kindnet, which the ClusterResourceSet of the

@@ -4,9 +4,9 @@
  */
 
 // The session of the two extensions together (SPEC-0028, "Tests", "The two extensions together", P18), on the cluster
-// of the definitions with the fixtures, in the integration workflow: this extension next to the Kamaji extension of
-// the organization, whose panel in the details of the host is the view of a tenant, which the row Tenant of the
-// details of a Cluster and of the node of its control plane links (P17).
+// of the definitions with the fixtures, in the long suite: this extension next to the Kamaji extension of the
+// organization, whose panel in the details of the host is the view of a tenant, which the row Tenant of the details of
+// a Cluster and of the node of its control plane links (P17).
 //
 // 1. It installs the Kamaji extension from the file of its official package, which the scripts download and check
 //    against its pin, from the Extensions page, with the `.sha256` beside it that the host checks it against: both

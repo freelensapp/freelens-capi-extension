@@ -1646,7 +1646,8 @@ them with the details (Tests): the kit compares what a view says with what the
 tool of the project reports (kit, `docs/testing.md`, "Domain correctness"), and
 no job runs the provider after the capture.
 
-**P7.** Proposed: the capture runs in CI, in a workflow of its own,
+**P7.** Proposed, and amended on 2026-12-30, when the workflow went away ("Notes
+and deviations"): the capture runs in CI, in a workflow of its own,
 `kamaji-capture.yaml`, which runs only when it is dispatched, on a branch made
 for it, and never on a pull request, on `main` or at night: on `ubuntu-24.04`,
 an amd64 runner, the processor of the machine of the other captures (SPEC-0002,
@@ -3653,6 +3654,16 @@ these were decided while implementing it:
   Kubernetes of the tenant, and, where its text names them, the version of the
   upgrade and the one that was refused; `test/environment.test.ts` compares the
   README with the text that the scripts write for those versions.
+- Amended by the decision of the maintainer of 2026-12-30 (SPEC-0002, "Notes and
+  deviations"), for P7: the workflow of the captures, `kamaji-capture.yaml`, is
+  gone, with its artifact and the case that read its file. It ran once, on
+  2026-11-29, and captured the nine sets. A new capture runs on a workstation,
+  on Linux on amd64 (P2), with `pnpm e2e:cluster:up:kamaji` and
+  `pnpm e2e:fixtures:capture:kamaji <state>...`. Decided while implementing, and
+  not by the maintainer: the README of a set captured so says that no run of CI
+  captured it, and the nine keep the run that they name; and the pull request
+  that commits it gives the digests that the command printed, which its review
+  compares with those of the README, as P7 asks of the log of a run.
 
 The first revision of this draft took the facts of the first probe of the
 provider, L1 to L20, and of the probe of the host, H1 to H11, and the two

@@ -1,9 +1,8 @@
 import { defineConfig } from "vitest/config";
 
-// The tests of the real tier (docs/development/TESTING.md, "Tests of the real tier"), which write to the cluster of
-// the real project through the scripts of the test environment. They are not part of vitest.config.ts and run only
-// via `pnpm test:real-project`, which the job of the real project of test-environment.yaml runs before it takes the
-// environment down.
+// The tests of the real tier (docs/development/TESTING.md, "Tests of the real tier"), which write to the cluster of the
+// real project through the scripts of the test environment. They are not part of vitest.config.ts and run only via
+// `pnpm test:real-project`, a step of the long suite (docs/development/TESTING.md, "The long suite").
 export default defineConfig({
   test: {
     name: "real-project",

@@ -4,10 +4,9 @@
  */
 
 // The session of the MachineDeployments and of the MachineSets on the real project (SPEC-0009, "With the real project",
-// `machine-deployments-real.tests.ts`), a session of the real tier, which the job of the real project of
-// test-environment.yaml runs in Freelens dev on each release of the integration tests, and nothing else runs
-// (SPEC-0004, P33). It opens the cluster of the real project, whose workload cluster `freelens-capi-md` has one
-// MachineDeployment (TESTING.md, "The real project"), and compares the two pages and the details of that
+// `machine-deployments-real.tests.ts`), a session of the real tier, which the long suite runs in Freelens dev, and
+// nothing else (SPEC-0004, P33). It opens the cluster of the real project, whose workload cluster `freelens-capi-md`
+// has one MachineDeployment (TESTING.md, "The real project"), and compares the two pages and the details of that
 // MachineDeployment with what the tools of the project read through the scripts:
 //
 // 1. the row of the MachineDeployment, with the counters in the tooltip of its Replicas and in the section Replicas of

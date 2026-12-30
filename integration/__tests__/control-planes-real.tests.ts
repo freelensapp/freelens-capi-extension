@@ -4,11 +4,10 @@
  */
 
 // The session of the control planes on the real project (SPEC-0011, "With the real project",
-// `control-planes-real.tests.ts`), a session of the real tier, which the job of the real project of
-// test-environment.yaml runs in Freelens dev on each release of the integration tests, and nothing else runs (SPEC-0004,
-// P33). It opens the cluster of the real project, whose two workload clusters have a KubeadmControlPlane each
-// (TESTING.md, "The real project"), and compares the page of the control planes and the details of those two with what the
-// tools of the project read through the scripts:
+// `control-planes-real.tests.ts`), a session of the real tier, which the long suite runs in Freelens dev, and nothing
+// else (SPEC-0004, P33). It opens the cluster of the real project, whose two workload clusters have a
+// KubeadmControlPlane each (TESTING.md, "The real project"), and compares the page of the control planes and the
+// details of those two with what the tools of the project read through the scripts:
 //
 // 1. the row of each against `kubectl get kubeadmcontrolplanes`, with a jsonpath of its counters, its version, its
 //    `status.versions`, its initialization and its `Available` alone (`CONTROL_PLANE_PATH`), never the object whole, which

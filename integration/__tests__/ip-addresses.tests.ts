@@ -4,7 +4,7 @@
  */
 
 // The session of the IP addresses and of the runtime extensions in Freelens dev (SPEC-0015, "Tests", "In Freelens"), on
-// the cluster of the definitions, in the full scope alone. It reads the fixtures of `ip-addresses` and the ExtensionConfigs,
+// the cluster of the definitions, in the long suite. It reads the fixtures of `ip-addresses` and the ExtensionConfigs,
 // applied a few minutes before it: the tone of a claim that names no Cluster, or one that is not there, changes
 // `IP_ADDRESSES_WINDOW_SECONDS` seconds after the creation of the claim, and the session fails at its start, with the
 // command to run, when too little of that time is left. What it expects is in `ip-address-expectations.ts` and in
