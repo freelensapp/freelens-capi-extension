@@ -5409,7 +5409,9 @@ turns the artifacts of a run into one table for all its jobs, with the tests tha
 failed below it. It has no dependencies, so the jobs that run it install none. It
 runs in the job of the unit tests and in "integration tests", for the summary of
 the run, and in `test-report.yaml`, for the comment on the pull request: one for
-each workflow, which each run edits.
+each workflow, which each run edits. A run that uploaded nothing, as that of a
+branch made before its jobs did, has the words "No reports of the jobs." in the
+place of the table, and `test-report.yaml` does not fail on it.
 
 `test-report.yaml` is a workflow of its own, started by the end of the other two
 (`workflow_run`), because the run of a pull request of a fork has a token that

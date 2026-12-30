@@ -241,11 +241,11 @@ describe("the report of the tests", () => {
     ["integration-tests.yaml", "test-integration"],
   ];
 
-  function reportOf(name: string, files: Record<string, string>): string {
+  function reportOf(name: string, files?: Record<string, string>): string {
     const reports = join(folderOfReports, name);
 
-    mkdirSync(reports);
-    for (const [file, content] of Object.entries(files)) writeFileSync(join(reports, file), content);
+    if (files) mkdirSync(reports);
+    for (const [file, content] of Object.entries(files ?? {})) writeFileSync(join(reports, file), content);
 
     const { status, stdout, stderr } = spawnSync(
       process.execPath,
@@ -303,5 +303,13 @@ describe("the report of the tests", () => {
     expect(report).toContain("| ` unit tests ` | | | | | **no report** |");
     expect(report).toContain("| **All** | **0** | **0** | **0** | **0** | **failed** |");
     expect(report).not.toMatch(/\p{Extended_Pictographic}/u);
+  });
+
+  // The action that downloads the artifacts makes no folder when there is none.
+  it("says that there is none for a run that uploaded nothing, as that of a branch older than the reports", () => {
+    const report = reportOf("no-folder");
+
+    expect(report).toContain("No reports of the jobs.");
+    expect(report).not.toContain("| **All** |");
   });
 });
