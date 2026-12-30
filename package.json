@@ -79,6 +79,8 @@
     "demo:fleet": "node e2e/scripts/environment.mts fleet",
     "demo:down": "pnpm e2e:cluster:down",
     "pre-review": "node e2e/scripts/pre-review.mts",
+    "screenshots": "node e2e/scripts/screenshots.mts",
+    "screenshots:take": "vitest run --config vitest.screenshots.config.ts",
     "type:check": "pnpm type:check:sources && pnpm type:check:tests && pnpm type:check:tooling && pnpm type:check:integration && pnpm type:check:scripts && pnpm type:check:environments",
     "type:check:sources": "tsc -p src/main && tsc -p src/renderer",
     "type:check:tests": "tsc -p src/tsconfig.json",
