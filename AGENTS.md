@@ -387,7 +387,7 @@ pnpm demo:up                      # e2e:cluster:up, then how to open it in Freel
 pnpm demo:fleet [<cluster>...]    # The five workload clusters of the demo, each in a state of its own, on the real project; again from their start
 pnpm demo:down                    # Alias for e2e:cluster:down
 pnpm pre-review                   # The pass before a milestone review: Freelens dev in each theme, the walks, the report (SPEC-0007)
-pnpm pre-review walk --attach <endpoint> --profile <folder> --theme <name>:<variant> --cluster <cluster> --output <folder>
+pnpm pre-review walk --attach <endpoint> --profile <folder> --theme <name>:<variant> --cluster <cluster> --output <folder> [--packaged <extension>] # One walk of an application that is up, the official Freelens with the package of the extension too
 pnpm pre-review report <folder>... [--output <folder>] [--theme <name>:<variant>]... [--cluster <cluster>]... [--walk-only] # One report from the folders of several walks, against the walks that the run asked
 pnpm screenshots [--freelens <program>] [--extension <name or package>] [<picture>...] # The pictures of the README, in the official Freelens, over the fleet of the demo
 pnpm screenshots:take             # The same in the Freelens that is up, at FREELENS_CDP_URL

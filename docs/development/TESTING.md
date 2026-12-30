@@ -5233,7 +5233,10 @@ each with its unit test (SPEC-0007, P2, P13, P14, P16).
 - **The second form**, `pnpm pre-review walk`, is one walk against an
   application that whoever started it names with `--attach` and `--profile`, as
   one that is open already or on another machine; it writes records and no
-  report.
+  report. With `--packaged <extension>`, the name of the extension on npm or the
+  file of its package, that application is the official Freelens: the sessions
+  install the package in the place of this checkout, whose version it must have,
+  and the report has the version of Freelens from the application (SPEC-0027, P10).
 - **The third form**, `pnpm pre-review report <folder>...`, writes one report
   from the folders of several walks, judged against the walks that the run
   asked: those of the full pass, or those that `--theme`, `--cluster` and

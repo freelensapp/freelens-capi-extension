@@ -737,7 +737,7 @@ pnpm pre-review [--theme <name>:<variant>]... [--cluster <cluster>]...
 pnpm pre-review walk --attach <endpoint> --profile <folder>
                 --theme <name>:<variant> --cluster <cluster>
                 --output <folder> [--freelens <folder>] [--walk-only]
-                [--sizes <all|base>]
+                [--sizes <all|base>] [--packaged <extension>]
 pnpm pre-review report <folder>... [--output <folder>]
 ```
 
@@ -751,6 +751,7 @@ pnpm pre-review report <folder>... [--output <folder>]
 | `--sizes <all\|base>`      | Whether a walk takes the small and the large size of P12 beside 1280 by 900: `all`, or `base` for 1280 alone. A run in which no walk of a cluster takes `all` is narrowed by it (P16)                                                                                                                                                                                                                                              | The first form: `all` in the first theme of its run and `base` in the others. The second form: `base`                                                                                                                   |
 | `--attach <endpoint>`      | The second form alone: the endpoint of an application that the command did not start, which it then drives. The report says so (P14)                                                                                                                                                                                                                                                                                               | The second form does not run: no form attaches to an application that no argument named                                                                                                                                 |
 | `--profile <folder>`       | The second form alone: the folder that whoever started that application gave it as its profile                                                                                                                                                                                                                                                                                                                                     | The second form does not run                                                                                                                                                                                            |
+| `--packaged <extension>`   | The second form alone, for the official package of Freelens, whose profile is the folder `Freelens` of `--profile`: the name of the extension on npm, such as `@freelensapp/capi-extension@next`, or the file of its package. The sessions install it in the place of the checkout. It takes no `--freelens`                                                                                                                       |
 
 The first form is the pass on a workstation, and the full pass when it is
 given no `--theme`, no `--cluster` and no `--walk-only`. It owns the
@@ -5428,6 +5429,15 @@ control plane in both trees, the same in two runs and in two themes; and the pla
     of a run started by hand holds of that suite since then. A pull request that
     changes a view, the catalog, the readers or the checks has the step `walk`
     run on its branch before the merge.
+- Amended by SPEC-0027, P10, for P2 and P14: the second form takes `--packaged`,
+  for a walk of the official Freelens with the package of the extension. The
+  application is then one that somebody started from that package, so its profile
+  is the folder `Freelens` and not `FreelensDev`, and the command reads its version
+  from the application, since no checkout says it. The sessions install the package
+  that the argument names in the place of the checkout, keep the one that is there
+  when its version is that of the checkout, and refuse one of any other version,
+  whose code they were not written for. The head of the report names the two, and
+  "Measured" the version and the provenance that the card of the extension gives.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).
