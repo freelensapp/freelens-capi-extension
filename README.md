@@ -1488,6 +1488,7 @@ Extension in Freelens Dev" in [AGENTS.md](AGENTS.md).
 ```sh
 pnpm type:check
 pnpm test:unit
+pnpm build && pnpm package:check
 pnpm lint:check
 pnpm knip:check
 ```

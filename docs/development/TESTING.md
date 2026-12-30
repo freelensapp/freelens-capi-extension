@@ -5148,6 +5148,12 @@ remediation that never end.
 - `e2e-pins-check.yaml` runs `pnpm e2e:pins:check` when the pins or the scripts
   change.
 - `unit-tests.yaml` runs `pnpm test:unit`.
+- `check.yaml` runs `pnpm package:check` once it built the extension: the package
+  has the files that Freelens and npm need and no other, it names neither a folder
+  of a user nor the checkout that it was built from, the code of others in each
+  bundle is of the packages and under the licenses that the check lists, and each
+  file that Freelens loads is under its ceiling. A change that passes a ceiling
+  moves it, with the new size beside it.
 
 A push to a pull request ends the run of `integration-tests.yaml` and of
 `test-environment.yaml` that the push before it started. No workflow uploads the

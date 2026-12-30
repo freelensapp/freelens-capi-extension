@@ -44,6 +44,7 @@
     "knip:check": "pnpm \"/^knip:(?!check\\$)/\"",
     "knip:development": "pnpm knip",
     "knip:production": "pnpm knip --production --strict",
+    "package:check": "vitest run --config vitest.package.config.ts",
     "test": "pnpm test:unit",
     "test:unit": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",

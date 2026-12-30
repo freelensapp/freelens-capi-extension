@@ -73,6 +73,9 @@ jobs:
         if: steps.build-packages-2.outcome == 'failure'
         run: pnpm --color=always --stream build
 
+      - name: Check the package
+        run: pnpm --color=always --stream package:check
+
       - name: Check linters
         run: pnpm --color=always --stream lint:check
 

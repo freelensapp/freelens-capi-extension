@@ -6,9 +6,10 @@
   // read `renderer` at all, so the sources are listed instead. The Vitest
   // plugin adds vitest.config.ts, vitest.integration.config.ts,
   // vitest.integration-real-project.config.ts,
-  // vitest.integration-large.config.ts, vitest.real-project.config.ts and
-  // the test files of each, the tests, the sessions of the real tier and the
-  // session of the large management cluster among them.
+  // vitest.integration-large.config.ts, vitest.real-project.config.ts,
+  // vitest.package.config.ts and the test files of each, the tests, the sessions
+  // of the real tier, the session of the large management cluster and the checks
+  // of the package among them.
   "entry": [
     "vite.config.mjs",
     "src/main/index.ts!",
