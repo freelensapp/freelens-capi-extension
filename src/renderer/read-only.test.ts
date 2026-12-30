@@ -217,6 +217,8 @@ const LISTED_WRITES = [
     path: "/metadata/annotations/cluster.x-k8s.io~1paused",
     to: [null],
   },
+  // SPEC-0019, P7: the pause of the rollouts of a MachineDeployment, set or taken away.
+  { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/paused", to: [true, null] },
   // SPEC-0020, P2: the date of a restart, where no topology sets it.
   { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/rollout/after" },
   {

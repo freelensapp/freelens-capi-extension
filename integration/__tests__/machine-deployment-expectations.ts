@@ -484,6 +484,8 @@ function deploymentTexts(
     "capi-machine-deployment-version-reported": `${version}: ${machinesOf(counters[1])}`,
     "capi-machine-deployment-machine-counts": machines,
     "capi-machine-deployment-strategy-type": "RollingUpdate",
+    // The row that is always there, without its button (SPEC-0019, "Where the actions are").
+    "capi-machine-deployment-rollouts-value": "not paused",
     "capi-machine-deployment-remediation": `${NO_BOUND} ${CURRENT_REMEDIATES}`,
     ...Object.fromEntries(Object.entries(own).map(([end, text]) => [`capi-machine-deployment-${end}`, text])),
   };
@@ -740,7 +742,9 @@ export const EXPECTED_MACHINE_DEPLOYMENT_DETAILS: readonly ExpectedReplicaDetail
     name: "paused",
     texts: deploymentTexts("rollout-states", "paused", NO_TOPOLOGY, [1, 1, 1, 1, 0], "1 Machine: 1 Healthy", {
       "strategy-words": SURGE,
-      rollouts: "paused by spec.paused The rollouts stop, and the object still scales.",
+      "rollouts-value": "paused by spec.paused",
+      "rollouts-remarks":
+        "The rollouts stop, and the object still scales. No unhealthy Machine is replaced until the resume.",
       "no-current": "No MachineSet is the current one",
       remediation: `${NO_BOUND} No MachineSet is the current one, and so none remediates until the rollouts resume.`,
     }),

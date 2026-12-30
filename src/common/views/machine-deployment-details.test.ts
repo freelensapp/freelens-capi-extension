@@ -657,13 +657,59 @@ describe("Rollout: the instant, the pause and the revision (P9)", () => {
       },
     });
 
-    expect(onPage(PAUSED_ROLLOUTS).rollout.paused).toBe(true);
-    expect(quiet.rollout.paused).toBe(true);
+    expect(onPage(PAUSED_ROLLOUTS).rollout.rollouts).toEqual({
+      value: "paused by spec.paused",
+      remarks: [
+        "The rollouts stop, and the object still scales.",
+        "No unhealthy Machine is replaced until the resume.",
+      ],
+    });
+    // Its MachineSet is the current one still, and repairs (SPEC-0019, F12).
+    expect(quiet.rollout.rollouts).toEqual({
+      value: "paused by spec.paused",
+      remarks: ["The rollouts stop, and the object still scales."],
+    });
     // With none pending the model reads no Rollout paused (SPEC-0003, "Activity").
     expect(quiet.status.activities).toEqual([]);
-    expect(onPage(HEALTHY).rollout.paused).toBe(false);
+    expect(onPage(HEALTHY).rollout.rollouts).toEqual({ value: "not paused", remarks: [] });
     // The pause of its Cluster is another thing (fact 9).
-    expect(onPage(["paused"]).rollout.paused).toBe(false);
+    expect(onPage(["paused"]).rollout.rollouts).toEqual({ value: "not paused", remarks: [] });
+  });
+
+  it.each([
+    ["pending", { pending: [MACHINE_SET] }],
+    ["not read", { failures: { [MACHINE_SET]: [FORBIDDEN] } }],
+  ])("does not say that nothing repairs while the MachineSets are %s", (_what, options) => {
+    expect(onPage(PAUSED_ROLLOUTS, options).rollout.rollouts.remarks).toEqual([
+      "The rollouts stop, and the object still scales.",
+    ]);
+  });
+
+  it("offers a Pause or a Resume by the field, with what the model says of the object and of its Cluster (SPEC-0019, P7)", () => {
+    const pausingOf = (which: Which, options?: Options) => onPage(which, options).rollout.pausing;
+
+    expect(pausingOf(PAUSED_ROLLOUTS)).toMatchObject({ state: "offered", verb: "resume", from: true });
+    expect(pausingOf(ROLLING)).toMatchObject({
+      state: "offered",
+      verb: "pause",
+      from: null,
+      facts: { rollingOut: true, upgradeWaits: false },
+    });
+    expect(pausingOf(HELD)).toMatchObject({ facts: { upgradeWaits: true } });
+    // No topology sets the field (F10): a Cluster that was not read leaves the button on, and nothing is said of it.
+    for (const options of [{ pending: [CLUSTER] }, { failures: { [CLUSTER]: [FORBIDDEN] } }]) {
+      expect(pausingOf(HELD, options)).toMatchObject({ state: "offered", facts: { upgradeWaits: false } });
+    }
+  });
+
+  it("offers neither while its Cluster alone is being deleted (SPEC-0019, Where the actions are)", () => {
+    const { rollout } = onPage(HEALTHY, {
+      change: (_deployment, objects) => {
+        named(objects, "Cluster").metadata.deletionTimestamp = "2025-12-31T23:59:50Z";
+      },
+    });
+
+    expect(rollout.pausing).toMatchObject({ state: "off", why: "It is being deleted.", gone: false });
   });
 
   it("holds the revision of the MachineDeployment, and none for a missing or an empty one", () => {

@@ -264,9 +264,10 @@ each part shows is in [DESIGN.md](DESIGN.md).
 
 The tree of a Cluster ([SPEC-0005](../specs/SPEC-0005-cluster-tree.md)) reads,
 and writes nothing but what the buttons Scale and Restart rollout of the details
-of its workers and of its control plane, Pause, Resume and the Scale of each part
-of the topology in those of its root, and Delete and the marks of those of a
-Machine, write once you confirm it, as on their pages; what each part shows is in
+of its workers and of its control plane, Pause rollouts and Resume rollouts of
+those of a MachineDeployment, Pause, Resume and the Scale of each part of the
+topology in those of its root, and Delete and the marks of those of a Machine,
+write once you confirm it, as on their pages; what each part shows is in
 [DESIGN.md](DESIGN.md). No step asks for a restart.
 
 <!-- pre-review: cluster-tree demo-md -->
@@ -459,13 +460,16 @@ The two pages
 ([SPEC-0009](../specs/SPEC-0009-machine-deployments-and-machine-sets.md)) read,
 and write nothing but what a button of the details writes once you confirm it:
 Scale the number
-([SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md)), and Restart rollout
+([SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md)), Restart rollout
 the date of a MachineDeployment
-([SPEC-0020](../specs/SPEC-0020-restarting-a-rollout.md)). The MachineDeployment of
+([SPEC-0020](../specs/SPEC-0020-restarting-a-rollout.md)), and Pause rollouts and
+Resume rollouts its `spec.paused`
+([SPEC-0019](../specs/SPEC-0019-pause-and-resume.md)). The MachineDeployment of
 the demo has its number from the topology of its Cluster, so its button Scale
 writes there, in the Cluster. No step asks for a scaling or for a restart. What each part shows is in
 [DESIGN.md](DESIGN.md). Steps 6 to 8 write to the demo cluster with the tools of
-the project, so that the pages have something to follow.
+the project, step 7 with its button too, so that the pages have something to
+follow.
 
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: machine-deployments demo -->
@@ -562,7 +566,8 @@ the project, so that the pages have something to follow.
    `freelens-capi-md` have new names from then on.
 <!-- pre-review: none, the pause of a rollout, a write of the manual verification of SPEC-0009 -->
 7. **The rollouts paused.** Start another rollout with the last command of step
-   6, and pause it before it ends:
+   6, and pause it before it ends, with the button Pause rollouts of the row
+   Rollouts in its details, once you confirm it, or with:
 
    ```sh
    kubectl patch machinedeployments.cluster.x-k8s.io "$md" --namespace default \
@@ -572,8 +577,9 @@ the project, so that the pages have something to follow.
    While its Machines differ from the spec, the activity is Rollout paused, and
    the Status says "Paused by spec.paused of this MachineDeployment. The
    rollouts stop, and the object still scales."; the row Rollouts of the section
-   Rollout reads "paused by spec.paused". The same command with `false` in the
-   place of `true` lets the rollout go on to its end. clusterctl refuses to
+   Rollout reads "paused by spec.paused". Its button, which is Resume rollouts
+   now, or the same command with `false` in the place of `true`, lets the rollout
+   go on to its end; at rest the row reads "not paused". clusterctl refuses to
    restart a MachineDeployment that is paused, so start the rollout first.
 <!-- pre-review: none, a scale, a write of the manual verification of SPEC-0009 -->
 8. **A scale, through the topology.** The number of the workers is a field of

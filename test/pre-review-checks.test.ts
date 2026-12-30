@@ -1973,6 +1973,9 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
   const MACHINE_MARKS = '[data-testid="capi-machine-marks"]';
   const PAUSE = '[data-testid="capi-pause"]';
   const RESUME = '[data-testid="capi-resume"]';
+  // The button of the row Rollouts of a MachineDeployment, one of the two at a time (SPEC-0019, P7).
+  const PAUSE_ROLLOUTS = '[data-testid="capi-pause-rollouts"]';
+  const RESUME_ROLLOUTS = '[data-testid="capi-resume-rollouts"]';
   const ACCESS = '[data-testid="capi-details-section-access"] button';
   // The button with the name of a Node, a stop of Tab wherever a Machine or a MachinePool can be drawn (SPEC-0023, P1).
   const NODE = '[data-testid="capi-node-door"]';
@@ -2001,10 +2004,12 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
         ...(place === "node-details" ? [MACHINE_DELETE, MACHINE_MARKS] : []),
         ...(place === "cluster-details" ? [] : [NODE]),
         // The icons Pause and Resume, after the bin in the toolbar of a Cluster (SPEC-0019, P2). The panel and a node of the
-        // tree can be of a kind with Restart rollout, a stop of Tab on or off (SPEC-0020, P4).
+        // tree can be of a kind with Restart rollout and Scale, stops of Tab on or off (SPEC-0018, SPEC-0020, P4), and with
+        // Pause rollouts or Resume rollouts (SPEC-0019, P7).
         ...(place === "host-details" ? [] : [PAUSE]),
-        ...(place === "cluster-details" ? [] : [RESTART]),
+        ...(place === "cluster-details" ? [] : [PAUSE_ROLLOUTS, RESTART]),
         ...(place === "host-details" ? [] : [RESUME]),
+        ...(place === "cluster-details" ? [] : [RESUME_ROLLOUTS]),
         SCALE,
         UPGRADE,
         "button[data-capi-opens]",
@@ -2033,7 +2038,9 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
     expect(controlsOf("machine-deployment-details")).toEqual([
       ...EVENTS,
       '[data-testid="capi-machine-deployment-table-box"]',
+      PAUSE_ROLLOUTS,
       RESTART,
+      RESUME_ROLLOUTS,
       SCALE,
       "button[data-capi-opens]",
     ]);

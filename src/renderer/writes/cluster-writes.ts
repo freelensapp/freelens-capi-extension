@@ -117,6 +117,8 @@ export const ALLOWED_WRITES: readonly AllowedWrite[] = [
     path: "/metadata/annotations/cluster.x-k8s.io~1paused",
     to: [null],
   },
+  // The pause of the rollouts of a MachineDeployment (SPEC-0019, P7).
+  { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/paused", to: [true, null] },
   // The date of a restart, where no topology sets it (SPEC-0020, P2).
   { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/rollout/after" },
   {

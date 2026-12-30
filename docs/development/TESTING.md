@@ -277,7 +277,11 @@ the body of each request, with every `test` before every change, and the read
 after an answer that does not say what was written; `action-dialog.test.tsx`, a
 plan whose forms change while its confirmation is open; and
 `pause-button.test.tsx` with the tests of the drawers, which action each place
-offers.
+offers. For the rollouts of a MachineDeployment the same is in
+`src/common/views/rollout-pause.test.ts`, with the row, the action and its words
+on the MachineDeployments of the fixtures, and in
+`src/renderer/details/rollouts-item.test.tsx`, the row with its button and its
+confirmation.
 
 ## The test environment
 
@@ -2367,8 +2371,9 @@ Freelens"; SPEC-0018, "Tests").
   the sessions before it count the MachineDeployments and the Machines of that
   Cluster. With the steps of the other actions, which join it, its 25 cases took
   1452 seconds in CI on 2026-12-29, half of the step of these sessions; the walk
-  of the demo took 657. The four cases of the marks of a Machine came after that,
-  and are not measured yet.
+  of the demo took 657. The cases of the marks of a Machine, of the scaling through
+  a topology and of the pause of the rollouts came after that, and are not measured
+  yet.
 
 The development provider makes each Machine of a workload cluster a container
 of the machine that runs the session. The deletion of a worker and the creation
@@ -2810,10 +2815,10 @@ those of "Safety" what it writes; here is what each one checks.
   sections Rollout and Machines "Not read." with the message and the permission;
   and the Clusters refused, the Cluster column text on both pages, the row
   Desired "Not read.", the button Restart rollout off, since who sets the date is
-  not known (SPEC-0020, P4), and the KubeadmConfigTemplate text with why. Case 63,
-  between cases 35 and 36, has nothing refused, and presses Restart rollout on the
-  MachineDeployment of `without-topology`, which that identity may not patch
-  (SPEC-0020, D5). Case 37
+  not known (SPEC-0020, P4), and the KubeadmConfigTemplate text with why. Case 65,
+  between cases 35 and 36, has nothing refused, and presses Restart rollout, then
+  Pause rollouts, on the MachineDeployment of `without-topology`, which that
+  identity may not patch (SPEC-0020 and SPEC-0019, D5 of each). Case 37
   runs after case 43, before case 11, in the frame that may not list the definitions,
   with that of the DevMachineTemplates refused: the infrastructure machine
   template is text with why, the KubeadmConfigTemplate stays a button to its
@@ -4019,6 +4024,37 @@ On the real project, where each wait has its limit:
 What no session tries: a resume in the middle of a `clusterctl move`, which
 takes two management clusters, and a Cluster whose ClusterClass is gone, whose
 refusal was measured by hand (SPEC-0019, "Notes and deviations").
+
+### The steps of the pause of the rollouts
+
+Pause rollouts and Resume rollouts, of a MachineDeployment, are steps of the same
+sessions, in modules of the same form: `rollout-pause-steps.ts` for the cluster of
+the definitions, `rollout-pause-real-steps.ts` for the real project, and
+`rollout-pause-checks.ts`, which `test/rollout-pause-checks.test.ts` proves
+without a cluster (SPEC-0019, P7).
+
+On the definitions, each with the field put back at its end (D4):
+
+- a Pause of the MachineDeployment of `healthy`, which a topology owns, from its
+  page: one PATCH, the row "paused by spec.paused" with the focus on "Resume
+  rollouts", the rest of the object as it was, and its Cluster at the same
+  version;
+- a Resume of the paused one of `rollout-states`, from its node in the tree: the
+  field is gone, with no `false` in its place;
+- a Resume that names another tool that wrote the field last, which `kubectl`
+  plays, and whose field goes while the confirmation is open: nothing is left to
+  do, and nothing is sent.
+
+In the restricted session case 65, on the same object as Restart rollout and
+under the same access, reads that the confirmation of Pause rollouts names the
+permission and keeps its button off, with no PATCH (D5).
+
+On the real project (R3), on a MachineDeployment of its own under a
+MachineHealthCheck of its own: with the rollouts paused a change of its template
+makes no MachineSet for a minute, while `RollingOut` is `True`; a scale from 1 to
+2 makes a Machine; and a Machine marked for remediation is still there a minute
+later, with `OwnerRemediated` `False`, whose reason the step logs. The Resume then
+replaces them all.
 
 ### The steps of the restart of a rollout
 
@@ -6213,6 +6249,21 @@ only to objects that the run made or that its scripts brought up (SPEC-0019,
 - on the real project, to the Cluster `freelens-capi-md`, which they pause and
   resume, and to MachineDeployments outside its topology that the session makes.
   They end with nothing paused, also after a failure.
+
+The steps of the pause of the rollouts send one PATCH of `spec.paused` of a
+MachineDeployment for each Pause rollouts and each Resume rollouts that they
+confirm, and the same question for each confirmation:
+
+- on the definitions, to two MachineDeployments of the namespace of the session of
+  the actions, whose field `kubectl` puts back, also after a failure;
+- on the real project, to a MachineDeployment that they make beside that of the
+  session, `freelens-capi-md-actions-rollouts`, in `freelens-capi-md` and outside
+  its topology. Through `kubectl` they make a MachineHealthCheck that selects its
+  Machines alone and a copy of its infrastructure template, change the reference
+  of the MachineDeployment to that copy, scale it, and mark one of its Machines
+  with `cluster.x-k8s.io/remediate-machine`. Their end deletes the MachineHealthCheck,
+  the MachineDeployment and the copy, which have that one name, also after a
+  failure, and their start deletes first what a run that was killed left.
 
 `kubectl` makes the changes that stand for somebody else, on the cluster of the
 run and never on the current context.

@@ -21,7 +21,8 @@
 // 5. a MachineDeployment to 0, whose name must be typed (D6);
 // 6. the restart of a rollout (SPEC-0020, "Tests", D1 to D4), whose cases are those of `actions-restart.ts`;
 // 7. the pause and the resume of a Cluster (SPEC-0019, "Tests"), whose cases are those of `pause-steps.ts`, in a namespace
-//    of their own;
+//    of their own; then the pause and the resume of the rollouts of a MachineDeployment (its D4), from
+//    `rollout-pause-steps.ts`, on two objects of 1 to 6, each left as it was;
 // 8. the deletion of a Cluster, whose steps are in `deletion-steps.ts`, with objects in a namespace of their own (SPEC-0026,
 //    D1 to D5);
 // 9. the deletion of a Machine (SPEC-0021, "Tests", D1, D2 and D5), from `machine-deletion-steps.ts`, in a namespace of its
@@ -127,6 +128,7 @@ import { MACHINE_POOL_LIST, machinePoolDetailsOf, openMachinePoolsPage } from ".
 import { nodeVisitCases } from "./node-visits";
 import { pauseCases } from "./pause-steps";
 import { requestLines, requestsBetween, scaleRequests, secretRequests, v1beta1Requests } from "./request-checks";
+import { rolloutPauseCases } from "./rollout-pause-steps";
 import { topologyScalingSteps } from "./topology-scaling-steps";
 import { detailsOf, openTree, titleOf, until } from "./tree-page";
 import { upgradeSteps } from "./upgrade-steps";
@@ -908,6 +910,15 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
     apply: (namespace, objects) => void applyObjects(cluster, namespace, objects),
     remove: (namespace) => removeObjects(cluster, namespace),
     hold: (path) => holdRequest(opened().session, opened().frame, { method: "PATCH", path, at: "sent" }),
+  });
+
+  rolloutPauseCases({
+    opened,
+    kubectl: cluster.kubectl,
+    namespace: ACTIONS_NAMESPACE,
+    wrote: console.log,
+    step,
+    dialog: { confirm, cancel, untilState, notificationsOf },
   });
 
   deletionCases({ cluster, opened, named });

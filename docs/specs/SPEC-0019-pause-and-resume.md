@@ -77,10 +77,12 @@ Paths that begin with the name of a kind are under `core/reconcilers/`, and
   Machine kept its phase `Running` and its `Deleting` `False`, with the deletion
   timestamp alone to tell it (measured), and the Machines of a deleted
   MachineDeployment have no timestamp yet
-  (`machinedeployment/machinedeployment_controller.go:189,226`). Inference,
-  until R2 measures it: a pause also holds a deletion that has begun, at the
-  step that it had reached, but not what was already asked of the
-  infrastructure. Nothing takes a deletion back (inference).
+  (`machinedeployment/machinedeployment_controller.go:189,226`). A pause also
+  holds a deletion that has begun, at the step that it had reached (measured by
+  R2 on 2026-12-30: a MachineDeployment whose Machine a hook held stayed for a
+  minute once the hook was gone, and all of it went at the resume), but not what
+  was already asked of the infrastructure (inference). Nothing takes a deletion
+  back (inference).
 - **F6. When they notice.** The objects of F1 and those of the development
   provider said `Paused` `True` within a second of the pause, and `False` within
   a second of the resume, the MachineHealthChecks after 7 (measured, with no
@@ -134,8 +136,10 @@ Paths that begin with the name of a kind are under `core/reconcilers/`, and
   halfway leaves the Machines of the old one with no repair; and while a change
   waits that has no MachineSet, the revision of the MachineDeployment is empty
   (measured; `machinedeployment/machinedeployment_controller.go:486-487`) and no
-  Machine of it is repaired (inference, until R3 measures it). In an upgrade the
-  MachineDeployments whose turn comes after can wait too (inference:
+  Machine of it is repaired (measured by R3 on 2026-12-30: a minute after its
+  mark, `OwnerRemediated` of a Machine was `False`, `CannotBeRemediated`, and it
+  went at the resume, with the others). In an upgrade the MachineDeployments
+  whose turn comes after can wait too (inference:
   `exp/topology/desiredstate/desired_state.go:1156-1160`).
 - **F13. The webhooks.** None has a rule on the pause. That of a Cluster with a
   topology validates it whole at each update, so a pause and a resume are both
@@ -582,3 +586,96 @@ milestone 3 and not by the maintainer:
   mark is set too, on an object that may have no annotations (SPEC-0018, "Notes
   and deviations"). Decided while implementing the requests, under the
   delegation for milestone 3 and not by the maintainer.
+
+Decided while implementing the second pull request, under the delegation for
+milestone 3 and not by the maintainer:
+
+- **The module** of the rollouts is `src/common/views/rollout-pause.ts`, and not
+  `pause.ts`, which is of the Cluster: the two share the type of the plan and the
+  words of the states of the confirmation, and no function.
+  So the cases of U2 and U3 for them are in `rollout-pause.test.ts` and in
+  `rollouts-item.test.tsx`.
+- **How many are up to date** is read from the counters of the status,
+  `upToDateReplicas` of `replicas`, those of the section Replicas beside the row,
+  and not from the Machines, which a view may not read.
+- **When that is not known** the table of the words has a sentence more: "Its
+  rollout starts at once if a change of its template waits: how many of its
+  Machines are up to date is not known here." It is said when a counter is not
+  written, when the status is older than the spec, and when the counters are equal
+  while the model says that a change waits, by Rollout paused or, under
+  `OnDelete`, by its note that Machines differ from the spec: `RollingOut` and the
+  counters do not agree for about a second after a change (measured on a real
+  project). From the generation observed, at 0.08 seconds, to `RollingOut`, at
+  1.07, the counters are still those of before: there the revision of the
+  MachineDeployment tells. While its rollouts are paused the controller empties it
+  for a change that has no MachineSet, and writes it before the generation that it
+  observed (measured that it is emptied; the order is an inference from
+  `machinedeployment/machinedeployment_controller.go:213-227,486-487` and
+  `util/patch/patch.go:167-183`). So an empty revision, or none, counts as a change
+  that waits. A change back to the template of a MachineSet that is still there has
+  a revision at once, and is not told by it.
+- **"The upgrade of the Cluster waits for it."** is said of a MachineDeployment of
+  the topology alone, by its label `topology.cluster.x-k8s.io/owned`: the upgrade
+  of a Cluster goes over those, and waits for no other
+  (`exp/topology/desiredstate/desired_state.go:205-210,1156-1160`). And only while
+  it is not done with the upgrade: its version is not that of the topology, or its
+  status does not report all its Machines at it, since the project waits for a
+  Machine of another version and for nothing else
+  (`internal/topology/check/upgrade.go:34-66`; `desired_state.go:1133-1137`). With
+  no count of the Machines the line is said.
+- **Paused as a whole too**: nothing of the MachineDeployment is reconciled then,
+  its scaling and its deletion included (F1, F5), so the row "Always" of the table
+  is two lines. "A change of its template waits: no Machine is replaced for it." is
+  always said, and what goes on only while nothing pauses it as a whole. Its own
+  line reads "The MachineDeployment is paused as a whole too: until that pause ends
+  it neither rolls out nor scales, and its deletion waits."; of the repairs it says
+  nothing, since under the annotation of the MachineDeployment alone its MachineSets
+  go on. That line is said in the place of "The rollout stops halfway" and of "Its
+  rollout starts at once", as that of `OnDelete` is, and of the sentence for a
+  number that is not known, none of which would be true then. "All its Machines are
+  as its template asks." is still said when it holds. For the same reason the row
+  Rollouts, and the activity Rollout paused of the section Status, do not say then
+  that the object still scales.
+- **What goes on** reads "Scaling and deletions go on. Unhealthy Machines are
+  replaced until its template is changed during the pause: from then on none is,
+  until the resume.", and not "until such a change waits": in a rollout that the
+  pause stops halfway a change waits already, and the Machines of the new
+  MachineSet are still repaired (F12).
+- **Under `OnDelete`** its line is always said, for both actions, and "All its
+  Machines are as its template asks." beside it on a Resume when that holds. That
+  the number is not known is not said there: nothing starts at once.
+- **What turns the button off** is a deletion alone, and an object that is gone.
+  A Cluster that is loading or was not read does not, since no topology sets the
+  field (F10): what is not known of it is then not said.
+- **The titles** are "Pause the rollouts of MachineDeployment md-0" and "Resume the
+  rollouts of MachineDeployment md-0". No name is typed, and nothing stands under
+  what is not undone.
+- **"Who else writes"** names a manager for both actions, `clusterctl` too: its
+  `alpha rollout pause` writes this field, and its `resume` leaves a `false`
+  (measured on a real project), which a Pause tests and replaces.
+- **Pause rollouts and Resume rollouts are one button** whose words change, so
+  that the focus stays on it.
+- **An open confirmation keeps the action that it was opened with**, and rests on
+  the field alone. With nothing left to do it says "Its rollouts are paused
+  already." or "Its rollouts are not paused any more.", with no button.
+- **D5 of a MachineDeployment** is a part of case 65 of the restricted session,
+  that of Restart rollout, on the same object and under the same access.
+- **R3 makes a MachineDeployment of its own**, as R2 does, and not that of the
+  session, with a MachineHealthCheck and a copy of its infrastructure template.
+  The change of its template is the name of that copy, which rolls out and depends
+  on no image. The MachineHealthCheck is written whole, from the selector of the
+  MachineDeployment. After each write the step compares the rest of the spec, and
+  not of the annotations, since the controller changes that of the revision as the
+  rollouts go on.
+- **The order of the lines**: a Pause says what waits, then why no rollout goes on
+  by itself, or else that the rollout stops halfway, then the upgrade; a Resume
+  that all is as the template asks, when it holds, before the same reasons.
+- **"No unhealthy Machine is replaced until the resume."** is said once the
+  MachineSets of the MachineDeployment were read and none is the current one: with
+  none of them, or while they load or could not be read, the row does not say it.
+- **No session pauses a rollout halfway**: R3 pauses a MachineDeployment at rest and
+  changes its template after, so scenario 7 is not tried whole. "The rollout stops
+  halfway" is held by the unit cases, over the sets of the fixtures that are
+  rolling out.
+- **D4 has a case more**: another tool that wrote the field last is named, and a
+  field that goes while the confirmation of Resume is open leaves nothing to do.

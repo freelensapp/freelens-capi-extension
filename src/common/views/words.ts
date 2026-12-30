@@ -598,6 +598,50 @@ export const PAUSE_ACTION_WORDS = {
   notCounted: (kinds: string) => `Not counted: ${kinds}, which could not be read.`,
 } as const;
 
+// The words of the row Rollouts of a MachineDeployment, of its two buttons and of their confirmation (SPEC-0019, P7, "Where
+// the actions are", "What the confirmation says"; DESIGN.md, "Actions"). The word "Pause" alone is never one of them. The
+// states of the confirmation that the pause of a Cluster has too are those of `PAUSE_ACTION_WORDS`.
+export const ROLLOUT_PAUSE_WORDS = {
+  // Not a member `resume`, which would read as a method that writes (SPEC-0018, G8).
+  confirmPause: "Pause rollouts",
+  confirmResume: "Resume rollouts",
+  // The accessible name of the button, which holds the words that it shows.
+  pauseName: (name: string) => `Pause rollouts of MachineDeployment ${name}`,
+  resumeName: (name: string) => `Resume rollouts of MachineDeployment ${name}`,
+  pauseTitle: (name: string) => `Pause the rollouts of MachineDeployment ${name}`,
+  resumeTitle: (name: string) => `Resume the rollouts of MachineDeployment ${name}`,
+  // The row, where nothing pauses them; `MACHINE_DEPLOYMENT_WORDS.rolloutPaused` is its other value.
+  notPaused: "not paused",
+  noneRepaired: "No unhealthy Machine is replaced until the resume.",
+  // Why the button is off, and what the confirmation says of an object that went.
+  deleting: "It is being deleted.",
+  gone: "The MachineDeployment is not there any more.",
+  // Nothing is left to do.
+  pausedAlready: "Its rollouts are paused already.",
+  notPausedAnyMore: "Its rollouts are not paused any more.",
+  // What happens then.
+  pauseWaits: "A change of its template waits: no Machine is replaced for it.",
+  // Never while it is paused as a whole, which stops these too (SPEC-0019, F1, F5).
+  restGoesOn:
+    "Scaling and deletions go on. Unhealthy Machines are replaced until its template is changed during the pause: from then on none is, until the resume.",
+  stopsHalfway: "The rollout stops halfway, with Machines of two kinds. Those of the old one are not repaired.",
+  upgradeWaits: "The upgrade of the Cluster waits for it.",
+  resumeStarts: (upToDate: number, all: number) =>
+    `Its rollout starts at once: ${upToDate} of its ${all} ${all === 1 ? "Machine" : "Machines"} ${upToDate === 1 || all === 1 ? "is" : "are"} up to date.`,
+  // The counters are not written, or are older than the spec.
+  resumeNotKnown:
+    "Its rollout starts at once if a change of its template waits: how many of its Machines are up to date is not known here.",
+  allUpToDate: "All its Machines are as its template asks.",
+  onDelete: "Its strategy is OnDelete: a Machine is replaced only when somebody deletes it.",
+  pausedWhole:
+    "The MachineDeployment is paused as a whole too: until that pause ends it neither rolls out nor scales, and its deletion waits.",
+  // The notification (SPEC-0018, G7).
+  pauseAccepted: (name: string) => `Asked to pause the rollouts of MachineDeployment ${name}.`,
+  resumeAccepted: (name: string) => `Asked to resume the rollouts of MachineDeployment ${name}.`,
+  pauseAcceptedLate: (name: string) => `The rollouts of MachineDeployment ${name} are paused.`,
+  resumeAcceptedLate: (name: string) => `The rollouts of MachineDeployment ${name} are not paused any more.`,
+} as const;
+
 // The words of the button Restart rollout, of the row Rollout after and of the confirmation (SPEC-0020, "When it is off",
 // "What the confirmation says", "The row"; DESIGN.md, "Actions"). `n` is the Machines that are not deleting, undefined
 // while they were not read; a date in a sentence is the text of the object, which `DatedText` draws.

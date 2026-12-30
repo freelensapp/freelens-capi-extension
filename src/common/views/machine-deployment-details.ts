@@ -37,6 +37,7 @@ import {
 import { topologyRow, versionRows } from "./replica-sections";
 import { dateSetByOf, machinesOfSets, restartOf, rolloutAfterRowOf } from "./restarting";
 import { isCurrent, revisionOf } from "./revisions";
+import { rolloutsPauseOf, rolloutsRowOf } from "./rollout-pause";
 import { addressOf } from "./tree-address";
 import { MACHINE_DEPLOYMENT_DETAIL_WORDS } from "./words";
 
@@ -51,6 +52,7 @@ import type { ReplicaCounter } from "./replica-cells";
 import type { ReplicaDetailsInput, ReplicaReplicas, ReplicaTemplate } from "./replica-details";
 import type { TopologyRow, VersionRows } from "./replica-sections";
 import type { Restart, RolloutAfterRow } from "./restarting";
+import type { RolloutsPause, RolloutsRow } from "./rollout-pause";
 
 const CORE = "cluster.x-k8s.io";
 
@@ -120,8 +122,9 @@ export interface MachineDeploymentRollout {
   // `spec.rollout.after`, a row that is always there, and the button that ends it (SPEC-0020, P1, P7).
   readonly after: RolloutAfterRow;
   readonly restarting: Restart;
-  // Whether `spec.paused` is true.
-  readonly paused: boolean;
+  // The row Rollouts, which is always there, and its button (SPEC-0019, P7).
+  readonly rollouts: RolloutsRow;
+  readonly pausing: RolloutsPause;
   // The revision of the MachineDeployment; undefined with none or an empty one.
   readonly revision: string | undefined;
   readonly sets: RolloutSets;
@@ -322,6 +325,7 @@ function rolloutSection(
   const setBy = dateSetByOf(deployment, kind, cluster);
   const machines = machinesOfSets(sets, deployment);
   const { cluster: clusterStatus, controlPlane } = clusterStatusesOf(input, cluster);
+  const rows = setsOf(input, sets);
 
   return {
     strategy: strategyOf(deployment, sets),
@@ -333,9 +337,10 @@ function rolloutSection(
       machines,
       now + ahead,
     ),
-    paused: fieldsOf(deployment.spec)?.paused === true,
+    rollouts: rolloutsRowOf(deployment, status, rows.state === "rows" && !rows.hasCurrent),
+    pausing: rolloutsPauseOf(deployment, { status, clusterStatus }, cluster),
     revision: revisionOf(deployment) || undefined,
-    sets: setsOf(input, sets),
+    sets: rows,
   };
 }
 

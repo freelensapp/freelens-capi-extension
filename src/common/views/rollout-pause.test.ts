@@ -1,0 +1,512 @@
+import { describe, expect, it } from "vitest";
+import { CAPTURE, fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
+import { READ_NO_DEPLOYMENT } from "../../../test/provider-sources";
+import { treeSourceOf } from "../../../test/tree-sources";
+import { indexContext, machineDeploymentRowOf, StatusMemo } from "./context";
+import { machineDeploymentDetailsOf } from "./machine-deployment-details";
+import { REVISION_ANNOTATION } from "./revisions";
+import { goneRollouts, rolloutsPauseOf, rolloutsPlanOf, rolloutsRowOf } from "./rollout-pause";
+
+import type { KubeObjectData, MachineDeploymentObject, ObjectStatus } from "../status/index";
+import type { MachineClusterInput } from "./context";
+import type { MachineDeploymentRollout } from "./machine-deployment-details";
+import type { OfferedRollouts, RolloutsPause, RolloutsVerb } from "./rollout-pause";
+
+// The pause of the rollouts of a MachineDeployment (SPEC-0019, P7; U2, U3): the row, the action that it offers, its
+// request and each line of its confirmation, over objects written here and over every set of the fixtures. The words are
+// written here as the spec has them.
+
+const WAITS = "A change of its template waits: no Machine is replaced for it.";
+const GOES_ON =
+  "Scaling and deletions go on. Unhealthy Machines are replaced until its template is changed during the pause: from then on none is, until the resume.";
+const HALFWAY = "The rollout stops halfway, with Machines of two kinds. Those of the old one are not repaired.";
+const UPGRADE = "The upgrade of the Cluster waits for it.";
+const ALL = "All its Machines are as its template asks.";
+const NOT_KNOWN =
+  "Its rollout starts at once if a change of its template waits: how many of its Machines are up to date is not known here.";
+const ON_DELETE = "Its strategy is OnDelete: a Machine is replaced only when somebody deletes it.";
+const WHOLE =
+  "The MachineDeployment is paused as a whole too: until that pause ends it neither rolls out nor scales, and its deletion waits.";
+const STILL_SCALES = "The rollouts stop, and the object still scales.";
+const DELETED = "2025-12-31T23:59:50Z";
+
+interface Case {
+  /** `spec.paused`; undefined for one that is not set. */
+  readonly paused?: unknown;
+  readonly spec?: object;
+  readonly metadata?: object;
+  /** Its revision, as its annotation has it; "1" when the case says none. */
+  readonly revision?: string;
+  readonly counters?: object;
+  readonly does?: readonly string[];
+  readonly notes?: readonly string[];
+  readonly changed?: "yes" | "no" | "not-known";
+  readonly clusterDoes?: readonly string[];
+  readonly cluster?: MachineClusterInput;
+}
+
+const deployment = ({
+  paused,
+  spec,
+  metadata,
+  revision = "1",
+  counters = { replicas: 3, upToDateReplicas: 3 },
+}: Case = {}) =>
+  ({
+    apiVersion: "cluster.x-k8s.io/v1beta2",
+    kind: "MachineDeployment",
+    metadata: {
+      namespace: "ns",
+      name: "md-0",
+      uid: "uid-md-0",
+      annotations: { [REVISION_ANNOTATION]: revision },
+      ...metadata,
+    },
+    spec: { clusterName: "named", replicas: 3, ...(paused === undefined ? {} : { paused }), ...spec },
+    status: counters,
+  }) as unknown as KubeObjectData;
+
+const statusOf = (
+  activities: readonly string[],
+  notes: readonly string[] = [],
+  changed: Case["changed"] = "no",
+): ObjectStatus =>
+  ({
+    activities: { state: "read", activities: activities.map((name) => ({ name, state: "Progressing" })) },
+    pause: { asked: "none", said: "not-paused", changed },
+    notes: notes.map((code) => ({ code })),
+  }) as unknown as ObjectStatus;
+
+const clusterOf = (metadata: object = {}) =>
+  ({
+    object: { kind: "Cluster", metadata: { name: "md", ...metadata }, spec: { topology: { version: "v1.37.0" } } },
+  }) as unknown as MachineClusterInput;
+
+function pausingOf(given: Case = {}): RolloutsPause {
+  const { does = [], notes, changed, clusterDoes, cluster = clusterOf() } = given;
+
+  return rolloutsPauseOf(
+    deployment(given),
+    { status: statusOf(does, notes, changed), clusterStatus: clusterDoes && statusOf(clusterDoes) },
+    cluster,
+  );
+}
+
+function offered(pausing: RolloutsPause): OfferedRollouts {
+  if (pausing.state !== "offered") throw new Error(`The button is off: ${pausing.why}`);
+  return pausing;
+}
+
+const planOf = (verb: RolloutsVerb, given: Case = {}) => rolloutsPlanOf(verb, pausingOf(given));
+const pauseSays = (given: Case = {}) => planOf("pause", given).then;
+const resumeSays = (given: Case = {}) => planOf("resume", { paused: true, ...given }).then;
+
+const OWNED = { labels: { "topology.cluster.x-k8s.io/owned": "" } };
+const DELETE_ALONE = { rollout: { strategy: { type: "OnDelete" } } };
+
+describe("the row Rollouts (SPEC-0019, P7, Where the actions are)", () => {
+  it.each([
+    ["not set", undefined],
+    ["false", false],
+  ])("says that nothing pauses them while the field is %s, whatever is current", (_what, paused) => {
+    for (const noneCurrent of [true, false]) {
+      expect(rolloutsRowOf(deployment({ paused }), statusOf([]), noneCurrent)).toEqual({
+        value: "not paused",
+        remarks: [],
+      });
+    }
+  });
+
+  it("says what pauses them, and that no unhealthy Machine is replaced only while no MachineSet is current (F12)", () => {
+    const object = deployment({ paused: true });
+
+    expect(rolloutsRowOf(object, statusOf([]), false)).toEqual({
+      value: "paused by spec.paused",
+      remarks: [STILL_SCALES],
+    });
+    expect(rolloutsRowOf(object, statusOf([]), true)).toEqual({
+      value: "paused by spec.paused",
+      remarks: [STILL_SCALES, "No unhealthy Machine is replaced until the resume."],
+    });
+  });
+});
+
+describe("the row Rollouts of one that is paused as a whole too (SPEC-0019, F1)", () => {
+  it("does not say that it scales, and still says that nothing repairs", () => {
+    const object = deployment({ paused: true });
+
+    expect(rolloutsRowOf(object, statusOf(["Paused"]), false).remarks).toEqual([]);
+    expect(rolloutsRowOf(object, statusOf(["Paused"]), true).remarks).toEqual([
+      "No unhealthy Machine is replaced until the resume.",
+    ]);
+  });
+});
+
+describe("the action that the row offers (SPEC-0019, P7)", () => {
+  it.each([
+    ["not set", undefined, "pause", null],
+    ["false", false, "pause", false],
+    ["true", true, "resume", true],
+    ["no boolean", "true", "pause", null],
+  ])("with a field that is %s", (_what, paused, verb, from) => {
+    expect(pausingOf({ paused })).toMatchObject({
+      state: "offered",
+      verb,
+      from,
+      object: { kind: "MachineDeployment", namespace: "ns", name: "md-0", cluster: "md" },
+      target: {
+        group: "cluster.x-k8s.io",
+        version: "v1beta2",
+        resource: "machinedeployments",
+        kind: "MachineDeployment",
+        namespace: "ns",
+        name: "md-0",
+        uid: "uid-md-0",
+      },
+    });
+  });
+
+  it.each([
+    ["the MachineDeployment", { metadata: { deletionTimestamp: DELETED } }],
+    ["its Cluster", { cluster: clusterOf({ deletionTimestamp: DELETED }) }],
+  ])("is off while %s is being deleted, for both", (_what, given) => {
+    const off = { state: "off", why: "It is being deleted.", gone: false };
+
+    expect(pausingOf(given)).toMatchObject({ ...off, verb: "pause" });
+    expect(pausingOf({ ...given, paused: true })).toMatchObject({ ...off, verb: "resume" });
+  });
+
+  it.each(["pending", "not-read", "not-served", "not-found"] as const)(
+    "is on with a Cluster that is %s, by the name that the object gives it, and says nothing of it",
+    (cluster) => {
+      expect(offered(pausingOf({ cluster }))).toMatchObject({
+        object: { cluster: "named" },
+        facts: { upgradeWaits: false },
+      });
+    },
+  );
+
+  it("is off, and gone, once the object left the store, and keeps its verb", () => {
+    expect(goneRollouts(pausingOf({ paused: true }))).toEqual({
+      state: "off",
+      verb: "resume",
+      object: { kind: "MachineDeployment", namespace: "ns", name: "md-0", cluster: "md" },
+      why: "The MachineDeployment is not there any more.",
+      gone: true,
+    });
+  });
+});
+
+describe("what Pause rollouts says (SPEC-0019, What the confirmation says)", () => {
+  it.each<[string, Case, string[]]>([
+    ["nothing else", {}, [WAITS, GOES_ON]],
+    ["Rolling out", { does: ["Rolling out"] }, [WAITS, GOES_ON, HALFWAY]],
+    ["Scaling up alone", { does: ["Scaling up"] }, [WAITS, GOES_ON]],
+    ["its Cluster Upgrading", { metadata: OWNED, clusterDoes: ["Upgrading"] }, [WAITS, GOES_ON, UPGRADE]],
+    ["its Cluster that does another thing", { metadata: OWNED, clusterDoes: ["Rolling out"] }, [WAITS, GOES_ON]],
+    ["an upgrade of a topology that it is not of", { clusterDoes: ["Upgrading"] }, [WAITS, GOES_ON]],
+    [
+      "OnDelete, in the place of the rollout",
+      { spec: DELETE_ALONE, does: ["Rolling out"] },
+      [WAITS, GOES_ON, ON_DELETE],
+    ],
+    ["paused whole, in the place of the rollout", { does: ["Rolling out", "Paused"] }, [WAITS, WHOLE]],
+    ["OnDelete and paused whole", { spec: DELETE_ALONE, does: ["Paused"] }, [WAITS, ON_DELETE, WHOLE]],
+    [
+      "every other case",
+      { metadata: OWNED, does: ["Rolling out"], clusterDoes: ["Upgrading"] },
+      [WAITS, GOES_ON, HALFWAY, UPGRADE],
+    ],
+  ])("with %s", (_what, given, lines) => {
+    expect(pauseSays(given)).toEqual(lines);
+  });
+
+  // The Cluster asks for v1.37.0 (internal/topology/check/upgrade.go:34-66 of the project).
+  it.each<[string, boolean, string, object]>([
+    ["has the version before", true, "v1.36.4", { replicas: 2, versions: [{ version: "v1.36.4", replicas: 2 }] }],
+    [
+      "has the version, and a Machine of the one before",
+      true,
+      "v1.37.0",
+      {
+        replicas: 2,
+        versions: [
+          { version: "v1.36.4", replicas: 1 },
+          { version: "v1.37.0", replicas: 1 },
+        ],
+      },
+    ],
+    [
+      "has a Machine whose version is not reported",
+      true,
+      "v1.37.0",
+      { replicas: 2, versions: [{ version: "v1.37.0", replicas: 1 }] },
+    ],
+    ["does not say how many Machines it has", true, "v1.37.0", { versions: [{ version: "v1.37.0", replicas: 2 }] }],
+    ["does not say which versions they have", true, "v1.37.0", { replicas: 2, upToDateReplicas: 2 }],
+    ["is done with it", false, "v1.37.0", { replicas: 2, versions: [{ version: "v1.37.0", replicas: 2 }] }],
+    ["has the version and no Machine", false, "v1.37.0", { replicas: 0 }],
+  ])("that the upgrade waits, of one of the topology that %s: %s", (_what, waits, version, counters) => {
+    const spec = { template: { spec: { version } } };
+
+    expect(pauseSays({ metadata: OWNED, clusterDoes: ["Upgrading"], spec, counters }).includes(UPGRADE)).toBe(waits);
+  });
+});
+
+describe("what Resume rollouts says (SPEC-0019, What the confirmation says)", () => {
+  const starts = (count: string) => `Its rollout starts at once: ${count} up to date.`;
+  const counters = (upToDateReplicas?: number, replicas?: number) => ({ upToDateReplicas, replicas });
+
+  it.each([
+    [1, 3, "1 of its 3 Machines is"],
+    [0, 3, "0 of its 3 Machines are"],
+    [2, 3, "2 of its 3 Machines are"],
+    [0, 1, "0 of its 1 Machine is"],
+  ])("with %i of %i Machines up to date", (upToDate, all, count) => {
+    expect(resumeSays({ counters: counters(upToDate, all), does: ["Rollout paused"] })).toEqual([starts(count)]);
+  });
+
+  it("says that all are as the template asks when they are", () => {
+    expect(resumeSays()).toEqual([ALL]);
+  });
+
+  it.each<[string, Case]>([
+    ["no counter of those up to date", { counters: counters(undefined, 3) }],
+    ["no counter of all", { counters: counters(3) }],
+    ["no counter at all", { counters: {} }],
+    ["a spec that is newer than the status", { changed: "yes" }],
+    ["a status that does not say what it saw", { changed: "not-known" }],
+    ["some not up to date in a status that is older", { counters: counters(1, 3), changed: "yes" }],
+    ["equal counters while the model says that a change waits", { does: ["Rollout paused"] }],
+    ["equal counters while its revision is empty, before the model says it", { revision: "" }],
+  ])("does not say how many with %s", (_what, given) => {
+    expect(resumeSays(given)).toEqual([NOT_KNOWN]);
+  });
+
+  it.each<[string, Case, string[]]>([
+    ["OnDelete", { spec: DELETE_ALONE }, [ON_DELETE]],
+    ["a pause of the whole", { does: ["Paused"] }, [WHOLE]],
+    ["both", { spec: DELETE_ALONE, does: ["Paused"] }, [ON_DELETE, WHOLE]],
+  ])("says under %s that nothing starts at once, and still when all are as asked", (_what, given, lines) => {
+    expect(resumeSays({ ...given, counters: counters(1, 3) })).toEqual(lines);
+    expect(resumeSays({ ...given, changed: "yes" })).toEqual(lines);
+    expect(resumeSays(given)).toEqual([ALL, ...lines]);
+  });
+
+  it("never says under OnDelete that all are as asked while the model says that they differ", () => {
+    expect(resumeSays({ spec: DELETE_ALONE, notes: ["machines-differ-from-spec"] })).toEqual([ON_DELETE]);
+    expect(resumeSays({ spec: DELETE_ALONE, notes: ["another-note"] })).toEqual([ALL, ON_DELETE]);
+  });
+
+  it("says nothing of a rollout or of an upgrade, which are of a Pause", () => {
+    expect(resumeSays({ metadata: OWNED, does: ["Rolling out"], clusterDoes: ["Upgrading"] })).toEqual([ALL]);
+  });
+});
+
+describe("who else writes the field (SPEC-0018, G3)", () => {
+  const wrote = (manager: string, field = "f:paused") => ({
+    metadata: {
+      managedFields: [
+        { manager, operation: "Update", time: "2026-01-01T00:00:00Z", fieldsV1: { "f:spec": { [field]: {} } } },
+      ],
+    },
+  });
+
+  it.each(["pause", "resume"] as const)("is named for a %s, clusterctl too, when it can write it again", (verb) => {
+    const others = (given: Case) => planOf(verb, { ...given, paused: verb === "resume" }).others;
+
+    for (const manager of ["clusterctl", "another-tool"]) {
+      expect(others(wrote(manager))).toEqual([`${manager} wrote this field last, and can write it again.`]);
+    }
+    expect(others(wrote("Freelens"))).toEqual([]);
+    expect(others(wrote("kubectl-patch"))).toEqual([]);
+    expect(others(wrote("another-tool", "f:replicas"))).toEqual([]);
+    expect(others({})).toEqual([]);
+  });
+});
+
+describe("what is written (SPEC-0019, The requests)", () => {
+  const target = offered(pausingOf()).target;
+  const write = (from: boolean | null, to: true | null) => ({
+    verb: "patch",
+    target,
+    guards: [],
+    path: "/spec/paused",
+    label: "spec.paused",
+    from,
+    to,
+  });
+
+  it.each([
+    ["not set", undefined, null],
+    ["false", false, false],
+  ])("by a Pause of a field that is %s", (_what, paused, from) => {
+    expect(planOf("pause", { paused })).toEqual({
+      writes: [write(from, true)],
+      then: [WAITS, GOES_ON],
+      others: [],
+      notUndone: [],
+      confirm: "Pause rollouts",
+      accepted: "Asked to pause the rollouts of MachineDeployment md-0.",
+      acceptedLate: "The rollouts of MachineDeployment md-0 are paused.",
+      basis: JSON.stringify([from]),
+      changed: { words: "The pause changed while you were here.", button: "Show it as it is now" },
+    });
+  });
+
+  it("by a Resume, which takes the field away and leaves no false", () => {
+    expect(planOf("resume", { paused: true })).toEqual({
+      writes: [write(true, null)],
+      then: [ALL],
+      others: [],
+      notUndone: [],
+      confirm: "Resume rollouts",
+      accepted: "Asked to resume the rollouts of MachineDeployment md-0.",
+      acceptedLate: "The rollouts of MachineDeployment md-0 are not paused any more.",
+      basis: "[true]",
+      changed: { words: "The pause changed while you were here.", button: "Show it as it is now" },
+    });
+  });
+
+  it.each([
+    ["a Pause", "pause", true, true, "Its rollouts are paused already."],
+    ["a Resume of a field that is not set", "resume", undefined, null, "Its rollouts are not paused any more."],
+    ["a Resume of a field that is false", "resume", false, null, "Its rollouts are not paused any more."],
+  ] as const)(
+    "by %s with nothing left: a write that changes nothing, and no button",
+    (_what, verb, paused, to, words) => {
+      const plan = planOf(verb, { paused });
+
+      expect(plan.writes).toEqual([write(to, to)]);
+      expect(plan.changed).toEqual({ words });
+      expect(plan.then).toEqual([]);
+    },
+  );
+
+  it("is nothing once the button is off, with why, and never on the basis of a value of the field", () => {
+    const deleting = planOf("pause", { metadata: { deletionTimestamp: DELETED } });
+    const gone = rolloutsPlanOf("resume", goneRollouts(pausingOf({ paused: true })));
+
+    expect(deleting).toMatchObject({ writes: [], then: [], problem: "It is being deleted." });
+    expect(deleting.gone).toBeUndefined();
+    expect(deleting.changed).toEqual({ words: "It is being deleted." });
+    expect(gone).toMatchObject({ writes: [], then: [], gone: "The MachineDeployment is not there any more." });
+    expect(gone.problem).toBeUndefined();
+    expect(gone.changed).toEqual({ words: "The MachineDeployment is not there any more." });
+    for (const { basis } of [deleting, gone]) expect(["[null]", "[true]", "[false]"]).not.toContain(basis);
+  });
+
+  it("rests on the value of the field alone", () => {
+    const basis = (given: Case) => planOf("pause", given).basis;
+
+    expect(new Set([basis({}), basis({ paused: false }), basis({ paused: true })]).size).toBe(3);
+    expect(basis({ does: ["Rolling out"], counters: { replicas: 1 }, metadata: OWNED })).toBe(basis({}));
+  });
+});
+
+describe("the pause of the rollouts on every set of the fixtures", () => {
+  interface Found {
+    readonly state: string;
+    readonly name: string;
+    readonly rollout: MachineDeploymentRollout;
+  }
+
+  // The row and the action as the details of each MachineDeployment give them, from the reads of its set.
+  const found = STATES.flatMap((state): Found[] => {
+    const objects = fixtureSet(state) as unknown as KubeObjectData[];
+    const source = treeSourceOf(objects, { providers: READ_NO_DEPLOYMENT });
+    const index = indexContext({ ...source.objects, clusters: source.clusters });
+    const read = { index, now: CAPTURE, memo: new StatusMemo(), kinds: source.objects.tree?.providers };
+
+    return ofKind<MachineDeploymentObject>(objects as never, "MachineDeployment").map((object) => ({
+      state,
+      name: object.metadata.name ?? "",
+      rollout: machineDeploymentDetailsOf({ ...read, row: machineDeploymentRowOf(index, object, CAPTURE, read.memo) })
+        .rollout,
+    }));
+  });
+
+  const sayingOf = (line: string) =>
+    found
+      .filter(({ rollout: { pausing } }) => rolloutsPlanOf(pausing.verb, pausing).then.includes(line))
+      .map(({ name }) => name.replace("freelens-capi-", ""));
+
+  it("is on for each but the one that is deleted with its Cluster, and a Resume for the one that is paused", () => {
+    // Counted in the files.
+    expect(found).toHaveLength(
+      STATES.flatMap((state) => fixtureSet(state)).filter(({ kind }) => kind === "MachineDeployment").length,
+    );
+    expect(
+      found.filter(({ rollout: { pausing } }) => pausing.state === "off").map(({ state, name }) => [state, name]),
+    ).toEqual([["deleting", "freelens-capi-deleting-md-0-8dcql"]]);
+    expect(found.filter(({ rollout: { pausing } }) => pausing.verb === "resume").map(({ name }) => name)).toEqual([
+      "freelens-capi-rollout-states-paused",
+    ]);
+    for (const { name, rollout } of found) {
+      expect([name, rollout.rollouts.value]).toEqual([
+        name,
+        name.endsWith("rollout-states-paused") ? "paused by spec.paused" : "not paused",
+      ]);
+    }
+  });
+
+  it("says of the one whose rollouts are paused what waits, and that nothing repairs its Machines", () => {
+    const { rollouts, pausing } = found.filter(({ name }) => name.endsWith("rollout-states-paused"))[0].rollout;
+
+    expect(rollouts.remarks).toEqual([STILL_SCALES, "No unhealthy Machine is replaced until the resume."]);
+    expect(rolloutsPlanOf("resume", pausing).then).toEqual([
+      "Its rollout starts at once: 0 of its 1 Machine is up to date.",
+    ]);
+  });
+
+  it("says of a Pause what the model says of each and of its Cluster", () => {
+    expect(sayingOf(WAITS)).toHaveLength(found.length - 2);
+    // But of the two that are paused as a whole.
+    expect(sayingOf(GOES_ON)).toHaveLength(found.length - 4);
+    expect(sayingOf(HALFWAY)).toEqual([
+      "machine-states-md-0-h6t4w",
+      "rolling-out-md-0-t96dp",
+      "topology-states-md-0-rz8kw",
+    ]);
+    expect(sayingOf(ON_DELETE)).toEqual(["rollout-states-on-delete", "topology-states-md-1-jd5hr"]);
+    expect(sayingOf(WHOLE)).toEqual(["kamaji-paused-md-0", "paused-md-0-vzf8f"]);
+    expect(sayingOf(UPGRADE)).toEqual([
+      "scaling-up-held-md-0-fn7vm",
+      "topology-deferred-md-1-h4dxw",
+      "topology-deferred-md-2-r9gpz",
+      "topology-hook-blocked-md-0-5z68p",
+      "topology-pending-md-0-j8xwd",
+      "topology-pending-md-1-q2lpv",
+      "topology-pending-md-2-v5nqr",
+      "topology-pending-md-3-d9krs",
+      "topology-pending-md-4-t4zdj",
+      "topology-states-md-0-rz8kw",
+      "topology-states-md-1-jd5hr",
+      "upgrading-md-0-82krw",
+    ]);
+  });
+
+  it("knows how many Machines of each are up to date, but of the one with no status", () => {
+    const machinesIn = (end: string) =>
+      offered(found.filter(({ name }) => name.endsWith(end))[0].rollout.pausing).facts.machines;
+
+    expect(
+      found
+        .filter(({ rollout: { pausing } }) => pausing.state === "offered" && pausing.facts.machines === undefined)
+        .map(({ name }) => name),
+    ).toEqual(["freelens-capi-no-status-md-0"]);
+    expect(machinesIn("rolling-out-md-0-t96dp")).toEqual({ upToDate: 1, all: 3 });
+    expect(machinesIn("rollout-states-paused")).toEqual({ upToDate: 0, all: 1 });
+  });
+
+  it("asks for no name, and never calls its button Pause alone", () => {
+    for (const { rollout } of found) {
+      for (const verb of ["pause", "resume"] as const) {
+        const plan = rolloutsPlanOf(verb, rollout.pausing);
+
+        expect(plan.typedName).toBeUndefined();
+        expect(plan.confirm).toBe(verb === "pause" ? "Pause rollouts" : "Resume rollouts");
+      }
+    }
+  });
+});

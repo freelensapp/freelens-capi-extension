@@ -19,7 +19,8 @@ scaling a control plane, a
 MachineDeployment, a MachineSet or a MachinePool, in the topology of its Cluster
 where that sets the number, restarting the rollout of a MachineDeployment or of a KubeadmControlPlane whose
 date of rollout no topology sets, upgrading the Kubernetes version of a Cluster
-that has a topology, pausing and resuming a Cluster, deleting a Cluster or
+that has a topology, pausing and resuming a Cluster, pausing and resuming the
+rollouts of a MachineDeployment, deleting a Cluster or
 one Machine, and marking a Machine to go first, to be remediated or to be left
 out by its health checks ([Permissions](#permissions)).
 
@@ -370,6 +371,8 @@ of the cluster, and grants none.
 | Restart the rollout of a KubeadmControlPlane | `controlplane.cluster.x-k8s.io`                              | `kubeadmcontrolplanes`                                  | `patch`  | `spec.rollout.after`                                                                         | The same                                                                                   |
 | Pause a Cluster                              | `cluster.x-k8s.io`                                           | `clusters`                                              | `patch`  | `spec.paused`, set to `true`                                                                 | At the click, or the Enter, that confirms "Pause"                                          |
 | Resume a Cluster                             | `cluster.x-k8s.io`                                           | `clusters`                                              | `patch`  | `spec.paused` and the annotation `cluster.x-k8s.io/paused`, each taken away when it is there | At the click, or the Enter, that confirms "Resume"                                         |
+| Pause the rollouts of a MachineDeployment    | `cluster.x-k8s.io`                                           | `machinedeployments`                                    | `patch`  | `spec.paused`, set to `true`                                                                 | At the click, or the Enter, that confirms "Pause rollouts"                                 |
+| Resume the rollouts of a MachineDeployment   | `cluster.x-k8s.io`                                           | `machinedeployments`                                    | `patch`  | `spec.paused`, taken away                                                                    | At the click, or the Enter, that confirms "Resume rollouts"                                |
 | Delete a Cluster                             | `cluster.x-k8s.io`                                           | `clusters`                                              | `delete` | The whole object, with what Cluster API deletes after it                                     | At the click, or the Enter, that confirms "Delete Cluster"                                 |
 | Delete a Machine                             | `cluster.x-k8s.io`                                           | `machines`                                              | `delete` | The object                                                                                   | At the click, or the Enter, that confirms "Delete"                                         |
 | Mark a Machine to go first, or unmark it     | `cluster.x-k8s.io`                                           | `machines`                                              | `patch`  | The annotation `cluster.x-k8s.io/delete-machine`                                             | At the click, or the Enter, that confirms "Mark to go first" or "Unmark as first to go"    |
@@ -439,6 +442,20 @@ one that the confirmation showed, nothing is written, and the confirmation says
 so. A Cluster with a topology whose ClusterClass is not there can be neither
 paused nor resumed: Cluster API refuses every change of it, after a few seconds,
 and the confirmation shows its message.
+
+"Pause rollouts" and "Resume rollouts" are one button, which ends the row
+"Rollouts" of the section Rollout of the details of a MachineDeployment, wherever
+they show. While its rollouts are paused no Machine is replaced for a change of
+its template; its scaling and its deletions go on, unless it is paused as a whole
+too. An unhealthy Machine is replaced until the template is changed during the
+pause, and then not before the resume, and one of the old kind in a rollout that
+stopped halfway is not. What is written is the field of the MachineDeployment
+itself, also when the topology of the Cluster owns it, since no topology sets that
+field, and a resume leaves no `false` behind. The button is off, with the reason,
+while the MachineDeployment or its Cluster is being deleted. The replacement of what waited starts at once after a
+resume, whose confirmation says how many Machines are up to date, or that this is
+not known. Under the strategy `OnDelete`, and while the MachineDeployment is
+paused as a whole too, nothing starts by itself, and the confirmation says so.
 
 "Delete this Cluster" is the icon of a bin in the toolbar of the details of a
 Cluster, from its list and at the root of its tree. It is not in the details

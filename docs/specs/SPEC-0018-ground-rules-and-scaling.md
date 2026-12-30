@@ -1314,3 +1314,8 @@ button in Parts among them, and R1 and R3 on the real project at `v1.15.1`.
 - **A number that a failed case left** in a topology is put back by `kubectl`, with
   the same tests of the uid, of the name and of the value as the write of the
   extension.
+
+Amended by SPEC-0019, in its second pull request, for the list of allowed writes:
+`ALLOWED_WRITES` has `spec.paused` of `machinedeployments` too, to `true` or taken
+away. A `false` found in the read after a write counts as taken away there as for
+a Cluster.
