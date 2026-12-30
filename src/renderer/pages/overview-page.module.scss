@@ -125,7 +125,7 @@
   // "Why". 11.25em holds `KubeadmControlPlane`, the longest kind of a part.
   :global(.TableCell).kind {
     flex: 0 2 11.25em;
-    min-width: 4.8em;
+    min-width: 4.4em;
   }
 
   // The column of state gives its room last, and never under 10em, which holds "Unhealthy, in pr" in its badge: 12.25em
@@ -141,10 +141,10 @@
     min-width: 5em;
   }
 
-  // A number, under the title "Clusters", 51 px.
+  // A number, under the title "Clusters", 52 px, whole in every window.
   :global(.TableCell).number {
-    flex: 0 0 4.8em;
-    min-width: 4.8em;
+    flex: 0 0 5em;
+    min-width: 5em;
   }
 
   // "What is changing".

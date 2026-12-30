@@ -1493,12 +1493,15 @@ describe("the tables of the parts of the overview (SPEC-0006, P8 to P10)", () =>
   it.each([
     ["KubeadmControlPlane", why, "kind", 157, 653],
     ["Unhealthy, in progress", why, "health", 168, 653],
-    ["Clusters", why, "number", 67, 653],
-    ["Clusters", why, "number", 67, 412],
+    ["Clusters", why, "number", 68, 653],
+    ["Clusters", why, "number", 68, 429],
+    ["Clusters", why, "number", 68, 412],
     ["Provisioning 2m57s", changes, "activityPart", 154, 653],
     ["2026-12-30T16:16:00Z", changes, "since", 157, 653],
     ["control-plane-kubeadm", providers, "provider", 164, 902],
     ["v1beta2, v1beta1", providers, "contract", 123, 902],
+    ["Clusters", providers, "number", 68, 902],
+    ["Clusters", providers, "number", 68, 645],
   ])(
     'show "%s" whole in %s, column %s, which needs %s px, where the table has %s px',
     (_text, id, name, pixels, room) => {

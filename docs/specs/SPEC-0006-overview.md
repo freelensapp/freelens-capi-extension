@@ -5368,9 +5368,10 @@ stays:
   - a rule names the cell of the host too, as those of the details did already,
     and a unit case holds it for every table of the host that a view draws, seen
     failing on the stylesheet before;
-  - a column of numbers has the room of its title, those of kinds, of states and
-    of instants that of their longest usual word, and what a group rests on, the
-    part of the column Through and the namespace of a provider take the rest;
+  - a column of numbers has the room of its title, "Clusters", in every window,
+    those of kinds, of states and of instants that of their longest usual word,
+    and what a group rests on, the part of the column Through and the namespace
+    of a provider take the rest;
   - in a narrow window the columns of state give their room last, and never under
     10em, and Since gives its own first, since the activity beside it says for how
     long. The measure of "Why" at 1280 px above holds: its columns need 412 px at
