@@ -3,7 +3,7 @@
 // See "Test Reports" in AGENTS.md for the artifacts it reads and why the XML
 // is treated as untrusted.
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 // A comment has at most 65536 characters
@@ -100,7 +100,9 @@ if (linksFile) {
 const link = (job, text) => (urls.has(job) ? `[${text}](${urls.get(job)})` : text);
 
 const isReport = (files) => files.includes("job.txt") || files.some((file) => file.endsWith(".xml"));
-const entries = readdirSync(directory);
+// download-artifact makes no directory for a run with no artifact, as that of a
+// branch made before the jobs uploaded their reports
+const entries = existsSync(directory) ? readdirSync(directory) : [];
 
 // download-artifact extracts each artifact into a directory of its own, except
 // when its pattern matches a single one, which it extracts into the path itself
