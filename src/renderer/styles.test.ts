@@ -417,6 +417,25 @@ describe("the table of the parts of a topology in the details (SPEC-0012, P11, P
     expect(sumOf(drawn.slice(0, 4))).toBe(pixelsOf(/^\s*min-width: ([\d.]+em);/.exec(css)?.[1]));
     expect(sumOf(drawn)).toBe(pixelsOf(/^min-width: ([\d.]+em);$/.exec(declarationsOf(css, "&.upgradedParts"))?.[1]));
   });
+
+  // In Freelens 2.2.0 the box has 436 px in a drawer of 500, and `KubeadmControlPlane`, the longest kind of a part, takes
+  // 140 px beside the 16 of the padding of its cell.
+  it("holds the longest kind of a part on one line in a drawer of 500 px", () => {
+    const columns = drawn.slice(0, 4).map((name) => {
+      const [, shrink, basis] =
+        /flex: [\d.]+ ([\d.]+) ([\d.]+em);/.exec(declarationsOf(css, `:global(.TableCell).${name}`)) ?? [];
+
+      return { name, shrink: Number(shrink), width: pixelsOf(basis) };
+    });
+    const missing = columns.reduce((sum, { width }) => sum + width, 0) - 436;
+    const weights = columns.reduce((sum, { shrink, width }) => sum + shrink * width, 0);
+    const widths = new Map(
+      columns.map(({ name, shrink, width }) => [name, width - (missing * shrink * width) / weights]),
+    );
+
+    for (const [name, width] of widths) expect(width, name).toBeGreaterThanOrEqual(smallest(name));
+    expect(widths.get("topologyPart")).toBeGreaterThanOrEqual(140 + 16);
+  });
 });
 
 describe("the table of the handlers of an ExtensionConfig in the details (SPEC-0015, P11)", () => {

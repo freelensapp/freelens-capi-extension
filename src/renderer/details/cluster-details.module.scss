@@ -277,9 +277,10 @@ div.remark:not(:last-child) {
     overflow-wrap: anywhere;
   }
 
-  // 11em holds `KubeadmControlPlane` but for its padding, the longest kind of a part.
+  // 11.5em holds `KubeadmControlPlane`, the longest kind of a part, with its padding. In a narrow drawer the class and
+  // the versions give their room before it, since they break between words.
   :global(.TableCell).topologyPart {
-    flex: 1 1 11em;
+    flex: 1 0.1 11.5em;
     min-width: 7em;
   }
 
@@ -289,7 +290,7 @@ div.remark:not(:last-child) {
     min-width: 4.5em;
   }
 
-  // 7em holds a number of two digits and the button "Scale" on a line, in the room of the name (SPEC-0018, P2).
+  // 7em holds a number of two digits and the button "Scale" on a line (SPEC-0018, P2).
   :global(.TableCell).partReplicas {
     flex: 0 0 7em;
   }
