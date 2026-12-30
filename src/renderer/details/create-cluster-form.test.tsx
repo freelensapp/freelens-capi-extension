@@ -340,6 +340,54 @@ describe("the details of the new Cluster (SPEC-0024, After it)", () => {
     window.history.replaceState({}, "", before);
     expect(openCluster).not.toHaveBeenCalled();
   });
+
+  describe("do not open for a user who came back meanwhile", () => {
+    let hold: () => void;
+    let openCluster: ReturnType<typeof actionOf>["openCluster"];
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      ({ openCluster } = accepted(
+        new Promise((resolve) => {
+          hold = resolve;
+        }),
+      ));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    // A store has the Cluster, or the five seconds are over.
+    async function untilOver() {
+      await vi.advanceTimersByTimeAsync(500);
+      await act(async () => hold());
+    }
+
+    it("to the address of the form, after another one", async () => {
+      const before = window.location.href;
+
+      window.history.pushState({}, "", "#elsewhere");
+      await vi.advanceTimersByTimeAsync(500);
+      window.history.replaceState({}, "", before);
+      await untilOver();
+      expect(openCluster).not.toHaveBeenCalled();
+    });
+
+    it("to no action, after another one", async () => {
+      openAction(actionOf().action, document.body);
+      await vi.advanceTimersByTimeAsync(500);
+      closeAction();
+      await untilOver();
+      expect(openCluster).not.toHaveBeenCalled();
+    });
+
+    it("but open for one who stayed, and nothing goes on looking", async () => {
+      await untilOver();
+      expect(openCluster.mock.calls).toEqual([["default", "demo"]]);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
 });
 
 describe("the plan of the confirmation (SPEC-0024, The confirmation; P2, P4, P7, P8)", () => {
