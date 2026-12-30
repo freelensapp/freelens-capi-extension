@@ -120,7 +120,7 @@ Included:
 - The documents that this view changes, in the same pull request (kit,
   `docs/process.md`, "The loop"): DESIGN.md ("Navigation", the child of the
   root entry and the address of a MachinePool, and "Words", the words of this
-  view), AGENTS.md ("CRD KubeObject Pattern", the model of MachinePool),
+  view), ARCHITECTURE.md ("The models", the model of MachinePool),
   ARCHITECTURE.md ("What it reads"), TESTING.md (the fixture set that this
   view adds) and TRY-IT.md (the walk through this view on the demo), the
   README ("Supported APIs", the row of MachinePool, and "Permissions", what
@@ -2303,8 +2303,9 @@ merged, and raise the limit that they find there, never a lower one.
    project, the pass of SPEC-0007 with the new entries, which take the page,
    its sidebar entry and the panel out of `PENDING_VIEWS`, TESTING.md and
    TRY-IT.md, the comment of the step of the sessions of the real tier in
-   `.github/workflows/test-environment.yaml` and AGENTS.md, "Workflows", for
-   the write of the step of the scale ("With the real project"), and the
+   `.github/workflows/test-environment.yaml` and TESTING.md, "What each session
+   writes", for the write of the step of the scale ("With the real project"),
+   and the
    roadmap row Done. It follows the second, and not the third of SPEC-0008:
    the entry of the page of the Machines under the chip of a pool comes with
    the one of the two that is merged second ("The pass of SPEC-0007"). The
@@ -2715,7 +2716,8 @@ under the delegation for M2, each for the review of the milestone:
 - **The documents beside the spec.** README.md, "Permissions" lists what the
   page reads in this pull request, with the one field of P6 and the list of
   the kind of an infrastructure pool, which returns each object whole;
-  ARCHITECTURE.md and AGENTS.md say the same of the reads; DESIGN.md, "The
+  "What it reads" and "The page of the MachinePools" of ARCHITECTURE.md say the
+  same of the reads; DESIGN.md, "The
   status model in lists and details" keeps Machines for the Status cell of
   the node of a pool in the tree, which the second pull request changes, and
   "An address for the details" says that the references to a MachinePool keep
@@ -2925,8 +2927,8 @@ run of the full scope of `integration-tests.yaml` started by hand on its
 branch, and what it runs on the real project in a run of
 `test-environment.yaml` started the same way. A new session goes to the short
 scope only if that scope stays within about ten minutes with it, and inside the
-window of its one apply; else it goes to the full scope (TESTING.md, "What runs
-when"). The other sentences of this spec stay as approved.
+window of its one apply; else it goes to the full scope (TESTING.md, "What a
+pull request runs"). The other sentences of this spec stay as approved.
 
 Decided while implementing the move to Freelens 2.2 on 2026-12-25, under the
 delegation for M2: a reload of the watch of the MachinePools that fails keeps
@@ -3229,7 +3231,7 @@ M2, each for the review of the milestone:
   type-checked, and unit cases hold how it judges each word. It follows the
   references on `healthy`, on `deleting` and on the demo cluster, and of these
   the demo alone holds a pool, that of `freelens-capi-mp`, which it opens at
-  night or in a run started by hand (TESTING.md, "What runs when"). How the
+  night or in a run started by hand (TESTING.md, "The long suite"). How the
   spinner sits inside a line that a cell cuts, how the longest names and
   provider IDs wrap in the width of the drawer, and what a pool with hundreds
   of Machines or with thousands of Nodes costs show in Freelens alone: they are
@@ -3313,7 +3315,7 @@ under the delegation for M2, each for the review of the milestone:
   `pnpm test:integration:machine-pools`, and runs after the session of the Machines on
   the second apply of the fixtures, under a limit of 600 seconds. The limits of
   the steps of the short scope already fill the window of its one apply, so no
-  pull request runs it (TESTING.md, "The scopes of the integration tests").
+  pull request runs it (TESTING.md, "What a pull request runs").
 - **The session on the real project runs last but one.** It writes, as that of
   the Machines does, and that one, which deletes a worker, stays the last
   (`vitest.integration-real-project.config.ts`). It opens the window of the

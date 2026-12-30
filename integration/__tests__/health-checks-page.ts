@@ -5,8 +5,8 @@
 
 // The readers of the page of the health checks, of that of the drain rules and of the details of both (SPEC-0013), shared
 // by their session, by the restricted session and by that of the real project: what `list-page.ts` shares, with the cells
-// of the two kinds. A cell of a page is found by its test id, never by the class of its column (AGENTS.md, "Workflows").
-// Its name does not match `*.tests.ts`, so Vitest does not collect it as a session.
+// of the two kinds. A cell of a page is found by its test id, never by the class of its column (TESTING.md, "How a
+// session finds a cell"). Its name does not match `*.tests.ts`, so Vitest does not collect it as a session.
 
 import { extensionPageAddress } from "./extension-helpers";
 import { everyRow, openListPage, rowsOfList, sectionTexts } from "./list-page";

@@ -5,8 +5,8 @@
 
 // The readers of the page of the ClusterResourceSets and of the details of a ClusterResourceSet (SPEC-0014), shared by
 // their session and by the restricted session: what `list-page.ts` shares, with the cells of a set. A cell of the page is
-// found by its test id, never by the class of its column (AGENTS.md, "Workflows"). Its name does not match `*.tests.ts`,
-// so Vitest does not collect it as a session.
+// found by its test id, never by the class of its column (TESTING.md, "How a session finds a cell"). Its name does not
+// match `*.tests.ts`, so Vitest does not collect it as a session.
 
 import { extensionPageAddress } from "./extension-helpers";
 import { drawerDetailsOf, everyRow, openListPage, rowsOfList } from "./list-page";

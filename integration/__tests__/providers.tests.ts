@@ -5,7 +5,7 @@
 
 // The session of the providers on the cluster of the definitions (SPEC-0016, "Tests", "In Freelens"), a session of its
 // own, which reaches the app through `connectApp` and runs through `vitest.integration-providers.config.ts`
-// (docs/development/TESTING.md, "Integration tests"). Its steps, in their order:
+// (docs/development/TESTING.md, "The sessions on the fixtures"). Its steps, in their order:
 // 1. the list: a row for each provider, cell by cell, those of the definitions alone Not recorded; the first sort of
 //    Condition and that of Controller; the search by "Upgrading", by "Not recorded" and by the name of the Cluster of
 //    `healthy`; and the count of the Clusters after a change of the namespace filter, which leaves out no provider;

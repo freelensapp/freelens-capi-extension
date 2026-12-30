@@ -161,8 +161,9 @@ Included:
   kinds that the tree reads, the namespace of a class elsewhere and the
   refresh; the README, "Permissions", for the reads of the tree and what a list
   of KubeadmConfigs returns (P6); TRY-IT.md, the walk through the tree on the
-  demo; TESTING.md, the large Cluster and the sessions of the tree; AGENTS.md,
-  "Architecture", "Adding an API" and "Workflows", for the files, the models
+  demo; TESTING.md, the large Cluster and the sessions of the tree;
+  ARCHITECTURE.md, "The files" and "The models", and TESTING.md, "How the
+  sessions run", for the files, the models
   and the sessions of the tree; and the row of the roadmap.
 - The tests: unit, in Freelens on the fixtures of every state of SPEC-0002, with
   a restricted identity, and on the real project against `clusterctl`.
@@ -986,8 +987,8 @@ Two more points:
   holds the fields of R3.36 (A3). It departs from SPEC-0004, P1, whose models
   type the fields of the rules of SPEC-0003 alone, and from the one exception
   of "Adding an API" of AGENTS.md, which types those fields "and nothing else"
-  (AGENTS.md, "Adding an API"), by the fields that the tree follows; AGENTS.md
-  says so in the same pull request.
+  (ARCHITECTURE.md, "What no model types"), by the fields that the tree follows;
+  ARCHITECTURE.md says so in the same pull request.
 
 ### How the tree is built
 
@@ -2549,7 +2550,7 @@ of the list of the tree is the session's to measure: a step that needs the
 list to scroll reads it first. It finds a row once the tree
 shows only the rows that a search keeps, as the session of the Clusters learned
 to (SPEC-0004, "Notes and deviations"), and a cell by what it holds, never by
-the class of its column (AGENTS.md, "Workflows").
+the class of its column (TESTING.md, "How a session finds a cell").
 
 1. The tree of the Cluster of each state, opened by its address: every node of
    the expected trees is a row, once, under its node, at its depth, with its
@@ -2898,7 +2899,8 @@ the contract label of the definition for a control plane of a provider; and
   the restricted session is granted (`test/restricted-access.test.ts`), so that
   both read what they read before until the third part. Their types are the
   structs of the Go types of the release under their names, with the fields
-  that the tree follows alone ("Adding an API" in AGENTS.md): a kind with no
+  that the tree follows alone ("What no model types" in ARCHITECTURE.md): a kind
+  with no
   status types none, the specs of a KubeadmConfig and of its template type no
   field, and the six models have no short names, which their definitions do not
   give.

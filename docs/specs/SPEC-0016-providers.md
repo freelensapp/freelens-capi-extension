@@ -218,8 +218,8 @@ SPEC-0015 (SPEC-0008, P10), the last of the fourteen children of the root. Its
 one parameter is `details`, the manifest label of the provider whose details are
 open. The page lists providers, not the objects of a kind: so the `Provider` of
 `clusterctl` and the seven kinds of the operator stay out of `customResources`,
-and in the tree of the host (AGENTS.md, "CRD KubeObject Pattern"), and none gets
-a panel in the details of the host.
+and in the tree of the host (ARCHITECTURE.md, "The kinds of the Custom Resources
+tree"), and none gets a panel in the details of the host.
 
 The list is the `Table` of the host with sorting, under a header with the title,
 the count of the rows, the `NamespaceSelectFilter` of the host, as on the
@@ -497,9 +497,9 @@ operator or no inventory, and a `Ready` `False` whose Deployment writes no
 
 `integration/__tests__/providers.tests.ts`, run by
 `pnpm test:integration:providers` in the full scope alone, in a step of its own
-after the step of the tests (AGENTS.md, "Workflows"), as that of the Machines;
-it reads its rows within the ten minutes that the model gives a Provisioning
-(SPEC-0003, P14):
+after the step of the tests (TESTING.md, "What each session needs"), as that of
+the Machines; it reads its rows within the ten minutes that the model gives a
+Provisioning (SPEC-0003, P14):
 
 1. The list: each row against its expectation, written by hand, and the
    providers of the definitions alone, Not recorded; the sort by Condition and

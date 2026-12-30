@@ -2875,7 +2875,7 @@ second, and reads `src/common/parsers/` too.
   is started by hand, and no longer on a pull request that changes the code that
   the test loads: those paths start the job of the fixtures alone. A change to
   the status model that S7 proves has that workflow started by hand on its branch
-  (TESTING.md, "What runs when"). The test does not change.
+  (TESTING.md, "The long suite"). The test does not change.
 - Decided by the maintainer on 2026-12-25, amending "Scope" above, which left
   what `v1.15` changes to the drift watch at the start of a milestone: it enters
   inside M2. The test environment and the extension move to the latest `v1.15.x`

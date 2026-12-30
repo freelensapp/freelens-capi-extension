@@ -1766,7 +1766,8 @@ either process logs (AGENTS.md, "Workflows"):
    Cluster with the checkbox of its row, then opens the page of the extension:
    no remove button shows, before or after a click on a row (A7; P19). The
    sessions of the template open no page of the host, whose requests can log
-   errors of their own (AGENTS.md, "Workflows"); S5 is about these pages, so
+   errors of their own (TESTING.md, "What the session of the fixtures opens");
+   S5 is about these pages, so
    this session opens them, and an error that they log fails it as any other.
 4. The references (P18, P32): the infrastructure cluster opens the details of
    the host of the object of the development provider, at the version of its
@@ -1840,7 +1841,8 @@ Like every session, it fails on any error that either process logs (AGENTS.md,
 refusal arrives, by its status and its URL, as AGENTS.md asks of a response that
 a test expects ("Reading the console"), and by the frame that logged it and the
 page that frame shows, as the session of the fixtures decides a repeated key
-(AGENTS.md, "Workflows"; kit, `docs/testing.md`, "Checks worth trusting"), never
+(TESTING.md, "The keys that the host repeats"; kit, `docs/testing.md`, "Checks
+worth trusting"), never
 by a pattern for the whole session: the 403 of each list that a case refuses; of
 the GET of the definition that S2 refuses; and, in S2, of the list of the
 definitions that the host makes itself when the cluster connects
@@ -1959,7 +1961,8 @@ deviations"):
   cluster at once (TESTING.md, "The fixtures"), and the sessions of this view
   read several states at once. The session of the fixtures still opens the state
   that `TEST_FIXTURE_STATE` names, in its namespace, and changes nothing
-  (AGENTS.md, "Workflows"). Its step "Seed the Freelens dev profile", which
+  (TESTING.md, "What the session of the fixtures opens"). Its step "Seed the
+  Freelens dev profile", which
   writes one entry, a copy of the kubeconfig of the scripts
   (integration-tests.yaml:283-290), writes the entry of the restricted session
   next to it (P23).
@@ -2606,7 +2609,8 @@ No question is open.
   lists of the host name after the column and the page takes from its CSS
   module. The step now finds both rows with a search that keeps both, the start
   of their names, and the cell of the name by the name that it holds, and
-  AGENTS.md says how a session finds a cell of the page ("Workflows"). Once the
+  TESTING.md says how a session finds a cell of the page ("How a session finds a
+  cell"). Once the
   details of the host close over those of the extension, the address has no
   parameter `kube-details`, where step 4 expected it empty: the step takes its
   absence, or an empty one, and says so. After the first review of the second

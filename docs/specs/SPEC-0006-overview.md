@@ -64,7 +64,7 @@ prefix is in `kubernetes-sigs/cluster-api` at `v1.14.4`, and any other path is
 prefixed with the name of its source and a colon: `freelens:` for Freelens at
 `v2.1.0` and `cluster-api-operator:` for the Cluster API Operator at `v0.30.1`.
 `kit` is the Freelens extension kit at `v0.1.7`, the version at which this spec
-read it, though AGENTS.md follows `v0.1.9` since. The files of this repository,
+read it, though AGENTS.md follows `v0.1.10` since. The files of this repository,
 under `src/`, `integration/`, `e2e/`, `test/` and `.github/workflows/`, are
 named by their path in it, and its documents by their name and a section:
 AGENTS.md, and ROADMAP.md, TESTING.md, TRY-IT.md, ARCHITECTURE.md and DESIGN.md
@@ -179,8 +179,9 @@ Included:
   operator" and "Namespaces" say of the controllers; the README, "Permissions",
   for that read in every view (P20); TRY-IT.md, the walk through the overview on
   the demo; TESTING.md, the sessions of the overview, its large management
-  cluster and the Deployments of P21; AGENTS.md, "Architecture", "CRD KubeObject
-  Pattern" and "Workflows"; the workflows of CI (P19); the "Notes and
+  cluster and the Deployments of P21; ARCHITECTURE.md, "The files" and "What
+  each page reads", and TESTING.md, "How the sessions run"; the workflows of CI
+  (P19); the "Notes and
   deviations" of SPEC-0001, for the read of the Deployments of the providers
   (A2, A3, A12), of SPEC-0002, for the cluster without Cluster API of the test
   environment (P18), of SPEC-0003, for `controllers` (P24), of SPEC-0004, for
@@ -2687,8 +2688,8 @@ more than 25 minutes before it, the window in which their marks hold (SPEC-0004,
 "Notes and deviations"); it sets the metrics of the root page to 1280 by 900 CSS
 pixels (SPEC-0005, "In Freelens"); and it finds a row once the list shows only
 the rows that a search keeps, and a cell by what it holds, never by the class of
-its column (AGENTS.md, "Workflows"). It selects in the filter of the page the
-namespaces of every state, and reads what it expects from
+its column (TESTING.md, "How a session finds a cell"). It selects in the filter
+of the page the namespaces of every state, and reads what it expects from
 `overview-expectations.ts` at the time of the session.
 
 1. The entry and the page: the root entry "Cluster API" shows its two children,

@@ -6,8 +6,8 @@
 // The readers of the page of the ClusterClasses and of the details of a ClusterClass (SPEC-0012), shared by the session of
 // the ClusterClasses, the restricted session, the session of the real tier and the walk of the pass: what `list-page.ts`
 // shares, with the cells, the sections and the tables of a class. A cell of the page is found by its test id, never by the
-// class of its column (AGENTS.md, "Workflows"). Its name does not match `*.tests.ts`, so Vitest does not collect it as a
-// session.
+// class of its column (TESTING.md, "How a session finds a cell"). Its name does not match `*.tests.ts`, so Vitest does
+// not collect it as a session.
 
 import { extensionPageAddress } from "./extension-helpers";
 import { drawerDetailsOf, everyRow, openListPage, rowsOfList, searchList, sectionTexts } from "./list-page";

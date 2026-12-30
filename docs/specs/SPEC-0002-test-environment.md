@@ -678,19 +678,19 @@ fixtures, and the jobs of CI of the two tiers.
     so the next run of the schedule tries again. Only the runs before a run are
     read, so one that is started again does not read the runs that came after
     it. Only runs of the schedule are read, so a run started by hand, which
-    always runs the rest, is not counted either way (TESTING.md, "What runs
-    when"). Start again the last run of the schedule, not an older one: a run
+    always runs the rest, is not counted either way (TESTING.md, "The long
+    suite"). Start again the last run of the schedule, not an older one: a run
     reads only the run just before it. Unit cases run the script of the first
     job with a `gh` of their own (`test/environment.test.ts`);
   - the long suites are due by hand as well on the branch of an update of the
     operator of Cluster API or of a component of the test environment, and
-    before the merge of a change to what only they prove (TESTING.md, "What runs
-    when");
+    before the merge of a change to what only they prove (TESTING.md, "The long
+    suite");
   - this departs from the kit (`docs/testing.md`, "What runs when"), which runs
     on a pull request the suites that the changed files reach, and every suite on
     `main`: a fault that only the long suites find shows with the first run of
     the schedule after the merge, unless they were started by hand on the
-    branch. TESTING.md, "What runs when", says when that is due, and how to run
+    branch. TESTING.md, "The long suite", says when that is due, and how to run
     them on a workstation.
 - Amended by SPEC-0011, while implementing P16: three more sets written by
   hand, `control-plane-remediating`, `control-plane-single` and

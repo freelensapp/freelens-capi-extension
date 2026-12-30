@@ -6,7 +6,8 @@
 // The readers of the pages of the MachineDeployments and of the MachineSets and of the details of both (SPEC-0009), shared
 // by their session, the restricted session, the session of the real tier and the walk of the pass: what `list-page.ts`
 // shares, with the cells and the sections of the two kinds. A cell of a page is found by its test id, never by the class of
-// its column (AGENTS.md, "Workflows"). Its name does not match `*.tests.ts`, so Vitest does not collect it as a session.
+// its column (TESTING.md, "How a session finds a cell"). Its name does not match `*.tests.ts`, so Vitest does not
+// collect it as a session.
 
 import { extensionPageAddress } from "./extension-helpers";
 import { drawerDetailsOf, everyRow, openListPage, rowBySearch, rowsOfList, sectionTexts } from "./list-page";

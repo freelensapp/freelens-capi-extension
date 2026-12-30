@@ -127,7 +127,7 @@ Included:
 - The states that are not the happy one.
 - The documents that this view changes, in the same pull request (kit,
   `docs/process.md`, "The loop"): DESIGN.md ("Navigation", "Words", "What the
-  details never show"), AGENTS.md ("CRD KubeObject Pattern", "Adding an API",
+  details never show"), ARCHITECTURE.md ("The models", "What no model types",
   the model of ClusterClass and what it does not type), ARCHITECTURE.md ("What
   it reads"), TESTING.md (the fixture sets that this view adds) and TRY-IT.md
   (the walk through this view on the demo), the README ("Supported APIs", the
@@ -722,8 +722,9 @@ settings of an external patch are a map of strings (fact 5). A boolean, a
 word of a closed set and a name cannot hold one, which is the line that the
 decision draws. So the rule that the tree follows since M1, a name and
 nothing else (SPEC-0005, P20, and its note on the names of the variables and
-of the patches; DESIGN.md, "What the details never show"; AGENTS.md, "Adding
-an API"), is extended to the two lists of names that the tree does not read,
+of the patches; DESIGN.md, "What the details never show"; ARCHITECTURE.md, "What
+no model types"), is extended to the two lists of names that the tree does not
+read,
 the status of a class and the overrides of a topology, and to those members,
 and to nothing else ("Changes to the approved specs"). The questions of the
 task that ask more than these are answered by what the project writes
@@ -902,8 +903,9 @@ forbids reach them: `ClusterClassVariable`, `ClusterClassVariableMetadata`,
 `JSONPatchValue`, `ExternalPatchDefinition`, `ClusterClassStatusVariable` and
 `ClusterClassStatusVariableDefinition` (types:885-1292, 1293-1327, 1349-1521,
 1658-1706). It is the exception that AGENTS.md states to "every Go struct has
-a TypeScript interface" ("Adding an API", step 1), which AGENTS.md then names
-for this model. The types that a class shares with the kinds made from it,
+a TypeScript interface" ("Adding an API", step 1), which ARCHITECTURE.md, "What
+no model types", then names for this model. The types that a class shares with
+the kinds made from it,
 `MachineTaint`, `MachineReadinessGate`, `ObjectMeta` of a template, the
 conditions of a health check and the strategy of a rollout, are those of
 `src/renderer/api/types.ts`, added there where a model of M2 has not added
@@ -2656,7 +2658,7 @@ command that, on the real project alone, after the check of the target that
 every command of the scripts makes (TESTING.md, "Safety"), makes that
 workload cluster as the capture does, asks the upgrade, sets and removes the
 annotation when asked to, and removes its cluster at its end, with its row in
-"Common Commands" of AGENTS.md and in TESTING.md. Later, the recorded result:
+"Commands" of TESTING.md. Later, the recorded result:
 date, role, outcome.
 
 ### The pass of SPEC-0007
@@ -2806,8 +2808,8 @@ the third pull request of SPEC-0008 on `main` before all of them:
    "What the details never show", the README, "Permissions", for the reads
    of P13 and P14, the cases of `src/renderer/index.test.tsx` for the panel
    in the details of the host and its key of `PENDING_VIEWS` ("Tests"), and
-   the sentence of AGENTS.md, "Adding an API", on what the one module reads
-   ("Changes to the approved specs"). Its
+   the sentence of ARCHITECTURE.md, "What no model types", on what the one
+   module reads ("Changes to the approved specs"). Its
    reference to a KubeadmControlPlaneTemplate is text, which the eighth pull
    request of SPEC-0011 turns into the button of P8, and it teaches the walk
    the word `cluster-class`, as the second teaches it `class`. The module of
@@ -2831,7 +2833,8 @@ the third pull request of SPEC-0008 on `main` before all of them:
 
 - SPEC-0004, P1: the model of ClusterClass of `context-models.ts` is replaced
   by the model of this view; the status model reads the same fields through
-  it. AGENTS.md, "Adding an API", names the model among those that leave out
+  it. ARCHITECTURE.md, "What no model types", names the model among those that
+  leave out
   the variables and the patches, with the interfaces that it does not declare
   ("The model of a ClusterClass"). Its sentence "No model types a field that
   holds what a variable is set to", which goes on to say that one function
@@ -3331,8 +3334,8 @@ run of the full scope of `integration-tests.yaml` started by hand on its
 branch, and what it runs on the real project in a run of
 `test-environment.yaml` started the same way. A new session goes to the short
 scope only if that scope stays within about ten minutes with it, and inside the
-window of its one apply; else it goes to the full scope (TESTING.md, "What runs
-when"). The other sentences of this spec stay as approved.
+window of its one apply; else it goes to the full scope (TESTING.md, "What a
+pull request runs"). The other sentences of this spec stay as approved.
 
 Decided while implementing the move to Freelens 2.2 on 2026-12-25, under the
 delegation for M2, as in SPEC-0009: at `v2.2.0` a reload of a watch that fails

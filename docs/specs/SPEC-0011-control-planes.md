@@ -138,8 +138,8 @@ Included:
   that no set holds (P16).
 - The documents that this view changes, in the same pull request (kit,
   `docs/process.md`, "The loop"): DESIGN.md ("Navigation", "Words", "What the
-  details never show", "Departures from the kit"), AGENTS.md ("CRD KubeObject
-  Pattern", "Adding an API", the sentence on the fields of a
+  details never show", "Departures from the kit"), ARCHITECTURE.md ("The
+  models", "What no model types", the sentence on the fields of a
   KubeadmControlPlane),
   ARCHITECTURE.md ("What it reads"), TESTING.md and TRY-IT.md, the README
   ("Supported APIs" and "Permissions"), and the pass of SPEC-0007 (its
@@ -535,7 +535,8 @@ lines of the sources where this spec needs more than SPEC-0001 holds:
     show the metadata, the printer columns of the definition, the conditions
     painted by their status and the events (SPEC-0001, R7.3 to R7.6); their
     list of the KubeadmControlPlanes repeats the key of the two columns
-    titled Available (AGENTS.md, "Workflows"). `clusterctl describe cluster`
+    titled Available (TESTING.md, "The keys that the host repeats").
+    `clusterctl describe cluster`
     shows the control plane as one row, with its `Available`, else its
     `Ready`, its replicas and its counters, and its Machines under it, each
     with its `Ready` (SPEC-0001, R4.22). In the extension, the page of the
@@ -803,7 +804,7 @@ types `KubeadmControlPlaneTemplateSpec`, with `template`;
 those of the rollout, of the remediation and of the naming, are declared once,
 in the model of the KubeadmControlPlane, and `MachineReadinessGate`,
 `MachineTaint` and `ObjectMeta` are those of `src/renderer/api/types.ts`. The
-sentence of AGENTS.md, "Adding an API", that keeps the spec of a
+sentence of ARCHITECTURE.md, "What no model types", that keeps the spec of a
 KubeadmControlPlane out of the models but for named fields, names from now on
 the one field that stays out, in both kinds ("Changes to the approved specs").
 The view shows these fields, so it types them; none of them is a field of
@@ -929,8 +930,8 @@ kind, since the page lists more than one (P1); it collides with no title of
 the host. Of this page, `customResources` gains the model of
 KubeadmControlPlane alone ("The models"): the kinds of the providers are
 known only at run time and the KubeadmControlPlaneTemplate has no page, so
-both stay in the Custom Resources tree of the host (AGENTS.md, "CRD
-KubeObject Pattern"), as the ClusterClass leaves it with its own page
+both stay in the Custom Resources tree of the host (ARCHITECTURE.md, "The kinds
+of the Custom Resources tree"), as the ClusterClass leaves it with its own page
 (SPEC-0012, "The model of a ClusterClass"). The details keep the kind of their
 object, as the host writes it,
 "KubeadmControlPlane: <name>" (DESIGN.md, "Words").
@@ -2656,9 +2657,9 @@ the third pull request of SPEC-0008 on `main` before all of them:
 9. The session in Freelens, with the function of the 404 that it expects,
    `isExpectedNotFound` of `integration/__tests__/expected-refusals.ts`, its
    unit cases in `test/expected-refusals.test.ts`, how the error collector
-   of the sessions takes its expectations, and the lines of AGENTS.md
-   ("Architecture", "Workflows") and of TESTING.md that say what a session
-   leaves out of its errors; the cases of this view in the restricted
+   of the sessions takes its expectations, and the lines of ARCHITECTURE.md
+   ("The files"), of AGENTS.md ("Workflows") and of TESTING.md that say what a
+   session leaves out of its errors; the cases of this view in the restricted
    session, `clusters-restricted.tests.ts`, the session on the real project,
    the pass of
    SPEC-0007 with the new entries, which take the page, its sidebar entry and
@@ -2674,8 +2675,8 @@ the third pull request of SPEC-0008 on `main` before all of them:
 - SPEC-0004, P1: the model of KubeadmControlPlane of `context-models.ts` is
   replaced by the model of this view; the status model reads the same fields
   through it. SPEC-0004, "Safety" and "Tests", SPEC-0005, P6, SPEC-0008, P5
-  and AGENTS.md, "Adding an API", which name the fields of the spec of a
-  KubeadmControlPlane that the extension types, the replicas, the version,
+  and ARCHITECTURE.md, "What no model types", which name the fields of the spec
+  of a KubeadmControlPlane that the extension types, the replicas, the version,
   the reference to the template of its infrastructure machines and
   `spec.rollout.before.certificatesExpiryDays`: the model types every field
   of that spec but `kubeadmConfigSpec`, and the same of the template of a
@@ -3460,7 +3461,7 @@ milestone:
   six children of the root entry and the Custom Resources tree with no entry for
   the KubeadmControlPlanes, were type-checked and not run in Freelens before the
   pull request: the integration workflow runs both in its short scope, on every
-  pull request (TESTING.md, "The scopes of the integration tests").
+  pull request (TESTING.md, "What a pull request runs").
 
 Amended on 2026-12-23 (SPEC-0002, "Notes and deviations", which keeps the
 decision of the maintainer apart from what was decided while implementing it), as
@@ -3470,8 +3471,8 @@ run of the full scope of `integration-tests.yaml` started by hand on its
 branch, and what it runs on the real project in a run of
 `test-environment.yaml` started the same way. A new session goes to the short
 scope only if that scope stays within about ten minutes with it, and inside the
-window of its one apply; else it goes to the full scope (TESTING.md, "What runs
-when"). The other sentences of this spec stay as approved.
+window of its one apply; else it goes to the full scope (TESTING.md, "What a
+pull request runs"). The other sentences of this spec stay as approved.
 
 Decided while implementing the move to Freelens 2.2 on 2026-12-25, under the
 delegation for M2, as in SPEC-0009: at `v2.2.0` a reload of a watch that fails
