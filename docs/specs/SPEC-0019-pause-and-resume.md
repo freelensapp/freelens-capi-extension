@@ -601,19 +601,42 @@ milestone 3 and not by the maintainer:
   while the model says that a change waits, by Rollout paused or, under
   `OnDelete`, by its note that Machines differ from the spec: `RollingOut` and the
   counters do not agree for about a second after a change (measured on a real
-  project). One moment is left: from the generation observed, at 0.08 seconds, to
-  `RollingOut`, at 1.07, the counters are still those of before and nothing in the
-  object says so. A Resume opened then says "All its Machines are as its template
-  asks.", and corrects itself as the object changes. It is a line of words: what
-  is written is the same.
+  project). From the generation observed, at 0.08 seconds, to `RollingOut`, at
+  1.07, the counters are still those of before: there the revision of the
+  MachineDeployment tells. While its rollouts are paused the controller empties it
+  for a change that has no MachineSet, and writes it before the generation that it
+  observed (measured that it is emptied; the order is an inference from
+  `machinedeployment/machinedeployment_controller.go:213-227,486-487` and
+  `util/patch/patch.go:167-183`). So an empty revision, or none, counts as a change
+  that waits. A change back to the template of a MachineSet that is still there has
+  a revision at once, and is not told by it.
 - **"The upgrade of the Cluster waits for it."** is said of a MachineDeployment of
   the topology alone, by its label `topology.cluster.x-k8s.io/owned`: the upgrade
   of a Cluster goes over those, and waits for no other
-  (`exp/topology/desiredstate/desired_state.go:205-210,1156-1160`).
-- **Paused as a whole too**: its line is said in the place of "The rollout stops
-  halfway" and of "Its rollout starts at once", as that of `OnDelete` is, and of
-  the sentence above, none of which would be true then. "All its Machines are as
-  its template asks." is still said when it holds.
+  (`exp/topology/desiredstate/desired_state.go:205-210,1156-1160`). And only while
+  it is not done with the upgrade: its version is not that of the topology, or its
+  status does not report all its Machines at it, since the project waits for a
+  Machine of another version and for nothing else
+  (`internal/topology/check/upgrade.go:34-66`; `desired_state.go:1133-1137`). With
+  no count of the Machines the line is said.
+- **Paused as a whole too**: nothing of the MachineDeployment is reconciled then,
+  its scaling and its deletion included (F1, F5), so the row "Always" of the table
+  is two lines. "A change of its template waits: no Machine is replaced for it." is
+  always said, and what goes on only while nothing pauses it as a whole. Its own
+  line reads "The MachineDeployment is paused as a whole too: until that pause ends
+  it neither rolls out nor scales, and its deletion waits."; of the repairs it says
+  nothing, since under the annotation of the MachineDeployment alone its MachineSets
+  go on. That line is said in the place of "The rollout stops halfway" and of "Its
+  rollout starts at once", as that of `OnDelete` is, and of the sentence for a
+  number that is not known, none of which would be true then. "All its Machines are
+  as its template asks." is still said when it holds. For the same reason the row
+  Rollouts, and the activity Rollout paused of the section Status, do not say then
+  that the object still scales.
+- **What goes on** reads "Scaling and deletions go on. Unhealthy Machines are
+  replaced until its template is changed during the pause: from then on none is,
+  until the resume.", and not "until such a change waits": in a rollout that the
+  pause stops halfway a change waits already, and the Machines of the new
+  MachineSet are still repaired (F12).
 - **Under `OnDelete`** its line is always said, for both actions, and "All its
   Machines are as its template asks." beside it on a Resume when that holds. That
   the number is not known is not said there: nothing starts at once.
@@ -646,5 +669,9 @@ milestone 3 and not by the maintainer:
 - **"No unhealthy Machine is replaced until the resume."** is said once the
   MachineSets of the MachineDeployment were read and none is the current one: with
   none of them, or while they load or could not be read, the row does not say it.
+- **No session pauses a rollout halfway**: R3 pauses a MachineDeployment at rest and
+  changes its template after, so scenario 7 is not tried whole. "The rollout stops
+  halfway" is held by the unit cases, over the sets of the fixtures that are
+  rolling out.
 - **D4 has a case more**: another tool that wrote the field last is named, and a
   field that goes while the confirmation of Resume is open leaves nothing to do.

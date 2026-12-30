@@ -659,7 +659,8 @@ variable (SPEC-0006, P4, P16).
   meanwhile.", and the same for a MachineSet, with its own kind, and Rollout
   paused, which a MachineDeployment alone can read, the lines of the message of
   `RollingOut` after the first, with "Paused by spec.paused of this
-  MachineDeployment. The rollouts stop, and the object still scales."
+  MachineDeployment. The rollouts stop, and the object still scales.", whose
+  second sentence is not said while it reads Paused too (SPEC-0019)
   (SPEC-0009, "The details", 2, "Notes and deviations"; SPEC-0011, "The details
   of a KubeadmControlPlane", 2).
 - The section Rollout of a MachineDeployment gives its strategy as the project
@@ -686,8 +687,9 @@ variable (SPEC-0006, P4, P16).
   while `spec.paused` is true, also with no rollout pending (SPEC-0009, P9), and
   ends with the button "Pause rollouts" or "Resume rollouts" ("Actions";
   SPEC-0019, P7). Under a pause it adds "The rollouts stop, and the object still
-  scales.", and, when it has read its MachineSets and none is the current one, "No
-  unhealthy Machine is replaced until the resume.".
+  scales.", but while it is paused as a whole too, when it does not scale, and,
+  when it has read its MachineSets and none is the current one, "No unhealthy
+  Machine is replaced until the resume.".
 - The table of the MachineSets of a MachineDeployment, in its section Rollout,
   gives each its revision with Current or Old, in the words of the column
   Revision of the list of the MachineSets, above, and in its tooltip at which
@@ -3809,24 +3811,28 @@ for the rollouts: it is the pause of a whole Cluster.
   are paused already." or "Its rollouts are not paused any more.", with no button.
 - **How many are up to date** comes from the counters of the status, those of the
   section Replicas. They are not known while one is not written, while the status
-  is older than the spec, and while they are equal though the status model says
-  that a change waits. For about a second after a change the status can be of the
-  new spec with the counters of before, and nothing tells it: a confirmation open
-  then says "All its Machines are as its template asks.", and corrects itself.
+  is older than the spec, and while they are equal though a change waits. For about
+  a second after a change the status can be of the new spec with the counters of
+  before: the revision of the MachineDeployment, empty while no MachineSet is of
+  its template, says then that a change waits, before the status model does.
   Under `OnDelete`, or paused as a whole, that they are not known is not said.
 
 What it says under "What happens then":
 
-| Action | When                                               | Its words                                                                                                                                                                                             |
-| ------ | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Pause  | Always                                             | "A change of its template waits: no Machine is replaced for it. Scaling and deletions go on. Unhealthy Machines are replaced only until such a change waits: from then on none is, until the resume." |
-| Pause  | It is Rolling out                                  | "The rollout stops halfway, with Machines of two kinds. Those of the old one are not repaired."                                                                                                       |
-| Pause  | Its Cluster is Upgrading, and its topology owns it | "The upgrade of the Cluster waits for it."                                                                                                                                                            |
-| Resume | Not all its Machines are up to date                | "Its rollout starts at once: 1 of its 3 Machines is up to date."                                                                                                                                      |
-| Resume | How many are is not known                          | "Its rollout starts at once if a change of its template waits: how many of its Machines are up to date is not known here."                                                                            |
-| Resume | All are                                            | "All its Machines are as its template asks."                                                                                                                                                          |
-| Both   | Its strategy is `OnDelete`                         | "Its strategy is OnDelete: a Machine is replaced only when somebody deletes it.", in the place of the lines on a rollout that stops or starts                                                         |
-| Both   | Its Cluster, or its own annotation, pauses it      | "The MachineDeployment is paused as a whole too, so nothing rolls out until that pause ends.", in the place of the same lines                                                                         |
+| Action | When                                                                                | Its words                                                                                                                                                        |
+| ------ | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pause  | Always                                                                              | "A change of its template waits: no Machine is replaced for it."                                                                                                 |
+| Pause  | It is not paused as a whole                                                         | "Scaling and deletions go on. Unhealthy Machines are replaced until its template is changed during the pause: from then on none is, until the resume."           |
+| Pause  | It is Rolling out                                                                   | "The rollout stops halfway, with Machines of two kinds. Those of the old one are not repaired."                                                                  |
+| Pause  | Its Cluster is Upgrading, its topology owns it, and it is not done with the upgrade | "The upgrade of the Cluster waits for it."                                                                                                                       |
+| Resume | Not all its Machines are up to date                                                 | "Its rollout starts at once: 1 of its 3 Machines is up to date."                                                                                                 |
+| Resume | How many are is not known                                                           | "Its rollout starts at once if a change of its template waits: how many of its Machines are up to date is not known here."                                       |
+| Resume | All are                                                                             | "All its Machines are as its template asks."                                                                                                                     |
+| Both   | Its strategy is `OnDelete`                                                          | "Its strategy is OnDelete: a Machine is replaced only when somebody deletes it.", in the place of the lines on a rollout that stops or starts                    |
+| Both   | Its Cluster, or its own annotation, pauses it                                       | "The MachineDeployment is paused as a whole too: until that pause ends it neither rolls out nor scales, and its deletion waits.", in the place of the same lines |
+
+It is done with the upgrade once it has the version of the topology and its status
+reports all its Machines at that version. With no count of them the line is said.
 
 The notification says "Asked to pause the rollouts of MachineDeployment md-0." or
 "Asked to resume the rollouts of MachineDeployment md-0."; for an answer that

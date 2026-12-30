@@ -1741,6 +1741,12 @@ describe("the row Rollouts (SPEC-0019, P7)", () => {
         deployment.metadata.deletionTimestamp = "2025-12-31T23:59:50Z";
       }),
     ],
+    [
+      "by its Cluster alone",
+      viewOf("healthy", (objects) => {
+        named(objects, "Cluster").metadata.deletionTimestamp = "2025-12-31T23:59:50Z";
+      }),
+    ],
   ])("has its button off in the three places while it is being deleted %s", (_what, view) =>
     inEach(view, () => {
       expect(says()).toEqual([`Pause rollouts of MachineDeployment ${view.name}`, "It is being deleted."]);

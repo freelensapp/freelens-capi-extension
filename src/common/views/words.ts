@@ -620,8 +620,10 @@ export const ROLLOUT_PAUSE_WORDS = {
   pausedAlready: "Its rollouts are paused already.",
   notPausedAnyMore: "Its rollouts are not paused any more.",
   // What happens then.
-  pauseWaits:
-    "A change of its template waits: no Machine is replaced for it. Scaling and deletions go on. Unhealthy Machines are replaced only until such a change waits: from then on none is, until the resume.",
+  pauseWaits: "A change of its template waits: no Machine is replaced for it.",
+  // Never while it is paused as a whole, which stops these too (SPEC-0019, F1, F5).
+  restGoesOn:
+    "Scaling and deletions go on. Unhealthy Machines are replaced until its template is changed during the pause: from then on none is, until the resume.",
   stopsHalfway: "The rollout stops halfway, with Machines of two kinds. Those of the old one are not repaired.",
   upgradeWaits: "The upgrade of the Cluster waits for it.",
   resumeStarts: (upToDate: number, all: number) =>
@@ -631,7 +633,8 @@ export const ROLLOUT_PAUSE_WORDS = {
     "Its rollout starts at once if a change of its template waits: how many of its Machines are up to date is not known here.",
   allUpToDate: "All its Machines are as its template asks.",
   onDelete: "Its strategy is OnDelete: a Machine is replaced only when somebody deletes it.",
-  pausedWhole: "The MachineDeployment is paused as a whole too, so nothing rolls out until that pause ends.",
+  pausedWhole:
+    "The MachineDeployment is paused as a whole too: until that pause ends it neither rolls out nor scales, and its deletion waits.",
   // The notification (SPEC-0018, G7).
   pauseAccepted: (name: string) => `Asked to pause the rollouts of MachineDeployment ${name}.`,
   resumeAccepted: (name: string) => `Asked to resume the rollouts of MachineDeployment ${name}.`,

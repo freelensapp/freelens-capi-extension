@@ -722,6 +722,13 @@ describe("the Status section of a MachineDeployment, from its row (SPEC-0009, Th
       lines: ["MachineDeployment spec.rolloutAfter expired"],
       remark: "Paused by spec.paused of this MachineDeployment. The rollouts stop, and the object still scales.",
     });
+    // Paused as a whole too, it does not scale (SPEC-0019, F1).
+    expect(
+      wordsOf("rolling-out", (deployment) => {
+        deployment.spec.paused = true;
+        deployment.metadata.annotations = { ...deployment.metadata.annotations, "cluster.x-k8s.io/paused": "" };
+      }).find(({ name }) => name === "Rollout paused")?.remark,
+    ).toBe("Paused by spec.paused of this MachineDeployment.");
   });
 
   it("has no line for an activity whose condition says nothing", () => {

@@ -3707,4 +3707,6 @@ rollouts are paused and none of its MachineSets is the current one, it adds "No
 unhealthy Machine is replaced until the resume." (SPEC-0019, F12, P7). The search
 finds the same objects as before. The row of SPEC-0019 in the roadmap names the
 pause of the rollouts now; the annotation that pauses one MachineDeployment or one MachineSet
-whole is offered by no view.
+whole is offered by no view. "The rollouts stop, and the object still scales." is
+not said, in the row and beside the activity Rollout paused, while the
+MachineDeployment is paused as a whole too: it does not scale then (SPEC-0019, F1).

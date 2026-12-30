@@ -693,13 +693,23 @@ describe("Rollout: the instant, the pause and the revision (P9)", () => {
       state: "offered",
       verb: "pause",
       from: null,
-      facts: { rollingOut: true, clusterUpgrading: false },
+      facts: { rollingOut: true, upgradeWaits: false },
     });
-    expect(pausingOf(HELD)).toMatchObject({ facts: { clusterUpgrading: true } });
+    expect(pausingOf(HELD)).toMatchObject({ facts: { upgradeWaits: true } });
     // No topology sets the field (F10): a Cluster that was not read leaves the button on, and nothing is said of it.
     for (const options of [{ pending: [CLUSTER] }, { failures: { [CLUSTER]: [FORBIDDEN] } }]) {
-      expect(pausingOf(HELD, options)).toMatchObject({ state: "offered", facts: { clusterUpgrading: false } });
+      expect(pausingOf(HELD, options)).toMatchObject({ state: "offered", facts: { upgradeWaits: false } });
     }
+  });
+
+  it("offers neither while its Cluster alone is being deleted (SPEC-0019, Where the actions are)", () => {
+    const { rollout } = onPage(HEALTHY, {
+      change: (_deployment, objects) => {
+        named(objects, "Cluster").metadata.deletionTimestamp = "2025-12-31T23:59:50Z";
+      },
+    });
+
+    expect(rollout.pausing).toMatchObject({ state: "off", why: "It is being deleted.", gone: false });
   });
 
   it("holds the revision of the MachineDeployment, and none for a missing or an empty one", () => {

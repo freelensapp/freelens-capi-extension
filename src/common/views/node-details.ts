@@ -41,6 +41,7 @@
 
 import { parseTime } from "../parsers/time";
 import { deprecatedConditionsOf, readContractReady, readyFieldsOf } from "../status/index";
+import { isDoing } from "./action-facts";
 import { clustersOfSet } from "./add-on-reach";
 import { annotationsOf } from "./annotations";
 import { bootstrapDataOf, kubeadmConfigRowsOf } from "./bootstrap-details";
@@ -662,6 +663,7 @@ export function machineStatusSection(row: MachineRow): NodeStatusSection {
 // writes of it, the message of its condition, nested, and what follows from a pause (fact 9).
 export function machineDeploymentStatusSection(row: MachineDeploymentRow): NodeStatusSection {
   const { deployment, status } = row;
+  const { rolloutsPausedBy, stillScales } = MACHINE_DEPLOYMENT_DETAIL_WORDS;
   const section = rowStatusSection(
     { group: CORE, kind: "MachineDeployment", name: nameOf(deployment) ?? "", object: deployment },
     row,
@@ -672,8 +674,9 @@ export function machineDeploymentStatusSection(row: MachineDeploymentRow): NodeS
     ...section,
     activities: wordedActivities(section, status, {
       paused: MACHINE_DEPLOYMENT_DETAIL_WORDS.nothingReconciled,
-      // What pauses it, and then what follows, as the words of Paused do ("The details", 2).
-      rolloutPaused: `${MACHINE_DEPLOYMENT_DETAIL_WORDS.rolloutsPausedBy} ${MACHINE_DEPLOYMENT_DETAIL_WORDS.stillScales}`,
+      // What pauses it, and then what follows, as the words of Paused do ("The details", 2). Paused as a whole too it
+      // does not scale (SPEC-0019, F1).
+      rolloutPaused: isDoing(status, "Paused") ? rolloutsPausedBy : `${rolloutsPausedBy} ${stillScales}`,
     }),
   };
 }

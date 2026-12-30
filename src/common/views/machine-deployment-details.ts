@@ -337,7 +337,7 @@ function rolloutSection(
       machines,
       now + ahead,
     ),
-    rollouts: rolloutsRowOf(deployment, rows.state === "rows" && !rows.hasCurrent),
+    rollouts: rolloutsRowOf(deployment, status, rows.state === "rows" && !rows.hasCurrent),
     pausing: rolloutsPauseOf(deployment, { status, clusterStatus }, cluster),
     revision: revisionOf(deployment) || undefined,
     sets: rows,

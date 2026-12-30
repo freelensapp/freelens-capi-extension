@@ -11,8 +11,9 @@
 import { isDeleting, isDoing, writeTargetOf } from "./action-facts";
 import { lastManagerOf } from "./managed-fields";
 import { countOf, fieldsOf, labelOf, nameOf, namespaceOf, textOf } from "./objects";
-import { TOPOLOGY_OWNED } from "./replica-cells";
+import { reportedVersions, TOPOLOGY_OWNED } from "./replica-cells";
 import { strategyOf } from "./restarting";
+import { revisionOf } from "./revisions";
 import {
   MACHINE_DEPLOYMENT_DETAIL_WORDS,
   MACHINE_DEPLOYMENT_WORDS,
@@ -52,8 +53,8 @@ export interface RolloutsFacts {
   /** The counters of the status; undefined while they are not written, or may be older than what waits. */
   readonly machines: { readonly upToDate: number; readonly all: number } | undefined;
   readonly rollingOut: boolean;
-  /** Of a MachineDeployment of the topology: an upgrade of the Cluster goes over no other. */
-  readonly clusterUpgrading: boolean;
+  /** The upgrade of its Cluster is on, and waits for this MachineDeployment (`upgradeNeeds`). */
+  readonly upgradeWaits: boolean;
   readonly onDelete: boolean;
   /** Its Cluster, or its own annotation, pauses it whole. */
   readonly pausedWhole: boolean;
@@ -89,12 +90,18 @@ function fieldOf(deployment: KubeObjectData): boolean | null {
   return typeof paused === "boolean" ? paused : null;
 }
 
-/** The row of a MachineDeployment; `noneCurrent`: its MachineSets were read, and none is the current one (F12). */
-export function rolloutsRowOf(deployment: KubeObjectData, noneCurrent: boolean): RolloutsRow {
+/**
+ * The row of a MachineDeployment; `noneCurrent`: its MachineSets were read, and none is the current one (F12). One that
+ * is paused as a whole too does not scale, and the row does not say that it does.
+ */
+export function rolloutsRowOf(deployment: KubeObjectData, status: ObjectStatus, noneCurrent: boolean): RolloutsRow {
   if (fieldOf(deployment) !== true) return { value: ROLLOUT_PAUSE_WORDS.notPaused, remarks: [] };
   return {
     value: MACHINE_DEPLOYMENT_WORDS.rolloutPaused,
-    remarks: [MACHINE_DEPLOYMENT_DETAIL_WORDS.stillScales, ...(noneCurrent ? [ROLLOUT_PAUSE_WORDS.noneRepaired] : [])],
+    remarks: [
+      ...(isDoing(status, "Paused") ? [] : [MACHINE_DEPLOYMENT_DETAIL_WORDS.stillScales]),
+      ...(noneCurrent ? [ROLLOUT_PAUSE_WORDS.noneRepaired] : []),
+    ],
   };
 }
 
@@ -126,7 +133,7 @@ export function rolloutsPauseOf(
     facts: {
       machines: machinesOf(deployment, status),
       rollingOut: isDoing(status, "Rolling out"),
-      clusterUpgrading: labelOf(deployment, TOPOLOGY_OWNED) !== undefined && isDoing(clusterStatus, "Upgrading"),
+      upgradeWaits: isDoing(clusterStatus, "Upgrading") && upgradeNeeds(deployment, cluster),
       onDelete: strategyOf(deployment, "MachineDeployment").type === "on-delete",
       pausedWhole: isDoing(status, "Paused"),
       manager: lastManagerOf(deployment, "paused"),
@@ -135,9 +142,29 @@ export function rolloutsPauseOf(
 }
 
 /**
+ * Whether an upgrade of its Cluster still has to pass by this MachineDeployment: one of the topology, since it goes over
+ * no other, that has not the version of the topology yet, or some of whose Machines are not reported at that version, as
+ * the project tells it (internal/topology/check/upgrade.go:34-66). With no count of its Machines it is taken to.
+ */
+function upgradeNeeds(deployment: KubeObjectData, cluster: MachineClusterInput): boolean {
+  if (labelOf(deployment, TOPOLOGY_OWNED) === undefined) return false;
+
+  const wanted = typeof cluster === "object" ? fieldsOf(fieldsOf(cluster.object.spec)?.topology)?.version : undefined;
+  const version = fieldsOf(fieldsOf(fieldsOf(deployment.spec)?.template)?.spec)?.version;
+  const status = fieldsOf(deployment.status);
+  const all = countOf(status?.replicas);
+  const there = reportedVersions(status?.versions)
+    .filter((each) => each.version === version)
+    .reduce((sum, { count = 0 }) => sum + count, 0);
+
+  return version !== wanted || all === undefined || there < all;
+}
+
+/**
  * How many Machines are up to date, as the section Replicas counts them. For a moment after a change its counters are
- * those of before, and equal: they are not taken while the spec is newer than the status, nor once the model says that a
- * change waits. Between the two, for about a second, nothing in the object tells them from counters that are true.
+ * those of before, and equal: they are not taken while the spec is newer than the status, nor when a change waits. Under
+ * the pause the revision says it first: the controller empties it for a change with no MachineSet, before it writes the
+ * generation that it saw (machinedeployment_controller.go:486-487; util/patch/patch.go:167-183).
  */
 function machinesOf(deployment: KubeObjectData, status: ObjectStatus): RolloutsFacts["machines"] {
   const counters = fieldsOf(deployment.status);
@@ -145,7 +172,9 @@ function machinesOf(deployment: KubeObjectData, status: ObjectStatus): RolloutsF
   const upToDate = countOf(counters?.upToDateReplicas);
   // Under OnDelete the model says it in a note, and never as an activity (SPEC-0003, P4).
   const waits =
-    isDoing(status, "Rollout paused") || status.notes.some(({ code }) => code === "machines-differ-from-spec");
+    revisionOf(deployment) === "" ||
+    isDoing(status, "Rollout paused") ||
+    status.notes.some(({ code }) => code === "machines-differ-from-spec");
 
   if (all === undefined || upToDate === undefined || status.pause.changed !== "no") return undefined;
   return upToDate >= all && waits ? undefined : { upToDate, all };
@@ -224,8 +253,9 @@ function pauseLines(facts: RolloutsFacts): readonly string[] {
 
   return [
     ROLLOUT_PAUSE_WORDS.pauseWaits,
+    ...(facts.pausedWhole ? [] : [ROLLOUT_PAUSE_WORDS.restGoesOn]),
     ...(held.length === 0 && facts.rollingOut ? [ROLLOUT_PAUSE_WORDS.stopsHalfway] : held),
-    ...(facts.clusterUpgrading ? [ROLLOUT_PAUSE_WORDS.upgradeWaits] : []),
+    ...(facts.upgradeWaits ? [ROLLOUT_PAUSE_WORDS.upgradeWaits] : []),
   ];
 }
 

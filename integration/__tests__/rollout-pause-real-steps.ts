@@ -26,7 +26,7 @@ import {
   templateCopy,
   withTemplate,
 } from "./rollout-pause-checks";
-import { NONE_REPAIRED, PAUSE_WAITS, rolloutPauseSteps, STILL_SCALES } from "./rollout-pause-steps";
+import { NONE_REPAIRED, PAUSE_WAITS, REST_GOES_ON, rolloutPauseSteps, STILL_SCALES } from "./rollout-pause-steps";
 
 import type { KubeObject } from "../../e2e/scripts/fixtures.mts";
 import type { PauseStepInputs } from "./pause-steps";
@@ -170,7 +170,7 @@ export function rolloutPauseRealCases(inputs: RolloutPauseRealInputs): void {
   }
 
   it(
-    "R3: with its rollouts paused from its page a MachineDeployment makes no MachineSet for a change of its template and still scales, and a Machine marked for remediation is not replaced; Resume rollouts replaces them all (scenario 7; P7, F12)",
+    "R3: with its rollouts paused from its page a MachineDeployment makes no MachineSet for a change of its template and still scales, and a Machine marked for remediation is not replaced; Resume rollouts replaces them all (P7, F12)",
     async () => {
       await cleared(async () => {
         for (const each of undo) await each();
@@ -190,7 +190,7 @@ export function rolloutPauseRealCases(inputs: RolloutPauseRealInputs): void {
         const view = await onItsPage(name);
 
         await untilRow(view, false);
-        await act("pause", name, view, [PAUSE_WAITS], { compared: "spec" });
+        await act("pause", name, view, [PAUSE_WAITS, REST_GOES_ON], { compared: "spec" });
         await untilRow(view, true, [STILL_SCALES]);
 
         patch(DEPLOYMENTS, name, withTemplate(name));

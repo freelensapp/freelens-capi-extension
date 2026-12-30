@@ -50,9 +50,10 @@ const DEPLOYMENTS = `machinedeployments.v1beta2.${CORE}`;
 const CLUSTERS = `clusters.v1beta2.${CORE}`;
 
 // The words of the views, written by hand (SPEC-0019, "Where the actions are" and "What the confirmation says").
-/** What the confirmation of Pause rollouts always says. */
-export const PAUSE_WAITS =
-  "A change of its template waits: no Machine is replaced for it. Scaling and deletions go on. Unhealthy Machines are replaced only until such a change waits: from then on none is, until the resume.";
+/** What the confirmation of Pause rollouts always says, and what it says of one that nothing pauses as a whole. */
+export const PAUSE_WAITS = "A change of its template waits: no Machine is replaced for it.";
+export const REST_GOES_ON =
+  "Scaling and deletions go on. Unhealthy Machines are replaced until its template is changed during the pause: from then on none is, until the resume.";
 /** The words under a row that says that the rollouts are paused, and the second while no MachineSet is the current one. */
 export const STILL_SCALES = "The rollouts stop, and the object still scales.";
 export const NONE_REPAIRED = "No unhealthy Machine is replaced until the resume.";
@@ -235,7 +236,9 @@ export function rolloutPauseCases(inputs: PauseStepInputs): void {
           const view = await onItsPage(ofTopology);
 
           await untilRow(view, false);
-          await act("pause", ofTopology, view, [PAUSE_WAITS], { never: [NOT_ROLLING_OUT, NOT_UPGRADING] });
+          await act("pause", ofTopology, view, [PAUSE_WAITS, REST_GOES_ON], {
+            never: [NOT_ROLLING_OUT, NOT_UPGRADING],
+          });
           // The session made none of its MachineSets, so that nothing says that none of them is the current one.
           await untilRow(view, true, [STILL_SCALES]);
           expect(readOf(CLUSTERS, cluster).metadata.resourceVersion, "the version of the Cluster").toBe(version);
