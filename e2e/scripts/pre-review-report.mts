@@ -208,8 +208,10 @@ export interface RunFacts {
     readonly version: string;
     readonly tag?: string;
     readonly commit: string;
-    // Whether the commit is that of the tag `FREELENS_RELEASE`.
+    // Whether the commit is that of the tag `FREELENS_RELEASE`; of the official package, whether its version is.
     readonly atRelease: boolean;
+    // The official package, which has no checkout: its version is what the application says (SPEC-0027, P10).
+    readonly official?: true;
   };
   readonly attached?: string;
   // What each walk recorded of its run, which the head reads when the walks of a run differ: those of the first form
@@ -298,6 +300,8 @@ export interface WalkRun {
   readonly clean: boolean;
   readonly built: "built" | "found";
   readonly freelens?: RunFacts["freelens"];
+  // The extension that its sessions installed in the place of the checkout, as `--packaged` named it.
+  readonly packaged?: string;
   readonly attached?: string;
   readonly started: string;
   // The index of the folder that holds the walk, which the third form adds as it reads the folders: walks run apart,
@@ -994,6 +998,24 @@ export function buildAndApplication(facts: Pick<RunFacts, "built" | "attached" |
   };
 }
 
+// What the head says of the extension and of Freelens (P14): the checkouts of the two, or the package that the sessions
+// installed and the official Freelens, whose version the application said, of the walks with `--packaged` (SPEC-0027, P10).
+function headOf(facts: Pick<RunFacts, "extension" | "freelens" | "built" | "attached" | "walkRuns">): string[] {
+  const { extension, freelens } = facts;
+  const head = buildAndApplication(facts);
+  const packages = [...new Set((facts.walkRuns ?? []).flatMap((run) => run.packaged ?? []))];
+  const others = (facts.walkRuns ?? []).filter((run) => run.packaged === undefined).map((run) => run.walk);
+  const installed = `the sessions installed ${listed(packages)}${others.length === 0 ? "" : `, but those of ${listed(others)}`}`;
+  const not = freelens.atRelease ? "" : "not ";
+
+  return [
+    `- Extension: ${extension.version} at ${extension.commit}${extension.clean ? "" : ", with changes that are in no commit: what was tested is not what is in the commit"}; ${packages.length === 0 ? `dist/ ${head.built}` : installed}`,
+    freelens.official
+      ? `- Freelens: ${freelens.version}, the official package, ${not}the release ${FREELENS_RELEASE}${head.application}`
+      : `- Freelens: ${freelens.version}, ${freelens.tag ?? "no tag"} at ${freelens.commit}, ${not}the commit of the tag ${FREELENS_RELEASE}; Freelens dev${head.application}`,
+  ];
+}
+
 // The row of "Checks" that reads the screenshots of the folders of the themes for the same picture (P12, P14): a file of
 // a theme whose bytes are those of another file before it fails it, unless the catalog says that the entries of the two
 // show one view by design; a file read twice, its folder given twice, is no same picture of itself; with no screenshot
@@ -1140,7 +1162,6 @@ export function writeReport(
 
     return texts.map((text) => `- ${PLACE_TITLES[place]}: ${text}`);
   });
-  const head = buildAndApplication(facts);
   const starts = walks.map((walk) => walk.started).sort();
   const ends = walks
     .flatMap((walk) => walk.records.flatMap((record) => (record.type === "end" ? [record.ended] : [])))
@@ -1151,8 +1172,7 @@ export function writeReport(
     ...first.map((line) => `**${line}**`),
     "",
     `- Date: ${starts[0] ?? "no walk started"} to ${ends.at(-1) ?? "no walk ended"} (UTC)`,
-    `- Extension: ${facts.extension.version} at ${facts.extension.commit}${facts.extension.clean ? "" : ", with changes that are in no commit: what was tested is not what is in the commit"}; dist/ ${head.built}`,
-    `- Freelens: ${facts.freelens.version}, ${facts.freelens.tag ?? "no tag"} at ${facts.freelens.commit}, ${facts.freelens.atRelease ? "" : "not "}the commit of the tag ${FREELENS_RELEASE}; Freelens dev${head.application}`,
+    ...headOf(facts),
     `- Cluster: ${clusterLine(facts, walks)}`,
     `- Themes walked: ${facts.themes.length}, ${facts.themes.join(", ")}`,
     `- Sizes walked: ${walks.map((walk) => `${walk.theme} ${walk.cluster} ${sizesWalked(walk, facts.sizes)}`).join("; ") || "no walk"}`,

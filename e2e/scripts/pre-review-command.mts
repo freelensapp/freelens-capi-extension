@@ -58,6 +58,9 @@ export type Arguments =
       readonly cluster: WalkCluster;
       readonly output: string;
       readonly freelens?: string;
+      // The extension as npm names it, or the file of its package: the application is then the official Freelens, and the
+      // sessions install this in the place of the checkout (SPEC-0027, P10).
+      readonly packaged?: string;
       readonly walkOnly: boolean;
       readonly sizes?: Sizes;
     }
@@ -138,7 +141,7 @@ export function parseArguments(argv: readonly string[]): Arguments {
     }
 
     const value = rest[index + 1];
-    const known = ["--theme", "--cluster", "--freelens", "--output", "--sizes", "--attach", "--profile"];
+    const known = ["--theme", "--cluster", "--freelens", "--output", "--sizes", "--attach", "--profile", "--packaged"];
 
     if (!known.includes(argument)) throw new ArgumentRefusal(`The argument ${argument} is not one of the command`);
     if (value === undefined || value.startsWith("--")) throw new ArgumentRefusal(`${argument} takes a value`);
@@ -157,7 +160,7 @@ export function parseArguments(argv: readonly string[]): Arguments {
   if (form === "report") {
     // The arguments of how a walk runs, which the report would ignore; the walks that the run asked it takes, with
     // `--theme`, `--cluster` and `--walk-only` (P4, P16).
-    for (const name of ["--sizes", "--freelens", "--attach", "--profile"]) {
+    for (const name of ["--sizes", "--freelens", "--attach", "--profile", "--packaged"]) {
       if (values[name] !== undefined)
         throw new ArgumentRefusal(`${name} belongs to the forms that walk, not to the report`);
     }
@@ -173,12 +176,19 @@ export function parseArguments(argv: readonly string[]): Arguments {
     const theme = one("--theme");
     const cluster = one("--cluster");
     const output = one("--output");
+    const freelens = one("--freelens");
+    const packaged = one("--packaged");
 
     if (attach === undefined) throw new ArgumentRefusal("A walk attaches only to the endpoint that --attach names");
     if (profile === undefined) throw new ArgumentRefusal("A walk takes the profile of the application in --profile");
     if (theme === undefined) throw new ArgumentRefusal("A walk takes its theme in --theme");
     if (cluster === undefined) throw new ArgumentRefusal("A walk takes its cluster in --cluster");
     if (output === undefined) throw new ArgumentRefusal("A walk takes its folder in --output");
+    if (packaged !== undefined && freelens !== undefined) {
+      throw new ArgumentRefusal(
+        "--packaged reads the version of Freelens from the application, and takes no --freelens",
+      );
+    }
     return {
       form,
       attach,
@@ -186,12 +196,13 @@ export function parseArguments(argv: readonly string[]): Arguments {
       theme: parseTheme(theme),
       cluster: clusterOf(cluster),
       output,
-      freelens: one("--freelens"),
+      freelens,
+      packaged,
       walkOnly,
       sizes: sizes === undefined ? undefined : sizesOf(sizes),
     };
   }
-  for (const name of ["--attach", "--profile"]) {
+  for (const name of ["--attach", "--profile", "--packaged"]) {
     if (values[name] !== undefined) throw new ArgumentRefusal(`${name} belongs to the form walk`);
   }
   return {
@@ -359,6 +370,8 @@ export interface WalkSetting {
   readonly records: string;
   readonly sessions: string;
   readonly sizes: Sizes;
+  // What the sessions install in the place of the checkout, on the official Freelens (SPEC-0027, P10).
+  readonly extension?: string;
 }
 
 // The milestone that the pass comes before, whose decisions under the delegation the report lists (P14): the first,
@@ -397,6 +410,7 @@ export function walkSettingOf(args: Extract<Arguments, { form: "pass" | "walk" }
     records: join(place.folder, `${place.cluster}.records.jsonl`),
     sessions: place.sessions,
     sizes: place.sizes,
+    ...(args.form === "walk" && args.packaged !== undefined ? { extension: args.packaged } : {}),
   };
 }
 
@@ -433,6 +447,7 @@ export function sessionEnvironment(
     TEST_PRE_REVIEW_RECORDS: setting.records,
     TEST_PRE_REVIEW_SIZES: setting.sizes,
     TEST_PRE_REVIEW_SESSIONS: setting.sessions,
+    ...(setting.extension === undefined ? {} : { TEST_EXTENSION: setting.extension }),
   };
 }
 
@@ -473,13 +488,14 @@ export function profileProblems(folder: string, temporary: string): string[] {
 }
 
 // The check of the profile that the application took: its `userData` is the folder of the pass joined with
-// `FreelensDev`, the name of Freelens dev (F11); any other is a failure of the environment, exit 2 (P2).
-export function profileTakenProblems(userData: string | undefined, folder: string): string[] {
-  return userData === join(folder, "FreelensDev")
+// `FreelensDev`, the name of Freelens dev (F11), or with `Freelens`, that of the official package (SPEC-0027, F10); any
+// other is a failure of the environment, exit 2 (P2).
+export function profileTakenProblems(userData: string | undefined, folder: string, packaged = false): string[] {
+  const profile = join(folder, packaged ? "Freelens" : "FreelensDev");
+
+  return userData === profile
     ? []
-    : [
-        `The application took the profile ${userData ?? "none"}, not the one of the pass, ${join(folder, "FreelensDev")}`,
-      ];
+    : [`The application took the profile ${userData ?? "none"}, not the one of the pass, ${profile}`];
 }
 
 // The environment of a start of Freelens dev: that of the command, with the folder of the profile and

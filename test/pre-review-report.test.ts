@@ -22,7 +22,7 @@ import {
 } from "../e2e/scripts/pre-review-report.mts";
 
 import type { Entry } from "../e2e/scripts/pre-review-catalog.mts";
-import type { RunFacts, Screenshot, Walk, WalkRecord } from "../e2e/scripts/pre-review-report.mts";
+import type { RunFacts, Screenshot, Walk, WalkRecord, WalkRun } from "../e2e/scripts/pre-review-report.mts";
 
 const PATHS = { checkout: "/work/capi", home: "/home/someone", temporary: "/tmp" };
 
@@ -740,6 +740,43 @@ describe("the report (P14, P16)", () => {
     expect(text).toContain("attached at http://127.0.0.1:9223, an application that the command did not start");
     expect(text).toContain("- Freelens: 2.2.0, no tag at abcdef0, not the commit of the tag v2.2.0; Freelens dev");
     expect(text).toContain("- Themes walked: 2, freelens-dark, freelens-light");
+  });
+
+  it("name in the head the official package of Freelens, by the version that it says, and the package that the sessions installed (SPEC-0027, P10)", () => {
+    const run = (name: string, packaged?: string): WalkRun => ({
+      walk: `${name} definitions`,
+      commit: FACTS.extension.commit,
+      clean: true,
+      built: "found",
+      attached: "http://127.0.0.1:9223",
+      started: "2026-12-30T10:00:00Z",
+      ...(packaged === undefined ? {} : { packaged }),
+    });
+    const headOf = (walkRuns: WalkRun[], version = "2.2.0") =>
+      writeReport(
+        {
+          ...FACTS,
+          built: "found",
+          freelens: { version, commit: "unknown", atRelease: version === "2.2.0", official: true },
+          walkRuns,
+        },
+        [held("freelens-dark"), held("freelens-light")],
+        [],
+        PATHS,
+        SMALL,
+      ).text;
+    const both = headOf([run("freelens-dark", "capi-extension@next"), run("freelens-light", "capi-extension@next")]);
+
+    expect(both).toContain(
+      `- Extension: 0.1.0 at ${FACTS.extension.commit}; the sessions installed capi-extension@next\n`,
+    );
+    expect(both).toContain("- Freelens: 2.2.0, the official package, the release v2.2.0, attached at http://127.0.0.1");
+    expect(
+      both.split("\n").filter((line) => /^- (Extension|Freelens): .*(Freelens dev|dist\/|unknown)/.test(line)),
+    ).toEqual([]);
+    expect(headOf([run("freelens-dark", "capi-extension@next"), run("freelens-light")], "2.3.0")).toMatch(
+      /the sessions installed capi-extension@next, but those of freelens-light definitions\n- Freelens: 2\.3\.0, the official package, not the release v2\.2\.0/,
+    );
   });
 
   it("give the four verdicts of P16 in the first lines, and every one that holds", () => {

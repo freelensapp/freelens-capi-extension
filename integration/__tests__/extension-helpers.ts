@@ -876,8 +876,19 @@ async function notEnabled({ entry, status }: InstalledEntry, name = extensionNam
  * is enabled. An installation of the checkout that is already enabled is
  * kept, unless `reinstall` is set; any other installation of the extension is
  * uninstalled first (`installCheckout`).
+ *
+ * With `TEST_EXTENSION`, the name of the extension on npm or the file of its
+ * package, it installs that in the place of the checkout, as the pass on the
+ * official Freelens asks (SPEC-0027, P10), and says what it installed.
  */
-export async function installExtension(session: AppSession, options: { reinstall?: boolean } = {}) {
+export async function installExtension(
+  session: AppSession,
+  options: { reinstall?: boolean } = {},
+): Promise<string | undefined> {
+  const packaged = process.env.TEST_EXTENSION;
+
+  if (packaged) return environmentStep(() => installPackage(session, packaged));
+
   // The extension that is not installed and enabled, whatever kept it, such as a status that never reads Enabled, is a
   // failure of the environment (SPEC-0007, P16), with the message that it had. A checkout that the host marks
   // Incompatible or Failed to load is the exception: its own `engines.freelens` is what the host refuses, or its own code
@@ -886,6 +897,27 @@ export async function installExtension(session: AppSession, options: { reinstall
   const refused = await environmentStep(() => installCheckout(session, options));
 
   if (refused !== undefined) throw new Error(refused);
+  return undefined;
+}
+
+/**
+ * Installs the package of the extension (`installExtension`), unless it is there, and refuses one of another version than
+ * that of this checkout, whose sessions would judge a code that they were not written for.
+ */
+async function installPackage(session: AppSession, packaged: string): Promise<string> {
+  const manifest = fs.readFileSync(path.join(extensionDir, "package.json"), "utf8");
+  const { version } = JSON.parse(manifest) as { version: string };
+  const { entry, status, inPlace } = await installedEntry(session.window);
+  const there = (await entry.count()) > 0 && (await status("Enabled").count()) > 0 && (await inPlace.count()) === 0;
+
+  if (!there || (await extensionProvenance(session, extensionName)).version !== version) {
+    await installFile(session, packaged, extensionName);
+  }
+
+  const found = await extensionProvenance(session, extensionName);
+
+  if (found.version !== version) throw new Error(`${packaged} is ${found.version}, and this checkout ${version}`);
+  return `the extension of ${path.basename(packaged)}: ${found.version}, ${found.provenance}`;
 }
 
 /**

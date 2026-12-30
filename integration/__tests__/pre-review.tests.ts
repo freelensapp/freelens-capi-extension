@@ -320,7 +320,10 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
       await session.window.setViewportSize(VIEWPORT);
       recorder = recordRequests(session.window);
       responses = recordResponses(session.window);
-      await installExtension(session);
+
+      const packaged = await installExtension(session);
+
+      if (packaged !== undefined) writeRecord({ type: "measured", text: packaged });
       // The walk installs no Kamaji extension: the row Tenant is the text of an extension not enabled (SPEC-0028, P17).
       await expectNoKamajiExtension(session);
       frame = await openKindCluster(session);
