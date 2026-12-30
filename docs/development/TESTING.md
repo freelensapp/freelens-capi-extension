@@ -5119,9 +5119,11 @@ steps take up to twice as long from one machine to the next.
 | `tests`                 |     263 |     279 |   900 |
 | `sessions`              |    2846 |    2846 |  9000 |
 
-The apply of the fixtures of every state took 74 to 118 seconds the first time,
-when nothing is there yet, and 294 to 364 the others, that of `ip-addresses`
-alone 9 to 11, and the first `up` of the real project 169 to 175.
+The apply of the fixtures of every state, four states at a time, took 61 seconds
+the first time, when nothing is there yet, and 151 the second, on a workstation
+that ran other suites meanwhile; that of `ip-addresses` alone 9 to 15, and the
+first `up` of the real project 169 to 175. One state after another they took 74
+to 118 and 294 to 364.
 
 Who adds cases to a session writes here what the next whole run gives when it is
 slower, and raises a limit that is less than one and a half times the slowest,

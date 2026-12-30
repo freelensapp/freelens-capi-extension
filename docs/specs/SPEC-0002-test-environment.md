@@ -973,3 +973,10 @@ fixtures, and the jobs of CI of the two tiers.
     ran, on which commit and how they ended (TESTING.md, "The long suite"). This
     departs further from the kit, which runs every suite on `main`
     (`docs/testing.md`, "What runs when").
+- Decided while implementing on 2026-12-30, and not by the maintainer: the
+  commands of the fixtures, `up`, `down` and `check`, work on four states at a
+  time, each in a worker of the command, one for each processor of a hosted
+  runner. Each state has a namespace of its own, and nearly all the time went in
+  waiting for one `kubectl` after another. The files of a state are applied in
+  their order, as before. A state that fails does not stop the others, and the
+  command ends with every failure under the name of its state.
