@@ -798,7 +798,18 @@ not by the maintainer:
   first by name that has no `templateRef`, and each one that has it gives a line of
   its own. The reasons of the owner turn Force remediation off only when none of
   them has a `templateRef`; beside one that has it, the reason is a line of "What
-  happens then", in the place of what the owner would do.
+  happens then", in the place of what the owner would do, and a Machine that no
+  controller owns has no such line.
+- **When the owner is not the one to act**, since only checks with a `templateRef`
+  watch the Machine or since the owner would refuse, "It can wait behind other
+  remediations" and the lines of Delete are not said. The pause of the Machine or
+  of its Cluster still is: it stops the health check too.
+- **"Still loading"** counts, for a Machine of a MachineSet, its MachineDeployment
+  too, which tells whether that set is the current one. It does not count the
+  control plane of another provider, on which nothing rests, nor one whose kind no
+  Cluster of the view names, which is never read.
+- **"Nothing scales it down."** is said also by the confirmation that takes the mark
+  to go first off a Machine that no controller owns.
 - **A cluster that serves no MachineHealthCheck** counts as read with none, so
   "No health check watches this Machine, so nothing would act on it."
 - **An owner that could not be read** turns nothing off: a line of the
@@ -821,9 +832,23 @@ not by the maintainer:
   there once the mark is set, nor while Delete is off, nor when the health checks
   that watch the Machine ask an external controller alone, since the control plane
   checks nothing then.
+- **The keys in the open menu** (H3). The host hears a key that comes from an item
+  twice, on the window and on its list
+  (`freelens:core/renderer/components/menu/menu.tsx:128,307-336,414`), so an arrow
+  would move by two and pass the second of the three items by: the wrapper stops the
+  arrows there. It knows the Escape that closed the menu as the very event that the
+  host heard while it closed it, and not by a time. An open menu takes one choice, so
+  an Enter that is heard twice opens one confirmation.
 - **The open menu** is one entry of the walk of SPEC-0007.
 - **R2 scales with `kubectl`**, on the entry of the Cluster, since the scaling
   through a topology of SPEC-0018 is not there yet.
+- **R3 does not wait to see Unhealthy and Remediating** in the details: the owner
+  deletes the Machine 0.2 seconds after the verdict, and one that is being deleted
+  has no health and names the deletion alone. The step reads the four conditions with
+  `kubectl`, and in the details the two reasons, Deleting and the row Marks.
+- **D3 and D4 have a namespace and a health check of their own**: the workers of
+  `without-topology` have none in the fixtures. "Those that were there unchanged" is
+  tried on a member of a control plane, which has two annotations.
 
 Measured on a real project at `v1.15.1` on 2026-12-28:
 

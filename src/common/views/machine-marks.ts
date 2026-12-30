@@ -393,7 +393,8 @@ export function markPlanOf(
   const item = items.find((each) => each.mark === mark);
   const value = item?.value ?? null;
   const { name } = opened;
-  const accepted = set ? words.accepted[mark](name) : words.takenOff(name);
+  const { [mark]: acceptedOf } = words.accepted;
+  const accepted = set ? acceptedOf(name) : words.takenOff(name);
   const plan = {
     // The verb is that of the ask and the uid that of the click, whatever the mark is by now: the confirmation tells that
     // somebody set it or took it off meanwhile from `from` (G2).

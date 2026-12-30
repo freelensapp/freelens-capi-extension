@@ -2366,7 +2366,8 @@ Freelens"; SPEC-0018, "Tests").
   the sessions before it count the MachineDeployments and the Machines of that
   Cluster. With the steps of the other actions, which join it, its 25 cases took
   1452 seconds in CI on 2026-12-29, half of the step of these sessions; the walk
-  of the demo took 657.
+  of the demo took 657. The four cases of the marks of a Machine came after that,
+  and are not measured yet.
 
 The development provider makes each Machine of a workload cluster a container
 of the machine that runs the session. The deletion of a worker and the creation

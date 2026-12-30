@@ -490,12 +490,12 @@ moment:
 
 An item that would do nothing is off, with the reason under it. "Force
 remediation" is off when no health check watches the Machine or the health
-checks were not read, while its remediation is skipped, and, when its owner is
-the one to act, when that owner does not remediate its Machines, when it is the
-only Machine of its control plane, when its MachineSet is being replaced, and
-when the conditions of the others prove that the control plane would refuse.
-"Mark to go first" is off for a Machine that no controller owns, and all three
-are off for one that is being deleted.
+checks were not read, while what it rests on is loading, while its remediation
+is skipped, and, when its owner is the one to act, when that owner does not
+remediate its Machines, when it is the only Machine of its control plane, when
+its MachineSet is being replaced, and when the conditions of the others prove
+that the control plane would refuse. "Mark to go first" is off for a Machine
+that no controller owns, and all three are off for one that is being deleted.
 
 Two more requests go with a confirmation, and change nothing. As it opens, it
 asks the API server whether the user may do this: a `create` of a

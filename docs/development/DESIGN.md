@@ -3858,7 +3858,7 @@ What the confirmations say:
 | Mark to go first, by a MachineSet  | "Nothing is deleted now. When its MachineSet scales down, this Machine goes first."                                                                                                                                                          | In a MachineDeployment, "Its MachineDeployment can take a Machine of an older MachineSet before it." |
 | The same, by a KubeadmControlPlane | The same with its kind; while it is Upgrading, Rolling out or Scaling down, in its place, "Its control plane is removing Machines now: its next step can delete this one, up to date or not."                                                | "A rollout takes it first too.", but while it is removing Machines                                   |
 | The same, by another owner         | "Its MachinePool may follow the mark, and need not."                                                                                                                                                                                         | Nothing                                                                                              |
-| Unmark as first to go              | "When its MachineSet scales down, it goes by the usual order."                                                                                                                                                                               | Who can set it again                                                                                 |
+| Unmark as first to go              | "When its MachineSet scales down, it goes by the usual order.", or, with no controller, "Nothing scales it down."                                                                                                                            | Who can set it again                                                                                 |
 | Force remediation                  | The lines of the list below                                                                                                                                                                                                                  | The lines of the list below                                                                          |
 | Withdraw the remediation           | "The health check judges it again. A Machine that is healthy stays."                                                                                                                                                                         | Who can set it again                                                                                 |
 | Skip remediation                   | "Its health checks leave it out: it is not replaced when it turns unhealthy. It can still go by a scale down, a rollout or a deletion.", or, with none that watches it, "No health check watches it now. The mark counts if one does later." | While it is Remediating, "A remediation has begun already, and goes on."                             |
@@ -3866,15 +3866,18 @@ What the confirmations say:
 
 Force remediation says, under "What happens then":
 
-- for a kubeadm control plane, first, "Its control plane checks that it can do
-  without it. If it cannot, nothing is deleted, and the details say why.";
-- by the owner, "The health check demo-md-0 declares it unhealthy, and its
-  MachineSet deletes it, as with Delete: its Pods are moved first, and a new one
-  is made." Where the view does not know both of these, or one is not so, the
-  sentence ends at "as with Delete.", and the lines of the confirmation of Delete
-  on the Pods, on the Node and on the new Machine follow it;
-- beside a health check with an external remediation, for an owner that would do
-  nothing, its reason of the table above in the place of these lines;
+- with a health check that asks the owner, for a kubeadm control plane, first,
+  "Its control plane checks that it can do without it. If it cannot, nothing is
+  deleted, and the details say why.";
+- with the same, by the owner, "The health check demo-md-0 declares it
+  unhealthy, and its MachineSet deletes it, as with Delete: its Pods are moved
+  first, and a new one is made." Where the view does not know both of these, or
+  one is not so, the sentence ends at "as with Delete.", and the lines of the
+  confirmation of Delete on the Pods, on the Node and on the new Machine follow
+  it;
+- when another health check has an external remediation, for an owner that would
+  do nothing, its reason of the table above in the place of these lines, and no
+  line for a Machine that no controller owns;
 - for each health check with an external remediation, "The health check demo-ext
   asks an external controller to repair it, in its own way.";
 - last, "From then on it counts as not ready and not available, until it is
@@ -3882,15 +3885,17 @@ Force remediation says, under "What happens then":
 
 Under "What can hold it", the first and the lines of Delete only where the owner
 is the one to act: "It can wait behind other remediations: the details say so.";
-for each health check that is held back, the words of its row Held back,
-after "The health check demo-md-0 is held back."; "With this one too many Machines
-are unhealthy: demo-md-0 then starts no remediation at all, this one included,
-until fewer are."; and the lines of Delete, but for three that are not true of a
+for each health check that is held back, the words of its row Held back, after
+"The health check demo-md-0 is held back."; "With this one too many Machines are
+unhealthy: demo-md-0 then starts no remediation at all, this one included, until
+fewer are."; and the lines of Delete, but for three that are not true of a
 remediation, where the control plane is asked before the Pods are moved, and a
-paused owner deletes nothing: "Its control plane may refuse to delete it: whether
-demo-cp-2 is healthy is not known.", "Its control plane is paused: it deletes
-nothing until the pause ends." and "Its MachineSet is paused: it deletes nothing
-until the pause ends." Under "What is not undone": "Until the deletion begins you
+paused owner deletes nothing: "Its control plane may refuse to delete it:
+whether demo-cp-2 is healthy is not known.", "Its control plane is paused: it
+deletes nothing until the pause ends." and "Its MachineSet is paused: it deletes
+nothing until the pause ends." When the owner is not the one to act, the line of
+Delete on a pause of the Machine or of its Cluster stays, since that pause stops
+the health check too. Under "What is not undone": "Until the deletion begins you
 can withdraw it. After that it cannot be stopped."
 
 ### The kubeconfig of a workload cluster
