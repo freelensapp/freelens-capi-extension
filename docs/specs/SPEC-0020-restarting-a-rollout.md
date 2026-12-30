@@ -482,7 +482,8 @@ worker with `maxSurge` 0.
 Decided while implementing the first pull request, under the delegation and not by
 the maintainer:
 
-- **An object whose topology sets the date has no button**, not one that is off.
+- **An object whose topology sets the date has no button**, not one that is off: in
+  the first pull request alone, since the second gives it one (below).
   The line of the row on the date that the topology asks is there: it needs no
   write. When the topology begins to set the date while the confirmation is open,
   the button turns off with "The topology of its Cluster sets this date now, and
@@ -576,3 +577,51 @@ closed list and to find the entry again after the write. A line of `ALLOWED_WRIT
 place of the index, as
 `/spec/topology/workers/machineDeployments/<n>/rollout/after`. The control plane
 has no list: its line is `/spec/topology/controlPlane/rollout/after`.
+
+Decided while implementing the second pull request, under the delegation for M3 and
+not by the maintainer:
+
+- **The button is there always**, for both kinds: no object that has the row Rollout
+  after is left without it, so the state of a restart that meant "no button" is gone.
+- **The field in the topology** is given by `fieldOfEntry` and `fieldOfControlPlane` of
+  `src/common/views/action-facts.ts`, to the scaling too. The confirmation names it by
+  the name of the entry, as `spec.topology.workers.machineDeployments[md-0].rollout.after`,
+  so an entry that moved in its list has the same words, and is written at its new
+  index.
+- **Two dates can be ahead**, that of the topology and that of the object. The one of
+  the topology is said first, since it takes the place of the other.
+- **The two dates count apart**: the line "This date has passed, and n Machines were
+  created before it" is of the date that is written over, that of the topology; what a
+  rollout has made is counted from the date that the object has.
+- **Under `OnDelete`** the three lines on what holds the topology, its upgrade, a
+  deferred one and its failure, end in "and its Machines count as out of date then":
+  nothing starts by itself there.
+- **A date that changes place** while the confirmation is open stops it, both ways: "The
+  topology of its Cluster sets this date now, and would put it back.", or "The topology
+  of its Cluster does not set this date any more.", words that this spec does not give.
+  The button of the row stays on, and opens a confirmation on the new place. A date
+  that changes where it is follows P8.
+- **A Cluster that goes** while the confirmation is open is "The Cluster is not there
+  any more.", when the topology owns the object, as SPEC-0018 has it for the scaling.
+  The button of the row says "Its Cluster was not read, so who sets this date is not
+  known." An object that no topology owns goes on being restartable: who sets its date
+  is known.
+- **A Cluster paused by its annotation** turns the button off only where the topology
+  sets the date, since the annotation holds the topology and not a date on the object.
+  A Cluster paused by its field pauses the object too, and has the words of that case,
+  which come first.
+- **The table Parts has no button of a restart**: P1 names three places, and that table
+  has no column for a date.
+- **`clusterctl` stays named** among who else writes the date, in the topology as on the
+  object, as the notes of SPEC-0018 have it.
+- **The name typed and the notification** are those of the object, also when the Cluster
+  is what is written.
+- **The steps in Freelens** of a date that the topology sets are in modules of their own,
+  `restart-topology-steps.ts` and `restart-topology-real-steps.ts`, the first in a
+  namespace of its own. The permission on the Clusters (P10) is held by a unit case
+  alone, since no object of the restricted session has a date in its topology.
+
+Not tried yet: a restart written in the topology of a real project, which R2 is to do,
+with S10 at `v1.15.1` and what the project does when the date is taken out of the
+topology (F5, an inference); S10 at `v1.14.4`, which rests on the sources alone (F8); a
+control plane of three and a worker with `maxSurge` 0, by hand.

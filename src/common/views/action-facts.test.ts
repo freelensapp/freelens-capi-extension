@@ -3,8 +3,18 @@ import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
 import { READ_NO_DEPLOYMENT } from "../../../test/provider-sources";
 import { withCondition } from "../../../test/status-objects";
 import { treeSourceOf } from "../../../test/tree-sources";
-import { clusterStatusesOf, drainWords, isDeleting, isDoing, topologyFactsOf, writeTargetOf } from "./action-facts";
+import {
+  clusterStatusesOf,
+  drainWords,
+  fieldOfControlPlane,
+  fieldOfEntry,
+  isDeleting,
+  isDoing,
+  topologyFactsOf,
+  writeTargetOf,
+} from "./action-facts";
 import { indexContext, StatusMemo } from "./context";
+import { MACHINE_DEPLOYMENT_WORKERS, MACHINE_POOL_WORKERS } from "./replica-cells";
 
 import type { ClusterObject, KubeObjectData, ObjectStatus } from "../status/index";
 
@@ -32,6 +42,108 @@ describe("the object of a request", () => {
   it("is deleting from its deletion timestamp on", () => {
     expect(isDeleting(objectOf({ metadata: {} }))).toBe(false);
     expect(isDeleting(objectOf({ metadata: { deletionTimestamp: "2026-01-01T00:00:00Z" } }))).toBe(true);
+  });
+});
+
+describe("a field in the topology of a Cluster (SPEC-0018, G2; SPEC-0020, P2)", () => {
+  const WORKERS = "/spec/topology/workers";
+  const DATE = "2026-01-01T00:00:00Z";
+  const clusterOf = (topology?: object) =>
+    objectOf({
+      apiVersion: "cluster.x-k8s.io/v1beta2",
+      metadata: { namespace: "some-namespace", name: "some", uid: "of-some" },
+      spec: { topology },
+    });
+  const target = {
+    group: "cluster.x-k8s.io",
+    version: "v1beta2",
+    resource: "clusters",
+    kind: "Cluster",
+    namespace: "some-namespace",
+    name: "some",
+    uid: "of-some",
+  };
+  const ofEntry = (name: string) =>
+    objectOf({ metadata: { labels: { [MACHINE_DEPLOYMENT_WORKERS.nameLabel]: name } } });
+  const dateOf = (cluster: KubeObjectData, object = ofEntry("md-0")) =>
+    fieldOfEntry(object, MACHINE_DEPLOYMENT_WORKERS, cluster, "/rollout/after");
+  const own = { name: "md-0", rollout: { after: DATE } };
+  const other = { name: "md-9", rollout: { after: "2025-01-01T00:00:00Z" } };
+
+  it("is that of the entry of the name, by the index that it has now, with one label", () => {
+    const at = (index: number) => ({
+      target,
+      place: {
+        guards: [{ path: `${WORKERS}/machineDeployments/${index}/name`, value: "md-0" }],
+        path: `${WORKERS}/machineDeployments/${index}/rollout/after`,
+        label: "spec.topology.workers.machineDeployments[md-0].rollout.after",
+      },
+      value: DATE,
+    });
+
+    expect(dateOf(clusterOf({ workers: { machineDeployments: [own, other] } }))).toEqual(at(0));
+    expect(dateOf(clusterOf({ workers: { machineDeployments: [other, own] } }))).toEqual(at(1));
+  });
+
+  it("is in the list of the workers that are asked, with a name as it is in the label", () => {
+    const name = "mp.a/b";
+    const pool = objectOf({ metadata: { labels: { [MACHINE_POOL_WORKERS.nameLabel]: name } } });
+
+    expect(
+      fieldOfEntry(
+        pool,
+        MACHINE_POOL_WORKERS,
+        clusterOf({ workers: { machinePools: [{ name, replicas: 3 }] } }),
+        "/replicas",
+      ),
+    ).toEqual({
+      target,
+      place: {
+        guards: [{ path: `${WORKERS}/machinePools/0/name`, value: name }],
+        path: `${WORKERS}/machinePools/0/replicas`,
+        label: "spec.topology.workers.machinePools[mp.a/b].replicas",
+      },
+      value: 3,
+    });
+  });
+
+  it("is not there without the label, the entry, its list or a topology", () => {
+    expect(
+      dateOf(clusterOf({ workers: { machineDeployments: [own] } }), objectOf({ metadata: { labels: {} } })),
+    ).toBeUndefined();
+    for (const topology of [
+      { workers: { machineDeployments: [other] } },
+      { workers: { machinePools: [own] } },
+      { workers: {} },
+      {},
+      undefined,
+    ]) {
+      expect(dateOf(clusterOf(topology))).toBeUndefined();
+    }
+  });
+
+  it("has null for a value that is not set, its place all the same", () => {
+    for (const entry of [{ name: "md-0" }, { name: "md-0", rollout: {} }]) {
+      expect(dateOf(clusterOf({ workers: { machineDeployments: [entry] } }))).toMatchObject({
+        place: { path: `${WORKERS}/machineDeployments/0/rollout/after` },
+        value: null,
+      });
+    }
+  });
+
+  it("is, of the control plane, with no guard, also of a topology that does not write it", () => {
+    const place = {
+      guards: [],
+      path: "/spec/topology/controlPlane/rollout/after",
+      label: "spec.topology.controlPlane.rollout.after",
+    };
+
+    expect(fieldOfControlPlane(clusterOf({ controlPlane: { rollout: { after: DATE } } }), "/rollout/after")).toEqual({
+      target,
+      place,
+      value: DATE,
+    });
+    expect(fieldOfControlPlane(clusterOf({}), "/rollout/after")).toEqual({ target, place, value: null });
   });
 });
 

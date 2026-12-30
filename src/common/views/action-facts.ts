@@ -3,19 +3,22 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// What the actions on an object with Machines share (SPEC-0018, SPEC-0020): the object of a request, what the status
-// model says of it, of its Cluster and of its control plane, and the words of the drain. Pure.
+// What the actions on an object with Machines share (SPEC-0018, SPEC-0020): the object of a request, the place of a field
+// in the topology of its Cluster, what the status model says of it, of its Cluster and of its control plane, and the
+// words of the drain. Pure.
 
 import { DEFERRED_REASONS } from "../status/activity";
 import { conditionsOf } from "../status/index";
 import { clusterRowOf } from "./context";
-import { groupOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
+import { groupOf, labelOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
 import { addressOf } from "./tree-address";
 import { SCALE_WORDS } from "./words";
+import { indexOfItem, placeOfItem, valueAt } from "./write-requests";
 
 import type { ActivityName, KubeObjectData, ObjectStatus } from "../status/index";
 import type { ContextIndex, MachineClusterInput, StatusMemo } from "./context";
-import type { WriteTarget } from "./write-requests";
+import type { TopologyWorkers } from "./replica-cells";
+import type { FieldPatch, WriteTarget } from "./write-requests";
 
 /** The object of a request, by its own `apiVersion`; `resource` is its plural. */
 export function writeTargetOf(object: KubeObjectData, kind: string, resource: string): WriteTarget {
@@ -30,6 +33,62 @@ export function writeTargetOf(object: KubeObjectData, kind: string, resource: st
     name: nameOf(object) ?? "",
     uid: textOf(metadataOf(object)?.uid) ?? "",
   };
+}
+
+/** Where a field is, when it is not of the object itself: in the topology of its Cluster (SPEC-0018, G2, P3). */
+export type TopologyPlace = Pick<FieldPatch, "guards" | "path" | "label">;
+
+/** A field of the topology of a Cluster: the Cluster as the target of its write, its place and its value as read. */
+export interface FieldOfTopology {
+  readonly target: WriteTarget;
+  readonly place: TopologyPlace;
+  /** Null for one that is not set. */
+  readonly value: unknown;
+}
+
+const TOPOLOGY = "/spec/topology";
+
+/**
+ * The field that the entry of an object of the workers has in the topology of its Cluster, the entry being found by its
+ * name at every call, so that one whose index changed stays the same, with the same label (G2); undefined when the
+ * topology has none. `rest` is the pointer from the entry, as `/rollout/after`.
+ */
+export function fieldOfEntry(
+  object: KubeObjectData,
+  workers: TopologyWorkers,
+  cluster: KubeObjectData,
+  rest: string,
+): FieldOfTopology | undefined {
+  const list = `${TOPOLOGY}/workers/${workers.list}`;
+  const name = labelOf(object, workers.nameLabel);
+  const index = name === undefined ? undefined : indexOfItem(cluster, list, name);
+
+  if (name === undefined || index === undefined) return undefined;
+  return fieldAt(
+    cluster,
+    placeOfItem({ list, index, name, rest }),
+    `spec.topology.workers.${workers.list}[${name}]${dotted(rest)}`,
+  );
+}
+
+/** The same of the control plane of a topology, which is no entry of a list and has no guard. */
+export function fieldOfControlPlane(cluster: KubeObjectData, rest: string): FieldOfTopology {
+  const path = `${TOPOLOGY}/controlPlane${rest}`;
+
+  return fieldAt(cluster, { guards: [], path }, `spec.topology.controlPlane${dotted(rest)}`);
+}
+
+function fieldAt(cluster: KubeObjectData, place: Pick<FieldPatch, "guards" | "path">, label: string): FieldOfTopology {
+  return {
+    target: writeTargetOf(cluster, "Cluster", "clusters"),
+    place: { ...place, label },
+    value: valueAt(cluster, place.path),
+  };
+}
+
+/** The rest of a pointer as a label has it: `/rollout/after` is `.rollout.after`. */
+function dotted(rest: string): string {
+  return rest.replaceAll("/", ".");
 }
 
 /** Whether an object has a deletion timestamp. */

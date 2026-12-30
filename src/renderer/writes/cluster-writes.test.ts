@@ -145,7 +145,7 @@ describe("the request of a write", () => {
 });
 
 describe("the closed list", () => {
-  it("holds the replicas of the workers and of a control plane, on the object and in the topology, the two forms of the pause of a Cluster, that of the rollouts of a MachineDeployment, the date of a restart, the version of a topology with the check of that of a control plane, the deletions of a Cluster and of a Machine, the three marks of a Machine, the four acts on a kubeconfig, and the creation of a Cluster, alone", () => {
+  it("holds the replicas of the workers and of a control plane, on the object and in the topology, the two forms of the pause of a Cluster, that of the rollouts of a MachineDeployment, the date of a restart, on the object and in the topology, the version of a topology with the check of that of a control plane, the deletions of a Cluster and of a Machine, the three marks of a Machine, the four acts on a kubeconfig, and the creation of a Cluster, alone", () => {
     expect(ALLOWED_WRITES).toEqual([
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/replicas" },
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinesets", path: "/spec/replicas" },
@@ -191,6 +191,18 @@ describe("the closed list", () => {
         group: "controlplane.cluster.x-k8s.io",
         resource: "kubeadmcontrolplanes",
         path: "/spec/rollout/after",
+      },
+      {
+        verb: "patch",
+        group: "cluster.x-k8s.io",
+        resource: "clusters",
+        path: "/spec/topology/workers/machineDeployments/<n>/rollout/after",
+      },
+      {
+        verb: "patch",
+        group: "cluster.x-k8s.io",
+        resource: "clusters",
+        path: "/spec/topology/controlPlane/rollout/after",
       },
       { verb: "delete", group: "cluster.x-k8s.io", resource: "clusters" },
       { verb: "delete", group: "cluster.x-k8s.io", resource: "machines" },
@@ -264,9 +276,18 @@ describe("the closed list", () => {
       "a second field of an entry that no guard names",
       { ...inTopology, also: [{ path: `${LIST}/1/replicas`, label: "another", from: 1, to: 2 }] },
     ],
+    ["the date of an entry whose name no guard tests", { ...inTopology, guards: [], path: `${LIST}/0/rollout/after` }],
     [
-      "the date of a restart in the topology",
-      { ...request, target: { ...target, resource: "clusters" }, path: "/spec/topology/controlPlane/rollout/after" },
+      "the date of an entry of the MachinePools",
+      {
+        ...inTopology,
+        guards: [{ path: "/spec/topology/workers/machinePools/0/name", value: "mp-0" }],
+        path: "/spec/topology/workers/machinePools/0/rollout/after",
+      },
+    ],
+    [
+      "the whole rollout of the control plane of a topology",
+      { ...inTopology, guards: [], path: "/spec/topology/controlPlane/rollout" },
     ],
     ["a field under one of the list", { ...request, path: "/spec/replicas/0" }],
     ["a parent of a field of the list", { ...request, path: "/spec" }],
@@ -1066,6 +1087,70 @@ describe("the date of a restart", () => {
       ]);
     },
   );
+
+  // Where the topology of the Cluster sets it, so that a date is there (P2).
+  const ofEntry: FieldPatch = {
+    ...inTopology,
+    path: `${LIST}/0/rollout/after`,
+    label: "spec.topology.workers.machineDeployments[md-0].rollout.after",
+    from: OLD,
+    to: SERVER_NOW,
+  };
+  const ofControlPlane: FieldPatch = {
+    ...ofEntry,
+    guards: [],
+    path: "/spec/topology/controlPlane/rollout/after",
+    label: "spec.topology.controlPlane.rollout.after",
+  };
+
+  it.each([
+    ["an entry of the MachineDeployments", ofEntry, [{ op: "test", path: `${LIST}/0/name`, value: "md-0" }]],
+    ["the control plane", ofControlPlane, []],
+  ])("is one JSON patch of the Cluster for %s of its topology", async (_what, write, guards) => {
+    const frame = await frameWith(0, allowed, objectOf(write));
+
+    await frame.ask(write);
+    await expect(frame.send(write)).resolves.toEqual({ state: "accepted", late: false });
+    expect(frame.requests().slice(1)).toEqual([
+      {
+        cluster: "frame-cluster",
+        method: "PATCH",
+        url: CLUSTER_PATH,
+        headers: { "content-type": "application/json-patch+json" },
+        body: [
+          { op: "test", path: "/metadata/uid", value: "uid-md" },
+          ...guards,
+          { op: "test", path: write.path, value: OLD },
+          { op: "replace", path: write.path, value: "2026-12-28T15:20:31Z" },
+        ],
+      },
+    ]);
+  });
+
+  it.each([
+    [
+      "the entry moved, with the date that was sent",
+      [{ name: "md-9" }, { name: "md-0", rollout: { after: "2026-12-28T15:20:31Z" } }],
+      { state: "accepted", late: true },
+    ],
+    [
+      "the entry moved, with another date",
+      [
+        { name: "md-9", rollout: { after: "2026-12-28T15:20:31Z" } },
+        { name: "md-0", rollout: { after: "2026-12-28T15:20:30Z" } },
+      ],
+      { state: "changed", now: "2026-12-28T15:20:30Z" },
+    ],
+    ["no entry of the name", [{ name: "md-9", rollout: { after: OLD } }], { state: "gone", item: "md-0" }],
+  ])("after a 504 of the write of an entry, when the read finds %s", async (_what, machineDeployments, outcome) => {
+    const frame = await frameWith(0, allowed, LOST, {
+      status: 200,
+      body: { metadata: { uid: "uid-md" }, spec: { topology: { workers: { machineDeployments } } } },
+    });
+
+    await frame.ask(ofEntry);
+    await expect(frame.send(ofEntry)).resolves.toEqual(outcome);
+  });
 
   it.each([
     ["10 minutes ahead", 600_000],

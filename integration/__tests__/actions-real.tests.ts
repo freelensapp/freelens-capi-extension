@@ -31,7 +31,8 @@
 // Before 4 it runs the steps of the upgrade of a workload cluster of their own (`upgrade-real-steps.ts`; SPEC-0025).
 // Before the last case, those that scale the workers of `freelens-capi-md` and of `freelens-capi-mp`, and the control
 // plane of the first, through the topology of their Cluster, and put each number back (`topology-scaling-real-steps.ts`;
-// SPEC-0018, R1 and R3).
+// SPEC-0018, R1 and R3); then the restart of the first whose date its topology sets, while a rollout is on
+// (`restart-topology-real-steps.ts`; SPEC-0020, R2).
 //
 // The end of the session, also when a step failed, deletes the two objects and waits until nothing of them is left; its
 // start deletes first what a run that was killed left.
@@ -79,6 +80,7 @@ import {
 import { machineMarkRealCases } from "./machine-marks-real-steps";
 import { nodeVisitRealCases } from "./node-visits-real";
 import { pauseRealCases } from "./pause-real-steps";
+import { realRestartTopologySteps } from "./restart-topology-real-steps";
 import { rolloutPauseRealCases } from "./rollout-pause-real-steps";
 import { realTopologyScalingSteps } from "./topology-scaling-real-steps";
 import { realUpgradeSteps } from "./upgrade-real-steps";
@@ -348,6 +350,8 @@ describe.skipIf(project === undefined)("the actions on the real project", () => 
   });
 
   realTopologyScalingSteps({ opened, project: real, named: (writes) => named.push(...writes) });
+
+  realRestartTopologySteps({ opened, project: real, named: (writes) => named.push(...writes) });
 
   it("sends no request that is no GET but those that the steps name (Safety)", () => {
     const requests = recorder?.requests() ?? [];

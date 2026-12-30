@@ -36,7 +36,8 @@
 //
 // Before 6 it runs the steps of the upgrade of a Cluster, in a namespace of their own (`upgrade-steps.ts`; SPEC-0025).
 // After them, those that scale through the topology of a Cluster and the control planes, in a namespace of their own too
-// (`topology-scaling-steps.ts`; SPEC-0018, D1, D2, D4, D6, D7).
+// (`topology-scaling-steps.ts`; SPEC-0018, D1, D2, D4, D6, D7); then those of a restart whose date the topology sets, in
+// another (`restart-topology-steps.ts`; SPEC-0020, D2 to D4).
 //
 // At the end of each step the requests that are no GET are exactly those that it names, whole, and `kubectl` reads the
 // object back. D5 of each action, of an identity that may only read, is in `clusters-restricted.tests.ts`.
@@ -128,6 +129,7 @@ import { MACHINE_POOL_LIST, machinePoolDetailsOf, openMachinePoolsPage } from ".
 import { nodeVisitCases } from "./node-visits";
 import { pauseCases } from "./pause-steps";
 import { requestLines, requestsBetween, scaleRequests, secretRequests, v1beta1Requests } from "./request-checks";
+import { restartTopologySteps } from "./restart-topology-steps";
 import { rolloutPauseCases } from "./rollout-pause-steps";
 import { topologyScalingSteps } from "./topology-scaling-steps";
 import { detailsOf, openTree, titleOf, until } from "./tree-page";
@@ -940,6 +942,13 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
   });
 
   topologyScalingSteps({
+    opened,
+    kubectl: (args, options) => cluster.kubectl(args, options),
+    namespace: ACTIONS_NAMESPACE,
+    named: (writes) => named.push(...writes),
+  });
+
+  restartTopologySteps({
     opened,
     kubectl: (args, options) => cluster.kubectl(args, options),
     namespace: ACTIONS_NAMESPACE,

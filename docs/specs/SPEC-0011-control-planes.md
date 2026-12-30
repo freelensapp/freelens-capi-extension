@@ -4324,3 +4324,14 @@ P4, P8 and P14: that the view only reads stays true of what this spec specifies.
   follows the number of an entry of the workers, by the name that keys the entry in
   its list. Both are asked of a Cluster. `spec.replicas` is asked now of a control
   plane too. Only names of managers leave the module.
+
+Amended by SPEC-0020, in its second pull request, for P4 and P12:
+
+- P12: the row Rollout after of a KubeadmControlPlane ends with the button Restart
+  rollout also where the topology of the Cluster sets the date. The restart is then
+  written in the topology, and not on the control plane (SPEC-0020, P1, P2). That of a
+  KubeadmControlPlaneTemplate stays with no button.
+- P4: the closed list of `managed-fields.ts` holds one field more, the date of the
+  control plane in the topology, and `lastManagerOfEntry` follows the date of an entry
+  of the workers as it follows its number. Both are asked of a Cluster. Only names of
+  managers leave the module.

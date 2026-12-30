@@ -16,7 +16,7 @@ import {
   rolloutAfterRowOf,
   strategyOf,
 } from "./restarting";
-import { SERVER_NOW } from "./write-requests";
+import { jsonPatchOf, SERVER_NOW } from "./write-requests";
 
 import type { KubeObjectData, MachineDeploymentObject, ObjectStatus } from "../status/index";
 import type { DeploymentSetRow, MachineClusterInput } from "./context";
@@ -24,7 +24,7 @@ import type { MemberResult } from "./control-plane-members";
 import type { DateSetBy, Restart, RestartedKind, RestartedMachine, RestartedMachines, RestartRow } from "./restarting";
 
 // The cases of SPEC-0020, U1: each row of the tables "What is written", "When it is off", "What the confirmation says"
-// and "The row", with both kinds, but for those of a topology that sets the date, which gives no button.
+// and "The row", with both kinds.
 
 const MD = "MachineDeployment";
 const KCP = "KubeadmControlPlane";
@@ -57,11 +57,40 @@ const plane = ({ spec, metadata }: Changes = {}) =>
 const objectOf = (kind: RestartedKind, changes?: Changes) => (kind === MD ? deployment(changes) : plane(changes));
 const KINDS = [[MD], [KCP]] as const;
 
-const clusterOf = (topology?: object, metadata: object = {}) =>
+const clusterOf = (topology?: object, metadata: object = {}, status: object = {}) =>
   ({
-    object: { kind: "Cluster", metadata: { name: "some-cluster", ...metadata }, spec: { topology } },
+    object: {
+      apiVersion: "cluster.x-k8s.io/v1beta2",
+      kind: "Cluster",
+      metadata: { namespace: "some-namespace", name: "some-cluster", uid: "of-cluster", ...metadata },
+      spec: { topology },
+      status,
+    },
   }) as unknown as Extract<MachineClusterInput, object>;
 const CLUSTER = clusterOf();
+
+// The labels of an object that a topology owns, of its entry of that name.
+const labelsOf = (kind: RestartedKind, name = "md-0") => ({
+  [`${TOPOLOGY}/owned`]: "",
+  ...(kind === MD ? { [`${TOPOLOGY}/deployment-name`]: name } : {}),
+});
+// The entry of the kind in the topology, after another of its list.
+const topologyOf = (kind: RestartedKind, entry: object, metadata: object = {}, status: object = {}) =>
+  clusterOf(
+    kind === MD
+      ? {
+          workers: {
+            machineDeployments: [
+              { name: "other", rollout: { after: DATE } },
+              { name: "md-0", ...entry },
+            ],
+          },
+        }
+      : { controlPlane: entry },
+    metadata,
+    status,
+  );
+const dated = (after: string) => ({ rollout: { after } });
 
 const statusOf = (activities: readonly string[] = [], health = "Healthy") =>
   ({
@@ -99,33 +128,29 @@ function offered(value: Restart): Extract<Restart, { readonly state: "offered" }
   return value;
 }
 
+// An object of a topology that sets its date, DATE where the case has no Cluster of its own; who sets it is told by the
+// code from the same Cluster, as the views do.
+function owned(
+  kind: RestartedKind,
+  { cluster = topologyOf(kind, dated(DATE)), metadata, row, ...given }: Case = {},
+): Case {
+  const labelled = { ...metadata, labels: labelsOf(kind) };
+
+  return {
+    ...given,
+    cluster,
+    metadata: labelled,
+    row: { setBy: dateSetByOf(objectOf(kind, { metadata: labelled }), kind, cluster), ...row },
+  };
+}
+
 const whyOf = (value: Restart) => (value.state === "off" ? value.why : value.state);
 const planOf = (kind: RestartedKind, given?: Case, clock: "server" | "computer" = "server") =>
   restartPlanOf(offered(restart(kind, given)), clock);
 
 describe("who sets the date (P2, What is written)", () => {
   const owned = (kind: RestartedKind, changes: Changes = {}, name = "md-0") =>
-    objectOf(kind, {
-      ...changes,
-      metadata: {
-        ...changes.metadata,
-        labels: { [`${TOPOLOGY}/owned`]: "", ...(kind === MD ? { [`${TOPOLOGY}/deployment-name`]: name } : {}) },
-      },
-    });
-  // The entry of the kind in the topology, after another of its list.
-  const topologyOf = (kind: RestartedKind, entry: object) =>
-    clusterOf(
-      kind === MD
-        ? {
-            workers: {
-              machineDeployments: [
-                { name: "other", rollout: { after: DATE } },
-                { name: "md-0", ...entry },
-              ],
-            },
-          }
-        : { controlPlane: entry },
-    );
+    objectOf(kind, { ...changes, metadata: { ...changes.metadata, labels: labelsOf(kind, name) } });
 
   describe.each(KINDS)("of a %s", (kind) => {
     it("is nobody with no topology, whatever its Cluster", () => {
@@ -155,7 +180,14 @@ describe("who sets the date (P2, What is written)", () => {
         by: "topology",
         after: DATE,
       });
-      for (const entry of [{}, { rollout: {} }, { rollout: { after: null } }, { rollout: { strategy: {} } }]) {
+      for (const entry of [
+        {},
+        { rollout: {} },
+        { rollout: { after: null } },
+        { rollout: { after: "" } },
+        { rollout: { after: 1 } },
+        { rollout: { strategy: {} } },
+      ]) {
         expect(dateSetByOf(owned(kind), kind, topologyOf(kind, entry))).toEqual({ by: "unset-topology" });
       }
     });
@@ -342,14 +374,15 @@ describe.each(KINDS)("the restart of a %s (P1, P2)", (kind) => {
     expect(offered(restart(kind, { spec: { rollout: { after } } })).from).toBe(after);
   });
 
-  it("has no button where the topology sets the date, also while it is deleted or gone", () => {
-    const row = { setBy: { by: "topology", after: DATE } } as const;
+  it("has no member of a topology where none sets the date", () => {
+    for (const given of [{}, owned(kind, { cluster: topologyOf(kind, {}) })]) {
+      const value = offered(restart(kind, given));
 
-    const none = { state: "none", object: offered(restart(kind)).object };
-
-    expect(restart(kind, { row })).toEqual(none);
-    expect(restart(kind, { row, metadata: { deletionTimestamp: DATE } })).toEqual(none);
-    expect(goneRestart(restart(kind, { row }))).toEqual(none);
+      expect([Object.keys(value).includes("place"), Object.keys(value.facts).includes("topology")]).toEqual([
+        false,
+        false,
+      ]);
+    }
   });
 
   it("is off and gone once the object left, whatever it was", () => {
@@ -390,6 +423,11 @@ describe.each(KINDS)("the restart of a %s (P1, P2)", (kind) => {
           ],
         ] as const)
       : []),
+    [
+      "has the date of a topology that is paused",
+      owned(kind, { row: { clusterStatus: statusOf(["Paused"]) } }),
+      "The topology of its Cluster is paused. End the pause first: a restart asked now would start by itself then.",
+    ],
     ["has a date ahead", { spec: { rollout: { after: ahead } } }, `A rollout is already set to start at ${ahead}.`],
     ["has no Machine", { machines: [] }, "There is no Machine to replace."],
   ];
@@ -466,13 +504,8 @@ describe.each(KINDS)("the restart of a %s (P1, P2)", (kind) => {
     const nothing = { writes: [], then: [], others: [], notUndone: [], confirm: "Restart rollout" };
     const paused = restart(kind, { row: { status: statusOf(["Paused"]) } });
 
-    if (paused.state === "offered") throw new Error("The restart of a paused object is offered");
     expect(restartPlanOf(paused, "server")).toMatchObject({ ...nothing, problem: whyOf(paused) });
     expect(restartPlanOf(paused, "server").gone).toBeUndefined();
-    expect(restartPlanOf({ state: "none", object: paused.object }, "server")).toMatchObject({
-      ...nothing,
-      problem: "The topology of its Cluster sets this date now, and would put it back.",
-    });
 
     const gone = restartPlanOf(goneRestart(restart(kind)), "server");
 
@@ -573,6 +606,294 @@ describe.each(KINDS)("the restart of a %s (P1, P2)", (kind) => {
     expect(accepted([machine()])).toContain("Asked to replace the 1 Machine of");
     expect(accepted("not-read")).toContain("Asked to replace the Machines of");
     expect(planOf(kind).acceptedLate).toBe(`The cluster has the date: the rollout of ${kind} ${name} starts again.`);
+  });
+});
+
+describe.each(KINDS)("the restart of a %s whose date the topology sets (P2, G2)", (kind) => {
+  const LIST = "/spec/topology/workers/machineDeployments";
+  const placeAt = (index: number) =>
+    kind === MD
+      ? {
+          guards: [{ path: `${LIST}/${index}/name`, value: "md-0" }],
+          path: `${LIST}/${index}/rollout/after`,
+          label: "spec.topology.workers.machineDeployments[md-0].rollout.after",
+        }
+      : {
+          guards: [],
+          path: "/spec/topology/controlPlane/rollout/after",
+          label: "spec.topology.controlPlane.rollout.after",
+        };
+  const target = {
+    group: "cluster.x-k8s.io",
+    version: "v1beta2",
+    resource: "clusters",
+    kind: "Cluster",
+    namespace: "some-namespace",
+    name: "some-cluster",
+    uid: "of-cluster",
+  };
+  const name = kind === MD ? "some-md" : "some-cp";
+  const inTopology = (after: string, given: Case = {}) =>
+    owned(kind, { ...given, cluster: topologyOf(kind, dated(after)) });
+
+  it("is offered on the Cluster, with the date of the topology as written, whatever date the object has", () => {
+    // Never parsed and written again.
+    const after = "2025-12-31T23:09:00.5+01:00";
+
+    for (const spec of [{}, dated(DATE), dated(after)]) {
+      const value = offered(restart(kind, inTopology(after, { spec })));
+
+      expect(value).toMatchObject({ object: { kind, name, cluster: "some-cluster" }, target, from: after });
+      expect(value.place).toEqual(placeAt(1));
+    }
+  });
+
+  it("writes the date of the topology alone, after the tests of the uid, of the name of an entry and of the date", () => {
+    const { writes, problem } = planOf(kind, owned(kind));
+    const { guards, path } = placeAt(1);
+
+    expect(problem).toBeUndefined();
+    expect(writes).toEqual([{ verb: "patch", target, ...placeAt(1), from: DATE, to: SERVER_NOW }]);
+    expect(writes.flatMap((write) => jsonPatchOf({ ...write, to: "2026-12-28T15:20:31Z" }))).toEqual([
+      { op: "test", path: "/metadata/uid", value: "of-cluster" },
+      ...guards.map((guard) => ({ op: "test", ...guard })),
+      { op: "test", path, value: DATE },
+      { op: "replace", path, value: "2026-12-28T15:20:31Z" },
+    ]);
+  });
+
+  it("has the name of the object to type, and in what was asked, never that of the Cluster (P6)", () => {
+    const spec =
+      kind === MD ? { rollout: { strategy: { rollingUpdate: { maxUnavailable: "100%" } } } } : { replicas: 1 };
+    const plan = planOf(kind, owned(kind, { spec }));
+
+    expect(plan.typedName).toBe(name);
+    expect(plan.accepted).toBe(`Asked to replace the 3 Machines of ${kind} ${name}. Its details show how far it is.`);
+    expect(plan.acceptedLate).toBe(`The cluster has the date: the rollout of ${kind} ${name} starts again.`);
+  });
+
+  it("is off while the object or the Cluster is deleted, and once the object is gone", () => {
+    const deletionTimestamp = DATE;
+    const cluster = topologyOf(kind, dated(DATE), { deletionTimestamp });
+
+    expect(whyOf(restart(kind, owned(kind, { metadata: { deletionTimestamp } })))).toBe("It is being deleted.");
+    expect(whyOf(restart(kind, owned(kind, { cluster })))).toBe("It is being deleted.");
+    expect(goneRestart(restart(kind, owned(kind)))).toMatchObject({
+      state: "off",
+      why: `The ${kind} is not there any more.`,
+      gone: true,
+    });
+  });
+
+  it("is off with a Cluster of another read, which has no entry for it", () => {
+    const row = { setBy: { by: "topology", after: DATE } } as const;
+
+    expect(whyOf(restart(kind, { row, cluster: "not-found" }))).toBe(
+      "The topology of its Cluster has no entry for it.",
+    );
+  });
+
+  it("is not held by the pause of a Cluster whose topology sets no date", () => {
+    const given = owned(kind, {
+      cluster: topologyOf(kind, {}),
+      row: { clusterStatus: statusOf(["Paused"]) },
+    });
+
+    expect(restart(kind, given).state).toBe("offered");
+  });
+
+  it("is off while one of the two dates is ahead, that of the topology said first", () => {
+    const [soon, later] = [at(NOW + SECOND), at(NOW + MINUTE)];
+    const why = (inIt: string, own?: string) =>
+      whyOf(restart(kind, inTopology(inIt, { spec: own === undefined ? {} : dated(own) })));
+
+    expect(why(soon)).toBe(`A rollout is already set to start at ${soon}.`);
+    expect(why(soon, DATE)).toBe(`A rollout is already set to start at ${soon}.`);
+    expect(why(DATE, soon)).toBe(`A rollout is already set to start at ${soon}.`);
+    expect(why(later, soon)).toBe(`A rollout is already set to start at ${later}.`);
+    expect(why(at(NOW), at(NOW))).toBe("offered");
+  });
+
+  const held = (activity: object, conditions: object[] = [], given: Case = {}) =>
+    planOf(
+      kind,
+      owned(kind, {
+        ...given,
+        cluster: topologyOf(kind, dated(DATE), {}, { conditions }),
+        row: {
+          clusterStatus: { activities: { state: "read", activities: [activity] } } as unknown as ObjectStatus,
+          ...given.row,
+        },
+      }),
+    ).then.filter((line) => /^(The Cluster|An upgrade|The topology)/.test(line));
+  const UPGRADING = { name: "Upgrading", state: "Progressing" };
+  const DEFERRED = {
+    name: "Upgrading",
+    state: "Blocked",
+    condition: { type: "TopologyReconciled", reason: "MachineDeploymentsUpgradeDeferred" },
+  };
+  const FAILED = [{ type: "TopologyReconciled", status: "False", reason: "ReconcileFailed" }];
+
+  it("says what can hold the date in the topology, in the order of the table", () => {
+    const upgrading = `The Cluster is upgrading: the topology can hold the date until the turn of this ${kind}, and the restart starts by itself then.`;
+    const failing =
+      "The topology of the Cluster is failing, so the date may wait until that is repaired, and the restart starts by itself then: see its condition TopologyReconciled.";
+
+    expect(held({ name: "Provisioning" })).toEqual([]);
+    expect(held(UPGRADING)).toEqual([upgrading]);
+    expect(held(DEFERRED)).toEqual([
+      `An upgrade of the Cluster is deferred: a ${kind} that waits for it gets the date only when somebody lets it go on, and the restart starts by itself then.`,
+    ]);
+    expect(held({ name: "Provisioning" }, FAILED)).toEqual([failing]);
+    expect(held(UPGRADING, FAILED)).toEqual([upgrading, failing]);
+  });
+
+  it("says it after what becomes of the rollout that is on, and before the control plane", () => {
+    const row: Partial<RestartRow> = {
+      status: statusOf(["Rolling out"], "Degraded"),
+      clusterStatus: statusOf(["Upgrading"]),
+      controlPlane: statusOf(["Upgrading"]),
+    };
+
+    expect(planOf(kind, owned(kind, { row })).then.map((line) => line.split(/[:,]/)[0])).toEqual([
+      expect.any(String),
+      "The Node of each is drained first",
+      "A rollout is on",
+      "The Cluster is upgrading",
+      kind === MD ? "The control plane is upgrading" : "The control plane is degraded",
+    ]);
+  });
+
+  it("says none of it of a topology that sets no date", () => {
+    const { then } = planOf(
+      kind,
+      owned(kind, {
+        cluster: topologyOf(kind, {}, {}, { conditions: FAILED }),
+        row: { clusterStatus: statusOf(["Upgrading"]) },
+      }),
+    );
+
+    expect(then.join()).not.toMatch(/can hold the date|is deferred|is failing/);
+  });
+
+  if (kind === MD) {
+    it("says under OnDelete that its Machines count as out of date then, and never that it starts by itself", () => {
+      const spec = { rollout: { strategy: { type: "OnDelete" } } };
+      const failing =
+        "The topology of the Cluster is failing, so the date may wait until that is repaired, and its Machines count as out of date then: see its condition TopologyReconciled.";
+
+      expect(held(UPGRADING, FAILED, { spec })).toEqual([
+        "The Cluster is upgrading: the topology can hold the date until the turn of this MachineDeployment, and its Machines count as out of date then.",
+        failing,
+      ]);
+      expect(held(DEFERRED, [], { spec })).toEqual([
+        "An upgrade of the Cluster is deferred: a MachineDeployment that waits for it gets the date only when somebody lets it go on, and its Machines count as out of date then.",
+      ]);
+    });
+
+    it("follows the entry by its name when the indexes move, with the same label", () => {
+      const moved = clusterOf({
+        workers: {
+          machineDeployments: [
+            { name: "md-0", ...dated(DATE) },
+            { name: "other", ...dated("soon") },
+          ],
+        },
+      });
+      const opened = restart(kind, owned(kind));
+      const plan = restartPlanOf(restart(kind, owned(kind, { cluster: moved })), "server", opened);
+
+      expect(plan.problem).toBeUndefined();
+      expect(plan.writes).toEqual([{ verb: "patch", target, ...placeAt(0), from: DATE, to: SERVER_NOW }]);
+    });
+  }
+
+  it("names the topology first, then the last manager of the date in it, and not that of the object (G3)", () => {
+    const fields = { "f:rollout": { "f:after": {} } };
+    const inIt =
+      kind === MD
+        ? { "f:workers": { "f:machineDeployments": { 'k:{"name":"md-0"}': fields } } }
+        : { "f:controlPlane": fields };
+    const managedFields = [{ manager: "a-pipeline", time: DATE, fieldsV1: { "f:spec": { "f:topology": inIt } } }];
+    const ofObject = [{ manager: "clusterctl", time: DATE, fieldsV1: { "f:spec": fields } }];
+    const topology = `The topology of the Cluster sets this date, so it is written there, and the topology gives it to the ${kind}.`;
+
+    expect(
+      planOf(
+        kind,
+        owned(kind, {
+          cluster: topologyOf(kind, dated(DATE), { managedFields }),
+          metadata: { managedFields: ofObject },
+        }),
+      ).others,
+    ).toEqual([topology, "a-pipeline wrote this date last, and can write it again."]);
+    expect(planOf(kind, owned(kind, { metadata: { managedFields: ofObject } })).others).toEqual([topology]);
+  });
+
+  it("counts who is from before the date that is written over, and what is new by the date of the object", () => {
+    const machines = [
+      machine({ created: Date.parse(DATE) - 5 * MINUTE }),
+      machine({ created: Date.parse(DATE) - 3 * MINUTE, isNew: true }),
+    ];
+    const factsOf = (own: string | undefined) =>
+      offered(restart(kind, owned(kind, { machines, spec: own === undefined ? {} : dated(own) }))).facts;
+
+    expect(factsOf(at(Date.parse(DATE) - 4 * MINUTE))).toMatchObject({ made: 1, older: 2 });
+    expect(factsOf(undefined)).toMatchObject({ made: 1, older: 2 });
+    expect(factsOf(DATE)).toMatchObject({ made: 0, older: 2 });
+  });
+
+  it("stops a confirmation whose date is in another place by now, both ways, and follows one that changes there", () => {
+    const onObject = restart(kind, owned(kind, { cluster: topologyOf(kind, {}) }));
+    const inIt = restart(kind, owned(kind));
+    const another = restart(kind, inTopology("2026-01-01T00:09:30Z"));
+
+    expect(restartPlanOf(inIt, "server", onObject)).toMatchObject({
+      problem: "The topology of its Cluster sets this date now, and would put it back.",
+      writes: [],
+    });
+    expect(restartPlanOf(onObject, "server", inIt)).toMatchObject({
+      problem: "The topology of its Cluster does not set this date any more.",
+      writes: [],
+    });
+    expect(restartPlanOf(another, "server", inIt)).toMatchObject({
+      writes: [{ path: placeAt(1).path, from: "2026-01-01T00:09:30Z" }],
+    });
+    expect(restartPlanOf(another, "server", inIt).problem).toBeUndefined();
+  });
+
+  it("tells a Cluster that went while the confirmation was open from one that was not read", () => {
+    const NOT_READ = "Its Cluster was not read, so who sets this date is not known.";
+    const went = restart(kind, owned(kind, { cluster: "not-found" }));
+
+    for (const opened of [restart(kind, owned(kind)), restart(kind, owned(kind, { cluster: topologyOf(kind, {}) }))]) {
+      const plan = restartPlanOf(went, "server", opened);
+
+      expect(plan).toMatchObject({ gone: "The Cluster is not there any more.", writes: [] });
+      expect(plan.problem).toBeUndefined();
+    }
+    // A button that is off from the start has no Cluster that it knew.
+    expect(whyOf(went)).toBe(NOT_READ);
+    for (const plan of [restartPlanOf(went, "server"), restartPlanOf(went, "server", goneRestart(went))]) {
+      expect(plan).toMatchObject({ problem: NOT_READ });
+      expect(plan.gone).toBeUndefined();
+    }
+    for (const cluster of ["pending", "not-served", "held"] as const) {
+      const plan = restartPlanOf(restart(kind, owned(kind, { cluster })), "server", restart(kind, owned(kind)));
+
+      expect(plan.problem, cluster).toMatch(/^Its Cluster (is still loading|was not read)/);
+      expect(plan.gone).toBeUndefined();
+    }
+    // The object that left takes its own words, also with its Cluster.
+    expect(restartPlanOf(goneRestart(went), "server", restart(kind, owned(kind))).gone).toBe(
+      `The ${kind} is not there any more.`,
+    );
+  });
+
+  it("goes on being offered for an object of no topology whose Cluster went", () => {
+    const plan = restartPlanOf(restart(kind, { cluster: "not-found" }), "server", restart(kind));
+
+    expect([plan.writes.length, plan.gone, plan.problem]).toEqual([1, undefined, undefined]);
   });
 });
 
@@ -795,6 +1116,24 @@ describe.each(KINDS)("the row Rollout after of a %s (P7, The row)", (kind) => {
       date: { passed: false },
       at: NOW + 10 * MINUTE + SECOND,
     });
+  });
+
+  it("waits for the first of the two dates that are ahead, that of the object and that of the topology", () => {
+    const asks = (instant: number) => ({ setBy: { by: "topology", after: at(instant) } as const });
+    const [soon, later] = [NOW + SECOND, NOW + MINUTE];
+
+    // The button goes on then, and the words of the row stay.
+    expect(row(DATE, asks(soon))).toMatchObject({ date: { passed: true }, at: soon });
+    expect(row(undefined, asks(soon))).toMatchObject({ date: undefined, at: soon });
+    expect(row(at(soon), asks(later)).at).toBe(soon);
+    expect(row(at(later), asks(soon)).at).toBe(soon);
+    expect(row(at(soon), asks(NOW)).at).toBe(soon);
+    expect(row(DATE, asks(NOW)).at).toBeUndefined();
+    expect(row(DATE, { setBy: { by: "topology", after: "soon" } }).at).toBeUndefined();
+    // By the clock of the computer, 10 minutes behind.
+    expect(row(DATE, { ...asks(soon), now: NOW - 10 * MINUTE, ahead: 10 * MINUTE }).at).toBe(
+      NOW - 10 * MINUTE + SECOND,
+    );
   });
 
   it("is neither passed nor ahead for a text that is no instant", () => {

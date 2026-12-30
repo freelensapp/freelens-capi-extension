@@ -708,26 +708,35 @@ describe("the restart of its rollout (SPEC-0020, P1, P3, P4, P7)", () => {
   });
 
   it.each(PLACES)(
-    "has no button in %s where the topology sets the date, and says the one that it asks",
+    "is on in %s where the topology sets the date, beside the one that it asks, and off while that is paused",
     (_name, place) => {
-      const view = viewOf(
-        "healthy",
-        changingCluster((cluster) => {
-          const { topology } = cluster.spec as { topology: { controlPlane?: object } };
+      const dated = (metadata: Record<string, unknown>) =>
+        viewOf(
+          "healthy",
+          changingCluster((cluster) => {
+            const { topology } = cluster.spec as { topology: { controlPlane?: object } };
 
-          return withSpec(cluster, {
-            topology: {
-              ...topology,
-              controlPlane: { ...topology.controlPlane, rollout: { after: "2026-01-01T00:00:00Z" } },
-            },
-          });
-        }),
-      );
+            return withMetadata(
+              withSpec(cluster, {
+                topology: {
+                  ...topology,
+                  controlPlane: { ...topology.controlPlane, rollout: { after: "2025-12-31T23:00:00Z" } },
+                },
+              }),
+              metadata,
+            );
+          }),
+        );
 
-      render(place(view));
-      expect(button()).toBeNull();
+      render(place(dated({})));
+      expect(button()?.getAttribute("aria-disabled")).toBeNull();
       expect(words()).toBe(
-        "Rollout after: not setThe topology of its Cluster asks for 2026-01-01T00:00:00Z, which this KubeadmControlPlane does not have yet.",
+        "Rollout after: not setThe topology of its Cluster asks for 2025-12-31T23:00:00Z, which this KubeadmControlPlane does not have yet. Restart rollout",
+      );
+      cleanup();
+      render(place(dated({ annotations: { "cluster.x-k8s.io/paused": "" } })));
+      expect(why()).toBe(
+        "The topology of its Cluster is paused. End the pause first: a restart asked now would start by itself then.",
       );
     },
   );

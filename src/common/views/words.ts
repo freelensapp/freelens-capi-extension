@@ -663,8 +663,13 @@ export const RESTART_WORDS = {
   ahead: (date: string) => `A rollout is already set to start at ${date}.`,
   noMachine: "There is no Machine to replace.",
   gone: (kind: string) => `The ${kind} is not there any more.`,
+  // While the topology sets the date: its Cluster is paused by its annotation.
+  topologyPaused:
+    "The topology of its Cluster is paused. End the pause first: a restart asked now would start by itself then.",
   // The topology began to set the date while the confirmation was open.
   setByTopologyNow: "The topology of its Cluster sets this date now, and would put it back.",
+  // And it does not set any more the one that the confirmation was opened for.
+  notSetByTopologyNow: "The topology of its Cluster does not set this date any more.",
   // What is written ("The clock").
   now: "now",
   byThisComputer:
@@ -714,8 +719,23 @@ export const RESTART_WORDS = {
   controlPlaneHealth: (health: string) =>
     `The control plane is ${health}: a step starts only when its Machines are healthy.`,
   controlPlaneHolds: (activity: string) => `The control plane is ${activity}: new Machines can wait until it is done.`,
+  // While the topology sets the date (F7), with an end of its own under OnDelete.
+  topologyUpgrading: (kind: string) =>
+    `The Cluster is upgrading: the topology can hold the date until the turn of this ${kind}, and the restart starts by itself then.`,
+  topologyUpgradingOnDelete: (kind: string) =>
+    `The Cluster is upgrading: the topology can hold the date until the turn of this ${kind}, and its Machines count as out of date then.`,
+  upgradeDeferred: (kind: string) =>
+    `An upgrade of the Cluster is deferred: a ${kind} that waits for it gets the date only when somebody lets it go on, and the restart starts by itself then.`,
+  upgradeDeferredOnDelete: (kind: string) =>
+    `An upgrade of the Cluster is deferred: a ${kind} that waits for it gets the date only when somebody lets it go on, and its Machines count as out of date then.`,
+  topologyFailing:
+    "The topology of the Cluster is failing, so the date may wait until that is repaired, and the restart starts by itself then: see its condition TopologyReconciled.",
+  topologyFailingOnDelete:
+    "The topology of the Cluster is failing, so the date may wait until that is repaired, and its Machines count as out of date then: see its condition TopologyReconciled.",
   // Who else writes the date (G3).
   writers: "Who else writes this date",
+  setByTopology: (kind: string) =>
+    `The topology of the Cluster sets this date, so it is written there, and the topology gives it to the ${kind}.`,
   unsetByTopology: "The topology of the Cluster does not set this date, and does not put it back.",
   lastManager: (manager: string) => `${manager} wrote this date last, and can write it again.`,
   // What is not undone.

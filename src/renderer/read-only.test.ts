@@ -227,6 +227,19 @@ const LISTED_WRITES = [
     resource: "kubeadmcontrolplanes",
     path: "/spec/rollout/after",
   },
+  // SPEC-0020, P2: the same date where the topology sets it, in the Cluster, at an entry whose name is tested.
+  {
+    verb: "patch",
+    group: "cluster.x-k8s.io",
+    resource: "clusters",
+    path: "/spec/topology/workers/machineDeployments/<n>/rollout/after",
+  },
+  {
+    verb: "patch",
+    group: "cluster.x-k8s.io",
+    resource: "clusters",
+    path: "/spec/topology/controlPlane/rollout/after",
+  },
   // SPEC-0026, P3: a Cluster, with what the project deletes after it.
   { verb: "delete", group: "cluster.x-k8s.io", resource: "clusters" },
   // SPEC-0021, P3: a Machine, by its uid.

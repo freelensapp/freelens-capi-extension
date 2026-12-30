@@ -28,7 +28,37 @@ const OFF: Restart = {
   gone: false,
 };
 
-function show(row: RolloutAfterRow, restart: Restart = { state: "none", object: OFF.object }) {
+// Where the topology of its Cluster sets the date.
+const IN_TOPOLOGY: Restart = {
+  state: "offered",
+  object: OFF.object,
+  target: {
+    group: "cluster.x-k8s.io",
+    version: "v1beta2",
+    resource: "clusters",
+    kind: "Cluster",
+    namespace: "default",
+    name: "md",
+    uid: "uid-md",
+  },
+  from: DATE,
+  facts: {
+    machines: 3,
+    made: 0,
+    older: 0,
+    replicas: 3,
+    strategy: { type: "rolling", surge: 1, unavailable: 0 },
+    rollingOut: false,
+    beforeItsUpgrade: false,
+    controlPlane: undefined,
+    nodeDrainSeconds: undefined,
+    writers: [],
+    topology: { paused: false, upgrading: false, deferred: false, failing: false },
+  },
+  place: { guards: [], path: "/spec/topology/controlPlane/rollout/after", label: "a label" },
+};
+
+function show(row: RolloutAfterRow, restart: Restart = OFF) {
   render(<RolloutAfterItem row={row} restarting={restart} testIds="capi-md" />);
 }
 
@@ -96,8 +126,11 @@ describe("the row Rollout after (SPEC-0020, P7)", () => {
     expect(value().textContent).toBe(`${DATE}, passed`);
   });
 
-  it("ends in the button, outside its words, and has none where the topology sets the date", () => {
-    show({ ...PASSED, asked: { before: "a", time: { state: "written", text: DATE }, after: "b" } }, OFF);
+  it.each<[string, Restart, string | null]>([
+    ["off", OFF, "true"],
+    ["on where the topology sets the date", IN_TOPOLOGY, null],
+  ])("ends in the button, outside its words, %s", (_what, restart, disabled) => {
+    show({ ...PASSED, asked: { before: "a", time: { state: "written", text: DATE }, after: "b" } }, restart);
 
     const button = within(row()).getByTestId(RESTART_BUTTON);
 
@@ -105,8 +138,6 @@ describe("the row Rollout after (SPEC-0020, P7)", () => {
     for (const before of [value(), screen.getByTestId("capi-md-rollout-after-asked")]) {
       expect(before.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     }
-    cleanup();
-    show(PASSED);
-    expect(within(row()).queryByRole("button")).toBeNull();
+    expect(button.getAttribute("aria-disabled")).toBe(disabled);
   });
 });

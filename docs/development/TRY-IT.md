@@ -267,7 +267,8 @@ and writes nothing but what the buttons Scale and Restart rollout of the details
 of its workers and of its control plane, Pause rollouts and Resume rollouts of
 those of a MachineDeployment, Pause, Resume and the Scale of each part of the
 topology in those of its root, and Delete and the marks of those of a Machine,
-write once you confirm it, as on their pages; what each part shows is in
+write once you confirm it, as on their pages, in the Cluster where its topology
+sets the number or the date; what each part shows is in
 [DESIGN.md](DESIGN.md). No step asks for a restart.
 
 <!-- pre-review: cluster-tree demo-md -->
@@ -466,7 +467,8 @@ the date of a MachineDeployment
 Resume rollouts its `spec.paused`
 ([SPEC-0019](../specs/SPEC-0019-pause-and-resume.md)). The MachineDeployment of
 the demo has its number from the topology of its Cluster, so its button Scale
-writes there, in the Cluster. No step asks for a scaling or for a restart. What each part shows is in
+writes there, in the Cluster. That topology sets no date, so Restart rollout writes
+on the MachineDeployment itself; where a topology sets one, it writes there too. No step asks for a scaling or for a restart. What each part shows is in
 [DESIGN.md](DESIGN.md). Steps 6 to 8 write to the demo cluster with the tools of
 the project, step 7 with its button too, so that the pages have something to
 follow.
@@ -704,7 +706,8 @@ what each part shows is in [DESIGN.md](DESIGN.md). In the details of a
 KubeadmControlPlane two buttons write once you confirm them: "Restart rollout"
 ([SPEC-0020](../specs/SPEC-0020-restarting-a-rollout.md)), and "Scale"
 ([SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md)), which for those of
-the demo writes in the topology of the Cluster. With a number typed, and before
+the demo writes in the topology of the Cluster. The restart writes there only where
+the topology sets the date, which those of the demo do not. With a number typed, and before
 you confirm, Scale sends the control plane a dry run, which stores nothing. No
 step asks for either: step 5 starts a rollout with the tool of the project.
 

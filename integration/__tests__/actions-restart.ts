@@ -140,10 +140,10 @@ const ONE_MEMBER =
   "The control plane has one member, and it is replaced: a second Machine is added, then the first is deleted.";
 const NOT_SET_BY_TOPOLOGY = "The topology of the Cluster does not set this date, and does not put it back.";
 const CHANGED = /^This date changed while you were here: it is now .*\d.*, so a restart may be on already\.$/;
-const replacedByNew = (machines: number) =>
+export const replacedByNew = (machines: number) =>
   `All ${machines} Machines are replaced by new ones made from its spec of now. An old one goes only when a new one is available, with 1 more Machine at most meanwhile.`;
-const wroteLast = (manager: string) => `${manager} wrote this date last, and can write it again.`;
-const asked = (machines: number, { kind, name }: RestartedTarget) => [
+export const wroteLast = (manager: string) => `${manager} wrote this date last, and can write it again.`;
+export const asked = (machines: number, { kind, name }: RestartedTarget) => [
   {
     status: "ok",
     text: `Asked to replace the ${machines} Machine${machines === 1 ? "" : "s"} of ${kind} ${name}. Its details show how far it is.`,
@@ -152,7 +152,7 @@ const asked = (machines: number, { kind, name }: RestartedTarget) => [
 
 // The cluster
 
-function read({ kubectl }: Pick<RestartSession, "kubectl">, target: RestartedTarget): KubeObject {
+export function read({ kubectl }: Pick<RestartSession, "kubectl">, target: RestartedTarget): KubeObject {
   return JSON.parse(
     kubectl([
       ...["get", versionedOf(target), target.name, "--namespace", target.namespace],
@@ -191,7 +191,7 @@ function putBack(cluster: RestartSession, target: RestartedTarget, before: KubeO
 // The views
 
 /** The details of an object over the page of its kind, by their address. */
-async function onItsPage(frame: Frame, target: RestartedTarget): Promise<Locator> {
+export async function onItsPage(frame: Frame, target: RestartedTarget): Promise<Locator> {
   if (target.kind === "KubeadmControlPlane") {
     await openControlPlanesPage(frame, { details: controlPlaneAddressOf(target) });
     return controlPlaneDetailsOf(frame, target);
@@ -201,17 +201,17 @@ async function onItsPage(frame: Frame, target: RestartedTarget): Promise<Locator
 }
 
 /** The words of the row Rollout after, without its button; the instant is in the time zone of the frame. */
-async function rowOf(view: Locator, { kind }: Pick<RestartedTarget, "kind">): Promise<string> {
+export async function rowOf(view: Locator, { kind }: Pick<RestartedTarget, "kind">): Promise<string> {
   const { cellTestId } = kind === "MachineDeployment" ? MACHINE_DEPLOYMENT_LIST : CONTROL_PLANE_LIST;
 
   return textOf(view.getByTestId(`${cellTestId}-rollout-after-value`));
 }
 
-async function textOf(element: Locator): Promise<string> {
+export async function textOf(element: Locator): Promise<string> {
   return ((await element.textContent(viewTimeout)) ?? "").replace(/\s+/g, " ").trim();
 }
 
-async function untilRow(view: Locator, target: RestartedTarget, words: string | RegExp): Promise<void> {
+export async function untilRow(view: Locator, target: RestartedTarget, words: string | RegExp): Promise<void> {
   await expect
     .poll(() => rowOf(view, target), { ...viewTimeout, message: `the row Rollout after of ${target.name}` })
     .toMatch(typeof words === "string" ? new RegExp(`^${words}$`) : words);
@@ -233,7 +233,7 @@ export async function whyRestartIsOff(view: Locator): Promise<string | undefined
   );
 }
 
-async function untilOff(view: Locator, words: string | RegExp): Promise<void> {
+export async function untilOff(view: Locator, words: string | RegExp): Promise<void> {
   await expect
     .poll(() => whyRestartIsOff(view), { ...viewTimeout, message: "why the button is off" })
     .toEqual(typeof words === "string" ? words : expect.stringMatching(words));
@@ -241,7 +241,7 @@ async function untilOff(view: Locator, words: string | RegExp): Promise<void> {
 
 // The confirmation
 
-async function openRestart(frame: Frame, view: Locator, { kind, name }: RestartedTarget): Promise<Locator> {
+export async function openRestart(frame: Frame, view: Locator, { kind, name }: RestartedTarget): Promise<Locator> {
   const dialog = confirmationOf(frame);
 
   await until(`the button of ${name} to be on`, async () => (await whyRestartIsOff(view)) === undefined);
@@ -251,16 +251,16 @@ async function openRestart(frame: Frame, view: Locator, { kind, name }: Restarte
   return dialog;
 }
 
-async function expectSaid(dialog: Locator, words: readonly string[]): Promise<void> {
+export async function expectSaid(dialog: Locator, words: readonly string[]): Promise<void> {
   const said = await textOf(dialog);
 
   for (const each of words) expect(said).toContain(each);
 }
 
-const gone = untilClosed;
+export const gone = untilClosed;
 
 // One wrong letter keeps the button off, also under Enter; the confirmation then waits with that name.
-async function typeWrong(dialog: Locator, { name }: RestartedTarget): Promise<void> {
+export async function typeWrong(dialog: Locator, { name }: RestartedTarget): Promise<void> {
   expect(await untilState(dialog, "name-to-type")).toBe(`Type ${name} to confirm.`);
 
   const field = dialog.getByTestId(ACTION_NAME);
@@ -273,7 +273,7 @@ async function typeWrong(dialog: Locator, { name }: RestartedTarget): Promise<vo
 
 // The notifications
 
-async function told(frame: Frame, expected: readonly ReadNotification[]): Promise<void> {
+export async function told(frame: Frame, expected: readonly ReadNotification[]): Promise<void> {
   await expect
     .poll(() => notificationsOf(frame), { timeout: 10 * 1000, interval: 100, message: "the notifications" })
     .toEqual(expected);
@@ -282,7 +282,7 @@ async function told(frame: Frame, expected: readonly ReadNotification[]): Promis
 // A step, with every request that is no GET that the frame sends in it, in their order and each whole. `run` gives the
 // requests that it must have sent, and reads those sent so far with `sent`; `refused` is the answer to a PATCH that is no
 // success.
-async function step(
+export async function step(
   cluster: RestartSession,
   run: (sent: () => NamedWrite[]) => Promise<readonly NamedWrite[]>,
   refused: readonly { readonly target: RestartedTarget; readonly status: string }[] = [],
@@ -320,7 +320,7 @@ async function step(
   }
 }
 
-const uidOf = (object: KubeObject): string => String(object.metadata.uid);
+export const uidOf = (object: KubeObject): string => String(object.metadata.uid);
 
 // The requests of a restart that the cluster took: its date is the one that the object has now.
 function restarted(cluster: RestartSession, target: RestartedTarget, before: KubeObject): NamedWrite[] {

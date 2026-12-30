@@ -4098,6 +4098,37 @@ those that it names, whole, and `kubectl` reads the object back.
     end. The Cluster can read as not available meanwhile, with its API server
     answering, so the step does not compare it before.
 
+The restart of a part whose date the topology of its Cluster sets has modules of its
+own: `restart-topology-steps.ts` for the cluster of the definitions,
+`restart-topology-real-steps.ts` for the real project, and
+`restart-topology-checks.ts`, which `test/restart-topology-checks.test.ts` proves
+without a cluster.
+
+- **`restartTopologySteps`** makes the objects of `healthy` in a namespace of its own,
+  `freelens-capi-actions-restart`. `kubectl` gives the topology its date, and no
+  controller runs, so the object never gets it and the line of the row on the date
+  that the topology asks stays. Each case starts from the spec of the file:
+  - the date in the topology (D2), of the MachineDeployment, then of the control
+    plane of one, whose name is typed with one letter wrong first: one PATCH of the
+    Cluster, with the name of the entry tested for the first, and the object at the
+    same version;
+  - the date that changes while the confirmation is open, then "Go on", and the entry
+    that moves in its list, which the PATCH follows to its new index, with a pause of
+    the topology that begins and ends meanwhile (D4);
+  - the button that is off (D3): a Cluster paused by its annotation, and a date ahead
+    in the topology alone;
+  - the date taken out of the topology while the confirmation is open, which then
+    writes nothing, and put back; and last the Cluster deleted under it.
+- **`realRestartTopologySteps`** (R2), on `freelens-capi-md`: `kubectl` gives the entry
+  of its MachineDeployment a date, which starts a rollout, and once the first new
+  Machine is there the view restarts it. The confirmation counts what that rollout has
+  made, the PATCH is of the Cluster, the date reaches the MachineDeployment, every
+  Machine that was there at the click is replaced within 5 minutes, those new ones
+  included, and the strategy stays as it was. Then the date is taken out of the
+  topology, the MachineDeployment loses it too, and the Machines stay the same.
+
+No run has measured these steps yet, so what R2 is to prove is still to be seen.
+
 ### The steps of the deletion of a Cluster
 
 The deletion of a Cluster has steps in the two sessions of the actions and one
@@ -6292,6 +6323,21 @@ writes an annotation, `freelens-capi-actions-restart`, on the entry of that
 MachineDeployment in the topology of the Cluster, and takes it away, also when a
 check failed. A run that is killed inside a rollout leaves it running, and the
 controllers bring it to its end.
+
+The steps of a date that the topology sets write on the cluster of the definitions in
+one namespace more, `freelens-capi-actions-restart`, which goes at their end, also
+when one failed. Through `kubectl` they write there the objects of `healthy`, the date
+of the topology, an entry before that of the MachineDeployment and the annotation
+`cluster.x-k8s.io/paused` of the Cluster, and last they take the finalizers of that
+Cluster away and delete it, what it owns left. The frame
+sends a PATCH of a date in the topology of that Cluster for each confirmation that a
+step confirms, and the questions about a permission.
+
+On the real project `kubectl` writes a date in the entry of the MachineDeployment in
+the topology of `freelens-capi-md`, the frame writes it once more, and `kubectl` takes
+the `rollout` out of that entry, also when a check failed. The Machines of that
+MachineDeployment are new ones twice. A run that is killed can leave the date in the
+topology: the next restart from the views is then written there too.
 
 ### The writes of the steps of the deletion of a Cluster
 
