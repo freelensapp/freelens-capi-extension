@@ -58,12 +58,40 @@ export function listOf(tree: Locator): Locator {
   return tree.locator(".VirtualList > .list");
 }
 
-// Waits until a condition of the page holds, up to a time, and fails saying what it waited for.
-export async function until(what: string, holds: () => Promise<boolean>, timeout = viewTimeout): Promise<void> {
+// The first line of what an error says: the errors of Playwright go on with the log of their call.
+export function firstLine(error: unknown): string {
+  return (error instanceof Error ? error.message : String(error)).split("\n")[0].trim();
+}
+
+// Waits until a condition of the page holds, up to a time, and fails saying what it waited for, why the last read of the
+// condition failed, when it did, and what `shown` reads then.
+export async function until(
+  what: string,
+  holds: () => Promise<boolean>,
+  timeout = viewTimeout,
+  shown?: () => Promise<string>,
+): Promise<void> {
   const deadline = Date.now() + timeout;
 
-  while (!(await holds().catch(() => false))) {
-    if (Date.now() > deadline) throw new Error(`Waited ${timeout / 1000} s for ${what}`);
+  for (;;) {
+    let failure: string | undefined;
+
+    if (
+      await holds().catch((error: unknown) => {
+        failure = firstLine(error);
+        return false;
+      })
+    )
+      return;
+    if (Date.now() > deadline) {
+      throw new Error(
+        [
+          `Waited ${timeout / 1000} s for ${what}`,
+          ...(failure === undefined ? [] : [`the last read failed: ${failure}`]),
+          ...(shown === undefined ? [] : [`the page showed: ${await shown().catch(firstLine)}`]),
+        ].join("; "),
+      );
+    }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
 }

@@ -178,6 +178,7 @@ import {
   allRows,
   detailsOf,
   expandAll,
+  firstLine,
   listOf,
   navigateTreeAnew,
   rendered,
@@ -917,6 +918,31 @@ const SMALL_WIDTH = 1024;
 // How long the rule of the tooltips waits for the tooltip of a cell that is cut, after its hover: the sessions see one
 // within a tenth of a second (`cluster-tree.tests.ts`, 27 names in 2.4 s in the first run in CI).
 const TOOLTIP_BOUND = 10 * 1000;
+const HOVER_BOUND = 2 * 1000;
+
+// The text of the tooltip of a cell, empty with none, and why the hovers that showed none did not. The row that a list
+// draws anew under the pointer shows no tooltip until the pointer enters it again, so a cell that showed none is hovered
+// again, up to the bound: one that has none shows none at any hover.
+export async function tooltipOf(hover: () => Promise<string[]>): Promise<{ text: string; misses: string[] }> {
+  const end = Date.now() + TOOLTIP_BOUND;
+  const misses = new Set<string>();
+
+  while (Date.now() < end) {
+    const text = await Promise.race([
+      hover().then((lines) => lines.join(" ").trim()),
+      new Promise<string>((_resolve, reject) =>
+        setTimeout(() => reject(new Error(`no tooltip in ${HOVER_BOUND / 1000} s`)), HOVER_BOUND),
+      ),
+    ]).catch((error: unknown) => {
+      misses.add(firstLine(error));
+      return undefined;
+    });
+
+    if (text) return { text, misses: [...misses] };
+    if (text === "") misses.add("an empty tooltip");
+  }
+  return { text: "", misses: [...misses] };
+}
 
 // Whether a request goes to the API of a cluster, which the host serves to the frame of that cluster under `/api-kube/`
 // (H10).
@@ -1995,16 +2021,20 @@ export async function checkEntry(
             const of = rowOf.first().locator(":scope > .TableCell").nth(cell.place);
             // A tooltip shows a moment after the hover: a cell whose tooltip has not shown within the bound is a cell
             // with none, so that a page with many does not take a view timeout for each.
-            const lines = await Promise.race([
+            const { text, misses } = await tooltipOf(() =>
               tooltipLines(
                 target.frame,
                 window,
                 cell.target === undefined ? of : of.locator(`[data-testid="${cell.target}"]`).first(),
               ),
-              new Promise<string[]>((resolve) => setTimeout(() => resolve([]), TOOLTIP_BOUND)),
-            ]).catch(() => [] as string[]);
+            );
 
-            judged.set(cell.where, { ...cell, tooltip: lines.join(" ") });
+            judged.set(cell.where, { ...cell, tooltip: text });
+            if (misses.length > 0) {
+              measured.push(
+                `${where}: ${cell.where} showed ${text === "" ? "no tooltip" : "its tooltip at a later hover"}: ${misses.join("; ")}`,
+              );
+            }
           }
         });
         await window.mouse.move(5, 5);

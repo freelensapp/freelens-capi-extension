@@ -66,7 +66,7 @@ export const CLUSTER_DRAWER = "capi-cluster-details";
 
 /**
  * Waits until the drawer of the page of the Clusters shows the Cluster of a name, its Status section drawn and no
- * spinner, and gives the view of its details.
+ * spinner, and gives the view of its details. When the drawer does not show it, the failure gives what the frame shows.
  */
 export async function clusterDetailsOf(frame: Frame, name: string): Promise<Locator> {
   const drawer = frame.getByTestId(CLUSTER_DRAWER);
@@ -75,6 +75,13 @@ export async function clusterDetailsOf(frame: Frame, name: string): Promise<Loca
   await until(
     `the details of the Cluster ${name}, titled "Cluster: ${name}"`,
     async () => (await titleOf(drawer)) === `Cluster: ${name}`,
+    undefined,
+    async () => {
+      const open = (await drawer.count()) > 0;
+      const text = await (open ? drawer : frame.locator("body")).innerText();
+
+      return `${open ? "the drawer" : "no drawer"}, ${new URL(frame.url()).pathname}, ${text.replaceAll(/\s+/g, " ").slice(0, 600)}`;
+    },
   );
   await until(
     `the details of the Cluster ${name} to show their Status and no spinner`,
