@@ -533,7 +533,7 @@ of these, are in the namespace `platform`:
 | Cluster                  | State                                                    | Machines |
 | ------------------------ | -------------------------------------------------------- | -------- |
 | `payments/payments-prod` | Healthy, at the older version, so an upgrade can be made | 1 and 2  |
-| `data/data-prod`         | Degraded: the Node of one worker is not ready            | 3 and 3  |
+| `data/data-prod`         | Unhealthy: the Node of one worker is not ready           | 3 and 3  |
 | `data/data-dev`          | Being created: its control plane never starts            | 1 and 2  |
 | `web/web-staging`        | Paused, at the older version                             | 1 and 2  |
 | `web/web-prod`           | Rolling out, one worker at a time, three minutes each    | 3 and 8  |

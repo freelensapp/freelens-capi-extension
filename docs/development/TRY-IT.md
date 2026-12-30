@@ -121,9 +121,10 @@ pnpm demo:fleet
 ```
 
 In Freelens open `kind-freelens-capi-management`, whose kubeconfig is that of
-"Bring the demo up", and select `payments`, `data` and `web` in the namespace
-filter. Each step goes on from the one before. A write is asked first, in a
-confirmation that says what is sent; Cancel sends nothing.
+"Bring the demo up", and select `payments`, `data`, `web` and `platform` in the
+namespace filter, the last for the ClusterClasses of the five. Each step goes on
+from the one before. A write is asked first, in a confirmation that says what is
+sent; Cancel sends nothing.
 
 1. **The overview.** In the sidebar of the cluster, "Cluster API", then
    "Management Cluster". The numbers count the objects of each kind by health;
@@ -132,8 +133,10 @@ confirmation that says what is sent; Cancel sends nothing.
    end has the Clusters that need a look, `data-prod` among them. Nothing is
    written. More: [the walk through the overview](#walk-through-the-overview).
 2. **The Cluster in trouble.** In that list click `data-prod`. Its details open
-   over the page: Degraded, with the condition that this rests on. Press "Open
-   the tree of this Cluster": the tree opens on what needs a look, and under the
+   over the page: Unhealthy, with the condition that this rests on. For the
+   first half hour the mark has the color of progress, since a worker that was
+   never available may still be on its way. Press "Open the tree of this
+   Cluster": the tree opens on what needs a look, and under the
    MachineDeployment and its MachineSet the Status of one Machine says why,
    "container runtime is down", in the words of its Node. A click on that row
    opens its details, with each condition and its whole message. Nothing is
@@ -185,8 +188,8 @@ confirmation that says what is sent; Cancel sends nothing.
    control plane and the workers are replaced. Tick "I know that this cannot be
    taken back." and press "Upgrade to `<version>`": one PATCH writes the version
    in the topology, and the same section then shows the stage of each part. It
-   replaces four Machines, one at a time, which can take longer than the tour:
-   leave it to go on. More:
+   replaces four Machines, one at a time, in about five minutes: nothing asks
+   you to wait. More:
    [the walk through the ClusterClasses](#walk-through-the-clusterclasses).
 
 To bring the tour back to its start, press "Remove" in the section Access of
