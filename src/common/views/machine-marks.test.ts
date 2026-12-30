@@ -1006,4 +1006,11 @@ describe("the plan of Delete beside Force remediation", () => {
       expect(withSaferWay(off, marks)).toBe(off);
     }
   });
+
+  it("is as it was for a member of a control plane that was not read, whose Delete is off", () => {
+    const { plan, safer } = saferIn(REMEDIATING, MEMBER, { refreshes: { kubeadmControlPlanes: REFUSED } });
+
+    expect(plan.problem).toBeDefined();
+    expect(safer).toBe(plan);
+  });
 });
