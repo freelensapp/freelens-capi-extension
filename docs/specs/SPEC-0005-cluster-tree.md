@@ -4349,6 +4349,12 @@ control plane holds it (P7). The icon reads nothing more: it takes the objects
 that the tree holds, with the Clusters of the same read added to the index, which
 has none. A Machine of another Cluster has no icon there.
 
+Amended by SPEC-0021, in its second pull request, for the marks: beside that icon
+the drawer of the node of a Machine has the menu "More actions", as in the details
+from the page of the Machines, and the section Place of the node ends with the row
+Marks when the Machine has one. The offer rests on the health checks and on the
+owners that the tree holds already: nothing more is read.
+
 Amended by SPEC-0023, as its "Changes to the approved specs" says, for "Scope":
 the row of the tree still links nothing for the Node of a Machine. In the drawer
 over the tree, the name of the Node of a Machine and each name in the section

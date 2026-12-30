@@ -68,6 +68,16 @@ export async function confirm(dialog: Locator, label: string): Promise<void> {
   await button.click(viewTimeout);
 }
 
+/** Waits until the confirmation closed. One that stays open says why, a refusal among them, and the failure gives it. */
+export async function untilClosed(dialog: Locator): Promise<void> {
+  await until(
+    "the confirmation to close",
+    async () => (await dialog.count()) === 0,
+    undefined,
+    async () => (await dialog.innerText()).replace(/\s+/g, " ").trim(),
+  );
+}
+
 /** Closes the confirmation with Cancel, which writes nothing. */
 export async function cancel(dialog: Locator): Promise<void> {
   await dialog.getByTestId(ACTION_CANCEL).click(viewTimeout);

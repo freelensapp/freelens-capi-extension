@@ -1969,6 +1969,8 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
   const SCALE = '[data-testid="capi-scale"]';
   const DELETE = '[data-testid="capi-delete-cluster"]';
   const MACHINE_DELETE = '[data-testid="capi-machine-delete"]';
+  // The button of the menu of the marks, beside that icon wherever it is (SPEC-0021, P1).
+  const MACHINE_MARKS = '[data-testid="capi-machine-marks"]';
   const PAUSE = '[data-testid="capi-pause"]';
   const RESUME = '[data-testid="capi-resume"]';
   const ACCESS = '[data-testid="capi-details-section-access"] button';
@@ -1995,7 +1997,7 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
         '[data-testid="capi-details-workers"]',
         ...EVENTS,
         // The icon Delete of a Machine, in the title of the drawer of its node; the panel has none (SPEC-0021, P1).
-        ...(place === "node-details" ? [MACHINE_DELETE] : []),
+        ...(place === "node-details" ? [MACHINE_DELETE, MACHINE_MARKS] : []),
         ...(place === "cluster-details" ? [] : [NODE]),
         // The icons Pause and Resume, after the bin in the toolbar of a Cluster (SPEC-0019, P2). The panel and a node of the
         // tree can be of a kind with Restart rollout and Scale, stops of Tab on or off (SPEC-0018, SPEC-0020, P4).
@@ -2011,6 +2013,7 @@ describe("the controls that the keyboard path judges in a place (P11)", () => {
       ...EVENTS,
       '[data-testid="capi-machine-copy-provider-id"]',
       MACHINE_DELETE,
+      MACHINE_MARKS,
       '[data-testid="capi-machine-more"]',
       NODE,
       "button[data-capi-opens]",

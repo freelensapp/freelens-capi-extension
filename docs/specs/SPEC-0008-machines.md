@@ -2583,3 +2583,14 @@ Node in the workload cluster, in the page, in the panel and in the tree, with a
 line under it when nothing opens. It stays text with the mark Gone, and in the
 list. Drawing the section still reads nothing in the workload cluster: the one
 GET is sent at the click, by `src/renderer/reads/other-cluster-read.ts`.
+
+Amended by SPEC-0021, in its second pull request, for the marks:
+
+- "The details", 3: the section Place has the row Marks after the row Health
+  checks, with a line for each mark that is set and none without a mark, in the
+  drawer, in the panel and, at the end of the section Place of the node, in the
+  tree. It has no control.
+- "Safety", P1: the toolbar of the drawer has the menu "More actions" beside the
+  icon Delete. Each of its items asks for a confirmation and sends one PATCH of one
+  annotation, through `src/renderer/writes/cluster-writes.ts` alone. The panel has
+  no menu.

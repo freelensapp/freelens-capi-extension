@@ -3803,6 +3803,10 @@ Amended by SPEC-0021, in its first pull request, for "The details" and P15: the
 toolbar of the drawer of a Machine has the icon Delete (SPEC-0021, P1). That
 spec puts nothing in the drawer of a Cluster.
 
+Amended by SPEC-0021, in its second pull request, for the marks: beside that icon
+the toolbar of the drawer of a Machine has the menu "More actions". It is a menu
+of the extension, with the three marks and none of the items of the host.
+
 Amended by SPEC-0022, for "Scope" and "Safety": the details of a Cluster have one
 section more, Access, after the control plane, in the drawer of the page, in the
 panel of the details of Freelens and at the root of the tree. It adds the workload

@@ -48,6 +48,8 @@
 // 67. after them, nothing refused: the icon Delete of a worker of `without-topology`, for who reads and may not delete
 //    (SPEC-0021, "Tests", D5): the confirmation names the permission and stays off, and the frame sends the question
 //    about it and nothing else that is no GET;
+// 69. after it, the same for a mark: the confirmation of Mark to go first on that worker, for who may not write it
+//    (SPEC-0021, "Tests", D5);
 // 20. to 22. the page of the MachinePools (SPEC-0010, "Tests", the restricted identity): the MachinePools refused in the
 //    namespace of `machine-pools`, said once; the Machines refused, each pool Unknown with the note, its counters in the
 //    word that its infrastructure pool gives them; the Clusters refused, the Cluster and the KubeadmConfig as text and
@@ -382,6 +384,7 @@ import {
   replicasAddress,
 } from "./machine-deployments-page";
 import { EXPECTED_MACHINES } from "./machine-expectations";
+import { restrictedMachineMarkCase } from "./machine-marks-steps";
 import { EXPECTED_MACHINE_POOLS } from "./machine-pool-expectations";
 import {
   MACHINE_POOLS_PAGE,
@@ -2813,6 +2816,12 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
   );
 
   restrictedMachineCase({
+    ...{ opened, kubectl: cluster.kubectl, settled: settleMachines },
+    ...{ namespace: statesOf(["without-topology"])[0].namespace, name: STEP_MACHINES.worker },
+    ready: () => startStep(grantedWhole(MACHINES_ACCESSES.machinesRefused), { reload: true }),
+  });
+
+  restrictedMachineMarkCase({
     ...{ opened, kubectl: cluster.kubectl, settled: settleMachines },
     ...{ namespace: statesOf(["without-topology"])[0].namespace, name: STEP_MACHINES.worker },
     ready: () => startStep(grantedWhole(MACHINES_ACCESSES.machinesRefused), { reload: true }),

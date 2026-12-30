@@ -29,7 +29,7 @@
 // adds no limit and no threshold where the project sets none. The Status section is the component's, from the row, as
 // the details of a Cluster show it.
 
-import { heldByControlPlane } from "../status/index";
+import { heldByControlPlane, MACHINE_MARKS, marksOf } from "../status/index";
 import { certificatesOf, certificatesThresholdOf, startOf } from "./certificates";
 import { conditionOf } from "./cluster-cells";
 import { conditionViews, messageLines, subjectKindsOf } from "./cluster-details";
@@ -66,9 +66,9 @@ import {
 import { contractReferenceOf } from "./references";
 import { gatesOf as readinessGatesOf, taintsOf } from "./replica-sections";
 import { addressOf } from "./tree-address";
-import { MACHINE_ACTION_WORDS, MACHINE_DETAIL_WORDS, MACHINE_WORDS, STAGE_LABELS } from "./words";
+import { MACHINE_ACTION_WORDS, MACHINE_DETAIL_WORDS, MACHINE_MARK_WORDS, MACHINE_WORDS, STAGE_LABELS } from "./words";
 
-import type { KubeObjectData, MachineObject, WeightedCondition } from "../status/index";
+import type { KubeObjectData, MachineMark, MachineObject, WeightedCondition } from "../status/index";
 import type { CertificatesSection, CertificatesThreshold, Start } from "./certificates";
 import type { Mark, Time } from "./cluster-cells";
 import type { ConditionView, MessageLineView, SubjectTarget } from "./cluster-details";
@@ -199,7 +199,15 @@ export interface PlaceSection {
   // the name (fact 3); undefined on a worker and where the label is not set.
   readonly controlPlaneName: string | undefined;
   readonly healthChecks: HealthChecksRead;
+  // The marks that are set, in the order of the menu; none leaves the row out (SPEC-0021, P7).
+  readonly marks: readonly MarkLine[];
   readonly drainRules: DrainRulesRead;
+}
+
+// A line of the row Marks, with its annotation, which its tooltip shows (SPEC-0021, "What the user sees afterwards").
+export interface MarkLine {
+  readonly words: string;
+  readonly annotation: string;
 }
 
 // Why the objects of a kind of the namespace of the Machine are not read, when the namespace filter does not select it.
@@ -438,6 +446,19 @@ function appliedRulesOf(
     : { state: "rules", namespace, names: applied.map((rule) => nameOf(rule) ?? "") };
 }
 
+// The lines of the row Marks, for the three places that show a Machine (SPEC-0021, P7), in the order of the menu.
+export function markLinesOf(machine: MachineObject): readonly MarkLine[] {
+  const { first, remediate, skip } = marksOf(machine);
+  const { marked, notActedYet } = MACHINE_MARK_WORDS;
+  const line = (mark: MachineMark, words: string): MarkLine => ({ words, annotation: MACHINE_MARKS[mark] });
+
+  return [
+    ...(first ? [line("first", marked.first)] : []),
+    ...(remediate === undefined ? [] : [line("remediate", remediate.acted ? marked.remediate : notActedYet)]),
+    ...(skip ? [line("skip", marked.skip)] : []),
+  ];
+}
+
 function placeSection(index: ContextIndex, row: MachineRow): PlaceSection {
   const { machine } = row;
   const role = roleOf(machine);
@@ -449,6 +470,7 @@ function placeSection(index: ContextIndex, row: MachineRow): PlaceSection {
     controlPlaneName:
       role === MACHINE_WORDS.controlPlane ? written(labelOf(machine, CONTROL_PLANE_NAME_LABEL)) : undefined,
     healthChecks: healthChecksRead(index, row),
+    marks: markLinesOf(machine),
     drainRules: drainRulesRead(index, row),
   };
 }

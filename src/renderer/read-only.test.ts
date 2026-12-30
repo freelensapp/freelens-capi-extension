@@ -207,6 +207,10 @@ const LISTED_WRITES = [
   { verb: "delete", group: "cluster.x-k8s.io", resource: "clusters" },
   // SPEC-0021, P3: a Machine, by its uid.
   { verb: "delete", group: "cluster.x-k8s.io", resource: "machines" },
+  // SPEC-0021, P3: the three marks of a Machine, one annotation each.
+  { verb: "annotate", group: "cluster.x-k8s.io", resource: "machines", key: "cluster.x-k8s.io/delete-machine" },
+  { verb: "annotate", group: "cluster.x-k8s.io", resource: "machines", key: "cluster.x-k8s.io/remediate-machine" },
+  { verb: "annotate", group: "cluster.x-k8s.io", resource: "machines", key: "cluster.x-k8s.io/skip-remediation" },
   // SPEC-0022, "The modules": what main does with the kubeconfig of a Cluster, which writes to no cluster.
   { verb: "kubeconfig", group: "", resource: "secrets", act: "add" },
   { verb: "kubeconfig", group: "", resource: "secrets", act: "save" },

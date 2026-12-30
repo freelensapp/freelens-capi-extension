@@ -19,7 +19,10 @@
 // `pause-real-steps.ts`). Then two Clusters that the session makes are deleted from their details, to their end
 // (SPEC-0026, "Tests", R1 and R2, `deletion-real-steps.ts`), and three Machines: a worker, the instance of a MachinePool,
 // and a member of the control plane, which the steps take to three and back (SPEC-0021, "Tests", R1 and R4,
-// `machine-deletion-real-steps.ts`). Then `freelens-capi-md` is added to Freelens, opened, updated, removed and downloaded
+// `machine-deletion-real-steps.ts`).
+// Then the marks of a Machine: a worker marked to go first at a scale down, one whose remediation is forced and one whose
+// remediation is skipped for a while (SPEC-0021, "Tests", R2 to R4, `machine-marks-real-steps.ts`).
+// Then `freelens-capi-md` is added to Freelens, opened, updated, removed and downloaded
 // (SPEC-0022, "Tests", R1 to R3, `kubeconfig-real-steps.ts`), and the views go from a Machine and from a MachinePool to
 // their Nodes in the two workload clusters, and back (SPEC-0023, "Tests", R1 and R2, `node-visits-real.ts`). The last case
 // is the check of "Safety": every request of the frame that is no GET is one that a step names.
@@ -69,6 +72,7 @@ import {
   openMachineSetsPage,
   replicaDetailsOf,
 } from "./machine-deployments-page";
+import { machineMarkRealCases } from "./machine-marks-real-steps";
 import { nodeVisitRealCases } from "./node-visits-real";
 import { pauseRealCases } from "./pause-real-steps";
 import { realUpgradeSteps } from "./upgrade-real-steps";
@@ -307,6 +311,8 @@ describe.skipIf(project === undefined)("the actions on the real project", () => 
   deletionRealCases({ project: real, opened, named });
 
   machineDeletionRealCases({ opened, kubectl: real.kubectl, named });
+
+  machineMarkRealCases({ opened, kubectl: real.kubectl, named });
 
   kubeconfigRealSteps({ real, opened, named, namespace: NAMESPACE, name: MD });
 

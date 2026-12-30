@@ -62,7 +62,10 @@ export const STEP_CLUSTERS = {
 } as const;
 
 /** The objects of the steps, from those of `MACHINE_STATES` in their order, each once, in the namespace of the steps. */
-export function machineStepObjects(sets: readonly (readonly KubeObject[])[]): KubeObject[] {
+export function machineStepObjects(
+  sets: readonly (readonly KubeObject[])[],
+  namespace: string = MACHINES_NAMESPACE,
+): KubeObject[] {
   const objects = new Map<string, KubeObject>();
 
   for (const object of sets.flat()) {
@@ -70,7 +73,7 @@ export function machineStepObjects(sets: readonly (readonly KubeObject[])[]): Ku
 
     if (!objects.has(key)) objects.set(key, object);
   }
-  return movedTo([...objects.values()], MACHINES_NAMESPACE);
+  return movedTo([...objects.values()], namespace);
 }
 
 // The policy of D5

@@ -373,7 +373,10 @@ export type Step =
   | { readonly upgrade: true }
   // The round button of the page of the Clusters, which opens the form that creates a Cluster, in the confirmation
   // (SPEC-0024, P1). The walk types nothing there and never confirms: it leaves with Escape (`leaveEntry`).
-  | { readonly create: true };
+  | { readonly create: true }
+  // The button "More actions" in the toolbar of the details of a Machine, which opens the menu of its marks (SPEC-0021,
+  // P1). It asks the cluster nothing. The walk presses no item, and leaves with Escape, which closes the menu alone.
+  | { readonly marks: true };
 
 // What must be there, found once (P9): an element by its role and its name; an element whose text starts with words;
 // an element by the test id that the sessions of the views read for it (R13); or the titles of the columns of a list,
@@ -898,7 +901,8 @@ export function clusterAddressOf(state: string): string {
 // `deleting` that waits for its pre-terminate hook, whose references it follows too, the Machine of
 // `machine-without-node` that no Node reaches, the control plane Machine of `provisioning`, the five Machines of the
 // set of P9, `machine-states`, and the Machine of `health-check-states` that two checks watch and to which each rule of
-// its namespace applies, by the rows of SPEC-0013, P12. The names are those of the files of the sets, repeated here
+// its namespace applies, by the rows of SPEC-0013, P12,
+// and the one there that skips its remediation, whose menu of the marks it opens (SPEC-0021). The names are those of the files of the sets, repeated here
 // since no module of the
 // scripts reads the expectations of the sessions: a unit case finds each among the Machines of its set, and those of
 // `machine-states` in `MACHINE_STATES` of `integration/__tests__/machine-expectations.ts`.
@@ -914,7 +918,10 @@ export const WALKED_MACHINES: Readonly<Record<string, Readonly<Record<string, st
     "node-gone": "freelens-capi-machine-states-md-0-h6t4w-n8vkb-g4mcx",
     draining: "freelens-capi-machine-states-md-0-h6t4w-n8vkb-d7rjw",
   },
-  "health-check-states": { watched: "freelens-capi-health-check-states-workers-c7fpx" },
+  "health-check-states": {
+    watched: "freelens-capi-health-check-states-workers-c7fpx",
+    marks: "freelens-capi-health-check-states-workers-h8wqj",
+  },
 };
 
 // The address of a Machine that the walk opens, `<namespace>/<name>`, by its state and what it is (`WALKED_MACHINES`).
@@ -2972,6 +2979,9 @@ function checkPanel(of: CheckKind, state: string, which: string, part: string): 
 const HEALTH_CHECK_STATES = "health-check-states";
 const UNHEALTHY_SECTION = "capi-machine-health-check-section-unhealthy";
 const WATCHED_MACHINE = machineDetails(HEALTH_CHECK_STATES, "watched");
+// The open menu of the marks of the Machine that skips its remediation, over its details (SPEC-0021, P1, P4, P7): an item
+// that is off with its reason under it, one that takes a mark off, and the row Marks.
+const MARKED_MACHINE = machineDetails(HEALTH_CHECK_STATES, "marks");
 
 // The entries of the page of the health checks of SPEC-0013 on the cluster of the definitions, which the pull request
 // of its sessions adds (SPEC-0013, "In Freelens, on the definitions and the fixtures"), with those of the views of
@@ -2979,7 +2989,8 @@ const WATCHED_MACHINE = machineDetails(HEALTH_CHECK_STATES, "watched");
 // the chip of the Cluster of `healthy` (P3), and with the nine of `health-check-states` alone; the details of the
 // checks of `WALKED_HEALTH_CHECKS`; the panel in the details of the host and the node of the tree of one of them (P6);
 // the page of the Machines under the chip of that check, its targets (P8); and the details of a Machine with the row of
-// the checks that watch it and that of the rules that apply to it (P12). None of these states is one whose references
+// the checks that watch it and that of the rules that apply to it (P12);
+// and those of the Machine there that skips its remediation, with the open menu of its marks (SPEC-0021). None of these states is one whose references
 // the walk follows on this cluster (P10): it follows those of the check of the demo.
 export const HEALTH_CHECKS_ENTRIES: readonly Entry[] = [
   ...checksNotHappy(HEALTH_CHECKS, "address-with-no-check"),
@@ -3023,6 +3034,18 @@ export const HEALTH_CHECKS_ENTRIES: readonly Entry[] = [
       ...WATCHED_MACHINE.parts.filter((part) => part !== EVENTS_SECTION),
       { testId: "capi-machine-place-health-checks" },
       { testId: "capi-machine-place-drain-rules" },
+      EVENTS_SECTION,
+    ],
+  },
+  {
+    ...MARKED_MACHINE,
+    steps: [{ marks: true }],
+    parts: [
+      ...MARKED_MACHINE.parts.filter((part) => part !== EVENTS_SECTION),
+      { testId: "capi-machine-place-marks" },
+      { testId: "capi-machine-mark-first" },
+      { testId: "capi-machine-mark-remediate" },
+      { testId: "capi-machine-mark-skip" },
       EVENTS_SECTION,
     ],
   },
@@ -4665,7 +4688,8 @@ export const EVERY_STATE_PLACES: readonly Place[] = [
 // runtime extensions 4.9 for 2 and their details 3.6 for 4. The confirmation of an action is not measured yet: it has
 // the seconds of the page of the MachineDeployments, which it opens, and three more for the details and the dialog.
 // They hold those of the page of the Clusters and of the details of one too, for the confirmation of an upgrade,
-// and the seconds of the form that creates a Cluster and of its reads.
+// and the seconds of the form that creates a Cluster and of its reads. The entry of the open menu of the marks of a
+// Machine is not measured yet either: it has the seconds of the details of a Machine, over which the menu opens.
 export const DEFINITIONS_ENTRY_SECONDS: Readonly<Partial<Record<Place, number>>> = {
   clusters: 6.6,
   "cluster-details": 3.4,

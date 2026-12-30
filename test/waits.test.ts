@@ -6,8 +6,11 @@
 // The waits of the sessions, which say why they ended when what they waited for never came.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { untilClosed } from "../integration/__tests__/actions-page";
 import { tooltipOf } from "../integration/__tests__/pre-review-walk";
 import { until } from "../integration/__tests__/tree-page";
+
+import type { Locator } from "playwright";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -63,6 +66,26 @@ describe("until", () => {
 
     await vi.runAllTimersAsync();
     await failure;
+  });
+});
+
+describe("the confirmation of an action", () => {
+  it("is waited for until it closed, and one that stays open says why in the failure", async () => {
+    const open = [1, 1, 0];
+    const closing = { count: async () => open.shift() ?? 0 } as unknown as Locator;
+    const staying = {
+      count: async () => 1,
+      innerText: async () => "Leave out of remediation\nThe Machine changed meanwhile, and nothing was written.",
+    } as unknown as Locator;
+    const closed = untilClosed(closing);
+    const failure = expect(untilClosed(staying)).rejects.toThrow(
+      /^Waited 60 s for the confirmation to close; the page showed: Leave out of remediation The Machine changed meanwhile, and nothing was written\.$/,
+    );
+
+    await vi.runAllTimersAsync();
+    await closed;
+    await failure;
+    expect(open).toEqual([]);
   });
 });
 

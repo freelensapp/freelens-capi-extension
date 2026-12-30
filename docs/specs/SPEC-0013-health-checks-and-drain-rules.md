@@ -1214,3 +1214,12 @@ Seen in Freelens 2.2.0 on 2026-12-28, on a workstation, over the fixtures:
 
 The seconds of the two laps, those of the same steps in CI and those of the
 session on the real project come from the first full run that has them.
+
+Amended by SPEC-0021, in its second pull request, for the marks, for "Scope", P4
+and P5: forcing and skipping a remediation are actions on the Machine, in its
+details, and the pages of this spec still write nothing. The confirmation takes
+two answers from this view, so that the two never disagree: `watchOf` of
+`src/common/views/health-check-targets.ts` says in which of the three groups of a
+check a Machine is, and `heldBackOf` of `src/common/views/health-check-details.ts`
+gives the causes of the row Held back. The details of a check show what they
+showed.

@@ -4297,3 +4297,11 @@ plane manages its etcd is told by `managesEtcd` of the status model,
 `src/common/status/control-plane.ts`, with the same rule, since what a control
 plane loses with a member rests on it too. The Members show what they showed. P4
 does not change: a deletion reads no `managedFields`.
+
+Amended by SPEC-0021, in its second pull request, for the marks, for P4: the list
+`MANAGED_FIELDS` holds three annotations more, those of the marks,
+`cluster.x-k8s.io/delete-machine`, `cluster.x-k8s.io/remediate-machine` and
+`cluster.x-k8s.io/skip-remediation`. They are asked of a Machine alone, never of a
+kind of this spec, by `writerOfMark`, for the name of the last manager, or for
+whether it is one of the project, which the confirmation that takes a mark off
+says. No other key and no value leaves the module.

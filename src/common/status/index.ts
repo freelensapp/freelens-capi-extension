@@ -80,7 +80,7 @@ export {
 export { deprecatedConditionsOf } from "./health";
 export { checksOf, triggerOf } from "./health-checks";
 export { CLUSTER_NAME_LABEL, claimAddress, claimClusterName } from "./ip-address-claim";
-export { CONTROL_PLANE_LABEL } from "./machines";
+export { CONTROL_PLANE_LABEL, MACHINE_MARKS, marksOf } from "./machines";
 
 export type { Activities, Activity, ActivityName, ActivityState, ActivityTone, Threshold } from "./activity";
 export type { ClassAcceptance } from "./cluster-class";
@@ -116,6 +116,7 @@ export type {
   UnhealthyTarget,
 } from "./health-checks";
 export type { ClaimAddress } from "./ip-address-claim";
+export type { MachineMark, MachineMarks } from "./machines";
 export type { HealthTone, Tone, ToneSetter } from "./tone";
 export type * from "./types";
 

@@ -1542,8 +1542,17 @@ describe("the details of a node (P15, P17)", () => {
     expect(document.getElementById(icon.getAttribute("aria-describedby") ?? "")?.textContent).toMatch(
       /^It is the last control plane Machine:/,
     );
+    // The menu of the marks is beside it, over the same read.
+    await act(async () => screen.getByRole("button", { name: "More actions" }).click());
+
+    const force = screen.getByRole("menuitem", { name: "Force remediation" });
+
+    expect(document.getElementById(force.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "It is the only Machine of its control plane, which cannot replace it.",
+    );
     fireEvent.click(rowOf(CONTROL_PLANE));
     expect(screen.queryByTestId("capi-machine-delete")).toBeNull();
+    expect(screen.queryByTestId("capi-machine-marks")).toBeNull();
   });
 
   it("of a Machine that its control plane holds say so on the stage of its deletion, as on the page of the Machines (SPEC-0021, P7)", async () => {

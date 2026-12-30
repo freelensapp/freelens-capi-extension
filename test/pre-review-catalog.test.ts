@@ -171,6 +171,7 @@ import {
   replicaSectionTestId,
 } from "../integration/__tests__/machine-deployments-page";
 import { MACHINE_STATES } from "../integration/__tests__/machine-expectations";
+import { MARK_ITEMS, MARK_KEYS, MARKS_ROW } from "../integration/__tests__/machine-marks-checks";
 import { MACHINE_POOL_STATES } from "../integration/__tests__/machine-pool-expectations";
 import {
   MACHINE_POOL_COLUMNS,
@@ -1729,6 +1730,45 @@ describe("the confirmation of an action in the walk (SPEC-0018, The confirmation
   });
 });
 
+describe("the menu of the marks of a Machine in the walk (SPEC-0021, P1, P7; SPEC-0007)", () => {
+  const menus = CATALOG.filter((entry) => entry.steps.some((step) => "marks" in step));
+  const walk = readFileSync(join(repository, "integration/__tests__/pre-review-walk.ts"), "utf8");
+  const bodyOf = (name: string) =>
+    walk.slice(walk.indexOf(`function ${name}(`), walk.indexOf("\n}\n", walk.indexOf(`function ${name}(`)));
+
+  it("is one entry, over the details of a Machine that skips its remediation, with the row Marks, the three items and its photograph, in the second lap", () => {
+    const [entry] = menus;
+    const name = "freelens-capi-health-check-states/freelens-capi-health-check-states-workers-h8wqj";
+    const machine = ofKind(fixtureSet("health-check-states"), "Machine").find(
+      ({ metadata }) => `${metadata.namespace}/${metadata.name}` === name,
+    );
+
+    expect(menus.map(entryName)).toEqual(["machine-details health-check-states marks"]);
+    expect(entry?.way).toEqual({ page: "machines", details: name });
+    expect(entry?.steps).toEqual([{ marks: true }]);
+    expect(Object.keys(machine?.metadata.annotations ?? {})).toEqual([MARK_KEYS.skip]);
+    for (const testId of [MARKS_ROW, ...Object.values(MARK_ITEMS)]) expect(entry?.parts).toContainEqual({ testId });
+    expect(entry?.shots.map((shot) => shotName(entry, shot, 1280))).toEqual([
+      "machine-details-health-check-states-marks.png",
+    ]);
+    expect(lapsOf(CATALOG.filter((each) => each.cluster === "definitions"))[1]).toContain(entry);
+  });
+
+  it("is opened by the button of the drawer once its reads end, counted among no confirmation, and left with an Escape that closes the menu alone", () => {
+    const step = walk.slice(walk.indexOf('"marks" in step) {'), walk.indexOf('"click" in step) {'));
+
+    expect(step).toContain("root.getByTestId(MACHINE_MARKS_BUTTON).click();");
+    expect(step).toContain('.includes("Still loading")');
+    expect(step).not.toContain("confirmations");
+    expect(bodyOf("leaveEntry")).toContain(
+      'if (entry.steps.some((step) => "marks" in step)) return leaveMarks(target.frame, entry);',
+    );
+    expect(bodyOf("leaveMarks")).toContain('.press("Escape");');
+    expect(bodyOf("leaveMarks")).toContain('locator(".Drawer.leave")');
+    expect(bodyOf("leaveMarks")).toContain("(await root.count()) !== 1");
+  });
+});
+
 describe("the control planes in the walk (SPEC-0011, The pass of SPEC-0007)", () => {
   // The functions of the walk, read as text: they drive Freelens, which no unit case starts.
   const walk = readFileSync(join(repository, "integration/__tests__/pre-review-walk.ts"), "utf8");
@@ -2409,14 +2449,15 @@ describe('the entries of the page of the Machines (SPEC-0008, "Changes to the ap
       "machines healthy owner",
       "machines health-check-states health-check",
       "machine-details health-check-states watched",
+      "machine-details health-check-states marks",
       "machines health-check-states drain-rule",
     ]);
     // The page with every state at the three widths, and each other entry at 1280.
-    expect(shotNames(machines.filter((entry) => entry.cluster === "definitions"))).toHaveLength(23);
+    expect(shotNames(machines.filter((entry) => entry.cluster === "definitions"))).toHaveLength(24);
     expect(
       CATALOG.filter((entry) => viewName(entry.view) === "clusterPages machines" && entry.cluster === "definitions")
         .length,
-    ).toBe(21);
+    ).toBe(22);
     const filter = machines.find((entry) => entryName(entry) === "machines machine-states filter");
 
     expect(filter?.way).toEqual({ page: "machines", cluster: clusterAddressOf("machine-states") });

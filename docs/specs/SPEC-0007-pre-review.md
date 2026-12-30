@@ -5372,6 +5372,13 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   on or off, is a stop of Tab that the extension gives, so `keyboardControlsOf` names it for the details of a Machine
   from its page and for those of its node in the tree. For P2, the catalog has no entry more: the places of those
   details show the icon already, and the entry of the confirmation is that of SPEC-0018. The walk never presses Delete.
+- Amended by SPEC-0021, in its second pull request, for the marks, for P2: the catalog has one more entry of the details
+  of a Machine, on `health-check-states`, for a Machine that its health checks leave out. It presses "More actions" and
+  looks at the open menu, with an item that is off and its reason and one that takes a mark off, and at the row Marks. It
+  chooses no item, so no confirmation opens and no request leaves for it. Escape closes the menu, and the walk checks
+  that the details are still open. For P11, the button of the menu is a stop of Tab that the extension gives, so
+  `keyboardControlsOf` names it for the details of a Machine from its page and for those of its node in the tree. The
+  open menu is one entry of the walk and no stop: the arrows move in it.
 - Amended by SPEC-0022, for P2: the entries of the details of a Cluster, on the page, in the details of Freelens and at
   the root of the tree, look at the section Access too. The walk presses no button of it: "Open" would leave the
   management cluster, and the confirmation at rest is the one of Scale, which the catalog has. The keyboard path of these

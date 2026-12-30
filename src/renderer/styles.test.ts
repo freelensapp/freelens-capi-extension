@@ -245,6 +245,33 @@ describe("the focus of the buttons of the view (kit, Interaction and performance
   });
 });
 
+describe("the menu of the marks of a Machine (SPEC-0021, Where the controls are)", () => {
+  const menu = readFileSync(join(RENDERER, "details", "machine-marks-menu.module.scss"), "utf8");
+
+  // The host keeps an item on one line, and the title of its drawer breaks a word anywhere: a reason is a sentence or two.
+  it("wraps the reason of an item between its words, in a width of its own, against what the button is in", () => {
+    expect(declarationsOf(menu, "\n.marksMenu")).toMatch(/position: relative;.*word-break: normal;/);
+    expect(declarationsOf(menu, "\n.menu")).toMatch(/^width: [\d.]+em;/);
+    expect(declarationsOf(menu, "\n.menu .item.item")).toMatch(/white-space: normal;/);
+  });
+
+  // The walk of the pass looks for it (SPEC-0007, P11).
+  it("draws the focus of an item in --primary, inside its box", () => {
+    const rule = declarationsOf(blockOf(menu, ".menu .item.item"), "&:focus-visible");
+
+    expect(rule).toMatch(/outline: 2px solid var\(--primary\);/);
+    expect(rule).toMatch(/outline-offset: -2px;/);
+  });
+
+  // In the dark theme of the host the second color of the text is the lighter of the two.
+  it("draws the words of an item that is off fainter than those of one that is on, and its reason as it is", () => {
+    const off = blockOf(blockOf(menu, ".menu .item.item"), '  &[aria-disabled="true"]:not(:focus)');
+
+    expect(declarationsOf(off, "> :first-child")).toBe("opacity: 0.5;");
+    expect(off.match(/opacity/g)).toHaveLength(1);
+  });
+});
+
 describe("the labels that hold a long name in the details", () => {
   // A long name wraps in the column of the labels of the host, so that the marks of its row stay in line.
   it.each([

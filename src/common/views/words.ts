@@ -144,6 +144,86 @@ export const MACHINE_ACTION_WORDS = {
   noOtherOfItsHealthy: (names: string) => `no other of its Machines is healthy: ${names}.`,
 } as const;
 
+// The three marks of a Machine (SPEC-0021, "The menu", "When an action is off", "What the confirmations say"): what a
+// deletion says too is in `MACHINE_ACTION_WORDS`. A `kind` is that of the owner, as written on the object.
+export const MACHINE_MARK_WORDS = {
+  menu: "More actions",
+  // The items, each with the one that takes its mark off.
+  set: { first: "Mark to go first", remediate: "Force remediation", skip: "Skip remediation" },
+  unset: { first: "Unmark as first to go", remediate: "Withdraw the remediation", skip: "Stop skipping remediation" },
+  title: (item: string, name: string) => `${item}: Machine ${name}`,
+  // Why one is off.
+  skipped: "Remediation is skipped for this Machine. Stop skipping it first.",
+  checksNotRead: "The health checks were not read, so who would act on it is not known.",
+  noCheck: "No health check watches this Machine, so nothing would act on it.",
+  ownerRemediatesNone: (kind: string) => `Its ${kind} does not remediate its Machines.`,
+  noOwnerRemediates: "Nothing owns this Machine, so nothing remediates it.",
+  onlyMember: "It is the only Machine of its control plane, which cannot replace it.",
+  replacedAlready: "Its MachineDeployment is replacing it already, or will when its rollouts are resumed.",
+  wouldRefuse: (why: string) => `Its control plane would refuse: ${why}`,
+  ownerGoing: (kind: string) => `Its ${kind} is being deleted, and all its Machines with it.`,
+  nothingScales: "Nothing scales it down.",
+  // Mark to go first, and its end.
+  goesFirst: (kind: string) => `Nothing is deleted now. When its ${kind} scales down, this Machine goes first.`,
+  mayFollow: (kind: string) => `Its ${kind} may follow the mark, and need not.`,
+  removingNow: "Its control plane is removing Machines now: its next step can delete this one, up to date or not.",
+  mayBeRemoving:
+    "Whether its control plane is removing Machines now is not known: if it is, its next step can delete this one, up to date or not.",
+  olderFirst: "Its MachineDeployment can take a Machine of an older MachineSet before it.",
+  rolloutToo: "A rollout takes it first too.",
+  usualOrder: (kind: string) => `When its ${kind} scales down, it goes by the usual order.`,
+  // Force remediation, and its end.
+  memberChecked:
+    "Its control plane checks that it can do without it. If it cannot, nothing is deleted, and the details say why.",
+  forced: (check: string, kind: string) =>
+    `The health check ${check} declares it unhealthy, and its ${kind} deletes it, as with Delete: its Pods are moved first, and a new one is made.`,
+  // In its place where the Pods are not moved, or where no new one is made: the lines of Delete say which follow it.
+  forcedAsDelete: (check: string, kind: string) =>
+    `The health check ${check} declares it unhealthy, and its ${kind} deletes it, as with Delete.`,
+  forcedExternal: (check: string) =>
+    `The health check ${check} asks an external controller to repair it, in its own way.`,
+  notReadyMeanwhile: "From then on it counts as not ready and not available, until it is deleted or you withdraw this.",
+  behindOthers: "It can wait behind other remediations: the details say so.",
+  heldBack: (check: string, why: string) => `The health check ${check} is held back. ${why}.`,
+  oneTooMany: (check: string) =>
+    `With this one too many Machines are unhealthy: ${check} then starts no remediation at all, this one included, until fewer are.`,
+  memberNotKnown: (names: string, count: number) =>
+    `Its control plane may refuse to delete it: whether ${names} ${count === 1 ? "is" : "are"} healthy is not known.`,
+  controlPlanePaused: "Its control plane is paused: it deletes nothing until the pause ends.",
+  machineSetPaused: "Its MachineSet is paused: it deletes nothing until the pause ends.",
+  forceNotUndone: "Until the deletion begins you can withdraw it. After that it cannot be stopped.",
+  judgedAgain: "The health check judges it again. A Machine that is healthy stays.",
+  // Skip remediation, and its end.
+  leftOut:
+    "Its health checks leave it out: it is not replaced when it turns unhealthy. It can still go by a scale down, a rollout or a deletion.",
+  leftOutLater: "No health check watches it now. The mark counts if one does later.",
+  alreadyBegun: "A remediation has begun already, and goes on.",
+  lookedAtAgain: "Its health checks look at it again, and can replace it at once if it is unhealthy.",
+  // Of either, with none that watches it.
+  nothingWatches: "No health check watches it now, so taking the mark off changes nothing until one does.",
+  // Who can set again a mark that is taken off.
+  setBy: (manager: string) => `${manager} set this mark, and can set it again.`,
+  setByTemplate: (kind: string) => `The template of its ${kind} sets this mark, and puts it back.`,
+  // The confirmation of Delete, for a member whose remediation can be forced.
+  safer: "Force remediation is safer here: the control plane checks its etcd before the Pods are moved, not after.",
+  // The notifications (G7); that of a mark that was taken off is one for the three.
+  accepted: {
+    first: (name: string) => `Machine ${name} is marked to go first.`,
+    remediate: (name: string) => `Asked to remediate Machine ${name}. Its details show how far it is.`,
+    skip: (name: string) => `Remediation is skipped for Machine ${name}.`,
+  },
+  takenOff: (name: string) => `The mark is off Machine ${name}.`,
+  remediateLate: (name: string) => `Machine ${name} is marked to be remediated.`,
+  // The row of the section Place.
+  row: "Marks",
+  marked: {
+    first: "Goes first at a scale down",
+    remediate: "To be remediated",
+    skip: "Left out by its health checks",
+  },
+  notActedYet: "To be remediated, and no health check has acted on it yet",
+} as const;
+
 // The label of each stage of the deletion of a Machine, in the order of the controller (SPEC-0008, P6, fact 9). The
 // reason of `Deleting`, the stage as the project names it, shows as written beside the label of the stage that it
 // names.
