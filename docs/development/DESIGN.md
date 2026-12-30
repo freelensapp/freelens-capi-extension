@@ -3694,7 +3694,9 @@ confirmation is open, its words turn the confirming button off. So does a date t
 is set in another place by then, though the button of the row stays on and opens a
 confirmation on the new place: "The topology of its Cluster sets this date now, and
 would put it back.", or "The topology of its Cluster does not set this date any
-more.". When the Cluster of an object that a topology owns goes meanwhile, the
+more.". A control plane alone, whose date is taken out of the topology, has that button
+off, with the words on the class, until the topology has taken the date off the object
+too. When the Cluster of an object that a topology owns goes meanwhile, the
 confirmation says "The Cluster is not there any more." and writes nothing, while the
 button of the row says that the Cluster was not read.
 

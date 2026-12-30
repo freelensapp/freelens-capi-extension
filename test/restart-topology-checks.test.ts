@@ -12,6 +12,8 @@ import { ownNamespaceProblem } from "../e2e/scripts/commands.mts";
 import { SET_STATES } from "../e2e/scripts/sets.mts";
 import { ACTIONS_NAMESPACE } from "../integration/__tests__/actions-objects";
 import {
+  CLASS_STRATEGY,
+  classStrategyOperations,
   labelOfDate,
   restartTopologyNamespaceOf,
   topologyDateOf,
@@ -26,7 +28,7 @@ import {
   topologyScalingNamespaceOf,
 } from "../integration/__tests__/topology-scaling-objects";
 import { upgradeNamespaceOf } from "../integration/__tests__/upgrade-objects";
-import { dateSetByOf, restartOf, restartPlanOf } from "../src/common/views/restarting";
+import { dateSetByOf, restartOf, restartPlanOf, strategyOf } from "../src/common/views/restarting";
 import { jsonPatchOf } from "../src/common/views/write-requests";
 import { fixtureSet } from "./fixture-sets";
 
@@ -195,6 +197,49 @@ describe("the date that kubectl puts in a topology and takes away", () => {
   });
 });
 
+describe("the strategy that kubectl gives the class and takes away (R2, S10)", () => {
+  const WORKERS = "default-worker";
+  const withRollout = (rollout?: Fields) => {
+    const copy = structuredClone(only("ClusterClass"));
+    const entries: Fields[] = (copy.spec as Fields).workers.machineDeployments;
+
+    entries.unshift({ ...structuredClone(entries[0]), class: "another" });
+    if (rollout !== undefined) entries[1].rollout = rollout;
+    return copy;
+  };
+  const given = withRollout({ strategy: CLASS_STRATEGY });
+
+  it("is on the class of that name alone, and leaves the ClusterClass as it was once it is taken away", () => {
+    const put = classStrategyOperations(withRollout(), WORKERS, true);
+
+    expect(put[0]).toEqual({ op: "test", path: "/spec/workers/machineDeployments/1/class", value: WORKERS });
+    expect(patched(withRollout(), put)).toEqual(given);
+    expect(patched(given, classStrategyOperations(given, WORKERS, false))).toEqual(withRollout());
+  });
+
+  it("is written once, and never over a rollout of the class itself", () => {
+    expect(classStrategyOperations(given, WORKERS, true)).toEqual([]);
+    expect(classStrategyOperations(withRollout(), WORKERS, false)).toEqual([]);
+    for (const isGiven of [true, false]) {
+      expect(() => classStrategyOperations(withRollout({ strategy: { type: "OnDelete" } }), WORKERS, isGiven)).toThrow(
+        "has a rollout of its own",
+      );
+      expect(() => classStrategyOperations(given, "missing", isGiven)).toThrow("has no class missing");
+    }
+  });
+
+  it("is not what a MachineDeployment has without one, and goes as that does for its 2 Machines", () => {
+    const deployment = only("MachineDeployment");
+    const { strategy } = (deployment.spec as Fields).rollout;
+    const changed = structuredClone(deployment);
+
+    Object.assign((changed.spec as Fields).rollout.strategy.rollingUpdate, CLASS_STRATEGY.rollingUpdate);
+    expect(strategy.rollingUpdate.maxSurge).toBe(1);
+    expect((changed.spec as Fields).rollout.strategy).not.toEqual(strategy);
+    expect(strategyOf(changed, "MachineDeployment")).toEqual(strategyOf(deployment, "MachineDeployment"));
+  });
+});
+
 describe("the request of a restart in a topology", () => {
   it("tests the uid, the name of the entry and the date shown, then replaces it, at the path of the Cluster", () => {
     const base = "/spec/topology/workers/machineDeployments/1";
@@ -299,8 +344,8 @@ describe("what a restart left of a topology", () => {
     expect(left("2026-12-28T16:20:31+01:00", by("Freelens", TO))).toEqual([
       "2026-12-28T16:20:31+01:00 is not of whole seconds in UTC",
     ]);
-    expect(left(TO, by("another-tool", TO))).toEqual(["another-tool holds the date, not Freelens"]);
-    expect(left(TO, by("Freelens", TO), by("another-tool", TO))).toEqual(["another-tool holds the date, not Freelens"]);
+    expect(left(TO, by("another-tool", TO))).toEqual(["another-tool wrote the date, not Freelens"]);
+    expect(left(TO, by("Freelens", TO), by("another-tool", TO))).toEqual(["another-tool wrote the date, not Freelens"]);
     expect(left(TO)).toEqual([`nobody is the manager of the date ${TO}`]);
     expect(topologyDateProblems(before, clusterWith(), place)).toContain(`${labelOfDate(place)} is not set`);
   });

@@ -4119,13 +4119,16 @@ without a cluster.
     in the topology alone;
   - the date taken out of the topology while the confirmation is open, which then
     writes nothing, and put back; and last the Cluster deleted under it.
-- **`realRestartTopologySteps`** (R2), on `freelens-capi-md`: `kubectl` gives the entry
-  of its MachineDeployment a date, which starts a rollout, and once the first new
-  Machine is there the view restarts it. The confirmation counts what that rollout has
-  made, the PATCH is of the Cluster, the date reaches the MachineDeployment, every
+- **`realRestartTopologySteps`** (R2), on `freelens-capi-md`: `kubectl` gives the class
+  of its MachineDeployment a strategy that is not the default, `maxSurge` `30%`, since a
+  default that is lost comes back by itself. Then it gives the entry of that
+  MachineDeployment a date, which starts a rollout, and once the first new Machine is
+  there the view restarts it. The confirmation counts what that rollout has made, the
+  PATCH is of the Cluster, the date reaches the MachineDeployment, every
   Machine that was there at the click is replaced within 5 minutes, those new ones
-  included, and the strategy stays as it was. Then the date is taken out of the
-  topology, the MachineDeployment loses it too, and the Machines stay the same.
+  included, and the strategy of the class stays as it was. Then the date is taken out of
+  the topology, the MachineDeployment loses it too, and the Machines stay the same. Last
+  the class loses the strategy again.
 
 No run has measured these steps yet, so what R2 is to prove is still to be seen.
 
@@ -6336,8 +6339,11 @@ step confirms, and the questions about a permission.
 On the real project `kubectl` writes a date in the entry of the MachineDeployment in
 the topology of `freelens-capi-md`, the frame writes it once more, and `kubectl` takes
 the `rollout` out of that entry, also when a check failed. The Machines of that
-MachineDeployment are new ones twice. A run that is killed can leave the date in the
-topology: the next restart from the views is then written there too.
+MachineDeployment are new ones twice. `kubectl` also gives the class of that entry, in
+its ClusterClass, a `rollout` with a strategy, and takes it away in the same way: every
+Cluster of that class has the strategy meanwhile, which replaces no Machine. A run that
+is killed can leave the strategy in the class, and the date in the topology: the next
+restart from the views is then written there too.
 
 ### The writes of the steps of the deletion of a Cluster
 

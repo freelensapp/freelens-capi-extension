@@ -685,12 +685,16 @@ describe.each(KINDS)("the restart of a %s whose date the topology sets (P2, G2)"
     });
   });
 
-  it("is off with a Cluster of another read, which has no entry for it", () => {
+  it("is off with a Cluster of another read, which was not found or has no entry for it", () => {
     const row = { setBy: { by: "topology", after: DATE } } as const;
+    const metadata = { labels: labelsOf(kind, "another") };
+    const NO_ENTRY = "The topology of its Cluster has no entry for it.";
 
-    expect(whyOf(restart(kind, { row, cluster: "not-found" }))).toBe(
-      "The topology of its Cluster has no entry for it.",
-    );
+    expect(whyOf(restart(kind, { row, metadata, cluster: "not-found" }))).toBe(NO_ENTRY);
+    // A control plane is no item of a list, so a topology always has its place.
+    if (kind === MD) {
+      expect(whyOf(restart(kind, { row, metadata, cluster: topologyOf(kind, dated(DATE)) }))).toBe(NO_ENTRY);
+    }
   });
 
   it("is not held by the pause of a Cluster whose topology sets no date", () => {
@@ -805,6 +809,30 @@ describe.each(KINDS)("the restart of a %s whose date the topology sets (P2, G2)"
 
       expect(plan.problem).toBeUndefined();
       expect(plan.writes).toEqual([{ verb: "patch", target, ...placeAt(0), from: DATE, to: SERVER_NOW }]);
+    });
+  } else {
+    it("does not take for one of the class, in a confirmation, the date that the topology has not taken off yet", () => {
+      const BY_CLASS = /^The class of its Cluster sets this date, and would put it back\./;
+      const managedFields = [
+        { manager: "capi-topology", time: DATE, fieldsV1: { "f:spec": { "f:rollout": { "f:after": {} } } } },
+      ];
+      const given: Case = { spec: dated(DATE), metadata: { managedFields } };
+      const inIt = restart(kind, owned(kind, given));
+      const takenOut = restart(kind, owned(kind, { ...given, cluster: topologyOf(kind, {}) }));
+      const onObject = restart(kind, owned(kind, { cluster: topologyOf(kind, {}) }));
+
+      expect(restartPlanOf(takenOut, "server", inIt)).toMatchObject({
+        problem: "The topology of its Cluster does not set this date any more.",
+        writes: [],
+      });
+      // The object alone does not say whose the date is: so its button, and a confirmation that never saw it there.
+      expect(whyOf(takenOut)).toMatch(BY_CLASS);
+      expect(restartPlanOf(takenOut, "server").problem).toMatch(BY_CLASS);
+      expect(restartPlanOf(takenOut, "server", onObject).problem).toMatch(BY_CLASS);
+      // Any other reason stays as it is.
+      expect(restartPlanOf(restart(kind, owned(kind, { cluster: "pending" })), "server", inIt).problem).toMatch(
+        /^Its Cluster is still loading/,
+      );
     });
   }
 

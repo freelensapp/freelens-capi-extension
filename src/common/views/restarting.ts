@@ -483,6 +483,11 @@ export function restartPlanOf(restart: Restart, clock: "server" | "computer", op
     if (restart.clusterNotFound === true && opened.state === "offered") {
       return emptyPlan({ gone: RESTART_WORDS.gone("Cluster") });
     }
+    // The date that the topology gave a control plane stays on it until the topology takes it off, and reads as one of
+    // the class until then: the confirmation knew whose it is.
+    if (opened.state === "offered" && opened.place !== undefined && restart.why === RESTART_WORDS.setByClass) {
+      return emptyPlan({ problem: RESTART_WORDS.notSetByTopologyNow });
+    }
     return emptyPlan(restart.gone ? { gone: restart.why } : { problem: restart.why });
   }
   if (opened.state === "offered" && opened.place?.label !== restart.place?.label) {

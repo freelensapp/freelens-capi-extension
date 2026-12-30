@@ -415,8 +415,9 @@ checks seen failing, and the suites that it touches started by hand.
   the manager of one more field, the date (G3).
 - **SPEC-0001**: the last sentence of A11 and R4.68 hold up to `v1.14.5` and not
   at `v1.15.1` (F8); R4.68 leaves out the template of the class for a control
-  plane (F7); S10 is answered by R2 and by the trial at `v1.14.4`. Corrections
-  in its "Notes and deviations".
+  plane (F7); S10 is answered by R2 at `v1.15.1`, and at `v1.14.4` by a trial that
+  is still to be made ("Notes and deviations", "Not tried yet"). Corrections in its
+  "Notes and deviations".
 - **SPEC-0018**: the additions of "The code", its list of allowed writes; and in
   G3 `clusterctl` counts as a manager of the project for this date: it writes one
   only when somebody runs it, so it is no rival that writes it again.
@@ -599,8 +600,12 @@ not by the maintainer:
 - **A date that changes place** while the confirmation is open stops it, both ways: "The
   topology of its Cluster sets this date now, and would put it back.", or "The topology
   of its Cluster does not set this date any more.", words that this spec does not give.
-  The button of the row stays on, and opens a confirmation on the new place. A date
-  that changes where it is follows P8.
+  The button of the row stays on, and opens a confirmation on the new place, with one
+  exception. A control plane keeps the date that its topology gave it until the
+  topology takes it off again: a second or two, or as long as something holds the
+  topology. Its object alone does not tell that date from one of the class (F7), so
+  its button is off meanwhile and names the class, while a confirmation that was open
+  on the topology has the words above. A date that changes where it is follows P8.
 - **A Cluster that goes** while the confirmation is open is "The Cluster is not there
   any more.", when the topology owns the object, as SPEC-0018 has it for the scaling.
   The button of the row says "Its Cluster was not read, so who sets this date is not
@@ -628,10 +633,24 @@ not by the maintainer:
   that the MachineDeployment does not go first.
 - **R2 begins** by taking out of the topology the date that a run that was killed left,
   and takes out its own at its end, also when a check failed.
+- **R2 gives the class a strategy**, `maxSurge` `30%`, which it takes away at its end:
+  the class of the demo has none, so the MachineDeployment has the default of the
+  webhook, which would come back by itself after a loss, and S10 would look answered
+  whatever happened. Of 2 Machines it is a surge of 1, as the default is.
 - **The row and its button are drawn again** at the first of the two dates that is
   still ahead, so that the button goes on when that of the topology passes too.
 
-Not tried yet: a restart written in the topology of a real project, which R2 is to do,
-with S10 at `v1.15.1` and what the project does when the date is taken out of the
-topology (F5, an inference); S10 at `v1.14.4`, which rests on the sources alone (F8); a
-control plane of three and a worker with `maxSurge` 0, by hand.
+Not tried yet:
+
+- a restart written in the topology of a real project, which R2 is to do, with S10 at
+  `v1.15.1` and what the project does when the date is taken out of the topology (F5,
+  an inference);
+- S10 at `v1.14.4`, with a class that has a strategy: the scripts install one version
+  of the project, `v1.15.1`, so it takes a cluster made by hand. It rests on the
+  sources alone (F8), and SPEC-0001 keeps it open;
+- a control plane of three, and a worker with `maxSurge` 0, for the counts of their
+  rollouts: no cluster of the scripts has either on the real project. The words and
+  the names typed for them are held by unit cases.
+
+The last two are left to the checks by hand of the review of milestone 3. The row of
+the roadmap says that the two pull requests are there, and not that these were tried.

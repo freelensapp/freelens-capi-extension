@@ -7,11 +7,12 @@
 // which `actions-real.tests.ts` registers in one line, before its check of Safety. Its name does not match `*.tests.ts`,
 // so Vitest does not collect it as a session.
 //
-// `kubectl` gives the entry of the MachineDeployment of `freelens-capi-md` a date, which starts a rollout, and the frame
-// restarts it once the first new Machine is there. That Machine works some 40 s after it was made, and the old ones begin
-// to go then: the confirmation is read in that time, or while the second new one is made. The development provider makes
-// each Machine a container of the machine that runs the session, so the watches that a change of its network aborts are
-// left out of the errors, and their number is logged.
+// `kubectl` gives the class of the MachineDeployment of `freelens-capi-md` a strategy that is no default, without which a
+// strategy that is lost would come back as it was (S10). Then it gives its entry a date, which starts a rollout, and the
+// frame restarts it once the first new Machine is there. That Machine works some 40 s after it was made, and the old
+// ones begin to go then: the confirmation is read in that time, or while the second new one is made. The development
+// provider makes each Machine a container of the machine that runs the session, so the watches that a change of its
+// network aborts are left out of the errors, and their number is logged.
 
 import { describe, expect, it } from "vitest";
 import { namedWrites, reviewOf, versionedResourceOf } from "./actions-objects";
@@ -30,6 +31,8 @@ import { MACHINES } from "./machine-deletion-checks";
 import { readReplicaStatus } from "./machine-deployments-page";
 import { requestsBetween } from "./request-checks";
 import {
+  CLASS_STRATEGY,
+  classStrategyOperations,
   labelOfDate,
   topologyDateOf,
   topologyDateOperations,
@@ -49,6 +52,7 @@ type Fields = Record<string, any>;
 
 const NAMESPACE = "default";
 const CLUSTER = "freelens-capi-md";
+const CLASSES = "clusterclasses.v1beta2.cluster.x-k8s.io";
 const DEPLOYMENT_NAME = "cluster.x-k8s.io/deployment-name";
 const TOPOLOGY_ENTRY = "topology.cluster.x-k8s.io/deployment-name";
 
@@ -72,7 +76,10 @@ const replacedAgain = (made: number) =>
     ? "A rollout is on, and has made 1 new Machine: it is replaced again."
     : `A rollout is on, and has made ${made} new Machines: they are replaced again.`;
 
-/** Registers R2 on `freelens-capi-md`, and takes the date out of its topology again, also when a step failed. */
+/**
+ * Registers R2 on `freelens-capi-md`, and takes the date out of its topology and the strategy out of its class again,
+ * also when a step failed.
+ */
 export function realRestartTopologySteps({ opened, project, named }: RealUpgradeInputs): void {
   describe("the restart of a part whose date the topology of its Cluster sets (SPEC-0020)", () => {
     const clusterTarget: WrittenTarget = { kind: "Cluster", namespace: NAMESPACE, name: CLUSTER };
@@ -114,6 +121,37 @@ export function realRestartTopologySteps({ opened, project, named }: RealUpgrade
       const operations = topologyDateOperations(readCluster(), place, date);
 
       if (operations.length > 0) onCluster("patch", "--type", "json", "--patch", JSON.stringify(operations));
+    }
+
+    // The class of the entry, given the strategy of R2 or without it, which starts no rollout.
+    function setClassStrategy(place: TopologyPlace, isGiven: boolean) {
+      if (place === "controlPlane") throw new Error("The control plane has no class of the workers");
+
+      const { classRef, workers } = (readCluster().spec as Fields).topology;
+      const onClass = (verb: string, ...args: string[]) =>
+        project.kubectl([verb, CLASSES, classRef.name, "--namespace", classRef.namespace ?? NAMESPACE, ...args]);
+      const operations = classStrategyOperations(
+        JSON.parse(onClass("get", "--output", "json")) as KubeObject,
+        workers[place.list][place.index].class,
+        isGiven,
+      );
+
+      if (operations.length > 0) onClass("patch", "--type", "json", "--patch", JSON.stringify(operations));
+    }
+
+    async function untilClassStrategy(target: RestartedTarget, isGiven: boolean) {
+      await expect
+        .poll(
+          () =>
+            (read(project, target).spec as Fields).rollout?.strategy?.rollingUpdate?.maxSurge ===
+            CLASS_STRATEGY.rollingUpdate.maxSurge,
+          {
+            timeout: GIVEN_MILLISECONDS,
+            interval: 500,
+            message: `${target.name} ${isGiven ? "with" : "without"} the strategy given to its class`,
+          },
+        )
+        .toBe(isGiven);
     }
 
     async function untilAtRest(target: RestartedTarget, when: string) {
@@ -275,67 +313,82 @@ export function realRestartTopologySteps({ opened, project, named }: RealUpgrade
     }
 
     it(
-      "R2: restarts the MachineDeployment while a rollout that its topology asked for is on: the confirmation counts the new Machine, the Cluster has the date, then the object, that Machine is replaced too, and the strategy is as before, also once the date is out of the topology (scenario 2; G12, P2, P5, P7; S10)",
+      "R2: restarts the MachineDeployment while a rollout that its topology asked for is on: the confirmation counts the new Machine, the Cluster has the date, then the object, that Machine is replaced too, and the strategy of its class is as before, also once the date is out of the topology (scenario 2; G12, P2, P5, P7; S10)",
       async () => {
         const { target, place } = deploymentOfTopology();
 
         await withNetworkChange(async () => {
           // What a run that was killed left goes first.
           setDate(place, null);
-          await untilAtRest(target, "before the first date");
+          setClassStrategy(place, false);
+          await untilClassStrategy(target, false);
 
-          const before = read(project, target);
-          const old = machinesOf(target).map(uidOf);
-          const topology = readCluster().spec;
+          const withoutStrategy = read(project, target);
 
           try {
-            // By a second that has passed, so that the rollout starts at once.
-            const given = secondsAgo(1);
+            setClassStrategy(place, true);
+            await untilClassStrategy(target, true);
+            await untilAtRest(target, "before the first date");
 
-            setDate(place, given);
-            await untilDate(target, given);
+            const before = read(project, target);
+            const old = machinesOf(target).map(uidOf);
+            const topology = readCluster().spec;
+
+            try {
+              // By a second that has passed, so that the rollout starts at once.
+              const given = secondsAgo(1);
+
+              setDate(place, given);
+              await untilDate(target, given);
+              await expect
+                .poll(() => machinesOf(target).filter((machine) => !old.includes(uidOf(machine))).length, {
+                  timeout: MADE_MILLISECONDS,
+                  interval: 500,
+                  message: "the first new Machine",
+                })
+                .toBeGreaterThan(0);
+              await restartedMeanwhile(target, place, given);
+              expect(otherChanges(before, read(project, target)), "the strategy, with the date").toEqual([]);
+            } finally {
+              setDate(place, null);
+            }
+
+            const machines = machinesOf(target).map(uidOf).sort();
+            const sets = setsOf(target).map(uidOf);
+
+            expect((readCluster().spec as Fields).topology, `the topology of ${CLUSTER} as it was`).toEqual(
+              (topology as Fields).topology,
+            );
+            await untilDate(target, null);
+            // Its controller has seen the object with no date, and would have made the new MachineSet of a rollout by now.
             await expect
-              .poll(() => machinesOf(target).filter((machine) => !old.includes(uidOf(machine))).length, {
-                timeout: MADE_MILLISECONDS,
-                interval: 500,
-                message: "the first new Machine",
-              })
-              .toBeGreaterThan(0);
-            await restartedMeanwhile(target, place, given);
-            expect(otherChanges(before, read(project, target)), "the strategy, with the date").toEqual([]);
+              .poll(
+                () => {
+                  const { metadata, status } = read(project, target);
+
+                  return Number(status?.observedGeneration) >= Number(metadata.generation);
+                },
+                { timeout: GIVEN_MILLISECONDS, interval: 500, message: `${target.name} with no date, observed` },
+              )
+              .toBe(true);
+            await untilAtRest(target, "once the date is out of the topology");
+            expect(machinesOf(target).map(uidOf).sort(), "the Machines once the date is out of the topology").toEqual(
+              machines,
+            );
+            expect(
+              setsOf(target)
+                .map(uidOf)
+                .filter((uid) => !sets.includes(uid)),
+              "the MachineSets made since",
+            ).toEqual([]);
+            expect(otherChanges(before, read(project, target)), "the strategy and the rest of the spec").toEqual([]);
           } finally {
-            setDate(place, null);
+            setClassStrategy(place, false);
           }
-
-          const machines = machinesOf(target).map(uidOf).sort();
-          const sets = setsOf(target).map(uidOf);
-
-          expect((readCluster().spec as Fields).topology, `the topology of ${CLUSTER} as it was`).toEqual(
-            (topology as Fields).topology,
+          await untilClassStrategy(target, false);
+          expect(otherChanges(withoutStrategy, read(project, target)), "the spec, once the class is as it was").toEqual(
+            [],
           );
-          await untilDate(target, null);
-          // Its controller has seen the object with no date, and would have made the new MachineSet of a rollout by now.
-          await expect
-            .poll(
-              () => {
-                const { metadata, status } = read(project, target);
-
-                return Number(status?.observedGeneration) >= Number(metadata.generation);
-              },
-              { timeout: GIVEN_MILLISECONDS, interval: 500, message: `${target.name} with no date, observed` },
-            )
-            .toBe(true);
-          await untilAtRest(target, "once the date is out of the topology");
-          expect(machinesOf(target).map(uidOf).sort(), "the Machines once the date is out of the topology").toEqual(
-            machines,
-          );
-          expect(
-            setsOf(target)
-              .map(uidOf)
-              .filter((uid) => !sets.includes(uid)),
-            "the MachineSets made since",
-          ).toEqual([]);
-          expect(otherChanges(before, read(project, target)), "the strategy and the rest of the spec").toEqual([]);
         });
       },
       2 * REST_MILLISECONDS + POOL_MILLISECONDS + 5 * MINUTE,

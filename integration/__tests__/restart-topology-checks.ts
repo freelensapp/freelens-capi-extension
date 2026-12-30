@@ -9,7 +9,7 @@
 
 import { isDeepStrictEqual } from "node:util";
 import { pathOf } from "./actions-objects";
-import { CLOCK_SECONDS, otherChanges } from "./actions-restart-checks";
+import { otherChanges, writtenDateProblems } from "./actions-restart-checks";
 import { API_KUBE_PREFIX } from "./expected-refusals";
 import { writtenOf } from "./topology-scaling-objects";
 
@@ -85,6 +85,39 @@ export function topologyDateOperations(
   return [...nameTests(place), { op: "remove", path }];
 }
 
+/**
+ * The strategy that R2 gives the class of its MachineDeployment: with none in the class the webhook would write its own
+ * default, a surge of 1, again after any loss, and nothing would show it (S10). A percentage is no such default, and of 2
+ * or 3 Machines this one is a surge of 1 too, so the rollouts of R2 go as they would without it.
+ */
+export const CLASS_STRATEGY = { type: "RollingUpdate", rollingUpdate: { maxSurge: "30%" } } as const;
+
+/**
+ * What `kubectl` writes to give a class of the MachineDeployments of a ClusterClass that strategy, or to take it away
+ * again: no operation where it is so already, and an error for a class that is not there or has a rollout of its own.
+ */
+export function classStrategyOperations(clusterClass: KubeObject, name: string, isGiven: boolean): Operation[] {
+  const { name: owner } = clusterClass.metadata;
+  const classes = ((clusterClass.spec as Fields).workers?.machineDeployments ?? []) as Fields[];
+  const index = classes.findIndex((candidate) => candidate.class === name);
+
+  if (index === -1) throw new Error(`${owner} has no class ${name}`);
+
+  const { rollout } = classes[index];
+  const base = `/spec/workers/machineDeployments/${index}`;
+
+  if (rollout !== undefined && !isDeepStrictEqual(rollout, { strategy: CLASS_STRATEGY })) {
+    throw new Error(`The class ${name} of ${owner} has a rollout of its own: ${JSON.stringify(rollout)}`);
+  }
+  if ((rollout !== undefined) === isGiven) return [];
+  return [
+    { op: "test", path: `${base}/class`, value: name },
+    isGiven
+      ? { op: "add", path: `${base}/rollout`, value: { strategy: CLASS_STRATEGY } }
+      : { op: "remove", path: `${base}/rollout` },
+  ];
+}
+
 /** The PATCH of a restart in the topology of a Cluster, whole: the uid, the name of an entry, the date shown, the new one. */
 export function topologyRestartOf(
   cluster: KubeObject,
@@ -146,21 +179,9 @@ export function topologyDateProblems(before: KubeObject, after: KubeObject, plac
 
   if (date === null) return [`${labelOfDate(place)} is not set`, ...others];
 
-  const writers = ((after.metadata.managedFields ?? []) as Fields[]).filter(({ fieldsV1 }) =>
-    holdsDate(fieldsV1, place),
-  );
+  const writers = ((after.metadata.managedFields ?? []) as Fields[])
+    .filter(({ fieldsV1 }) => holdsDate(fieldsV1, place))
+    .map(({ manager, time }) => ({ manager: String(manager), time: String(time) }));
 
-  return [
-    ...(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(date) ? [] : [`${date} is not of whole seconds in UTC`]),
-    ...(writers.length === 0 ? [`nobody is the manager of the date ${date}`] : []),
-    ...writers.flatMap(({ manager, time }) => {
-      // The name under which the API server keeps what the frame writes (SPEC-0018, G3).
-      if (manager !== "Freelens") return [`${manager} holds the date, not Freelens`];
-
-      const apart = Math.abs(Date.parse(date) - Date.parse(time)) / 1000;
-
-      return apart <= CLOCK_SECONDS ? [] : [`${date} is ${apart} s from the time of its write, ${time}`];
-    }),
-    ...others,
-  ];
+  return [...writtenDateProblems(date, writers), ...others];
 }
