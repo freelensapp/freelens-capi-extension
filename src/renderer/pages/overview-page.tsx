@@ -765,7 +765,12 @@ const PanelView = observer(
 
     return (
       <section className={styles.panel} data-testid={testId} aria-label={noun}>
-        <button type="button" className={styles.door} onClick={() => open(panel.kind)} data-testid={`${testId}-title`}>
+        <button
+          type="button"
+          className={panel.inPart ? styles.door : `${styles.door} ${styles.ringTitle}`}
+          onClick={() => open(panel.kind)}
+          data-testid={`${testId}-title`}
+        >
           {`${title} (${panel.total})`}
         </button>
         <PieChart data={data} data-testid={`${testId}-chart`} />
@@ -1447,7 +1452,12 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
         {clustersUnread ? (
           unreadClusters
         ) : (
-          <div className={styles.panels} data-testid="capi-overview-panels">
+          <div
+            className={
+              Common.App.Preferences.getOverviewStyle() === "cards" ? `${styles.panels} ${styles.cards}` : styles.panels
+            }
+            data-testid="capi-overview-panels"
+          >
             {picture.panels.map((panel) => (
               <PanelView key={panel.kind} panel={panel} empty={empty} open={openKind} openPage={host.openPage} />
             ))}

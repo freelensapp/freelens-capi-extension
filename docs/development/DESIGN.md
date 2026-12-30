@@ -3206,14 +3206,14 @@ the way from it to the objects behind it, as the overview does (SPEC-0006):
   groups of "Words", as the user chose for the overviews of the host,
   `Common.App.Preferences.getOverviewStyle()` read in an observer: the
   `StatusCard` of the host, which is one button, or its `PieChart`, under a
-  title that is a button with the noun and the total, in a grid of columns at
-  least 200 px wide, 16 px apart, which takes fewer columns in a narrow window,
-  and no panel scrolls inside. A group with no object is left out, and a stale
-  Healthy is a group of its own, so that the share that a card calls healthy
-  holds no stale health. A panel that cannot count says why in its place, "Not
-  counted", or "read in part" after its title, never a zero, and shows the
-  spinner of the host while an object that it counts waits for an input
-  (SPEC-0006, P4).
+  title that is a button with the noun and the total, in a grid 16 px apart,
+  whose six rings share one row in the window that Freelens opens and which
+  takes fewer columns in a narrower one, and no panel scrolls inside. A group
+  with no object is left out, and a stale Healthy is a group of its own, so that
+  the share that a card calls healthy holds no stale health. A panel that cannot
+  count says why in its place, "Not counted", or "read in part" after its title,
+  never a zero, and shows the spinner of the host while an object that it counts
+  waits for an input (SPEC-0006, P4).
 - **What needs a look.** An object whose health is Unhealthy, Degraded or
   Unknown, whose health has a mark of freshness other than Paused, that is
   paused by its own annotation, that has no health and whose deletion is past
@@ -3261,11 +3261,13 @@ the way from it to the objects behind it, as the overview does (SPEC-0006):
   does, that of a provider what its label does, and a click on a button in a row
   stops at it; the rows take no stop of Tab, their buttons do (SPEC-0006, P8,
   P9, P10, P14). A column has the room of the longest of its usual words in a
-  window 1728 px wide, and one of numbers that of its title; in a narrow window
-  the columns of state give their room last. As in every table of the host, the
-  rule of a width names the cell of the host beside the class of the column,
-  since the host gives every cell one width with a rule that weighs more than a
-  class (SPEC-0006, "Notes and deviations", the widths of the columns).
+  window 1728 px wide, and one of numbers that of its title in every window; the
+  columns of state give their room last. "Why" and "What is changing" stand side
+  by side where that leaves the state whole, and else one under the other. As in
+  every table of the host, the rule of a width names the cell of the host beside
+  the class of the column, since the host gives every cell one width with a rule
+  that weighs more than a class (SPEC-0006, "Notes and deviations", the widths
+  of the columns).
 - **Live.** The parts follow the watches of the list and of the read of the
   providers, with no interval and no refresh of their own, and the model is
   evaluated at the time of its evaluation and again at the earliest time

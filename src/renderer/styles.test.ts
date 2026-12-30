@@ -790,21 +790,40 @@ describe("the tree of a Cluster (SPEC-0005, P9, P18; SPEC-0017, P10)", () => {
 describe("the overview of a management cluster (SPEC-0006, P4, P6, P9, P14, P16)", () => {
   const overview = readFileSync(join(RENDERER, "pages", "overview-page.module.scss"), "utf8");
 
-  it("lays its panels in a grid of columns at least 200 px wide, 16 px apart, as the host lays out its cards (P4; H3)", () => {
+  // The width that the page has in the window that Freelens opens, 1440 px wide, and in one of 1280 px, beside the
+  // sidebar as it opens: measured in Freelens 2.2.0.
+  const PAGE_AT_1440 = 1089;
+  const PAGE_AT_1280 = 929;
+
+  it("lays its panels in a grid, 16 px apart, whose six rings share one row in the window that Freelens opens, and whose cards are at least 200 px wide, as the host lays out its own (P4; H3)", () => {
     const rule = declarationsOf(overview, ".panels");
+    const ring = Number(/grid-template-columns: repeat\(auto-fill, minmax\((\d+)px, 1fr\)\);/.exec(rule)?.[1]);
 
     expect(rule).toMatch(/display: grid;/);
-    expect(rule).toMatch(/grid-template-columns: repeat\(auto-fill, minmax\(200px, 1fr\)\);/);
     expect(rule).toMatch(/gap: 16px;/);
+    expect(6 * ring + 5 * 16).toBeLessThanOrEqual(PAGE_AT_1440);
+    expect(declarationsOf(overview, ".panels.cards")).toBe(
+      "grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));",
+    );
+  });
+
+  // A title of two lines put its ring under those beside it.
+  it("keeps the title of a ring on one line, whatever its number, unless it says that the kind was read in part", () => {
+    expect(declarationsOf(overview, ".ringTitle")).toBe("white-space: nowrap;");
+    expect(readFileSync(join(RENDERER, "pages", "overview-page.tsx"), "utf8")).toContain(
+      "className={panel.inPart ? styles.door : `${styles.door} ${styles.ringTitle}`}",
+    );
   });
 
   // `auto-fit` and not `auto-fill`, which leaves an empty third column beside the two where one would fit.
-  it("lays Why and What is changing in a grid of columns at least 440 px wide, 16 px apart, which share the row (P9)", () => {
+  it("lays Why and What is changing side by side in the window that Freelens opens, one under the other in a narrower one, where their columns would hold a few letters, and never wider than the page (P9)", () => {
     const rule = declarationsOf(overview, ".parts");
+    const part = gridMinimumOf(rule);
 
     expect(rule).toMatch(/display: grid;/);
-    expect(rule).toMatch(/grid-template-columns: repeat\(auto-fit, minmax\(440px, 1fr\)\);/);
     expect(rule).toMatch(/gap: 16px;/);
+    expect(2 * part + 16).toBeLessThanOrEqual(PAGE_AT_1440);
+    expect(2 * part + 16).toBeGreaterThan(PAGE_AT_1280);
   });
 
   it("holds one line in every cell of its tables, cut with an ellipsis, and of its list, as the list of the Clusters", () => {
@@ -1321,9 +1340,12 @@ describe("the columns of the list of the providers (SPEC-0016, The page and its 
   );
 });
 
-// The width, in pixels, of the narrowest column that a grid gives, from `repeat(auto-fit, minmax(<n>px, 1fr))`.
+// The width, in pixels, of the narrowest column that a grid gives beside another, from
+// `repeat(auto-fit, minmax(min(<n>px, 100%), 1fr))`, whose column alone is never wider than the grid.
 function gridMinimumOf(declarations: string): number {
-  const match = /grid-template-columns:\s*repeat\(auto-fit,\s*minmax\((\d+)px,\s*1fr\)\);/.exec(declarations);
+  const match = /grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(min\((\d+)px,\s*100%\),\s*1fr\)\);/.exec(
+    declarations,
+  );
 
   if (match === null) throw new Error(`No minimum width of a column in: ${declarations}`);
   return Number(match[1]);
@@ -1429,11 +1451,10 @@ function widthsAt(
 }
 
 // The three tables of the parts, each with the narrowest width that a window gives it. "Why" and "What is changing" lie
-// in the grid of the parts, which gives a part 440 px at the least, in one column or in two, and the part takes 1em of
-// padding on each side of its table, 14 px each at 14 px to the em: 440 - 2 * 14 = 412 px, both read from the
-// stylesheet. In a window 1280 px wide, beside "What is changing", the table of "Why" had 429 px and its columns at their
-// smallest needed 434 px, as measured on the page in Freelens 2.1.0. The providers have the whole row, 673 px in a window
-// 1024 px wide, as the list of the overview (above), less the same padding.
+// in the grid of the parts, side by side where each has 520 px, and else one under the other over the whole row, and a
+// part takes 1em of padding on each side of its table, 14 px each at 14 px to the em: 520 - 2 * 14 = 492 px, both read
+// from the stylesheet. The whole row is 673 px in a window 1024 px wide, as for the list of the overview (above), so the
+// providers have 645 px there, and in a page made narrower by a wide sidebar the columns fit down to 412 px.
 describe("the tables of the parts of the overview (SPEC-0006, P8 to P10)", () => {
   const overview = readFileSync(join(RENDERER, "pages", "overview-page.module.scss"), "utf8");
   const page = readFileSync(join(RENDERER, "pages", "overview-page.tsx"), "utf8");
@@ -1465,13 +1486,13 @@ describe("the tables of the parts of the overview (SPEC-0006, P8 to P10)", () =>
 
   // The page would scroll its table inside itself otherwise (P8 to P10).
   it.each([
-    [why, () => gridMinimumOf(declarationsOf(overview, ".parts"))],
-    [changes, () => gridMinimumOf(declarationsOf(overview, ".parts"))],
-    [providers, () => 673],
-  ])("hold the columns of %s, at their smallest, in the narrowest table that a window gives it", (id, part) => {
+    [why, 440],
+    [changes, 440],
+    [providers, 673],
+  ])("hold the columns of %s, at their smallest, in the table of a page %s px wide", (id, part) => {
     const smallest = drawnIn(id).map((name) => smallestOf(ruleOf(name)));
 
-    expect(smallest.reduce((sum, width) => sum + width, 0)).toBeLessThanOrEqual(part() - padding);
+    expect(smallest.reduce((sum, width) => sum + width, 0)).toBeLessThanOrEqual(part - padding);
   });
 
   it("keep the room of their columns of state, 10em, which give theirs after the others", () => {
@@ -1488,16 +1509,22 @@ describe("the tables of the parts of the overview (SPEC-0006, P8 to P10)", () =>
   });
 
   // The pixels from which a cell shows a text whole: its letters at 14 px, and 16 px of the cell, and in a mark 15 px of
-  // the badge. The tables have 653 px each in a window 1728 px wide, that of the pictures of the README, and the
-  // providers 902 px in one 1280 px wide.
+  // the badge. "Why" and "What is changing" have 653 px each in a window 1728 px wide, that of the pictures of the
+  // README, 508 px in the one that Freelens opens, 1440 px wide, where the state alone stays whole, and 645 px in one
+  // 1024 px wide, one under the other; the providers have 902 px in one 1280 px wide.
   it.each([
     ["KubeadmControlPlane", why, "kind", 157, 653],
+    ["KubeadmControlPlane", why, "kind", 157, 645],
     ["Unhealthy, in progress", why, "health", 168, 653],
+    ["Unhealthy, in progress", why, "health", 168, 508],
+    ["Unhealthy, in progress", why, "health", 168, 645],
     ["Clusters", why, "number", 68, 653],
-    ["Clusters", why, "number", 68, 429],
     ["Clusters", why, "number", 68, 412],
-    ["Provisioning 2m57s", changes, "activityPart", 154, 653],
+    ["Scaling down 3m11s", changes, "activityPart", 160, 653],
+    ["Scaling down 3m11s", changes, "activityPart", 160, 508],
+    ["Scaling down 3m11s", changes, "activityPart", 160, 645],
     ["2026-12-30T16:16:00Z", changes, "since", 157, 653],
+    ["2026-12-30T16:16:00Z", changes, "since", 157, 645],
     ["control-plane-kubeadm", providers, "provider", 164, 902],
     ["v1beta2, v1beta1", providers, "contract", 123, 902],
     ["Clusters", providers, "number", 68, 902],

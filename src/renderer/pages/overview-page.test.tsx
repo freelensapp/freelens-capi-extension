@@ -28,6 +28,7 @@ import { mountedPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
 import { ClustersPage } from "./clusters-page-v1beta2";
 import { nextChangeOf, OVERVIEW_COLUMNS, OVERVIEW_TABLE_ID, OVERVIEW_TITLE, OverviewPage } from "./overview-page";
+import styles from "./overview-page.module.scss";
 
 import type { Renderer as Extensions } from "@freelensapp/extensions";
 
@@ -451,6 +452,9 @@ describe("the states of the reads of the Clusters (P15)", () => {
       /^Machines, read in part \(\d+\)$/,
     );
     expect(screen.getByTestId("capi-overview-panel-Cluster-title").textContent).toBe("Clusters (2)");
+    // The long title wraps, and the others keep to one line ("The overview in the window that Freelens opens").
+    expect(screen.getByTestId("capi-overview-panel-Machine-title").classList).not.toContain(styles.ringTitle);
+    expect(screen.getByTestId("capi-overview-panel-Cluster-title").classList).toContain(styles.ringTitle);
   });
 
   it("says, on a cluster that serves the Clusters at an older version alone, what the page of the Clusters says, with the providers from the definitions", () => {
@@ -635,7 +639,10 @@ describe("the panels of the numbers (P4, P16; H2, H3, H5, H6)", () => {
     await opened(["healthy"]);
     await runSlices();
     statusCard.mockClear();
+    // The columns of the cards are wider than those of the rings.
+    expect(screen.getByTestId("capi-overview-panels").classList).not.toContain(styles.cards);
     act(() => host.setOverviewStyle("cards"));
+    expect(screen.getByTestId("capi-overview-panels").classList).toContain(styles.cards);
 
     const calls = statusCard.mock.calls.map(([props]) => props);
     const clusters = calls.findLast((props) => props.title === "Clusters");
@@ -655,6 +662,7 @@ describe("the panels of the numbers (P4, P16; H2, H3, H5, H6)", () => {
     }
     act(() => host.setOverviewStyle("charts"));
     expect(screen.getByTestId("capi-overview-panel-Cluster-title")).toBeDefined();
+    expect(screen.getByTestId("capi-overview-panels").classList).not.toContain(styles.cards);
   });
 
   it("make a card a door that writes show holds:<kind> and moves the focus to the button of the filter that it pressed", async () => {
