@@ -425,3 +425,9 @@ maintainer:
 - **The namespace of the classes is in the filter** beside the three of the fleet:
   without it the overview reads none of the ClusterClasses that its Clusters use, and
   says so in their ring.
+
+The tour of TRY-IT has the scenes of the video in another order: the way from a
+Machine to its Node is the fourth, and the upgrade the last. Both are on
+`payments-prod`, the one Cluster of the fleet with a Node to open, and the
+upgrade replaces its Machines, which can take longer than the tour. The scaling
+is on it too, since it is the one that is healthy and at rest.

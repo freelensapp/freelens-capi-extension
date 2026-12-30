@@ -6,9 +6,9 @@ the release the extension follows, with two workload clusters of its
 development provider. Everything in it is local and synthetic, and goes away
 with one command.
 
-This page brings the demo up, installs the extension, walks through its views
-on the demo, runs the pass that precedes the review of a milestone, and takes it
-down. Each view adds its walk here.
+This page brings the demo up, installs the extension, shows it in a tour of ten
+minutes, walks through its views on the demo, runs the pass that precedes the
+review of a milestone, and takes it down. Each view adds its walk here.
 
 ## What the machine needs
 
@@ -84,31 +84,135 @@ trust.
 
 ## Install the extension
 
-The extension has no release yet: install it from this checkout, as
-"From a directory" in the [README](../../README.md) says.
+Open the official Freelens, at a release that the
+[README](../../README.md#requirements) admits, and go to Extensions
+(`ctrl`+`shift`+`E` or `cmd`+`shift`+`E`). Enter `@freelensapp/capi-extension`
+and press Install. The name alone installs the newest version that is not a
+prerelease: for the last prerelease, enter `@freelensapp/capi-extension@next`.
+"Install" in the [README](../../README.md#install) has the other ways.
+
+To run it from this checkout instead, as "From a directory" in the
+[README](../../README.md#from-a-directory) says, build it first:
 
 ```sh
 pnpm build
 ```
 
-On the Extensions page of Freelens, enter the path of the checkout, the
-directory with `package.json`, press Install, and confirm that it loads in
-place. Its card, in the tab Installed, shows it as Enabled. Then open
+Then, on the same page, enter the path of the checkout, the directory with
+`package.json`, press Install, and confirm that it loads in place.
+
+Its card, in the tab Installed, shows it as Enabled. Open
 `kind-freelens-capi-management` from the catalog, as above.
 
 The review walks every view in a dark and in a light theme: the theme is chosen
 in the Preferences of Freelens, under Personalization, by its name and its
 variant.
 
+## The tour, in ten minutes
+
+The tour goes through five Clusters named as a team would name them, each in a
+state of its own ([TESTING.md](TESTING.md), "The fleet of the demo"). Two
+commands make them, before the ten minutes begin, and the first changes nothing
+that is already there:
+
+```sh
+pnpm demo:up
+pnpm demo:fleet
+```
+
+In Freelens open `kind-freelens-capi-management`, whose kubeconfig is that of
+"Bring the demo up", and select `payments`, `data` and `web` in the namespace
+filter. Each step goes on from the one before. A write is asked first, in a
+confirmation that says what is sent; Cancel sends nothing.
+
+1. **The overview.** In the sidebar of the cluster, "Cluster API", then
+   "Management Cluster". The numbers count the objects of each kind by health;
+   "Why" groups those that need a look by what their health rests on; "What is
+   changing" has the rollout of `web-prod`, with its start; and the list at the
+   end has the Clusters that need a look, `data-prod` among them. Nothing is
+   written. More: [the walk through the overview](#walk-through-the-overview).
+2. **The Cluster in trouble.** In that list click `data-prod`. Its details open
+   over the page: Degraded, with the condition that this rests on. Press "Open
+   the tree of this Cluster": the tree opens on what needs a look, and under the
+   MachineDeployment and its MachineSet the Status of one Machine says why,
+   "container runtime is down", in the words of its Node. A click on that row
+   opens its details, with each condition and its whole message. Nothing is
+   written. More:
+   [the walk through the tree of a Cluster](#walk-through-the-tree-of-a-cluster).
+<!-- write: patch clusters.cluster.x-k8s.io /spec/topology/workers/machineDeployments/<n>/replicas -->
+3. **A scaling, to its end.** `payments-prod` is the Cluster at rest:
+   `web-staging` is paused, and `web-prod` is rolling out. In the sidebar,
+   "Workers", then "Machine Deployments": click the one of `payments-prod`,
+   press "Scale" in its row Desired, and write 3. The confirmation names the one
+   request, a PATCH of the Cluster, whose topology sets this number, with 2
+   before and 3 after. Press "Scale to 3": the replicas become 3, and all are
+   available once the new Machine has joined, about a minute later. More:
+   [the walk through the MachineDeployments](#walk-through-the-machinedeployments-and-the-machinesets).
+<!-- write: kubeconfig add -->
+<!-- write: kubeconfig save -->
+4. **From a Machine to its Node.** On "Workload Clusters" open `payments-prod`,
+   and in its section Access press "Add to Freelens": Freelens reads the Secret
+   of its kubeconfig and keeps a copy on this computer, for you alone, and
+   writes nothing to a cluster. Then on "Machines" open a worker of
+   `payments-prod` and press the name of its Node: the line under it says that
+   the cluster is not connected, and "Connect and open" opens that Node in its
+   own cluster. There the section "Cluster API" names its Machine, and a click
+   on the name comes back.
+
+   The address in that kubeconfig is of a container, which answers on Linux with
+   Docker Engine alone. Elsewhere, as on macOS, press "Download" in the place of
+   "Add to Freelens"; in the file, write `https://127.0.0.1:<port>` as the
+   `server`, with the port that `docker port payments-prod-lb 6443/tcp` prints;
+   add the file in Kubeconfig Syncs, and open that cluster from the catalog. The
+   name of the Node then looks for it in the connected clusters, and opens it
+   there. Delete the file at the end: it holds an administrator credential.
+   More: [the walk through the Machines](#walk-through-the-machines).
+<!-- write: create clusters.cluster.x-k8s.io -->
+5. **A Cluster created, from its class.** On "Workload Clusters" press the round
+   button, "Create Cluster". Choose the Namespace `web` and the ClusterClass
+   `platform/standard`, and write `web-preview` as the Name: the form has filled
+   the version, 3 Machines of the control plane and one row of workers. Open "3
+   more variables, not set" and choose `us-east-1` for `region`. "What is
+   created" is the object as it is sent, which the cluster has checked and not
+   stored. Press "Create Cluster": one POST, and the details of the new Cluster
+   open, Provisioning. Its machines are simulated, and need no network add-on,
+   whatever the form says of one. More:
+   [the walk through the Clusters](#walk-through-the-clusters).
+<!-- write: patch clusters.cluster.x-k8s.io /spec/topology/version -->
+6. **An upgrade, from its plan.** Open the details of `payments-prod`, and in
+   the section Topology press "Upgrade" in the row Version asked. The class
+   lists one later version, chosen already, and the plan says in which order the
+   control plane and the workers are replaced. Tick "I know that this cannot be
+   taken back." and press "Upgrade to `<version>`": one PATCH writes the version
+   in the topology, and the same section then shows the stage of each part. It
+   replaces four Machines, one at a time, which can take longer than the tour:
+   leave it to go on. More:
+   [the walk through the ClusterClasses](#walk-through-the-clusterclasses).
+
+To bring the tour back to its start, press "Remove" in the section Access of
+`payments-prod`, if you added it there, and run `pnpm demo:fleet` again: it
+deletes the five Clusters, and every other one of the three namespaces, as
+`web-preview`, and makes the five anew. `pnpm demo:fleet payments-prod` does it
+for that one alone. The rollout of `web-prod` ends by itself in about half an
+hour, and `pnpm demo:fleet web-prod` starts it again.
+
 ## Walk through the Clusters
 
 The view of the Clusters ([SPEC-0004](../specs/SPEC-0004-clusters.md)) reads,
-and writes nothing but what a button of the details writes once you confirm it:
-Pause and Resume the pause of a Cluster
-([SPEC-0019](../specs/SPEC-0019-pause-and-resume.md)), and Scale, in the cell
-Replicas of each part of the topology, the number of that part in the topology
-([SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md)). No step asks for a
-scaling. What each part shows is in [DESIGN.md](DESIGN.md).
+and writes nothing but what a button writes once you confirm it. In the details
+of a Cluster, Pause and Resume write its pause
+([SPEC-0019](../specs/SPEC-0019-pause-and-resume.md)), and "Delete this Cluster"
+deletes it ([SPEC-0026](../specs/SPEC-0026-deleting-a-cluster.md)); in its
+topology, Scale writes the number of a part
+([SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md)) and Upgrade the
+version ([SPEC-0025](../specs/SPEC-0025-upgrading-a-cluster.md)). "Create
+Cluster", on the page, makes a new one
+([SPEC-0024](../specs/SPEC-0024-creating-a-cluster.md)). The section Access
+reads the Secret of the kubeconfig, and writes on this computer alone
+([SPEC-0022](../specs/SPEC-0022-workload-kubeconfig.md)). Steps 2 and 6 to 9 do
+all of it but two: Scale is in step 8 of the walk of the MachineDeployments, and
+Upgrade in step 6 of that of the ClusterClasses. What each part shows is in
+[DESIGN.md](DESIGN.md).
 
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: clusters demo -->
@@ -131,6 +235,7 @@ scaling. What each part shows is in [DESIGN.md](DESIGN.md).
    - the row has no checkbox and no menu, a right click opens nothing, and
      the search finds a Cluster by its name, a label as `key=value`, its health
      or its version.
+<!-- write: patch clusters.cluster.x-k8s.io /spec/paused -->
 <!-- pre-review: cluster-details demo-md -->
 <!-- pre-review: cluster-details demo-mp -->
 2. **The details.** A click on a row, or Enter on a name that Tab reaches,
@@ -146,14 +251,14 @@ scaling. What each part shows is in [DESIGN.md](DESIGN.md).
    with its details; the topology, the network and the conditions, each with
    its weight; and last the events about the Cluster, the newest first, with a
    first line in the details that names the newest Warning when there is one.
-   Escape, the close icon, or a click outside closes them. The toolbar has "Pause
-   this Cluster": its confirmation says what stops, and Cancel writes nothing.
-   Once you confirm it on `freelens-capi-md`, the row "Paused objects" counts the
-   objects that say that they are paused, and the line that says how the Cluster
-   is paused ends with "Resume", which lists what waited. Resume it before you go
-   on. In the topology, the Replicas of each part end with the button "Scale": its
-   confirmation says that the number is written in the topology of the Cluster, and
-   Cancel writes nothing.
+   Escape, the close icon, or a click outside closes them. The toolbar has
+   "Pause this Cluster": its confirmation says what stops, and Cancel writes
+   nothing. Once you confirm it on `freelens-capi-md`, the row "Paused objects"
+   counts the objects that say that they are paused, and the line that says how
+   the Cluster is paused ends with "Resume", which lists what waited. Resume it
+   before you go on. The bin beside it, "Delete this Cluster", is for step 9. In
+   the topology, the row Version asked ends with "Upgrade", and the Replicas of
+   each part with "Scale".
 <!-- pre-review: host-details demo-md -->
 <!-- pre-review: host-details demo-mp -->
 3. **The details of Freelens.** Freelens keeps its own list and details of the
@@ -199,12 +304,65 @@ scaling. What each part shows is in [DESIGN.md](DESIGN.md).
    in Kubeconfig Syncs, open `kind-freelens-capi-definitions`, and select the
    namespaces of the states in the filter. Their times move to the moment of
    the apply, so the marks of the states in flight hold for a while after it.
+<!-- write: patch clusters.cluster.x-k8s.io /metadata/annotations/cluster.x-k8s.io~1paused -->
+<!-- pre-review: none, a pause that kubectl sets and the app takes away -->
+6. **A pause by its annotation.** Back on the demo, the annotation of the
+   project pauses `freelens-capi-md` in the place of the button:
+
+   ```sh
+   kubectl annotate clusters.cluster.x-k8s.io freelens-capi-md --namespace default \
+     cluster.x-k8s.io/paused=true \
+     --kubeconfig ~/.local/state/freelens-capi-extension/freelens-capi-management/kubeconfig
+   ```
+
+   It stops the Cluster and its topology, and not its machines, so the toolbar
+   has "Pause this Cluster", which stops them too, and "Resume this Cluster"
+   together. Press the second: its confirmation takes the annotation away, and
+   says that the topology works again and that the machines were not paused.
+<!-- write: kubeconfig save -->
+<!-- write: kubeconfig add -->
+<!-- write: kubeconfig open -->
+<!-- write: kubeconfig remove -->
+<!-- pre-review: none, the buttons of the section Access, which read a Secret -->
+7. **The cluster in Freelens.** In the details of `freelens-capi-md`, the
+   section Access. "Download" saves the kubeconfig in a file that you choose:
+   delete it afterwards, since it holds an administrator credential. "Add to
+   Freelens" keeps a copy on this computer and puts the cluster in the catalog:
+   the row Freelens then says "In Freelens, not connected", and the row
+   Credential when its certificate ends. "Open" goes to that cluster, whose
+   address answers on Linux with Docker Engine alone: step 4 of
+   [the tour](#the-tour-in-ten-minutes) has the way elsewhere. "Update" reads
+   the Secret again, and "Remove" takes the cluster out of the catalog and
+   deletes the copy. Each asks first but "Open", and none writes to a cluster.
+<!-- write: create clusters.cluster.x-k8s.io -->
+<!-- pre-review: none, a Cluster created on the fleet of the tour -->
+8. **A Cluster created.** With the fleet of [the tour](#the-tour-in-ten-minutes)
+   up, select `web` alone in the namespace filter and press the round button,
+   "Create Cluster". The Namespace is filled. Choose the ClusterClass
+   `platform/standard`: the form fills the version, the last that the class
+   lists, 3 Machines of the control plane, and one row of workers, `md-0`, with
+   one Machine. The variables of this class have a default, so they stay under
+   "3 more variables, not set". Write `web-prod` as the Name, which is refused
+   under the field, since a Cluster has it, then `web-try`. "What is created" is
+   the object, with "Copy", and "The cluster adds" is what the class fills in.
+   Press "Create Cluster": the details of the new Cluster open, Provisioning
+   until it is up.
+<!-- write: delete clusters.cluster.x-k8s.io -->
+<!-- pre-review: none, the deletion of the Cluster of step 8 -->
+9. **A Cluster deleted.** In the details of `web-try` press the bin of the
+   toolbar, "Delete this Cluster". Read "What goes" and "What stays", type the
+   name of the Cluster and press "Delete Cluster": the activity is Deleting
+   until its Machines, and then the Cluster, are gone. On `web-staging`, which
+   is paused, the bin is off and says why. A deletion cannot be taken back:
+   `pnpm demo:fleet <cluster>` makes a Cluster of the fleet again, and
+   `pnpm demo:up` those of the demo.
 
 ## Walk through the overview
 
 The overview of a management cluster
-([SPEC-0006](../specs/SPEC-0006-overview.md)) reads and writes nothing; what
-each part shows is in [DESIGN.md](DESIGN.md).
+([SPEC-0006](../specs/SPEC-0006-overview.md)) has no button that writes. The
+details of a Cluster that open over it have those of its page, but for "Delete
+this Cluster". What each part shows is in [DESIGN.md](DESIGN.md).
 
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: overview demo -->
@@ -262,14 +420,11 @@ each part shows is in [DESIGN.md](DESIGN.md).
 
 ## Walk through the tree of a Cluster
 
-The tree of a Cluster ([SPEC-0005](../specs/SPEC-0005-cluster-tree.md)) reads,
-and writes nothing but what the buttons Scale and Restart rollout of the details
-of its workers and of its control plane, Pause rollouts and Resume rollouts of
-those of a MachineDeployment, Pause, Resume and the Scale of each part of the
-topology in those of its root, and Delete and the marks of those of a Machine,
-write once you confirm it, as on their pages, in the Cluster where its topology
-sets the number or the date; what each part shows is in
-[DESIGN.md](DESIGN.md). No step asks for a restart.
+The tree of a Cluster ([SPEC-0005](../specs/SPEC-0005-cluster-tree.md)) reads.
+The details of the Cluster at its root, of its control plane, of its workers and
+of a Machine have the buttons of their pages, which write the same, once you
+confirm it: the walks of those pages have the steps. What each part shows is in
+[DESIGN.md](DESIGN.md).
 
 <!-- pre-review: cluster-tree demo-md -->
 <!-- pre-review: cluster-tree demo-mp -->
@@ -307,11 +462,11 @@ sets the number or the date; what each part shows is in
    and "Kubeadm configuration", which counts what it sets and ends with
    "Content", "not shown", for a KubeadmConfigTemplate the second alone, and
    last the events about it: on a demo older than an hour they are often gone,
-   and the deletion with kubectl of a worker Machine of `freelens-capi-md`,
-   which its MachineDeployment replaces, brings new ones, about its MachineSet
-   among others. Tab reaches the tree; Down and Up, Right and Left, Home, End,
-   Page Up and Page Down move through it and expand or collapse; Escape closes
-   the details, with the row of their object in view.
+   and the deletion of a worker Machine of `freelens-capi-md`, step 8 of the
+   walk of the Machines, brings new ones, about its MachineSet among others. Tab
+   reaches the tree; Down and Up, Right and Left, Home, End, Page Up and Page
+   Down move through it and expand or collapse; Escape closes the details, with
+   the row of their object in view.
 <!-- pre-review: cluster-tree demo-md -->
 4. **The search and the refresh.** The search keeps the rows whose words hold
    the words searched, with those above them, and says how many nodes match;
@@ -354,9 +509,11 @@ sets the number or the date; what each part shows is in
 The page of the Machines ([SPEC-0008](../specs/SPEC-0008-machines.md)) reads,
 and writes nothing but the deletion of a Machine and its three marks, which the
 icon Delete and the menu "More actions" in the toolbar of the details write once
-you confirm them ([SPEC-0021](../specs/SPEC-0021-actions-on-machines.md)). No
-step deletes a Machine or sets a mark. What each part shows is in
-[DESIGN.md](DESIGN.md).
+you confirm them ([SPEC-0021](../specs/SPEC-0021-actions-on-machines.md)), in
+steps 7 and 8. The name of its Node opens that Node in the workload cluster, and
+writes nothing ([SPEC-0023](../specs/SPEC-0023-machine-and-node.md)): step 4 of
+[the tour](#the-tour-in-ten-minutes) goes there and back. What each part shows
+is in [DESIGN.md](DESIGN.md).
 
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: machines demo -->
@@ -433,20 +590,36 @@ step deletes a Machine or sets a mark. What each part shows is in
    Not up to date; a worker whose kubelet reports the version before the one
    wanted, Updating; a worker whose Node is gone; and a worker whose drain is
    in progress, held by two Pods, with the stages of its deletion.
+<!-- write: annotate machines.cluster.x-k8s.io cluster.x-k8s.io/delete-machine -->
+<!-- write: annotate machines.cluster.x-k8s.io cluster.x-k8s.io/skip-remediation -->
 <!-- pre-review: machine-details demo-md -->
 <!-- pre-review: machine-details health-check-states -->
 7. **The marks.** Back on the demo, open the details of the control plane
    Machine of `freelens-capi-md` and press "More actions", in the toolbar beside
-   the icon Delete. "Force remediation" is off, and says under it "It is the only
-   Machine of its control plane, which cannot replace it."; a click on it does
-   nothing, and the menu stays. Escape closes the menu and leaves the details
-   open. In the details of a worker of the same Cluster, which a health check
-   watches, "Force remediation" opens its confirmation: read what happens then,
-   and that it asks for the name of the Machine, and press Cancel, which writes
-   nothing. On the cluster of the definitions, the details of
-   `freelens-capi-health-check-states-workers-h8wqj` have the row Marks in the
-   place, "Left out by its health checks", and their menu offers "Stop skipping
-   remediation".
+   the icon Delete. "Force remediation" is off, and says under it "It is the
+   only Machine of its control plane, which cannot replace it."; a click on it
+   does nothing, and the menu stays. Escape closes the menu and leaves the
+   details open. In the details of a worker of the same Cluster, which a health
+   check watches, choose "Mark to go first" and then "Skip remediation", and
+   confirm each: the row Marks, in the place, reads "Goes first at a scale down"
+   and "Left out by its health checks", and "Force remediation" is off, since
+   "Remediation is skipped for this Machine. Stop skipping it first." Take both
+   off, with "Unmark as first to go" and "Stop skipping remediation". On the
+   cluster of the definitions, `freelens-capi-health-check-states-workers-h8wqj`
+   has the second mark already.
+<!-- write: annotate machines.cluster.x-k8s.io cluster.x-k8s.io/remediate-machine -->
+<!-- write: delete machines.cluster.x-k8s.io -->
+<!-- pre-review: none, the two workers of the demo replaced -->
+8. **Two Machines replaced.** On the demo, in the details of a worker of
+   `freelens-capi-md`, choose "Force remediation": read what happens then, type
+   the name of the Machine and confirm. Its health check declares it unhealthy,
+   its MachineSet deletes it, the section Deletion shows the stages, and a new
+   Machine takes its place. Once the MachineDeployment has its two Machines
+   available again, press the icon Delete in the details of the other worker:
+   the confirmation says what becomes of its Pods and of its Node, that "Once it
+   is gone, its MachineSet makes a new one.", and what can hold it, and asks for
+   the name too. There is nothing to put back: the Cluster has two workers
+   again, with new names.
 
 Two checks of the review have no step here, since each writes to a workload
 cluster of the demo, which no command of this walk does: the Node section of a
@@ -460,20 +633,15 @@ SPEC-0008, "Manual verification", and records their result there.
 The two pages
 ([SPEC-0009](../specs/SPEC-0009-machine-deployments-and-machine-sets.md)) read,
 and write nothing but what a button of the details writes once you confirm it:
-Scale the number
-([SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md)), Restart rollout
-the date of a MachineDeployment
-([SPEC-0020](../specs/SPEC-0020-restarting-a-rollout.md)), and Pause rollouts and
-Resume rollouts its `spec.paused`
-([SPEC-0019](../specs/SPEC-0019-pause-and-resume.md)). The MachineDeployment of
-the demo has its number from the topology of its Cluster, so its button Scale
-writes there, in the Cluster. That topology sets no date, so Restart rollout writes
-on the MachineDeployment itself; where a topology sets one, that button writes in
-the Cluster and not on the MachineDeployment. No step asks for a scaling or for a
-restart. What each part shows is in
-[DESIGN.md](DESIGN.md). Steps 6 to 8 write to the demo cluster with the tools of
-the project, step 7 with its button too, so that the pages have something to
-follow.
+Scale the number ([SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md)),
+Restart rollout the date of a MachineDeployment
+([SPEC-0020](../specs/SPEC-0020-restarting-a-rollout.md)), and Pause rollouts
+and Resume rollouts its `spec.paused`
+([SPEC-0019](../specs/SPEC-0019-pause-and-resume.md)). Where the topology of the
+Cluster sets the number or the date, the button writes it there, in the Cluster:
+on the demo it sets the number, and no date until step 10. What each part shows
+is in [DESIGN.md](DESIGN.md). Steps 6 to 8 and 10 write to the demo cluster, and
+step 11 to that of the definitions, so that the pages have something to follow.
 
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: machine-deployments demo -->
@@ -547,9 +715,12 @@ follow.
    MachineDeployments have two columns AVAILABLE: the first is the condition,
    the second the count. The MachineSets that clusterctl prints under the
    MachineDeployment are those of its section Rollout.
+<!-- write: patch machinedeployments.cluster.x-k8s.io /spec/rollout/after -->
 <!-- pre-review: none, a rollout, which the session of the MachineDeployments on the real project starts -->
 6. **A rollout, followed to its end.** With the details of the MachineDeployment
-   open, in the shell of step 5:
+   open, press "Restart rollout" in the row Rollout after, and confirm it: the
+   date of now is written on the MachineDeployment. Or ask the same of the tool
+   of the project, in the shell of step 5:
 
    ```sh
    md="$(kubectl get machinedeployments.cluster.x-k8s.io --namespace default \
@@ -568,37 +739,27 @@ follow.
    MachineSet. At its end the old MachineSet is gone from the table and from its
    page, and the MachineDeployment is Idle. The two workers of
    `freelens-capi-md` have new names from then on.
+<!-- write: patch machinedeployments.cluster.x-k8s.io /spec/paused -->
 <!-- pre-review: none, the pause of a rollout, a write of the manual verification of SPEC-0009 -->
-7. **The rollouts paused.** Start another rollout with the last command of step
-   6, and pause it before it ends, with the button Pause rollouts of the row
-   Rollouts in its details, once you confirm it, or with:
-
-   ```sh
-   kubectl patch machinedeployments.cluster.x-k8s.io "$md" --namespace default \
-     --type merge --patch '{"spec":{"paused":true}}' --kubeconfig "$config"
-   ```
-
-   While its Machines differ from the spec, the activity is Rollout paused, and
-   the Status says "Paused by spec.paused of this MachineDeployment. The
-   rollouts stop, and the object still scales."; the row Rollouts of the section
-   Rollout reads "paused by spec.paused". Its button, which is Resume rollouts
-   now, or the same command with `false` in the place of `true`, lets the rollout
-   go on to its end; at rest the row reads "not paused". clusterctl refuses to
-   restart a MachineDeployment that is paused, so start the rollout first.
+7. **The rollouts paused.** Start another rollout as in step 6, and pause it
+   before it ends, with the button Pause rollouts of the row Rollouts in its
+   details, once you confirm it. While its Machines differ from the spec, the
+   activity is Rollout paused, and the Status says "Paused by spec.paused of
+   this MachineDeployment. The rollouts stop, and the object still scales."; the
+   row Rollouts of the section Rollout reads "paused by spec.paused". Its
+   button, which is Resume rollouts now, lets the rollout go on to its end; at
+   rest the row reads "not paused". Start the rollout first: while the rollouts
+   are paused "Restart rollout" is off, and says why, and clusterctl refuses it
+   too.
+<!-- write: patch clusters.cluster.x-k8s.io /spec/topology/workers/machineDeployments/<n>/replicas -->
 <!-- pre-review: none, a scale, a write of the manual verification of SPEC-0009 -->
 8. **A scale, through the topology.** The number of the workers is a field of
-   the Cluster:
-
-   ```sh
-   kubectl patch clusters.cluster.x-k8s.io freelens-capi-md --namespace default \
-     --type json --kubeconfig "$config" --patch \
-     '[{"op":"replace","path":"/spec/topology/workers/machineDeployments/0/replicas","value":3}]'
-   ```
-
-   The row Desired becomes 3, still "set by the topology of its Cluster", and
-   the activity Scaling up while Current is below it, in the MachineDeployment
-   and in its MachineSet, with no new MachineSet, since a scale rolls nothing
-   out. The same command with 2 brings the demo back, through Scaling down.
+   the Cluster. In the row Desired, "set by the topology of its Cluster", press
+   "Scale" and write 3: the confirmation names the PATCH of the Cluster, with 2
+   before and 3 after. Once you confirm it the row Desired becomes 3, and the
+   activity Scaling up while Current is below it, in the MachineDeployment and
+   in its MachineSet, with no new MachineSet, since a scale rolls nothing out. A
+   scale to 2 brings the demo back, through Scaling down.
 <!-- pre-review: machine-deployments every-state -->
 <!-- pre-review: machine-deployment-details rollout-states -->
 <!-- pre-review: machine-sets every-state -->
@@ -614,22 +775,60 @@ follow.
    autoscaler. In `freelens-capi-rolling-out`, a rollout halfway, with its two
    MachineSets; in `freelens-capi-scaling-up-held`, a scale up that the checks
    of the project hold, with their message; and in
-   `freelens-capi-machine-without-node`, a MachineSet that no MachineDeployment
+   `freelens-capi-without-node`, a MachineSet that no MachineDeployment
    controls, Stand-alone. Freelens keeps its own details of the two kinds, from
    the definitions `machinedeployments.cluster.x-k8s.io` and
    `machinesets.cluster.x-k8s.io`, under "Custom Resources", "Definitions": the
    panel of the extension follows the metadata of Freelens in them, with no
    events of its own, since Freelens lists them there itself.
+<!-- write: patch clusters.cluster.x-k8s.io /spec/topology/workers/machineDeployments/<n>/rollout/after -->
+<!-- pre-review: none, a rollout, whose date the topology of the demo sets for this step -->
+10. **A restart, through the topology.** A topology can set the date too. On the
+    demo, in the shell of step 5, give it one older than the Machines, which
+    replaces nothing:
+
+    ```sh
+    kubectl patch clusters.cluster.x-k8s.io freelens-capi-md --namespace default \
+      --type json --kubeconfig "$config" --patch \
+      '[{"op":"add","path":"/spec/topology/workers/machineDeployments/0/rollout","value":{"after":"2026-01-01T00:00:00Z"}}]'
+    ```
+
+    The row Rollout after of the MachineDeployment reads that date, and "Restart
+    rollout" names the PATCH of the Cluster, since "The topology of the Cluster
+    sets this date, so it is written there, and the topology gives it to the
+    MachineDeployment." Confirm it and follow the rollout as in step 6. Then
+    take the date away from the topology, which replaces nothing either:
+
+    ```sh
+    kubectl patch clusters.cluster.x-k8s.io freelens-capi-md --namespace default \
+      --type json --kubeconfig "$config" --patch \
+      '[{"op":"remove","path":"/spec/topology/workers/machineDeployments/0/rollout"}]'
+    ```
+<!-- write: patch machinedeployments.cluster.x-k8s.io /spec/replicas -->
+<!-- write: patch machinesets.cluster.x-k8s.io /spec/replicas -->
+<!-- pre-review: none, two numbers written on the cluster of the definitions -->
+11. **Where no topology sets the number.** On the cluster of the definitions,
+    "Scale" writes on the object itself, as its confirmation says: on
+    `freelens-capi-without-topology-md-0`, the MachineDeployment of
+    `freelens-capi-without-topology`, and on
+    `freelens-capi-without-node-without-node`, the MachineSet of
+    `freelens-capi-without-node` that no MachineDeployment controls. The row
+    Desired has the new number, and no controller follows it there. Two commands
+    bring them back:
+
+    ```sh
+    pnpm e2e:fixtures:up without-topology
+    pnpm e2e:fixtures:up machine-without-node
+    ```
 
 ## Walk through the MachinePools
 
 The page of the MachinePools ([SPEC-0010](../specs/SPEC-0010-machine-pools.md))
 reads, and writes nothing but the number that the button Scale of the details
 writes once you confirm it
-([SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md)). The MachinePool of
-the demo has its number from the topology of its Cluster, so the button writes
-there, in the Cluster. No step asks for it.
-What each part shows is in [DESIGN.md](DESIGN.md).
+([SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md)): in the Cluster
+where its topology sets it, as on the demo, step 6, and else on the MachinePool
+itself, step 7. What each part shows is in [DESIGN.md](DESIGN.md).
 
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: machine-pools demo -->
@@ -699,6 +898,21 @@ What each part shows is in [DESIGN.md](DESIGN.md).
    "Custom Resources", "Definitions": the panel of the extension follows the
    metadata of Freelens in them, with no events of its own, since Freelens lists
    them there itself.
+<!-- write: patch clusters.cluster.x-k8s.io /spec/topology/workers/machinePools/<n>/replicas -->
+<!-- pre-review: none, a scale of the MachinePool of the demo -->
+6. **A scale, through the topology.** On the demo, in the row Desired of that
+   MachinePool, press "Scale" and write 2: the confirmation names the PATCH of
+   the Cluster, and says "The infrastructure provider adds 1 Machine." Once you
+   confirm it the MachinePool gains a Machine, and still has none available,
+   since no Node of this Cluster becomes ready. A scale to 1 brings it back:
+   "The infrastructure provider removes 1 Machine, and chooses which."
+<!-- write: patch machinepools.cluster.x-k8s.io /spec/replicas -->
+<!-- pre-review: none, a number written on the cluster of the definitions -->
+7. **Where no topology sets the number.** On the cluster of the definitions,
+   "Scale" of `freelens-capi-pool-states-no-machine-yet`, in
+   `freelens-capi-pool-states`, writes on the MachinePool itself. The row
+   Desired has the new number, and no controller follows it there.
+   `pnpm e2e:fixtures:up machine-pool-states` brings it back.
 
 ## Walk through the control planes
 
@@ -707,11 +921,12 @@ The page of the control planes
 what each part shows is in [DESIGN.md](DESIGN.md). In the details of a
 KubeadmControlPlane two buttons write once you confirm them: "Restart rollout"
 ([SPEC-0020](../specs/SPEC-0020-restarting-a-rollout.md)), and "Scale"
-([SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md)), which for those of
-the demo writes in the topology of the Cluster. The restart writes there only where
-the topology sets the date, which those of the demo do not. With a number typed, and before
-you confirm, Scale sends the control plane a dry run, which stores nothing. No
-step asks for either: step 5 starts a rollout with the tool of the project.
+([SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md)), which those of
+another provider can have too. Where the topology of the Cluster sets the date
+or the number, the button writes it there, in the Cluster: on the demo it sets
+the number, and no date until step 7. With a number typed, and before you
+confirm, Scale sends the control plane of the demo a dry run, which stores
+nothing.
 
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: control-planes demo -->
@@ -780,41 +995,76 @@ step asks for either: step 5 starts a rollout with the tool of the project.
    `kubeadmcontrolplanes.controlplane.cluster.x-k8s.io`, the panel of the
    extension follows the metadata of Freelens, without the events, which
    Freelens lists there itself.
-<!-- pre-review: none, the rollout, which clusterctl starts on the control plane of the demo -->
-5. **A rollout, followed to its end.** On the demo cluster, the tool of the
-   project asks for a new Machine in the place of the one of the control plane
-   of `freelens-capi-md`:
+<!-- write: patch kubeadmcontrolplanes.controlplane.cluster.x-k8s.io /spec/rollout/after -->
+<!-- pre-review: none, the rollout of the control plane of the demo -->
+5. **A rollout, followed to its end.** On the demo cluster, in the details of
+   the control plane of `freelens-capi-md`, press "Restart rollout" in the row
+   Rollout after: the confirmation says what its one member goes through, and
+   asks for its name. The clusterctl of step 3 asks the same with
+   `alpha rollout restart` and `kubeadmcontrolplane/<name>`. Keep the details
+   open for the minutes that it takes. In the section Rollout the row "Rollout
+   after", which read "not set", reads the instant of the restart with "passed:
+   0 of 1 Machine created since", and the section gains "Not up to date", the
+   Machine to replace with the reason; the activities say Rolling out; the
+   Members gain a second Machine, whose etcd and components come up one after
+   the other, and then lose the first. What holds a step is in the messages of
+   the Status, while the control plane scales up or down, and as written: the
+   view adds no sentence of its own, also while the control plane has exactly
+   the Machines asked. After it the Machine and its Node have new names, and the
+   certificates of the new Machine an expiry of their own. The row "Rollout
+   after" keeps the instant, as the spec of the control plane does, and ends in
+   "1 of 1 Machine created since".
+<!-- write: patch clusters.cluster.x-k8s.io /spec/topology/controlPlane/replicas -->
+<!-- pre-review: none, a scale of the control plane of the demo -->
+6. **A scale, through the topology.** In the same details press "Scale" in the
+   row Desired. With 2 it says "The control plane would refuse this. Nothing was
+   written.", since the etcd of its Machines wants an odd number, and nothing
+   can be confirmed. Write 3: the confirmation names the PATCH of the Cluster,
+   and the Members then gain two Machines, one at a time. Scale it to 1 again,
+   with its name typed: two members go, one at a time. Each way takes a few
+   minutes.
+<!-- write: patch clusters.cluster.x-k8s.io /spec/topology/controlPlane/rollout/after -->
+<!-- pre-review: none, a rollout, whose date the topology of the demo sets for this step -->
+7. **A restart, through the topology.** As in step 10 of the walk of the
+   MachineDeployments, give the topology a date older than the Machine, which
+   replaces nothing:
 
    ```sh
-   state=~/.local/state/freelens-capi-extension
-   name=$(kubectl get kubeadmcontrolplanes.controlplane.cluster.x-k8s.io --namespace default \
-     --selector cluster.x-k8s.io/cluster-name=freelens-capi-md --output jsonpath='{.items[0].metadata.name}' \
-     --kubeconfig "$state"/freelens-capi-management/kubeconfig)
-   CLUSTERCTL_DISABLE_VERSIONCHECK=true \
-     "$state"/downloads/cluster-api/v1.15.1/clusterctl-linux-amd64 alpha rollout restart \
-     "kubeadmcontrolplane/$name" --namespace default \
-     --kubeconfig "$state"/freelens-capi-management/kubeconfig
+   config=~/.local/state/freelens-capi-extension/freelens-capi-management/kubeconfig
+   kubectl patch clusters.cluster.x-k8s.io freelens-capi-md --namespace default \
+     --type json --kubeconfig "$config" --patch \
+     '[{"op":"add","path":"/spec/topology/controlPlane/rollout","value":{"after":"2026-01-01T00:00:00Z"}}]'
    ```
 
-   Keep the details of that control plane open for the minutes that it takes.
-   In the section Rollout the row "Rollout after", which read "not set", reads
-   the instant of the command with "passed: 0 of 1 Machine created since", and
-   the section gains "Not up to date", the Machine to replace with the reason;
-   the activities say Rolling out; the Members gain a second Machine, whose etcd
-   and components come up one after the other, and then lose the first. What
-   holds a step is in the messages of the Status, while the control plane scales
-   up or down, and as written: the view adds no sentence of its own, also while
-   the control plane has exactly the Machines asked. After it the Machine and
-   its Node have new names, and the certificates of the new Machine an expiry of
-   their own. The row "Rollout after" keeps the instant, as the spec of the
-   control plane does, and ends in "1 of 1 Machine created since".
+   "Restart rollout" now names the PATCH of the Cluster, whose topology gives
+   the date to the control plane. Confirm it, follow the rollout as in step 5,
+   and take the date away from the topology at its end:
+
+   ```sh
+   kubectl patch clusters.cluster.x-k8s.io freelens-capi-md --namespace default \
+     --type json --kubeconfig "$config" --patch \
+     '[{"op":"remove","path":"/spec/topology/controlPlane/rollout"}]'
+   ```
+<!-- write: patch kubeadmcontrolplanes.controlplane.cluster.x-k8s.io /spec/replicas -->
+<!-- pre-review: none, a number written on the cluster of the definitions -->
+8. **Where no topology sets the number.** On the cluster of the definitions,
+   "Scale" of the control plane of `freelens-capi-without-topology` writes on
+   the KubeadmControlPlane itself. The row Desired has the new number, and no
+   controller follows it there. `pnpm e2e:fixtures:up without-topology` brings
+   it back.
 
 ## Walk through the ClusterClasses
 
 The page of the ClusterClasses
-([SPEC-0012](../specs/SPEC-0012-cluster-classes.md)) and the section Topology
-of the details of a Cluster read and write nothing; what each part shows is in
-[DESIGN.md](DESIGN.md).
+([SPEC-0012](../specs/SPEC-0012-cluster-classes.md)) and the section Topology of
+the details of a Cluster read, and write nothing but what a button writes once
+you confirm it. In the details of a class, "Create Cluster" makes a Cluster of
+it ([SPEC-0024](../specs/SPEC-0024-creating-a-cluster.md)), with the form of
+step 8 of the walk of the Clusters. In the section Topology, "Upgrade" writes
+the version ([SPEC-0025](../specs/SPEC-0025-upgrading-a-cluster.md)), which step
+6 does, and "Scale" the number of a part
+([SPEC-0018](../specs/SPEC-0018-ground-rules-and-scaling.md)). What each part
+shows is in [DESIGN.md](DESIGN.md).
 
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: cluster-classes demo -->
@@ -833,16 +1083,17 @@ of the details of a Cluster read and write nothing; what each part shows is in
      name of a template or a word of its state.
 <!-- pre-review: cluster-class-details demo -->
 2. **The details.** A click on the row, or Enter on the name that Tab reaches,
-   opens the details of the extension, "ClusterClass: `<name>`". Look at the
-   status; the Clusters that use the class, with the version that each asks;
-   the versions of Kubernetes that the class allows; the templates of the
-   infrastructure, of the control plane and of each class of workers, with the
-   Clusters that use it; the variables, with their schema and whether they are
-   required; the patches, with the templates that each applies to; the
-   conditions; and last the events about the ClusterClass, as in the details of
-   a Cluster. The tables of the variables and of the patches scroll sideways in
-   a box of their own when the drawer is narrow. Escape, the close icon, or a
-   click outside closes the details, with the focus back on the name.
+   opens the details of the extension, "ClusterClass: `<name>`", with "Create
+   Cluster" beside the title, whose form has this class chosen: Cancel creates
+   nothing. Look at the status; the Clusters that use the class, with the
+   version that each asks; the versions of Kubernetes that the class allows; the
+   templates of the infrastructure, of the control plane and of each class of
+   workers, with the Clusters that use it; the variables, with their schema and
+   whether they are required; the patches, with the templates that each applies
+   to; the conditions; and last the events about the ClusterClass, as in the
+   details of a Cluster. The tables of the variables and of the patches scroll
+   sideways in a box of their own when the drawer is narrow. Escape, the close
+   icon, or a click outside closes the details, with the focus back on the name.
 <!-- pre-review: cluster-details demo-md -->
 <!-- pre-review: cluster-details demo-mp -->
 3. **The topology of a Cluster.** In the details of `freelens-capi-md`, on the
@@ -884,38 +1135,39 @@ of the details of a Cluster read and write nothing; what each part shows is in
    the definition `clusterclasses.cluster.x-k8s.io`, the panel of the extension
    follows the metadata of Freelens, without the events, which Freelens lists
    there itself.
+<!-- write: patch clusters.cluster.x-k8s.io /spec/topology/version -->
 <!-- pre-review: none, the upgrade, which pnpm e2e:upgrade makes on a workload cluster of its own -->
 6. **An upgrade, followed to its end.** On the demo cluster, a command makes a
    workload cluster of its own, `freelens-capi-upgrade`, in a namespace of the
-   same name, at the version to upgrade from, and changes nothing else:
+   same name, at the version to upgrade from, and a second one holds its
+   MachineDeployment back:
 
    ```sh
    pnpm e2e:upgrade start
    pnpm e2e:upgrade defer
-   pnpm e2e:upgrade ask
    ```
 
    Select `freelens-capi-upgrade` in the namespace filter, which step 1 left at
    `default`, and open the details of that Cluster on the page of the Clusters.
-   After `ask`, the section Topology says that the upgrade is on, with the stage
-   of each part: the control plane in progress, then done; the MachineDeployment
-   not yet, with the mark `defer-upgrade`, since the second command holds it.
-   Then remove the annotation, follow the MachineDeployment in progress and then
-   done, with Reconciled back to Yes, and remove the cluster:
+   In the section Topology press "Upgrade" in the row Version asked, and type
+   the version, since the class of the demo lists none: it is
+   `workloadKubernetesVersion` of `e2e/environment/pins.json`. Read the plan,
+   and that the MachineDeployment stays at its version. Tick the box and
+   confirm; `pnpm e2e:upgrade ask` writes the same. The version cannot go back
+   once it is asked.
+
+   The section Topology then says that the upgrade is on, with the stage of each
+   part: the control plane in progress, then done; the MachineDeployment not
+   yet, with the mark `defer-upgrade`. Then remove the annotation, follow the
+   MachineDeployment in progress and then done, with Reconciled back to Yes, and
+   remove the cluster:
 
    ```sh
    pnpm e2e:upgrade resume
    pnpm e2e:upgrade end
    ```
 
-   In the place of `ask`, the upgrade can be asked in the app: press Upgrade in
-   the row Version asked of the section Topology, type the version that `ask`
-   would write, `workloadKubernetesVersion` of `e2e/environment/pins.json`, read
-   the plan, tick the box and confirm. With the annotation of `defer` there, the
-   confirmation says that the MachineDeployment stays at its version. The version
-   cannot go back once it is asked.
-
-   Without `defer`, the same upgrade goes on by itself after `ask`.
+   Without `defer`, the same upgrade goes on by itself to its end.
    `pnpm demo:down` removes the workload cluster too.
 
 ## Walk through the health checks and the drain rules
@@ -1306,6 +1558,14 @@ controller runs there, and the sets hold no Secret.
    closes both, with the focus back on the name that opened them, that of the
    Cluster or that of the control plane. Disable the Kamaji extension on the
    Extensions page: the row turns to its text again, with no reload.
+<!-- write: patch * /spec/replicas -->
+<!-- pre-review: none, a number written on the cluster of the definitions -->
+6. **A scale.** In the details of the KamajiControlPlane of `kamaji-healthy`, on
+   the page Control Planes, press "Scale" in the row Desired and write 2: the
+   number is in replicas, and the confirmation says "Its provider brings it to 2
+   replicas, in its own way." The row Desired has the new number, and no
+   controller follows it there. `pnpm e2e:fixtures:up kamaji-healthy` brings it
+   back.
 
 ## The pass before a review
 
