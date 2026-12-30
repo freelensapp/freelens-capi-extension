@@ -31,20 +31,21 @@
   flex: 0 0 auto;
 }
 
-// The panels of the numbers, in a grid of columns 16 px apart, which takes fewer columns in a narrow window; no panel
-// scrolls inside. A ring is 120 px wide, so its column needs less than a card, whose legend is one line of words and
-// numbers: 166 px, with which the six share one row in the window that Freelens opens, 1440 px wide, where the page has
-// 1089 px, and "Why" and "What is changing" are in view under them (P4, "Notes and deviations").
+// The panels of the numbers, in a grid of columns 16 px apart, which takes fewer columns in a narrow window and in a
+// wide one leaves none empty; no panel scrolls inside. A ring is 120 px wide, so its column needs less than a card, whose
+// legend is one line of words and numbers: 166 px, with which the six share one row in the window that Freelens opens,
+// 1440 px wide, where the page has 1089 px, and "Why" and "What is changing" are in view under them (P4, "Notes and
+// deviations").
 .panels {
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(166px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(166px, 1fr));
   gap: 16px;
 }
 
 // The cards have columns at least 200 px wide, as the host lays out its own (P4; H3).
 .panels.cards {
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
 }
 
 .panel {

@@ -795,15 +795,16 @@ describe("the overview of a management cluster (SPEC-0006, P4, P6, P9, P14, P16)
   const PAGE_AT_1440 = 1089;
   const PAGE_AT_1280 = 929;
 
-  it("lays its panels in a grid, 16 px apart, whose six rings share one row in the window that Freelens opens, and whose cards are at least 200 px wide, as the host lays out its own (P4; H3)", () => {
+  // `auto-fit` and not `auto-fill`, which leaves an empty seventh column beside the six where one would fit.
+  it("lays its panels in a grid, 16 px apart, whose six rings share one row, whole, from the window that Freelens opens up, and whose cards are at least 200 px wide, as the host lays out its own (P4; H3)", () => {
     const rule = declarationsOf(overview, ".panels");
-    const ring = Number(/grid-template-columns: repeat\(auto-fill, minmax\((\d+)px, 1fr\)\);/.exec(rule)?.[1]);
+    const ring = Number(/grid-template-columns: repeat\(auto-fit, minmax\((\d+)px, 1fr\)\);/.exec(rule)?.[1]);
 
     expect(rule).toMatch(/display: grid;/);
     expect(rule).toMatch(/gap: 16px;/);
     expect(6 * ring + 5 * 16).toBeLessThanOrEqual(PAGE_AT_1440);
     expect(declarationsOf(overview, ".panels.cards")).toBe(
-      "grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));",
+      "grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));",
     );
   });
 

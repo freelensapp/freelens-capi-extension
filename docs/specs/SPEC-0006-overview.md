@@ -5390,7 +5390,8 @@ stays:
   were cut to the same few letters. Now:
   - the rings, 120 px wide each, have columns of 166 px at least, so the six share
     one row at 1440 px and the two parts are in view under them; the cards, whose
-    legend is one line of words and numbers, keep the 200 px of the host (H3);
+    legend is one line of words and numbers, keep the 200 px of the host (H3); and
+    no window leaves an empty column beside the six, as cards from about 1850 px;
   - the title of a ring keeps to one line, so that the rings stand on one line;
     one that says "read in part" wraps;
   - the two parts stand side by side where each has 520 px at least, as at 1440 px,
