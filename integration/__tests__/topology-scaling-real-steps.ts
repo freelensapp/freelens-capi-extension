@@ -29,6 +29,7 @@ import {
   notificationsOf,
   openScale,
   SCALE_FIELD,
+  untilClosed,
   untilState,
 } from "./actions-page";
 import { recordRequests, untilQuiet } from "./extension-helpers";
@@ -185,7 +186,7 @@ export function realTopologyScalingSteps({ opened, project, named }: RealUpgrade
         await untilState(dialog, "ready");
         await confirm(dialog, `Scale to ${to}`);
         sentAt = Date.now();
-        await dialog.waitFor({ state: "detached", ...viewTimeout });
+        await untilClosed(dialog);
         expect(await notificationsOf(frame)).toEqual([askedFor(machinesOf(to), target)]);
         await closeNotifications(frame);
         return [

@@ -49,6 +49,7 @@ import {
   scaleButtonOf,
   scaleButtonState,
   stateOf,
+  untilClosed,
   untilState,
 } from "./actions-page";
 import { openClusterDetails, readTopology } from "./cluster-topology-page";
@@ -181,7 +182,7 @@ export async function untilScaleButton(
 }
 
 async function gone(dialog: Locator) {
-  await dialog.waitFor({ state: "detached", ...viewTimeout });
+  await untilClosed(dialog);
 }
 
 async function type(dialog: Locator, count: number) {
