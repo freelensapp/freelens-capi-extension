@@ -100,7 +100,7 @@ Workflows are in `.github/workflows/`. "Inference" marks what no line says.
 2. A user reads the README: its first screen says what the extension shows, that
    it writes when they confirm, and what it needs.
 3. A contributor follows the tour of the demo, and in ten minutes finds why a
-   Cluster is Degraded and scales a MachineDeployment.
+   Cluster is Unhealthy and scales a MachineDeployment.
 4. A published version is wrong: npm warns of it, and the next replaces it.
 
 ## Requirements
@@ -196,7 +196,7 @@ A prerelease is not undone, the next number replaces it:
 
 `pnpm demo:fleet` adds to the demo five Clusters in namespaces of their own,
 named as a team would name them (`payments-prod`): one Healthy that can be
-upgraded, one in a rollout, one Degraded with a Machine that says why, one
+upgraded, one in a rollout, one Unhealthy with a Machine that says why, one
 paused, one being created. One runs on Docker, since a Node to open needs a real
 cluster (Inference), the others in memory (F9). Run again, it brings them back to
 the start. The two of `pnpm demo:up` stay beside them, for the pass and for the
@@ -337,7 +337,7 @@ Each case is seen failing. The flow has no test but the prereleases.
 ## Success criteria
 
 - Somebody new to the extension installs it from the marketplace and, with the
-  README alone, finds why a Cluster of the demo is Degraded.
+  README alone, finds why a Cluster of the demo is Unhealthy.
 - It fails if a version went out by hand, if `1.0.0` is not what was tried, if a
   picture shows what P8 forbids, or if a token is left behind.
 
@@ -373,6 +373,11 @@ before `1.0.0`; the cut of a README at 64K.
 
 Filled during implementation. For the kit (`docs/release.md`): no workflow opens
 the next version by itself (F4), and `X.Y.Z-0` gets no tag (F1).
+
+**The order**, changed while implementing and not by the maintainer: pull requests
+4 and 5 were on `main` before `1.0.0-1`. So `1.0.0-2` has all that `1.0.0` will
+have but the pictures, and takes the place of `1.0.0-3` in steps 6 and 7: the
+review and the pass are on it. `1.0.0-3` goes out only with what they find.
 
 Of the README and of `docs/permissions.md`, decided while implementing pull
 request 3 and not by the maintainer:
@@ -424,6 +429,11 @@ maintainer:
 - **`overview-dark.png` is of a wider window**, 1728x1080, at the same scale 2: its
   six rings are then in one row, with the lists of what is wrong and of what is
   changing in view under them. The others stay at 1440x900.
+- **They wait for the Cluster in trouble**, half an hour from its start, and then ten
+  minutes from that of the other three, which are made again just before (TESTING.md,
+  "The pictures of the README"). Until then its mark has the color of progress, as
+  the status model says of a worker that never became available, and the column of
+  the activity cuts the duration of the Cluster being created.
 - **The namespace of the classes is in the filter** beside the three of the fleet:
   without it the overview reads none of the ClusterClasses that its Clusters use, and
   says so in their ring.

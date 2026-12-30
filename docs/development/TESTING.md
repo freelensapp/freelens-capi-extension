@@ -602,13 +602,23 @@ workload cluster never leaves that node.
 
 ### The pictures of the README
 
-`pnpm screenshots` takes the pictures of `docs/screenshots/` again, at a release,
-over the fleet, run just before (SPEC-0027, P7). It starts the official Freelens
-with a profile of its own, whose one cluster is that of the demo, installs
-`@freelensapp/capi-extension@next` from npm, brings each view to its state and
-takes the window alone, in the dark theme, 1440x900 at scale 2, and 1728x1080 for
-the overview. It confirms no action, so it writes nothing to the cluster. Then it
-ends the application and removes the profile.
+The pictures are taken over the fleet, forty minutes after it was made, in this
+order (SPEC-0027, P7):
+
+1. `pnpm demo:fleet`, and then half an hour of waiting: a worker that never became
+   available counts as on its way for the first 30 minutes of its Cluster, so until
+   then `data-prod` is Unhealthy in the color of progress, and after that in its own;
+2. `pnpm demo:fleet payments-prod web-prod data-dev`, which brings back the other
+   three alone, `web-prod` at the start of its rollout;
+3. ten minutes later `pnpm screenshots`: from there on the duration of `data-dev` is
+   in minutes alone, and its column holds it whole.
+
+`pnpm screenshots` takes the pictures of `docs/screenshots/` again, at a release.
+It starts the official Freelens with a profile of its own, whose one cluster is that
+of the demo, installs `@freelensapp/capi-extension@next` from npm, brings each view
+to its state and takes the window alone, in the dark theme, 1440x900 at scale 2, and
+1728x1080 for the overview. It confirms no action, so it writes nothing to the
+cluster. Then it ends the application and removes the profile.
 
 - `--freelens <program>` names the program of Freelens where the installer did
   not put it at its usual place, and on Windows.
@@ -5604,12 +5614,15 @@ each with its unit test (SPEC-0007, P2, P13, P14, P16).
   report. With `--packaged <extension>`, the name of the extension on npm or the
   file of its package, that application is the official Freelens: the sessions
   install the package in the place of this checkout, whose version it must have,
-  and the report has the version of Freelens from the application (SPEC-0027, P10).
-  Whoever starts it gives it `FREELENS_INTEGRATION_TESTING_DIR=<profile>`,
-  `LOG_LEVEL=debug` and `--remote-debugging-port=9223`, on Linux under
-  `xvfb-run -a`. In `<profile>/Freelens/lens-user-store.json` the preferences have
-  `theme`, `themeVariant` and, in `syncKubeconfigEntries`, the kubeconfigs of the
-  two clusters and the folder of the restricted session. The walk then takes that
+  and the report has the version of Freelens from the application (SPEC-0027,
+  P10). The first form takes the three widths of the window in its first theme
+  alone, and this one only with `--sizes all`: without it in `freelens:dark` the
+  report of the walks is Incomplete. Whoever starts it gives it
+  `FREELENS_INTEGRATION_TESTING_DIR=<profile>`, `LOG_LEVEL=debug` and
+  `--remote-debugging-port=9223`, on Linux under `xvfb-run -a`. In
+  `<profile>/Freelens/lens-user-store.json` the preferences have `theme`,
+  `themeVariant` and, in `syncKubeconfigEntries`, the kubeconfigs of the two
+  clusters and the folder of the restricted session. The walk then takes that
   folder in `TEST_RESTRICTED_KUBECONFIG_FOLDER`, and in `FREELENS_MAIN_LOG` the
   file where the output of the application goes.
 - **The third form**, `pnpm pre-review report <folder>...`, writes one report
