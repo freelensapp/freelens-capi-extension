@@ -3655,13 +3655,13 @@ The sessions of the real tier, `clusters-real.tests.ts`,
 `control-planes-real.tests.ts`, `cluster-classes-real.tests.ts`,
 `ip-addresses-real.tests.ts`, `machine-health-checks-real.tests.ts`,
 `machine-deployments-real.tests.ts`, `machine-pools-real.tests.ts`,
-`machines-real.tests.ts` and `actions-real.tests.ts`, open the cluster of the real project instead, and run
-in the job of the real project of `test-environment.yaml`, on each release of
-the matrix, with `pnpm test:integration:real-project`; `pnpm test:integration`
-leaves them out. `vitest.integration-real-project.config.ts` runs
-`ip-addresses-real.tests.ts`, `machine-health-checks-real.tests.ts`,
-`machine-deployments-real.tests.ts`, `machine-pools-real.tests.ts`,
-`machines-real.tests.ts` and `actions-real.tests.ts` last, in this order, by a sequencer of its own, after
+`machines-real.tests.ts` and `actions-real.tests.ts`, open the cluster of the
+real project instead, and run with `pnpm test:integration:real-project`, a step
+of the long suite; `pnpm test:integration` leaves them out.
+`vitest.integration-real-project.config.ts` runs `ip-addresses-real.tests.ts`,
+`machine-health-checks-real.tests.ts`, `machine-deployments-real.tests.ts`,
+`machine-pools-real.tests.ts`, `machines-real.tests.ts` and
+`actions-real.tests.ts` last, in this order, by a sequencer of its own, after
 the others in the order that Vitest gives them (`realProjectOrder` of
 `vitest.integration.config.ts`, by `withSessionAt`, which the sequencer of the
 overview calls too): the first makes claims and ExtensionConfigs in a namespace
@@ -3670,11 +3670,11 @@ has a worker of the real project remediated, the third starts a rollout of its
 MachineDeployment, the fourth scales its MachinePool and back, the fifth deletes
 a worker of it, the sixth makes and scales a MachineDeployment and a MachineSet
 of its own beside those that the others count, and with no result of an earlier
-run Vitest would run the largest file first. Each reaches the real project through the scripts, with
-`openRealProject`, as the tests of the real tier do, and finds the cluster in
-the catalog by `TEST_KIND_CLUSTER_NAME`, `freelens-capi-management` in that job,
-whose profile syncs a copy of the kubeconfig of the scripts for that cluster
-alone:
+run Vitest would run the largest file first. Each reaches the real project
+through the scripts, with `openRealProject`, as the tests of the real tier do,
+and finds the cluster in the catalog by `TEST_KIND_CLUSTER_NAME`,
+`freelens-capi-management` in that job, whose profile syncs a copy of the
+kubeconfig of the scripts for that cluster alone:
 
 - `clusters-real.tests.ts` compares the details with what
   `clusterctl describe cluster` prints, run by the scripts with the pinned

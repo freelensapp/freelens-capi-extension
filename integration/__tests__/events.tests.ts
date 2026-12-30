@@ -4,8 +4,8 @@
  */
 
 // The session of the events (SPEC-0017, "Tests", "In Freelens, on the definitions"), on the cluster of the definitions,
-// in the full scope alone. It reads no state of the fixtures: it makes through the scripts, in a namespace of its own,
-// the objects of `healthy` from their files, and beside them, each alone, the MachinePool of
+// in the long suite. It reads no state of the fixtures: it makes through the scripts, in a namespace of its own, the
+// objects of `healthy` from their files, and beside them, each alone, the MachinePool of
 // `machine-pool-without-machines` and the IPAddressClaim of `no-status`, whose Clusters are not there, reads the `uid`
 // that the cluster gave each, and writes the 42 Events of `events-objects.ts`. The filter of the host holds that
 // namespace alone. It checks:

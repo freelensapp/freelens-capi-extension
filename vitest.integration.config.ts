@@ -3,10 +3,10 @@ import { BaseSequencer } from "vitest/node";
 
 import type { TestSpecification } from "vitest/node";
 
-// The sessions of the real tier, which run on the cluster of the real project, in its job of test-environment.yaml,
-// through vitest.integration-real-project.config.ts (docs/development/TESTING.md, "Continuous integration"), in the
-// order that Vitest gives them but for the one that makes the objects of the IP addresses and of the runtime extensions and
-// the five that write a state of the project, which run last (`realProjectOrder`).
+// The sessions of the real tier, which run on the cluster of the real project, in a step of the long suite, through
+// vitest.integration-real-project.config.ts (docs/development/TESTING.md, "The long suite"), in the order that Vitest
+// gives them but for the one that makes the objects of the IP addresses and of the runtime extensions and the five that
+// write a state of the project, which run last (`realProjectOrder`).
 export const REAL_PROJECT_SESSIONS = [
   "integration/__tests__/clusters-real.tests.ts",
   "integration/__tests__/clusters-sveltos.tests.ts",
@@ -95,70 +95,66 @@ export function realProjectOrder<File extends { readonly moduleId: string }>(fil
   ].reduce<File[]>((ordered, name) => withSessionAt(ordered, name, "last"), [...files]);
 }
 
-// The session of the large management cluster, which runs on the cluster of the definitions in a step of its own of
-// the full scope of the integration workflow, after the step of the tests, through vitest.integration-large.config.ts
-// (SPEC-0006, P17).
+// The session of the large management cluster, which runs on the cluster of the definitions in a step of the long
+// suite, through vitest.integration-large.config.ts (SPEC-0006, P17).
 export const LARGE_SESSIONS = ["integration/__tests__/overview-large.tests.ts"];
 
 // The session of the Machines (SPEC-0008, "Tests", "In Freelens, on the definitions and the fixtures"), which runs on
-// the cluster of the definitions in a step of its own of the integration workflow, after the step of the tests, and in
-// the full scope after an apply of the fixtures of every state again too, through vitest.integration-machines.config.ts:
-// there it reads its rows inside the window of the marks of the fixtures, whatever the sessions of the step of the tests
-// took, and the Machine that its case of P7 deletes and applies again harms no session of that step.
+// the cluster of the definitions in a step of its own of the integration workflow, the last, and in one of the long
+// suite, after an apply of the fixtures of every state, through vitest.integration-machines.config.ts: there it reads
+// its rows inside the window of the marks of the fixtures, and the Machine that its case of P7 deletes and applies
+// again harms no session of another step.
 export const MACHINES_SESSIONS = ["integration/__tests__/machines.tests.ts"];
 
-// The session of the MachineDeployments and of the MachineSets (SPEC-0009, "Tests", "In Freelens, on the definitions and
-// the fixtures"), which runs on the cluster of the definitions in a step of its own of the full scope of the integration
-// workflow, after the session of the Machines and inside the window of the same apply, through
-// vitest.integration-machine-deployments.config.ts.
+// The session of the MachineDeployments and of the MachineSets (SPEC-0009, "Tests", "In Freelens, on the definitions
+// and the fixtures"), which runs on the cluster of the definitions in a step of the long suite, after the session of
+// the Machines and inside the window of the same apply, through vitest.integration-machine-deployments.config.ts.
 export const MACHINE_DEPLOYMENTS_SESSIONS = ["integration/__tests__/machine-deployments.tests.ts"];
 
-// The session of the MachinePools (SPEC-0010, "Tests", "In Freelens, on the definitions and the fixtures"), which runs on
-// the cluster of the definitions in a step of its own of the full scope of the integration workflow, after the session of
-// the Machines and inside the window of the same apply, through vitest.integration-machine-pools.config.ts.
+// The session of the MachinePools (SPEC-0010, "Tests", "In Freelens, on the definitions and the fixtures"), which runs
+// on the cluster of the definitions in a step of the long suite, after the session of the Machines and inside the
+// window of the same apply, through vitest.integration-machine-pools.config.ts.
 export const MACHINE_POOLS_SESSIONS = ["integration/__tests__/machine-pools.tests.ts"];
 
-// The session of the control planes (SPEC-0011, "Tests", "In Freelens, on the definitions and the fixtures"), which runs on
-// the cluster of the definitions in a step of its own of the full scope of the integration workflow, after the session of
-// the MachinePools and inside the window of the same apply, through vitest.integration-control-planes.config.ts.
+// The session of the control planes (SPEC-0011, "Tests", "In Freelens, on the definitions and the fixtures"), which
+// runs on the cluster of the definitions in a step of the long suite, after the session of the MachinePools and inside
+// the window of the same apply, through vitest.integration-control-planes.config.ts.
 export const CONTROL_PLANES_SESSIONS = ["integration/__tests__/control-planes.tests.ts"];
 
 // The session of the ClusterClasses and of the topologies (SPEC-0012, "Tests", "In Freelens, on the definitions and the
-// fixtures"), which runs on the cluster of the definitions in a step of its own of the full scope of the integration
-// workflow, after the session of the control planes and inside the window of the same apply, through
-// vitest.integration-cluster-classes.config.ts.
+// fixtures"), which runs on the cluster of the definitions in a step of the long suite, after the session of the
+// control planes and inside the window of the same apply, through vitest.integration-cluster-classes.config.ts.
 export const CLUSTER_CLASSES_SESSIONS = ["integration/__tests__/cluster-classes.tests.ts"];
 
 // The session of the events (SPEC-0017, "Tests", "In Freelens, on the definitions"), which runs on the cluster of the
-// definitions in a step of its own of the full scope of the integration workflow, through
-// vitest.integration-events.config.ts: it reads no state of the fixtures.
+// definitions in a step of the long suite, through vitest.integration-events.config.ts: it reads no state of the
+// fixtures.
 export const EVENTS_SESSIONS = ["integration/__tests__/events.tests.ts"];
 
-// The session of the ClusterResourceSets (SPEC-0014, "Tests", "In Freelens"), which runs on the cluster of the definitions
-// in a step of its own of the full scope of the integration workflow, after that of the events, through
-// vitest.integration-cluster-resource-sets.config.ts: it reads no state of the fixtures either.
+// The session of the ClusterResourceSets (SPEC-0014, "Tests", "In Freelens"), which runs on the cluster of the
+// definitions in a step of the long suite, through vitest.integration-cluster-resource-sets.config.ts: it reads no
+// state of the fixtures either.
 export const CLUSTER_RESOURCE_SETS_SESSIONS = ["integration/__tests__/cluster-resource-sets.tests.ts"];
 
 // The session of the health checks and of the drain rules (SPEC-0013, "Tests", "In Freelens, on the definitions and the
-// fixtures"), which runs on the cluster of the definitions in a step of its own of the full scope of the integration
-// workflow, right after that of the ClusterResourceSets, through vitest.integration-health-checks.config.ts.
+// fixtures"), which runs on the cluster of the definitions in a step of the long suite, through
+// vitest.integration-health-checks.config.ts.
 export const HEALTH_CHECKS_SESSIONS = ["integration/__tests__/health-checks.tests.ts"];
 
-// The session of the providers (SPEC-0016, "Tests", "In Freelens"), which runs on the cluster of the definitions in a step
-// of its own of the full scope of the integration workflow, right after that of the events, through
-// vitest.integration-providers.config.ts: of the fixtures it reads only what no time changes, the entry of `clusterctl`
-// of `no-status` and the Clusters.
+// The session of the providers (SPEC-0016, "Tests", "In Freelens"), which runs on the cluster of the definitions in a
+// step of the long suite, through vitest.integration-providers.config.ts: of the fixtures it reads only what no time
+// changes, the entry of `clusterctl` of `no-status` and the Clusters.
 export const PROVIDERS_SESSIONS = ["integration/__tests__/providers.tests.ts"];
 
 // The session of the IP addresses and of the runtime extensions (SPEC-0015, "Tests", "In Freelens"), which runs on the
-// cluster of the definitions in a step of its own of the full scope of the integration workflow, right after that of the
-// providers and an apply of the fixtures of `ip-addresses` alone, through vitest.integration-ip-addresses.config.ts: a
-// claim that names no Cluster changes its tone ten minutes after its creation.
+// cluster of the definitions in a step of the long suite, right after an apply of the fixtures of `ip-addresses` alone,
+// through vitest.integration-ip-addresses.config.ts: a claim that names no Cluster changes its tone ten minutes after
+// its creation.
 export const IP_ADDRESSES_SESSIONS = ["integration/__tests__/ip-addresses.tests.ts"];
 
 // The session of the actions (SPEC-0018, "Tests", "In Freelens, on the definitions"), which runs on the cluster of the
-// definitions in a step of its own of the full scope of the integration workflow, right after that of the health checks,
-// through vitest.integration-actions.config.ts: its frame writes, on objects of a namespace of its own.
+// definitions in a step of the long suite, through vitest.integration-actions.config.ts: its frame writes, on objects
+// of a namespace of its own.
 export const ACTIONS_SESSIONS = ["integration/__tests__/actions.tests.ts"];
 
 // The sessions of `pnpm test:integration` that its short scope, the one of a pull request, leaves out whole

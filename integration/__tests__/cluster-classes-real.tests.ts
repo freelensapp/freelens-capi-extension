@@ -4,11 +4,10 @@
  */
 
 // The session of the ClusterClasses on the real project (SPEC-0012, "With the real project",
-// `cluster-classes-real.tests.ts`), a session of the real tier, which the job of the real project of
-// test-environment.yaml runs in Freelens dev on each release of the integration tests, and nothing else runs (SPEC-0004,
-// P33). It opens the cluster of the real project, whose two workload clusters use one class, `quick-start` (TESTING.md,
-// "The real project"), and compares the page of the ClusterClasses, the details of that class and the section Topology
-// of the two Clusters with what the tools of the project read through the scripts:
+// `cluster-classes-real.tests.ts`), a session of the real tier, which the long suite runs in Freelens dev, and nothing
+// else (SPEC-0004, P33). It opens the cluster of the real project, whose two workload clusters use one class,
+// `quick-start` (TESTING.md, "The real project"), and compares the page of the ClusterClasses, the details of that
+// class and the section Topology of the two Clusters with what the tools of the project read through the scripts:
 //
 // 1. the row of the class against `kubectl get clusterclasses`: its Condition against the column Variables Ready, and its
 //    age (`clusterClassDifferences` of `real-project-checks.ts`);

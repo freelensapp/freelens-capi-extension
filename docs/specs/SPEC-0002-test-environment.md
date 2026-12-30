@@ -105,10 +105,10 @@ the pre-review pass, which has a spec of its own at the end of M1.
   the development provider puts on them, and nothing else, and it reports a
   cleanup that failed. On Linux they raise the limits of inotify that a
   workload cluster needs, or say they could not.
-- **CI.** The integration workflow of the template applies the definitions
-  and the fixtures to its kind cluster. A job with the real project runs when
-  the scripts of the environment, the pins or the toolchain change, on
-  `main`, and every night; as amended on 2026-12-23, at night and by hand
+- **CI.** The integration workflow of the template applies the definitions and
+  the fixtures to its kind cluster. A job with the real project runs when the
+  scripts of the environment, the pins or the toolchain change, on `main`, and
+  every night; as amended on 2026-12-23 and on 2026-12-30, on a workstation
   alone ("Notes and deviations").
 - **Safety.** The scripts write only to the kind cluster they created and to
   the containers of its workload clusters. They refuse a context whose API
@@ -929,3 +929,47 @@ fixtures, and the jobs of CI of the two tiers.
   - The captures run with the gate on. The sets that the repository holds were
     captured with it off, and stay as they are (SPEC-0015, "Notes and
     deviations").
+- Decided by the maintainer on 2026-12-30, amending "CI" above and the two
+  entries of 2026-12-23: the long suites do not run on the hosted runners, at
+  night either. No job of a test has more than 20 minutes there, none runs on a
+  schedule, and none brings the controllers of a project up. The scenarios stay
+  in this repository, for a workstation. So what this spec and the others say of
+  the full scope of the integration workflow and of its steps, of the job of the
+  real project of `test-environment.yaml`, and of a suite that runs at night or
+  is started by hand there, holds since then of the long suite, `pnpm test:long`
+  (TESTING.md, "The long suite"); and what they say of the workflow of the pass,
+  of its command (SPEC-0007, "Notes and deviations").
+- Decided while implementing on 2026-12-30, and not by the maintainer, to apply
+  the decision above:
+  - `integration-tests.yaml` has the short scope alone, about ten minutes of its
+    job, the setup included. To stay there it leaves out, beside the walk and
+    the restricted session, the session of the two extensions together, that of
+    the controllers, the cluster with no definition of Cluster API, the large
+    Cluster of the tree and the trees of all but twelve states. In their place
+    the session of the fixtures opens once each page whose own session runs in
+    the long suite, with the details of an object of its list. The limits of its
+    steps are 180, 600 and 150 seconds;
+  - `pnpm test:long definitions` runs the steps of the full scope in their order
+    and under their limits, but for the walk, 2520 seconds, and the restricted
+    session, 2700, from what they took on 2026-12-28 and 2026-12-29;
+    `pnpm test:long real-project` runs those of the job of the real project. The
+    command sets the variables of the sessions itself, goes on after a step that
+    fails, and ends with the seconds of each. A unit test holds each limit to
+    one and a half times the slowest run that TESTING.md gives
+    (`test/long-suite.test.ts`);
+  - `test-environment.yaml` keeps its job of the fixtures alone, and starts on a
+    change to the fixtures, to the scripts that apply them or to the pins, no
+    longer on one to a session or to the sources of the extension;
+  - `pre-review.yaml` and `kamaji-capture.yaml` are gone: the pass and the
+    captures of Kamaji run with their commands (SPEC-0007 and SPEC-0028, "Notes
+    and deviations");
+  - `test/workflows.test.ts` reads every workflow and holds the decision: the
+    limit of each job, no schedule, and the scripts of `package.json` that a
+    workflow may run;
+  - a fault that only the long suite finds shows when somebody runs it, no
+    longer in the night after a merge. So it is due on the branch, before a
+    release, an update of Cluster API or of a component of the test environment,
+    and a change to what only it proves, and the pull request says which steps
+    ran, on which commit and how they ended (TESTING.md, "The long suite"). This
+    departs further from the kit, which runs every suite on `main`
+    (`docs/testing.md`, "What runs when").

@@ -1966,12 +1966,11 @@ export async function checkEntry(
         ...partsProblems([...parts.values()]).map((problem) => `${where}: ${problem}`),
       ]);
     }
-    // The tooltip of each cell that is cut, at the small size of P12, in the integration workflow as under the
-    // command: the window is made that wide for the entry, once, and given back after, the resize of a column being
-    // the one check that the workflow leaves out (P10). Each cell is judged as its window of rows is drawn, and a cell
-    // that is cut is hovered on the element that cuts it, as the sessions read a tooltip (`tooltipLines`); a cell with
-    // none is a cell with an empty tooltip. The rule counts the cells that it judged, and writes under "Measured" how
-    // many were cut.
+    // The tooltip of each cell that is cut, at the small size of P12, in the long suite as under the command: the
+    // window is made that wide for the entry, once, and given back after, the resize of a column being the one check
+    // that the suite leaves out (P10). Each cell is judged as its window of rows is drawn, and a cell that is cut is
+    // hovered on the element that cuts it, as the sessions read a tooltip (`tooltipLines`); a cell with none is a cell
+    // with an empty tooltip. The rule counts the cells that it judged, and writes under "Measured" how many were cut.
     if (has("tooltips")) {
       const window = target.session.window;
       const size = window.viewportSize() ?? { width: options.width, height: 900 };
@@ -2404,8 +2403,7 @@ const ACCESS_CONTROLS = '[data-testid="capi-details-section-access"] button';
 // The button Restart rollout of the row Rollout after, on or off.
 const RESTART_CONTROL = '[data-testid="capi-restart-rollout"]';
 
-// The bin in the toolbar of a Cluster, on or off, by the test id of the view. Not taken from `deletion-objects.ts`: what
-// the walk imports starts the test environment of the real project on a pull request (`test-environment.yaml`).
+// The bin in the toolbar of a Cluster, on or off, by the test id of the view.
 const DELETE_CLUSTER = "capi-delete-cluster";
 const DELETE_CONTROL = `[data-testid="${DELETE_CLUSTER}"]`;
 
@@ -2869,7 +2867,7 @@ export async function showEntries(frame: Frame): Promise<void> {
 
 // The records of a walk under the command (P13): the file that `TEST_PRE_REVIEW_RECORDS` names, in the folder of the
 // theme, with the variable the walk knows that it runs under the command, which photographs and makes the check of the
-// resize; none in the integration workflow.
+// resize; none in the long suite.
 export function recordsFile(): string | undefined {
   return process.env.TEST_PRE_REVIEW_RECORDS || undefined;
 }

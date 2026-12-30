@@ -5,8 +5,8 @@
 
 // The session of the MachinePools (SPEC-0010, "Tests", "In Freelens, on the definitions and the fixtures"), on the
 // cluster of the definitions of Cluster API with the fixtures of every state, each state in its namespace, which the
-// integration workflow applies with `pnpm e2e:fixtures:up all` less than 25 minutes before its end, in its full scope
-// alone, after the session of the Machines. Its cases, each with what it would show of a view that is wrong:
+// long suite applies with `pnpm e2e:fixtures:up all` less than 25 minutes before its end, after the session of the
+// Machines. Its cases, each with what it would show of a view that is wrong:
 // 1. every row of the list, the namespaces of every state selected, in the default order, against the rows that
 //    `machine-pool-expectations.ts` writes by hand and against what the model and the cells give each MachinePool on the
 //    objects read back through the scripts: a row missing, out of its place, or with other words in a cell;

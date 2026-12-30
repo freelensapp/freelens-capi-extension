@@ -19,8 +19,8 @@
 //    disconnects the cluster, applies the fixtures again through the scripts, and opens the cluster again (P6; SPEC-0013,
 //    "Notes and deviations").
 // 3. The resize of a column, the screenshots and the sizes run under the command of the pass alone, `pnpm pre-review`,
-//    with the records of the walk: in the integration workflow, whose full scope runs the walk (SPEC-0007, "Notes and
-//    deviations"), it takes none, in the theme of its profile, at 1280 by 900 (P4, P10, P12, P13).
+//    with the records of the walk: in the long suite, which runs the walk too (SPEC-0007, "Notes and deviations"), it
+//    takes none, in the theme of its profile, at 1280 by 900 (P4, P10, P12, P13).
 // 4. Last, the check of "Safety": no request of the frames that is not a GET, to any group and on any path of the host
 //    of the frame, but `POST /api/metrics` and, for each time that the walk opened the confirmation of an action, the one
 //    question that it asks about a permission (`writesOfTheWalk`), and every object of the fixtures at the version that
@@ -87,13 +87,13 @@ const VIEWPORT = { width: 1280, height: 900 };
 // The minutes after the apply of the fixtures within which the marks of a state in flight hold (P6; R9).
 const WINDOW_MINUTES = 25;
 
-// The limits of the places fit the step of the walk of the integration workflow together (P4; F7), a step of its own in
-// its full scope, after an apply of the fixtures of its own. Until the entries of SPEC-0013 every place opened inside
-// the 1500 seconds that the marks of the fixtures hold for after that one apply: the places shared 1165, one and a
-// quarter times what their entries take at the seconds of `DEFINITIONS_ENTRY_SECONDS` and not one and a half, and the
-// window left them no more (SPEC-0009, SPEC-0011 and SPEC-0014, "Notes and deviations"). So the walk opens its places
-// in two laps, each inside the window of an apply of its own: that of the step before it, and one that this session
-// asks of the scripts between the two (`lapsOf`; P6; SPEC-0013, "Notes and deviations").
+// The limits of the places fit the step of the walk of the long suite together (P4; F7), a step of its own after an
+// apply of the fixtures of its own. Until the entries of SPEC-0013 every place opened inside the 1500 seconds that the
+// marks of the fixtures hold for after that one apply: the places shared 1165, one and a quarter times what their
+// entries take at the seconds of `DEFINITIONS_ENTRY_SECONDS` and not one and a half, and the window left them no more
+// (SPEC-0009, SPEC-0011 and SPEC-0014, "Notes and deviations"). So the walk opens its places in two laps, each inside
+// the window of an apply of its own: that of the step before it, and one that this session asks of the scripts between
+// the two (`lapsOf`; P6; SPEC-0013, "Notes and deviations").
 //
 // The places of the first lap share 900 seconds and those of the second 950. The window counts from the apply, whose
 // slowest in CI took 341 seconds, and a walk opened its first entry about 15 after its session began: so the last place

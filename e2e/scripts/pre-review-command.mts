@@ -670,8 +670,8 @@ export function reportRunOf(args: Extract<Arguments, { form: "report" }>): {
     asked: args.themes.flatMap((theme) => args.clusters.map((cluster) => `${themeFolder(theme)} ${cluster}`)),
     narrowed,
     byRequest: narrowed.length > 0,
-    // The sizes of each walk, as the workflow of the pass asks them: the first theme of the run on each cluster takes
-    // the small and the large size beside 1280, and every other theme 1280 alone (P4, P12).
+    // The sizes of each walk: the first theme of the run on each cluster takes the small and the large size beside
+    // 1280, and every other theme 1280 alone (P4, P12).
     sizes: Object.fromEntries(
       args.themes.flatMap((theme, index) =>
         args.clusters.map((cluster) => [`${themeFolder(theme)} ${cluster}`, index === 0 ? "all" : "base"] as const),
@@ -727,8 +727,7 @@ export function passRunOf(
 }
 
 // The file of the report in the folder of the run, made first, since the folder of `--output` of the third form may be
-// new, as it is in the last job of the workflow of the pass (P4); with the operations given, so that a case gives its
-// own.
+// new (P4); with the operations given, so that a case gives its own.
 export function writeReportFile(
   output: string,
   text: string,

@@ -3,8 +3,8 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// The session of the actions (SPEC-0018, "Tests", "In Freelens, on the definitions"), on the cluster of the definitions,
-// in the full scope alone: the one session there whose frame changes objects. It makes through the scripts, in a
+// The session of the actions (SPEC-0018, "Tests", "In Freelens, on the definitions"), on the cluster of the
+// definitions, in the long suite: the one session there whose frame changes objects. It makes through the scripts, in a
 // namespace of its own, the objects of `actions-objects.ts`. No controller and no webhook of the project runs there, so
 // each case proves the request and what the views say of it, and that nothing else was sent. It checks:
 //

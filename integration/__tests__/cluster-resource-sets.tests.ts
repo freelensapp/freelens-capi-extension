@@ -4,7 +4,7 @@
  */
 
 // The session of the ClusterResourceSets (SPEC-0014, "In Freelens", case 1 for the list), on the cluster of the
-// definitions, in the full scope alone. It makes through the scripts, in a namespace of its own, the objects of
+// definitions, in the long suite. It makes through the scripts, in a namespace of its own, the objects of
 // `add-on-objects.ts`, three Clusters, a ClusterResourceSet in each of its states and the bindings, and the filter of
 // the host holds that namespace alone. Of the fixtures it reads one set, `bootstrap-content`, in step 8, as whichever
 // apply before it left it: nothing that the step checks changes with time, so it needs no apply of its own. It checks:

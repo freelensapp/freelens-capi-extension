@@ -325,20 +325,21 @@ pnpm knip:check           # Unused files, unused and unlisted dependencies (knip
 # Tests
 pnpm test:unit            # vitest
 pnpm test:integration     # vitest, against Freelens dev with a kind cluster
-pnpm test:real-project    # vitest, the tests of the real tier, on the real project (its job of CI alone)
-pnpm test:integration:real-project # vitest, the sessions of the real tier, against Freelens dev on the real project
-pnpm test:integration:large # vitest, the session of the large management cluster, against Freelens dev (its step of CI alone)
-pnpm test:integration:machines # vitest, the session of the Machines, against Freelens dev (its step of CI alone)
-pnpm test:integration:machine-deployments # vitest, the session of the MachineDeployments and of the MachineSets, against Freelens dev (its step of CI alone)
-pnpm test:integration:machine-pools # vitest, the session of the MachinePools, against Freelens dev (its step of CI alone)
-pnpm test:integration:control-planes # vitest, the session of the control planes, against Freelens dev (its step of CI alone)
-pnpm test:integration:cluster-classes # vitest, the session of the ClusterClasses, against Freelens dev (its step of CI alone)
-pnpm test:integration:events # vitest, the session of the events, against Freelens dev (its step of CI alone)
-pnpm test:integration:actions # vitest, the session of the actions, which write, against Freelens dev (its step of CI alone)
-pnpm test:integration:providers # vitest, the session of the providers, against Freelens dev (its step of CI alone)
-pnpm test:integration:ip-addresses # vitest, the session of the IP addresses and of the runtime extensions, against Freelens dev (its step of CI alone)
-pnpm test:integration:cluster-resource-sets # vitest, the session of the ClusterResourceSets, against Freelens dev (its step of CI alone)
-pnpm test:integration:health-checks # vitest, the session of the health checks and of the drain rules, against Freelens dev (its step of CI alone)
+pnpm test:long <suite> [<step>...] # The long suite, against the Freelens dev that is up: definitions, or real-project; or some of its steps by name ("Workflows")
+pnpm test:real-project    # vitest, the tests of the real tier, on the real project (a step of the long suite)
+pnpm test:integration:real-project # vitest, the sessions of the real tier, against Freelens dev on the real project (a step of the long suite)
+pnpm test:integration:large # vitest, the session of the large management cluster, against Freelens dev (a step of the long suite)
+pnpm test:integration:machines # vitest, the session of the Machines, against Freelens dev (on a pull request too)
+pnpm test:integration:machine-deployments # vitest, the session of the MachineDeployments and of the MachineSets, against Freelens dev (a step of the long suite)
+pnpm test:integration:machine-pools # vitest, the session of the MachinePools, against Freelens dev (a step of the long suite)
+pnpm test:integration:control-planes # vitest, the session of the control planes, against Freelens dev (a step of the long suite)
+pnpm test:integration:cluster-classes # vitest, the session of the ClusterClasses, against Freelens dev (a step of the long suite)
+pnpm test:integration:events # vitest, the session of the events, against Freelens dev (a step of the long suite)
+pnpm test:integration:actions # vitest, the session of the actions, which write, against Freelens dev (a step of the long suite)
+pnpm test:integration:providers # vitest, the session of the providers, against Freelens dev (a step of the long suite)
+pnpm test:integration:ip-addresses # vitest, the session of the IP addresses and of the runtime extensions, against Freelens dev (a step of the long suite)
+pnpm test:integration:cluster-resource-sets # vitest, the session of the ClusterResourceSets, against Freelens dev (a step of the long suite)
+pnpm test:integration:health-checks # vitest, the session of the health checks and of the drain rules, against Freelens dev (a step of the long suite)
 
 # Test environment (docs/development/TESTING.md)
 pnpm e2e:cluster:up               # The real project: Cluster API and two workload clusters on kind; resumes
@@ -661,6 +662,9 @@ test/tree-sources.ts             # The reads of the tree of a Cluster over a set
 test/type-shapes.ts              # The shape of an interface of a model, against which the tests of the models of a
                                  #   MachineDeployment and of a MachineSet read the fixtures
 test/environment.test.ts         # Unit tests of the scripts of the test environment
+test/workflows.test.ts           # The rules of the workflows: how long a job may take, what starts it, and the scripts
+                                 #   that it runs (SPEC-0002)
+test/long-suite.test.ts          # Unit tests of the long suite: its steps, their limits and the table of the guide
 test/kamaji-describe.test.ts     # The row of `clusterctl describe cluster` of each Kamaji set against the details
                                  #   (SPEC-0028, P6)
 test/restricted-access.test.ts   # Unit tests of the second identity of the restricted session (SPEC-0004, P23)
@@ -2655,30 +2659,30 @@ problem does not show.
 
 ### Workflows
 
-| Workflow                 | Runs                                                                                                                                                                       |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `type-check.yaml`        | `pnpm type:check`                                                                                                                                                          |
-| `check.yaml`             | `pnpm build`, `pnpm lint:check`, `pnpm knip:check`                                                                                                                         |
-| `unit-tests.yaml`        | `pnpm test:unit`                                                                                                                                                           |
-| `trunk-check.yaml`       | `trunk check --all`                                                                                                                                                        |
-| `integration-tests.yaml` | the integration tests in `integration/`, against Freelens dev: the short scope on a pull request and on a push to `main`, the full one at night and by hand                |
-| `mise-lock-check.yaml`   | on a change to `mise.lock`: no checksum changed for an unchanged tool version                                                                                              |
-| `e2e-pins-check.yaml`    | on a change to the pins or the scripts of the test environment: `pnpm e2e:pins:check`                                                                                      |
-| `kamaji-capture.yaml`    | when it is dispatched alone, on a branch made for it: the captures of the Kamaji states, uploaded as an artifact of the folders of their sets alone (SPEC-0028, P7)        |
-| `test-environment.yaml`  | the fixtures of the test environment; at night and by hand alone, its real project too, with the tests of the real tier and, in Freelens dev on each release, its sessions |
-| `pre-review.yaml`        | only when it is dispatched: the pass before a milestone review in full, its report and screenshots an artifact of 30 days (SPEC-0007)                                      |
-| `cleanup-cache.yaml`     | on a closed pull request: deletes the caches of its merge ref                                                                                                              |
+| Workflow                 | Runs                                                                                                                              |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `type-check.yaml`        | `pnpm type:check`                                                                                                                 |
+| `check.yaml`             | `pnpm build`, `pnpm lint:check`, `pnpm knip:check`                                                                                |
+| `unit-tests.yaml`        | `pnpm test:unit`                                                                                                                  |
+| `trunk-check.yaml`       | `trunk check --all`                                                                                                               |
+| `integration-tests.yaml` | the short scope of the integration tests in `integration/`, against Freelens dev                                                  |
+| `mise-lock-check.yaml`   | on a change to `mise.lock`: no checksum changed for an unchanged tool version                                                     |
+| `e2e-pins-check.yaml`    | on a change to the pins or the scripts of the test environment: `pnpm e2e:pins:check`                                             |
+| `test-environment.yaml`  | on a change to the fixtures, the pins or the scripts that apply them: `pnpm e2e:fixtures:check` on the cluster of the definitions |
+| `cleanup-cache.yaml`     | on a closed pull request: deletes the caches of its merge ref                                                                     |
 
-The suites that need the real project and the long sessions stay off the pull
-requests, because the repositories of the organization share the hosted runners.
-They run at night on `main`, and they are started by hand on a branch before a
+The suites that need the real project and the long sessions run on a
+workstation, with `pnpm test:long`, because the repositories of the organization
+share the hosted runners: there no job of a test has more than 20 minutes and
+none runs on a schedule, which `test/workflows.test.ts` holds with the list of
+the scripts that a workflow may run. Run the long suite on a branch before a
 release, before the merge of an update of Cluster API or of a component of the
-test environment, and before the merge of a change to what only they prove:
-`gh workflow run integration-tests.yaml --ref <branch>` and
-`gh workflow run test-environment.yaml --ref <branch>`.
-docs/development/TESTING.md, "What runs when", has the table, the hours, how to
-run the same suites on a workstation, and the ten minutes that the short scope
-stays within; a new session that does not fit them goes to the full scope.
+test environment, and before the merge of a change to what only it proves, with
+the steps that prove it, and say in the pull request which steps ran, on which
+commit and how they ended. docs/development/TESTING.md has how to run it and
+what each step takes ("The long suite"), and the ten minutes that the short
+scope of a pull request stays within ("What a pull request runs"): a new session
+that does not fit them goes to the long suite.
 
 The type check has a workflow of its own, on pull requests and on pushes to
 `main`, as in Freelens. It runs every program, tests, tooling and environment
@@ -2686,56 +2690,47 @@ tests included, which no build reaches, and a type error shows as its own
 failed check rather than as a failed build. `check.yaml` builds without the
 type check for the same reason, so it does not run twice.
 
-The workflow of the pass before a milestone review, `pre-review.yaml`, runs the
-command `pnpm pre-review` in full: a walk for each theme and each cluster, eight
-in seven jobs, the two of `freelens` on the cluster of the definitions in one
-job of the first form, which starts and ends Freelens dev itself in each theme,
-every other a job of the second form against Freelens dev that its job starts
-with the theme of the walk in the profile, and a last job that writes the report
-of the folders of the walks with the third form, given the walks that the run
-asked (docs/development/TESTING.md, "Continuous integration"; SPEC-0007, P4). It
-runs only when it is dispatched, with the themes, the clusters and whether to
-leave out the sessions of the views as inputs, the full pass by default;
-dispatched on the branch of a pull request that touches a view, it is the check
-of the themes of that pull request, and on the branch of one that changes it or
-the command, the trial of that change.
+The pass before a milestone review, `pnpm pre-review`, runs on a workstation
+too: a walk for each theme and each cluster, with the sessions of the views, and
+one report of them all (docs/development/TESTING.md, "The command of the pass";
+SPEC-0007, P4). Run on the branch of a pull request that touches a view, with
+the themes that it needs, it is the check of the themes of that pull request,
+and on the branch of one that changes the command, the trial of that change.
 
 The integration tests are a pattern for other extensions to copy, not part of
 the extension API contract; an extension may leave them out. They run in this
 repository, under its own Vitest (`vitest.integration.config.ts`,
 `pnpm test:integration`), against Freelens started with `pnpm dev` from a
-freelensapp/freelens checkout. They attach to
-it with Playwright's `chromium.connectOverCDP` on the port that script opens
-(see "Checking the Extension in Freelens Dev"), so they need no package of
-Freelens and no file of its checkout; Freelens dev is the only dependency, and
-it is not in `package.json`. `playwright` is a devDependency at the version of
-Freelens's catalog. The workflow builds the extension, checks out Freelens at
-each release tag of its matrix (`v2.2.0`), starts `pnpm dev` there in the background under `xvfb-run`, with its output in
-a file and a fresh profile in `FREELENS_INTEGRATION_TESTING_DIR`, waits until
-the CDP endpoint answers, and runs `pnpm test:integration` here, without the
-walk of the pass before a milestone review in the short scope. The job
-`integration tests` waits for every job of the matrix and fails when one of
-them did not succeed, unless the first job skipped them in a run of the
-schedule, the run of the schedule just before it on the same commit having
-ended in success (docs/development/TESTING.md, "What runs when"); the branch
-rules require it rather than the jobs of the matrix, whose names change with
-the matrix. The kind cluster of the sessions is
-the cluster of the definitions of the test environment, which the workflow
-creates with `pnpm e2e:cluster:up:definitions`, and to which it applies the
-fixtures of every state with `pnpm e2e:fixtures:up all`, each state in a
-namespace of its own, as its last step before the tests, once Freelens dev
-answers (docs/development/TESTING.md; SPEC-0004, P33). A profile of
-Freelens dev syncs no kubeconfig by default, so the workflow seeds the fresh
-one with three sync entries: a copy of the kubeconfig of the scripts, which
-holds that cluster alone, and the folder of the restricted session, empty and
-readable by the runner user alone, where that session writes the kubeconfig of
-a second identity and deletes it at its end (SPEC-0004, P23); and, beside them,
-a copy of the kubeconfig of the kind cluster with no definition of Cluster API,
-`freelens-capi-bare`, which the workflow creates with
-`pnpm e2e:cluster:up:bare` (SPEC-0006, P18). The catalog lists those clusters,
-and the cluster of that identity while its file is there.
-Every test file is a session of its own on the one app, and fails on any error
-logged by either process.
+freelensapp/freelens checkout. They attach to it with Playwright's
+`chromium.connectOverCDP` on the port that script opens (see "Checking the
+Extension in Freelens Dev"), so they need no package of Freelens and no file of
+its checkout; Freelens dev is the only dependency, and it is not in
+`package.json`. `playwright` is a devDependency at the version of Freelens's
+catalog. The workflow builds the extension, checks out Freelens at each release
+tag of its matrix (`v2.2.0`), starts `pnpm dev` there in the background under
+`xvfb-run`, with its output in a file and a fresh profile in
+`FREELENS_INTEGRATION_TESTING_DIR`, waits until the CDP endpoint answers, and
+runs `pnpm test:integration` here in its short scope, then the session of the
+Machines. The job `integration tests` waits for every job of the matrix and
+fails when one of them did not succeed; the branch rules require it rather than
+the jobs of the matrix, whose names change with the matrix. The kind cluster of
+the sessions is the cluster of the definitions of the test environment, which
+the workflow creates with `pnpm e2e:cluster:up:definitions`, and to which it
+applies the fixtures of every state with `pnpm e2e:fixtures:up all`, each state
+in a namespace of its own, as its last step before the tests, once Freelens dev
+answers (docs/development/TESTING.md; SPEC-0004, P33). A profile of Freelens dev
+syncs no kubeconfig by default, so the workflow seeds the fresh one with a copy
+of the kubeconfig of the scripts, which holds that cluster alone. The long suite
+needs more entries in the profile: the folder of the restricted session,
+readable by your user alone, where that session writes the kubeconfig of a
+second identity and deletes it at its end (SPEC-0004, P23), the kubeconfig of
+the kind cluster with no definition of Cluster API, `freelens-capi-bare`, which
+`pnpm e2e:cluster:up:bare` makes (SPEC-0006, P18), and, for the real tier, that
+of the real project and the folder of the kubeconfig of a workload cluster
+(docs/development/TESTING.md, "The long suite"). The catalog lists those
+clusters, and the cluster of each identity while its file is there. Every test
+file is a session of its own on the one app, and fails on any error logged by
+either process.
 
 What each session checks, file by file, and the code that the sessions share
 are in docs/development/TESTING.md, "What each session checks". Read there the
@@ -2743,37 +2738,21 @@ entry of a session before you change it, or a page that it opens, and write
 there what a new one checks.
 
 The tests are deterministic, so nothing retries them: the config sets no
-`retry`, and the workflow runs each step once. In the full scope the step of the
-tests has `timeout 1500`, the walk of the pass, in a step of its own after an
-apply of its own, `timeout 2460`, with a second apply between its two laps, the
-session of the Machines, in another,
-`timeout 900`, the session of the MachineDeployments and of the MachineSets, in
-another, `timeout 600`, the session of the MachinePools, in another,
-`timeout 600`, that of the control planes, in another, `timeout 600`, the
-session of the ClusterClasses, in another, `timeout 600`, the restricted
-session, in another, `timeout 2040`, the session of the events, in another,
-`timeout 600`, that of the providers, in another, `timeout 420`, that of the IP
-addresses and of the runtime extensions, in another after an apply of the set
-`ip-addresses` alone, `timeout 480`, that of the ClusterResourceSets, in
-another, `timeout 300`, that of the health checks and of the drain rules, in
-another, `timeout 600`, and the session of the large management cluster, in
-another, `timeout 2100`; the step of the tests leaves the walk and the
-restricted session out with `--exclude` and their files, since the 25 minutes of
-the marks of one apply do not hold either of them beside the other sessions,
-with one and a half times what they take. In the short scope the apply of the
-fixtures has `timeout 180`, the step of the tests, without the walk,
-`timeout 840`, and the session of the Machines `timeout 420`, so that it ends
-inside the 25 minutes of the one apply. The job of the real project runs its
-sessions under `timeout 5100`. These limits are set from the durations of the
-runs (docs/development/TESTING.md, "Continuous integration"): a step that
-reaches its limit fails, as a case that reaches its own does, and loses the
-report of the sessions after it, which a run of one file gives again. A retry
-repeats the same failure, and every view of a session waits its full timeout
-before it fails. The one exception is the cluster frame, which `openKindCluster`
-and `reloadClusterFrame` load again when it did not render and the dev file
-route of Freelens failed a request meanwhile, once, or Chromium refused requests
-of its modules for lack of resources, three loads at most (see below); that
-failure is of Freelens dev, not of a test.
+`retry`, and the workflow and `pnpm test:long` run each step once, with a limit.
+On a pull request the apply of the fixtures has 180 seconds, the short scope 600
+and the session of the Machines 150, so that the last one ends inside the 25
+minutes that the marks of that one apply hold. The steps of the long suite,
+their limits and why each has its place are in
+`e2e/scripts/long-suite-steps.mts`: a limit is at least one and a half times the
+slowest run of its step (docs/development/TESTING.md, "What the steps take"). A
+step that reaches its limit fails, as a case that reaches its own does, and
+loses the report of the sessions after it, which a run of one file gives again.
+A retry repeats the same failure, and every view of a session waits its full
+timeout before it fails. The one exception is the cluster frame, which
+`openKindCluster` and `reloadClusterFrame` load again when it did not render and
+the dev file route of Freelens failed a request meanwhile, once, or Chromium
+refused requests of its modules for lack of resources, three loads at most (see
+below); that failure is of Freelens dev, not of a test.
 
 The sessions reach the app through its renderer only; the main process, and
 with it the application menu, is out of reach of CDP. The steps of the kubeconfig
@@ -2977,13 +2956,13 @@ minutes after it, which the unit cases of their expectations read as such
 (SPEC-0028, "Notes and deviations"): each fails at its start, saying so, when
 the Clusters of the fixtures were created longer ago, and a local run applies
 them again first, `pnpm e2e:fixtures:up all`. The session of the Machines,
-`pnpm test:integration:machines`, needs the same, holds for the same 25
-minutes, and a local run applies the fixtures again before it, as the full scope
-of the workflow does; so do the sessions of the MachineDeployments and of the
-MachineSets, `pnpm test:integration:machine-deployments`, of the MachinePools,
+`pnpm test:integration:machines`, needs the same, holds for the same 25 minutes,
+and a local run applies the fixtures again before it, as the long suite does; so
+do the sessions of the MachineDeployments and of the MachineSets,
+`pnpm test:integration:machine-deployments`, of the MachinePools,
 `pnpm test:integration:machine-pools`, of the control planes,
 `pnpm test:integration:control-planes`, and of the ClusterClasses,
-`pnpm test:integration:cluster-classes`, which the full scope runs after it on
+`pnpm test:integration:cluster-classes`, which the long suite runs after it on
 the same apply, in this order. The session of the events,
 `pnpm test:integration:events`, needs the cluster of the definitions and no
 fixtures, and makes and deletes `freelens-capi-events`, through the scripts;
@@ -2992,42 +2971,39 @@ every state, of any age, and makes and deletes `freelens-capi-providers`; that
 of the IP addresses and of the runtime extensions,
 `pnpm test:integration:ip-addresses`, needs the fixtures of every state and the
 set `ip-addresses` applied again less than seven minutes before,
-`pnpm e2e:fixtures:up ip-addresses`, and writes nothing;
-that of the ClusterResourceSets,
-`pnpm test:integration:cluster-resource-sets`, needs those of every state too,
-and makes and deletes `freelens-capi-add-on-states`. That of the health checks
-and of the drain rules,
-`pnpm test:integration:health-checks`, needs the fixtures of every state, of any
-age, and the cluster with no Cluster API for one of its cases, and writes
-nothing. The
-session of the tree writes to `healthy` and undoes it, and makes and deletes the
-large Cluster in `freelens-capi-tree-large`, through the scripts; the session of
-the Machines deletes the worker Machine of `deleting` and applies that set
-again, through the scripts; the session of the control planes writes the status
-of the Machine of `control-plane-single` and puts it back, through the scripts;
-and the session of the Machines on the real project
-deletes a worker of `freelens-capi-md`, which its MachineDeployment replaces;
-that of the health checks on the real project makes and deletes a
-MachineDrainRule, and has a worker of `freelens-capi-md` remediated;
-that of the IP addresses on the real project makes and deletes a pool, two claims
-and two ExtensionConfigs, in a namespace of its own that holds no Cluster;
-the session of the MachineDeployments and of the MachineSets makes and deletes a
-MachineDeployment in a namespace of its own, and that of the MachineDeployments
-on the real project starts a rollout of the one of `freelens-capi-md` and waits
-for its end;
-the session of the MachinePools makes and deletes a MachinePool in a namespace
-of its own, and that of the MachinePools on the real project scales the pool of
-`freelens-capi-mp` to 2 replicas and back to 1. The restricted session needs a
-folder outside every repository, readable by you alone, added once in
-"Kubeconfig Syncs" and named in `TEST_RESTRICTED_KUBECONFIG_FOLDER`, and skips
-with a warning without it; the profile keeps the namespaces of the filter of the
-cluster of the identity, which a run that was killed can leave on refused ones
-(docs/development/TESTING.md, "Safety"). The sessions of the real tier need the
-real project, `pnpm e2e:cluster:up`, and its kubeconfig in "Kubeconfig Syncs",
-with `TEST_KIND_CLUSTER_NAME` set to `freelens-capi-management`; S6 uninstalls
-any installation of the Sveltos extension that the profile has, and leaves none.
-The session of the two extensions together needs what the session of the
-Clusters needs, and the network at its first run, for the package of the Kamaji
+`pnpm e2e:fixtures:up ip-addresses`, and writes nothing; that of the
+ClusterResourceSets, `pnpm test:integration:cluster-resource-sets`, needs those
+of every state too, and makes and deletes `freelens-capi-add-on-states`. That of
+the health checks and of the drain rules, `pnpm test:integration:health-checks`,
+needs the fixtures of every state, of any age, and the cluster with no Cluster
+API for one of its cases, and writes nothing. The session of the tree writes to
+`healthy` and undoes it, and makes and deletes the large Cluster in
+`freelens-capi-tree-large`, through the scripts; the session of the Machines
+deletes the worker Machine of `deleting` and applies that set again, through the
+scripts; the session of the control planes writes the status of the Machine of
+`control-plane-single` and puts it back, through the scripts; and the session of
+the Machines on the real project deletes a worker of `freelens-capi-md`, which
+its MachineDeployment replaces; that of the health checks on the real project
+makes and deletes a MachineDrainRule, and has a worker of `freelens-capi-md`
+remediated; that of the IP addresses on the real project makes and deletes a
+pool, two claims and two ExtensionConfigs, in a namespace of its own that holds
+no Cluster; the session of the MachineDeployments and of the MachineSets makes
+and deletes a MachineDeployment in a namespace of its own, and that of the
+MachineDeployments on the real project starts a rollout of the one of
+`freelens-capi-md` and waits for its end; the session of the MachinePools makes
+and deletes a MachinePool in a namespace of its own, and that of the
+MachinePools on the real project scales the pool of `freelens-capi-mp` to 2
+replicas and back to 1. The restricted session needs a folder outside every
+repository, readable by you alone, added once in "Kubeconfig Syncs" and named in
+`TEST_RESTRICTED_KUBECONFIG_FOLDER`, and skips with a warning without it; the
+profile keeps the namespaces of the filter of the cluster of the identity, which
+a run that was killed can leave on refused ones (docs/development/TESTING.md,
+"Safety"). The sessions of the real tier need the real project,
+`pnpm e2e:cluster:up`, and its kubeconfig in "Kubeconfig Syncs", with
+`TEST_KIND_CLUSTER_NAME` set to `freelens-capi-management`; S6 uninstalls any
+installation of the Sveltos extension that the profile has, and leaves none. The
+session of the two extensions together needs what the session of the Clusters
+needs, and the network at its first run, for the package of the Kamaji
 extension, which the scripts keep in their cache; it uninstalls any installation
 of the Kamaji extension that the profile has, and leaves none. The sessions of
 the Clusters, of the tree, of the Machines, of the MachineDeployments and of the
@@ -3208,7 +3184,7 @@ Code in `src/common/` is shared between both processes.
 2. **Follow existing patterns** — grep for similar implementations before creating new ones
 3. **Test changes** before committing
 4. **Run validation before committing:** `pnpm lint:fix && pnpm type:check && pnpm test:unit`; before a release and
-   before the merge of an update of Cluster API or of the test environment, start the long suites by hand ("Workflows")
+   before the merge of an update of Cluster API or of the test environment, run the long suite ("Workflows")
 5. **For TypeScript/TSX, JS, JSON, CSS, SCSS, HTML, YAML and Markdown files:** run `pnpm biome:fix` (or `biome check` directly if `biome` is installed locally)
 6. **For other formats:** run `pnpm trunk:fix` (or `trunk check` directly if `trunk` is installed locally)
 7. **Full build** when in doubt about cached state: `pnpm clean:all && pnpm install && pnpm build`

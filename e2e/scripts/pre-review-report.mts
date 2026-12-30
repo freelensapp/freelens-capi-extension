@@ -108,8 +108,8 @@ export type WalkRecord =
   // form writes once the apply has ended with 0, and the second form never (P6, P14).
   | { readonly type: "applied"; readonly states: readonly string[] }
   // The states whose namespaces the walk found holding objects of the fixtures on the cluster of the definitions, which
-  // it writes before its places in either form, so that the head names the states of a walk whose fixtures a step
-  // outside the command applied, as the workflow of the pass applies them for its jobs of the second form (P6, P14).
+  // it writes before its places in either form, so that the head names the states of a walk whose fixtures were applied
+  // outside the command, as before a walk of the second form (P6, P14).
   | { readonly type: "found"; readonly states: readonly string[] }
   | { readonly type: "shot"; readonly file: string; readonly width: number; readonly height: number }
   | {
@@ -300,8 +300,8 @@ export interface WalkRun {
   readonly freelens?: RunFacts["freelens"];
   readonly attached?: string;
   readonly started: string;
-  // The index of the folder that holds the walk, which the third form adds as it reads the folders: each job of the
-  // workflow of the pass leaves a folder of its own, so that the head tells the applications of the jobs apart (P14).
+  // The index of the folder that holds the walk, which the third form adds as it reads the folders: walks run apart,
+  // each on its own machine, leave a folder each, so that the head tells their applications apart (P14).
   readonly folder?: number;
 }
 
@@ -869,11 +869,10 @@ export function sizesWalked(walk: Walk, asked: Readonly<Record<string, string>>)
   return `${sizes.length === 0 ? "no screenshot" : listed(sizes)} (${sizesAsked === undefined || sizesAsked === "not asked" ? "no sizes asked" : `--sizes ${sizesAsked}`})`;
 }
 
-// The clusters of the walks that the run asked, in a sentence (P14): the demo cluster with the release of Cluster API of
-// the pins and its providers, and the cluster of the definitions with the states of the fixtures of every walk, read from
-// their records: "applied" for the walks before which the command applied them, and, for the others, the states whose
-// namespaces the walk found on the cluster, applied outside the command, as the workflow of the pass applies them in a
-// step of each job of the second form.
+// The clusters of the walks that the run asked, in a sentence (P14): the demo cluster with the release of Cluster API
+// of the pins and its providers, and the cluster of the definitions with the states of the fixtures of every walk, read
+// from their records: "applied" for the walks before which the command applied them, and, for the others, the states
+// whose namespaces the walk found on the cluster, applied outside the command, as before a walk of the second form.
 export function clusterLine(facts: Pick<RunFacts, "asked" | "clusterApi">, walks: readonly Walk[] = []): string {
   const clusters = new Set(facts.asked.map((name) => name.split(" ")[1]));
   const all = clusters.size === 0;
@@ -938,17 +937,17 @@ export function clusterLine(facts: Pick<RunFacts, "asked" | "clusterApi">, walks
 }
 
 // What the head says of `dist/` and of the application of a run (P14): for the whole run when its walks agree, and by
-// walk when they differ, as in the workflow of the pass, whose job of the first form builds `dist/` and starts its
-// application while the jobs of the second form find `dist/` built and attach to the one that their job started.
+// walk when they differ, as in a report of both forms: the first builds `dist/` and starts its application, while the
+// second finds `dist/` built and attaches to the one that it was given.
 export function buildAndApplication(facts: Pick<RunFacts, "built" | "attached" | "walkRuns">): {
   readonly built: string;
   readonly application: string;
 } {
   const builtText = "built by the command from that commit";
   const foundText = "found built, and not checked";
-  // The application of one walk, or of the walks that attached at one endpoint: one in the job of each walk when the
-  // folders tell their jobs apart, and none counted when they do not, never one because their endpoints read alike, as
-  // every job of the second form attaches at the same address on its own runner.
+  // The application of one walk, or of the walks that attached at one endpoint: one for each walk when their folders
+  // tell them apart, and none counted when they do not, never one because their endpoints read alike, as walks on two
+  // machines attach at the same address, each on its own.
   const attachedText = (endpoint: string, walks: readonly WalkRun[] = [], named = false) => {
     const names = named ? listed(walks.map((run) => run.walk)) : "its walks";
 

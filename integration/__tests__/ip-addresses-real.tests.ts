@@ -4,11 +4,10 @@
  */
 
 // The session of the IP addresses and of the runtime extensions on the real project (SPEC-0015, P16), a session of the
-// real tier, which the job of the real project of test-environment.yaml runs in Freelens dev on each release of the
-// integration tests, and nothing else runs (SPEC-0004, P33). It opens the cluster of the real project, on which the scripts
-// install the IPAM provider `in-cluster` and the test extension of Cluster API, makes in a namespace of its own, which
-// holds no Cluster, the objects of `ip-addresses-real-checks.ts`, and compares the two pages with what kubectl, the tool of
-// the project, reads through the scripts:
+// real tier, which the long suite runs in Freelens dev, and nothing else (SPEC-0004, P33). It opens the cluster of the
+// real project, on which the scripts install the IPAM provider `in-cluster` and the test extension of Cluster API,
+// makes in a namespace of its own, which holds no Cluster, the objects of `ip-addresses-real-checks.ts`, and compares
+// the two pages with what kubectl, the tool of the project, reads through the scripts:
 //
 // 1. before any object is made kubectl lists no IPAddressClaim, no IPAddress and no ExtensionConfig in the whole cluster,
 //    and each page says in the place of its rows that there is none, with no notice;

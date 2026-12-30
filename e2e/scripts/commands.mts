@@ -94,7 +94,6 @@ import {
 import {
   ADDRESS_HELPER,
   assertChartDependencies,
-  ciRun,
   describedClusterRow,
   digestLines,
   KAMAJI_CLUSTER,
@@ -1973,7 +1972,6 @@ async function captureKamaji(states: readonly KamajiState[]): Promise<void> {
       clusterctl(binary, KAMAJI, ["describe", "cluster", namespace, "--namespace", namespace], { quiet: true }),
     versions,
   };
-  const run = ciRun(process.env);
   const failures: string[] = [];
 
   // The captures run one at a time, the pool of MetalLB having one address: the workload clusters of every Kamaji state
@@ -1992,7 +1990,7 @@ async function captureKamaji(states: readonly KamajiState[]): Promise<void> {
 
       const row = describedClusterRow(captured.described, state.namespace, state.namespace);
       const written = writeFixtureSet(state, captured, (objects, leftOut, files) =>
-        kamajiReadme(state, objects, leftOut, { versions, run, row, files }),
+        kamajiReadme(state, objects, leftOut, { versions, run: undefined, row, files }),
       );
 
       for (const line of digestLines(state, written)) console.log(line);

@@ -5,8 +5,8 @@
 
 // The session of the control planes (SPEC-0011, "Tests", "In Freelens, on the definitions and the fixtures"), on the
 // cluster of the definitions of Cluster API with the fixtures of every state, each state in its namespace, which the
-// integration workflow applies with `pnpm e2e:fixtures:up all` less than 25 minutes before its end, in its full scope
-// alone. Its cases, each with what it would show of a view that is wrong:
+// long suite applies with `pnpm e2e:fixtures:up all` less than 25 minutes before its end. Its cases, each with what it
+// would show of a view that is wrong:
 // 1. every row of the list, the namespaces of every state selected, in the default order, against the rows that
 //    `control-plane-expectations.ts` writes and against what the model and the cells give each control plane on the
 //    objects read back through the scripts, and the tooltip of the Status of `control-plane-remediating`, both lines of

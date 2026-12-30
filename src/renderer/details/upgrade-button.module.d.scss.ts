@@ -1,11 +1,7 @@
 declare const classNames: {
   readonly version: "version";
-  readonly "input-info": "input-info";
   readonly field: "field";
   readonly choices: "choices";
-  readonly Radio: "Radio";
-  readonly checked: "checked";
-  readonly tick: "tick";
   readonly legend: "legend";
   readonly choice: "choice";
   readonly off: "off";
@@ -14,7 +10,6 @@ declare const classNames: {
   readonly steps: "steps";
   readonly noSteps: "noSteps";
   readonly parts: "parts";
-  readonly TableCell: "TableCell";
   readonly part: "part";
   readonly now: "now";
   readonly machines: "machines";

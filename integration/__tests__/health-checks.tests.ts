@@ -5,8 +5,8 @@
 
 // The session of the health checks and of the drain rules (SPEC-0013, "Tests", "In Freelens, on the definitions and the
 // fixtures"), on the cluster of the definitions of Cluster API with the fixtures of every state, each state in its
-// namespace, which the integration workflow applies with `pnpm e2e:fixtures:up all` before it, in its full scope alone.
-// Its cases, each with what it would show of a view that is wrong:
+// namespace, which the long suite applies with `pnpm e2e:fixtures:up all` before it. Its cases, each with what it would
+// show of a view that is wrong:
 // 1. every row of the health checks, the namespaces of every state selected, in the default order, against the rows that
 //    `health-check-expectations.ts` writes and against what the model and the cells give each check on the objects read
 //    back through the scripts, and the tooltips of the cells whose words are elsewhere: a check that is missing, a row out

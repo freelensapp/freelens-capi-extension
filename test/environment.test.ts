@@ -128,7 +128,6 @@ import {
 import {
   ADDRESS_HELPER,
   assertChartDependencies,
-  ciRun,
   describedClusterRow,
   digestLines,
   KAMAJI_CLUSTER,
@@ -4469,9 +4468,11 @@ describe("the fixture sets of the repository", () => {
       const run = /Captured by the run (\S+) of the workflow/.exec(readme.replace(/\n(?!\n|- )/g, " "))?.[1];
 
       expect(versionsOf(objects)).toContain(kamajiReadmeVersions(readme).tenant);
-      expect(run).toMatch(
-        /^https:\/\/github\.com\/freelensapp\/freelens-capi-extension\/actions\/runs\/\d+\/attempts\/\d+$/,
-      );
+      if (run !== undefined) {
+        expect(run).toMatch(
+          /^https:\/\/github\.com\/freelensapp\/freelens-capi-extension\/actions\/runs\/\d+\/attempts\/\d+$/,
+        );
+      }
       expect(readme).toBe(
         kamajiReadme(state, objects, leftOut, {
           // The versions that the set names, not those of the pins (SPEC-0028, "Notes and deviations", the amendment of
@@ -4520,7 +4521,7 @@ describe("the fixture sets of the repository", () => {
     },
   );
 
-  it("names one run in the README of every Kamaji set, since one dispatch of the workflow captures them all (SPEC-0028, P7)", () => {
+  it("names in the READMEs of the Kamaji sets the one run of CI that captured them, or none (SPEC-0028, P7)", () => {
     const runs = KAMAJI_STATES.map(
       (state) =>
         /Captured by the run (\S+) of the workflow/.exec(
@@ -4529,8 +4530,7 @@ describe("the fixture sets of the repository", () => {
     );
 
     expect(runs).toHaveLength(9);
-    expect(runs.every((run) => run !== undefined)).toBe(true);
-    expect(new Set(runs).size).toBe(1);
+    expect(new Set(runs.filter((run) => run !== undefined)).size).toBeLessThanOrEqual(1);
   });
 
   it("holds each file of a Kamaji set as the SHA-256 that its README gives it (SPEC-0028, P8)", () => {
@@ -6312,7 +6312,9 @@ describe("the README of a Kamaji set", () => {
       row,
       digests: new Map([...files].map(([file, text]) => [file, sha256(Buffer.from(text))])),
     });
-    expect(kamajiReadme(state, objects, [], { versions, run: undefined, row, files })).toContain("Captured outside CI");
+    expect(kamajiReadme(state, objects, [], { versions, run: undefined, row, files })).toContain(
+      "Captured on a workstation",
+    );
   });
 
   it("is recorded in the log with every file of its set, as the capture wrote them (SPEC-0028, P7)", () => {
@@ -6325,20 +6327,6 @@ describe("the README of a Kamaji set", () => {
       `${sha256(Buffer.from("kind: Cluster\n"))}  integration/fixtures/kamaji-healthy/cluster.yaml`,
       `${sha256(Buffer.from("# A Cluster of Kamaji, healthy\n"))}  integration/fixtures/kamaji-healthy/README.md`,
     ]);
-  });
-
-  it("takes the run of CI from the variables of GitHub Actions alone", () => {
-    expect(
-      ciRun({
-        GITHUB_ACTIONS: "true",
-        GITHUB_SERVER_URL: "https://github.com",
-        GITHUB_REPOSITORY: "freelensapp/freelens-capi-extension",
-        GITHUB_RUN_ID: "1",
-        GITHUB_RUN_ATTEMPT: "2",
-      }),
-    ).toBe("https://github.com/freelensapp/freelens-capi-extension/actions/runs/1/attempts/2");
-    expect(ciRun({ GITHUB_RUN_ID: "1" })).toBeUndefined();
-    expect(ciRun({})).toBeUndefined();
   });
 });
 
