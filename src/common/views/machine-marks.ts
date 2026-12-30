@@ -8,7 +8,7 @@
 // each render of an open confirmation (P2 to P4, P6). `machine-marks-menu.tsx` draws what they give. What a deletion says
 // and rests on comes from `machine-actions.ts`; of the status, only what the status model returns is read.
 
-import { MACHINE_MARKS } from "../status/index";
+import { MACHINE_MARKS, managesEtcd } from "../status/index";
 import { isDoing } from "./action-facts";
 import { controlledMachinesOf, healthCheckRowOf, inputStateOf, machineRowOf, machineSetOwnerOf } from "./context";
 import { remediationCell } from "./health-check-cells";
@@ -24,7 +24,7 @@ import { isKubeadmControlPlane } from "./references";
 import { isCurrent } from "./revisions";
 import { HEALTH_CHECK_WORDS, MACHINE_ACTION_WORDS, MACHINE_MARK_WORDS } from "./words";
 
-import type { KubeObjectData, MachineMark, MachineObject, MachineSetObject } from "../status/index";
+import type { KubeObjectData, MachineMark, MachineObject, MachineSetObject, ObjectStatus } from "../status/index";
 import type { ContextIndex, MachineRow, StatusMemo } from "./context";
 import type { DurationText } from "./health-check-forms";
 import type { ActedMachine, DeletionPlan, MachineActions, MachineFacts, MachineOffer } from "./machine-actions";
@@ -42,12 +42,17 @@ export type MarkOwner =
       readonly inDeployment: boolean;
       readonly current: boolean | undefined;
     }
-  /** `removing`: Upgrading, Rolling out or Scaling down. `only`: its one Machine, once it is initialized. */
+  /**
+   * `removing`: Upgrading, Rolling out or Scaling down; undefined: not known. `only`: its one Machine, once it is
+   * initialized. `checks`: what it looks at before it remediates one, nothing while it is not initialized; undefined: it
+   * was not read.
+   */
   | {
       readonly state: "kubeadm-control-plane";
       readonly kind: string;
-      readonly removing: boolean;
+      readonly removing: boolean | undefined;
       readonly only: boolean;
+      readonly checks: "nothing" | "components" | "etcd" | undefined;
     }
   | { readonly state: "other-control-plane"; readonly kind: string }
   | { readonly state: "machine-pool"; readonly kind: string };
@@ -190,9 +195,17 @@ function markOwnerOf(
   return {
     state: "kubeadm-control-plane",
     kind,
-    removing: isDoing(status, "Upgrading") || isDoing(status, "Rolling out") || isDoing(status, "Scaling down"),
-    only: found.state === "found" && isOnlyMember(index, found.object, group, namespace),
+    removing: isRemovingMachines(status),
+    ...(found.state === "found"
+      ? remediationOf(index, found.object, group, namespace)
+      : { only: false, checks: undefined }),
   };
+}
+
+// What was not read is never "no": the mark would then delete the Machine at the next step with no name typed (P6).
+function isRemovingMachines(status: ObjectStatus | undefined): boolean | undefined {
+  if ((["Upgrading", "Rolling out", "Scaling down"] as const).some((name) => isDoing(status, name))) return true;
+  return status?.activities.state === "read" && !status.activities.unknown ? false : undefined;
 }
 
 function placeInDeployment(
@@ -217,16 +230,23 @@ function placeInDeployment(
   };
 }
 
-// A KubeadmControlPlane that is initialized remediates none of one Machine, those being deleted counted too
-// (cluster-api-v1.15.1:controlplane/kubeadm/reconcilers/kubeadmcontrolplane/remediation.go:216-233).
-function isOnlyMember(index: ContextIndex, plane: KubeObjectData, group: string, namespace: string): boolean {
+// A KubeadmControlPlane that is initialized remediates none of one Machine, those being deleted counted too, and looks at
+// the others before it deletes one, at etcd only when it manages it
+// (cluster-api-v1.15.1:controlplane/kubeadm/reconcilers/kubeadmcontrolplane/remediation.go:216-307).
+function remediationOf(
+  index: ContextIndex,
+  plane: KubeObjectData,
+  group: string,
+  namespace: string,
+): Pick<Extract<MarkOwner, { state: "kubeadm-control-plane" }>, "only" | "checks"> {
+  if (fieldsOf(fieldsOf(plane.status)?.initialization)?.controlPlaneInitialized !== true) {
+    return { only: false, checks: "nothing" };
+  }
+
   const machines = controlledMachinesOf(index, plane, group, namespace);
 
-  return (
-    fieldsOf(fieldsOf(plane.status)?.initialization)?.controlPlaneInitialized === true &&
-    typeof machines !== "string" &&
-    machines.length <= 1
-  );
+  if (typeof machines === "string") return { only: false, checks: undefined };
+  return { only: machines.length <= 1, checks: managesEtcd(plane, machines) ? "etcd" : "components" };
 }
 
 // Whether the Cluster of a Machine, the Machines of its Cluster or its owner is still loading. The MachineDeployment
@@ -323,7 +343,10 @@ function whyOff(mark: MachineMark, facts: MarkFacts, skipped: boolean): string |
 
   switch (mark) {
     case "first":
-      return owner.state === "none" ? words.nothingScales : undefined;
+      if (owner.state === "none") return words.nothingScales;
+      // Whether a control plane is removing Machines decides what the mark does and whether the name is typed (P6).
+      if (owner.state === "kubeadm-control-plane" && pending) return MACHINE_ACTION_WORDS.loading;
+      return ownerGoingOf(facts);
     case "remediate":
       if (pending || checks.state === "pending") return MACHINE_ACTION_WORDS.loading;
       if (skipped) return words.skipped;
@@ -336,10 +359,22 @@ function whyOff(mark: MachineMark, facts: MarkFacts, skipped: boolean): string |
   }
 }
 
-// Why the owner of a Machine would not remediate it, when what was read proves it (F16).
-function ownerRefusalOf({ owner, deletion: { removal } }: MarkFacts): string | undefined {
-  const words = MACHINE_MARK_WORDS;
+// An owner that is being deleted scales nothing down and remediates nothing: its controller only deletes its Machines
+// (cluster-api-v1.15.1:controlplane/kubeadm/reconcilers/kubeadmcontrolplane/kubeadmcontrolplane_controller.go:320).
+function ownerGoingOf({ owner, deletion: { successor } }: MarkFacts): string | undefined {
+  return owner.state !== "none" && successor.state === "none" && successor.because === "owner-going"
+    ? MACHINE_MARK_WORDS.ownerGoing(owner.kind)
+    : undefined;
+}
 
+// Why the owner of a Machine would not remediate it, when what was read proves it (F16).
+function ownerRefusalOf(facts: MarkFacts): string | undefined {
+  const words = MACHINE_MARK_WORDS;
+  const { owner, deletion } = facts;
+  const { removal } = deletion;
+  const going = ownerGoingOf(facts);
+
+  if (going !== undefined) return going;
   switch (owner.state) {
     case "none":
       return words.noOwnerRemediates;
@@ -370,7 +405,7 @@ export function marksWithout(shown: MachineMarkActions, state: "gone" | "not-rea
   const offer: MachineOffer =
     state === "gone"
       ? { state: "off", why: MACHINE_ACTION_WORDS.gone, gone: true }
-      : { state: "off", why: MACHINE_ACTION_WORDS.notReadAgain };
+      : { state: "off", why: MACHINE_ACTION_WORDS.notReadAgain, unread: true };
 
   return { ...shown, items: shown.items.map((item) => ({ ...item, offer })) };
 }
@@ -410,20 +445,23 @@ export function markPlanOf(
   if (target.uid !== opened.uid) return { ...plan, ...nothing, gone: MACHINE_ACTION_WORDS.gone };
   if (item?.offer.state === "off") {
     if (item.offer.gone) return { ...plan, ...nothing, gone: item.offer.why };
-    // Of an item that turned into the reverse of the ask, only a deletion counts for the ask too.
-    if (item.offer.deleting || set === (value === null)) return { ...plan, ...nothing, problem: item.offer.why };
+    // Of an item that turned into the reverse of the ask, only a deletion, or a Machine that was not read, counts for the
+    // ask too.
+    if (item.offer.deleting || item.offer.unread || set === (value === null)) {
+      return { ...plan, ...nothing, problem: item.offer.why };
+    }
   }
   return { ...plan, ...(set ? setLinesOf(mark, facts, duration) : takenOffLinesOf(mark, facts, item?.writer)) };
 }
 
 // G4: a forced remediation ends in a deletion, and a control plane that is removing Machines can delete one that is
-// marked at once (P6).
+// marked at once, as can one of which that is not known (P6).
 function isNameTyped({ mark, set }: MarkAsk, { owner }: MarkFacts): boolean {
-  return set && (mark === "remediate" || (mark === "first" && isRemoving(owner)));
+  return set && (mark === "remediate" || (mark === "first" && mayBeRemoving(owner)));
 }
 
-function isRemoving(owner: MarkOwner): boolean {
-  return owner.state === "kubeadm-control-plane" && owner.removing;
+function mayBeRemoving(owner: MarkOwner): boolean {
+  return owner.state === "kubeadm-control-plane" && owner.removing !== false;
 }
 
 type MarkLines = Pick<MarkPlan, "then" | "others" | "notUndone">;
@@ -459,8 +497,8 @@ function firstLinesOf(owner: MarkOwner): Pick<MarkPlan, "then" | "others"> {
     case "machine-set":
       return { then: [words.goesFirst(owner.kind)], others: owner.inDeployment ? [words.olderFirst] : [] };
     case "kubeadm-control-plane":
-      return owner.removing
-        ? { then: [words.removingNow], others: [] }
+      return mayBeRemoving(owner)
+        ? { then: [owner.removing ? words.removingNow : words.mayBeRemoving], others: [] }
         : { then: [words.goesFirst(owner.kind)], others: [words.rolloutToo] };
   }
 }
@@ -523,7 +561,7 @@ function ownerLinesOf(
       successor.state === "kubeadm-control-plane");
 
   return [
-    ...(owner.state === "kubeadm-control-plane" ? [words.memberChecked] : []),
+    ...(owner.state === "kubeadm-control-plane" && owner.checks !== "nothing" ? [words.memberChecked] : []),
     ...(isWhole
       ? [words.forced(check, owner.kind)]
       : [words.forcedAsDelete(check, owner.kind), ...deletionThenOf(facts.deletion)]),
@@ -555,13 +593,14 @@ function holdsOfForced({ deletion, owner }: MarkFacts, duration: DurationText): 
 }
 
 // "What the confirmations say", of a mark to take off, with who can set it again.
-function takenOffLinesOf(mark: MachineMark, { owner }: MarkFacts, writer: MarkWriter | undefined): MarkLines {
+function takenOffLinesOf(mark: MachineMark, { owner, checks }: MarkFacts, writer: MarkWriter | undefined): MarkLines {
   const words = MACHINE_MARK_WORDS;
+  const isWatched = checks.state !== "read" || checks.watching.length > 0;
   const kind = owner.state === "none" ? undefined : owner.kind;
   const then = {
     first: kind === undefined ? words.nothingScales : words.usualOrder(kind),
-    remediate: words.judgedAgain,
-    skip: words.lookedAtAgain,
+    remediate: isWatched ? words.judgedAgain : words.nothingWatches,
+    skip: isWatched ? words.lookedAtAgain : words.nothingWatches,
   };
   const others: string[] = [];
 
@@ -573,13 +612,14 @@ function takenOffLinesOf(mark: MachineMark, { owner }: MarkFacts, writer: MarkWr
 /**
  * The plan of Delete with one line more at the end of its `others`, "Force remediation is safer here", for a member of a
  * KubeadmControlPlane whose remediation can be forced; a plan with a `problem` or a `gone` is given back as it is. One
- * that only an external controller would repair has no such line, since its control plane checks nothing then.
+ * that only an external controller would repair has no such line, since its control plane checks nothing then, nor has
+ * one whose control plane does not manage etcd, is not initialized, was not read or is being deleted.
  */
 export function withSaferWay(plan: DeletionPlan, { facts, items }: MachineMarkActions): DeletionPlan {
   const force = items.find(({ mark }) => mark === "remediate");
 
   if (plan.problem !== undefined || plan.gone !== undefined) return plan;
-  if (facts.owner.state !== "kubeadm-control-plane" || !ownerActs(facts)) return plan;
+  if (facts.owner.state !== "kubeadm-control-plane" || facts.owner.checks !== "etcd" || !ownerActs(facts)) return plan;
   if (force?.offer.state !== "offered" || force.value !== null) return plan;
   return { ...plan, others: [...plan.others, MACHINE_MARK_WORDS.safer] };
 }

@@ -476,8 +476,8 @@ moment:
 - "Mark to go first": when its MachineSet or its kubeadm control plane scales
   down, this Machine goes before the others. A rollout of the control plane takes
   it first too, so the name is typed while that control plane is removing
-  Machines already. The owner of a Machine of another kind may follow the mark,
-  and need not.
+  Machines already, or when whether it is could not be read. The owner of a
+  Machine of another kind may follow the mark, and need not.
 - "Force remediation" ends in a deletion, and asks for the name. The health check
   that watches the Machine declares it unhealthy, up to half a minute later, and
   its owner deletes it, as with "Delete"; a health check with an external
@@ -488,14 +488,17 @@ moment:
   replaced when it turns unhealthy. A scale down, a rollout or a deletion can
   still take it.
 
-An item that would do nothing is off, with the reason under it. "Force
-remediation" is off when no health check watches the Machine or the health
-checks were not read, while what it rests on is loading, while its remediation
-is skipped, and, when its owner is the one to act, when that owner does not
-remediate its Machines, when it is the only Machine of its control plane, when
-its MachineSet is being replaced, and when the conditions of the others prove
-that the control plane would refuse. "Mark to go first" is off for a Machine
-that no controller owns, and all three are off for one that is being deleted.
+An item is off in the cases below, with the reason under it; in others the
+confirmation says when a mark may do nothing. "Force remediation" is off when no
+health check watches the Machine or the health checks were not read, while what
+it rests on is loading, while its remediation is skipped, and, when its owner is
+the one to act, when that owner does not remediate its Machines or is being
+deleted, when it is the only Machine of its control plane, when its MachineSet
+is being replaced, and when the conditions of the others prove that the control
+plane would refuse. "Mark to go first" is off for a Machine that no controller
+owns, for one whose owner is being deleted, and while what is read of its
+kubeadm control plane is loading. All three are off for a Machine that is being
+deleted, and for one that went or could not be read again.
 
 Two more requests go with a confirmation, and change nothing. As it opens, it
 asks the API server whether the user may do this: a `create` of a

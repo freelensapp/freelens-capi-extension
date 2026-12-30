@@ -161,11 +161,14 @@ export const MACHINE_MARK_WORDS = {
   onlyMember: "It is the only Machine of its control plane, which cannot replace it.",
   replacedAlready: "Its MachineDeployment is replacing it already, or will when its rollouts are resumed.",
   wouldRefuse: (why: string) => `Its control plane would refuse: ${why}`,
+  ownerGoing: (kind: string) => `Its ${kind} is being deleted, and all its Machines with it.`,
   nothingScales: "Nothing scales it down.",
   // Mark to go first, and its end.
   goesFirst: (kind: string) => `Nothing is deleted now. When its ${kind} scales down, this Machine goes first.`,
   mayFollow: (kind: string) => `Its ${kind} may follow the mark, and need not.`,
   removingNow: "Its control plane is removing Machines now: its next step can delete this one, up to date or not.",
+  mayBeRemoving:
+    "Whether its control plane is removing Machines now is not known: if it is, its next step can delete this one, up to date or not.",
   olderFirst: "Its MachineDeployment can take a Machine of an older MachineSet before it.",
   rolloutToo: "A rollout takes it first too.",
   usualOrder: (kind: string) => `When its ${kind} scales down, it goes by the usual order.`,
@@ -196,6 +199,8 @@ export const MACHINE_MARK_WORDS = {
   leftOutLater: "No health check watches it now. The mark counts if one does later.",
   alreadyBegun: "A remediation has begun already, and goes on.",
   lookedAtAgain: "Its health checks look at it again, and can replace it at once if it is unhealthy.",
+  // Of either, with none that watches it.
+  nothingWatches: "No health check watches it now, so taking the mark off changes nothing until one does.",
   // Who can set again a mark that is taken off.
   setBy: (manager: string) => `${manager} set this mark, and can set it again.`,
   setByTemplate: (kind: string) => `The template of its ${kind} sets this mark, and puts it back.`,

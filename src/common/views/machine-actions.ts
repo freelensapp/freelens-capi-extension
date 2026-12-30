@@ -43,10 +43,19 @@ export interface ActedMachine {
   readonly uid: string;
 }
 
-/** An action that is offered, or off with why. `gone` and `deleting` are what the open confirmation says of itself. */
+/**
+ * An action that is offered, or off with why. `gone` and `deleting` are what the open confirmation says of itself;
+ * `unread` is of a Machine that could not be read again, whatever is asked of it.
+ */
 export type MachineOffer =
   | { readonly state: "offered" }
-  | { readonly state: "off"; readonly why: string; readonly gone?: true; readonly deleting?: true };
+  | {
+      readonly state: "off";
+      readonly why: string;
+      readonly gone?: true;
+      readonly deleting?: true;
+      readonly unread?: true;
+    };
 
 /** What becomes of its Node: the first of the six cases of "Delete, what happens then" that holds. */
 export type NodeFate =

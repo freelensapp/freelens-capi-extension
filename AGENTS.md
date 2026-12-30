@@ -1898,9 +1898,11 @@ address.
   answers `free`: the workload cluster is lost with it, and nothing in the project refuses it (SPEC-0021, P1, P3 to P5).
 - The three marks of a Machine are items of the menu beside that icon, `MachineMarksMenu` of
   `src/renderer/details/machine-marks-menu.tsx`, over `src/common/views/machine-marks.ts`, which imports from
-  `machine-actions.ts` and never the reverse (SPEC-0021, P2). Three things there fail silently:
-  - a mark is read by its presence, through `marksOf` of the status model, never by its value: the project takes `""`
-    and `"false"` for set;
+  `machine-actions.ts` and never the reverse (SPEC-0021, P2). Four things there fail silently:
+  - a mark is read by its presence, never by its value: the project takes `""` and `"false"` for set. The row Marks
+    has it from `marksOf` of the status model, the menu from the value of `annotationOf`, where only null is not set;
+  - what was not read of a control plane is not "no": `removing` of its owner is undefined then, and Mark to go first
+    asks for the name as while it is true;
   - the lines of Delete on a member not known, on a paused control plane and on a paused MachineSet are false for a
     forced remediation, where the owner is asked before the Pods are moved: it has its own in `MACHINE_MARK_WORDS`;
   - a `MenuItem` is a direct child of `MenuActions`, or the arrows of the host skip it, and one that is off has

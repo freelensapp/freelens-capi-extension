@@ -60,6 +60,10 @@ const SAFER =
   "Force remediation is safer here: the control plane checks its etcd before the Pods are moved, not after.";
 const LEFT_OUT =
   "Its health checks leave it out: it is not replaced when it turns unhealthy. It can still go by a scale down, a rollout or a deletion.";
+const OWNER_GOING = "Its KubeadmControlPlane is being deleted, and all its Machines with it.";
+const MAY_BE_REMOVING =
+  "Whether its control plane is removing Machines now is not known: if it is, its next step can delete this one, up to date or not.";
+const NOTHING_WATCHES = "No health check watches it now, so taking the mark off changes nothing until one does.";
 const REMOVING = "Its control plane is removing Machines now: its next step can delete this one, up to date or not.";
 const asWithDelete = (check: string, kind: string) =>
   `The health check ${check} declares it unhealthy, and its ${kind} deletes it, as with Delete.`;
@@ -164,6 +168,11 @@ const atRest = on("KubeadmControlPlane", (plane) =>
     { status: "False" },
   ),
 );
+// etcd is not managed: no Machine has a readiness gate of it.
+const externalEtcd: readonly Change[] = [
+  on("Machine", (machine) => withSpec(machine, { readinessGates: undefined })),
+  on("KubeadmControlPlane", (plane) => withSpec(plane, { machineTemplate: undefined })),
+];
 const replicas =
   (count: number): Change =>
   (object) =>
@@ -249,7 +258,7 @@ describe("the owner of a Machine", () => {
   });
 
   it("is a KubeadmControlPlane, removing Machines while it is Upgrading, Rolling out or Scaling down", () => {
-    const plane = { state: "kubeadm-control-plane", kind: "KubeadmControlPlane", only: false };
+    const plane = { state: "kubeadm-control-plane", kind: "KubeadmControlPlane", only: false, checks: "etcd" };
     const upgrading = on("KubeadmControlPlane", (each) => withSpec(each, { version: "v1.99.0" }));
     const doing = (type: string) =>
       on("KubeadmControlPlane", (each) => withCondition(each, type, { status: "True", message: "" }));
@@ -264,10 +273,27 @@ describe("the owner of a Machine", () => {
       ...plane,
       removing: true,
     });
-    expect(ownerIn(REMEDIATING, MEMBER, { refreshes: { kubeadmControlPlanes: REFUSED } })).toEqual({
-      ...plane,
-      removing: false,
-    });
+    // What was not read, or does not tell, is not "no".
+    for (const setup of [
+      { refreshes: { kubeadmControlPlanes: REFUSED } },
+      { pending: ["kubeadmControlPlanes"] },
+    ] as const) {
+      expect(ownerIn(REMEDIATING, MEMBER, { changes: [atRest], ...setup })).toEqual({
+        ...plane,
+        removing: undefined,
+        checks: undefined,
+      });
+    }
+
+    const untold = on("KubeadmControlPlane", (each) => ({ ...each, status: undefined }));
+
+    expect(ownerIn(REMEDIATING, MEMBER, { changes: [untold] })).toMatchObject({ removing: undefined });
+  });
+
+  it("checks etcd before a remediation only once it is initialized, and only when it manages it", () => {
+    expect(ownerIn(REMEDIATING, MEMBER)).toMatchObject({ checks: "etcd" });
+    expect(ownerIn(REMEDIATING, MEMBER, { changes: externalEtcd })).toMatchObject({ checks: "components" });
+    expect(ownerIn(REMEDIATING, MEMBER, { changes: [uninitialized] })).toMatchObject({ checks: "nothing" });
   });
 
   it("is of a kind of its own for a MachinePool and for another control plane, and nobody without a controller", () => {
@@ -322,6 +348,30 @@ describe("when a mark is off (P4)", () => {
     expect(by(ofPool)).toBe("offered");
     expect(by(ofOther)).toBe("offered");
     expect(whyIn(HEALTHY, WORKER, "first", { pending: ["healthChecks", "clusters"] })).toBe("offered");
+  });
+
+  it("is Mark to go first while its KubeadmControlPlane is loading, and not once it could not be read", () => {
+    const first = (setup: Setup) => whyIn(REMEDIATING, MEMBER, "first", setup);
+
+    expect(first({ pending: ["kubeadmControlPlanes"] })).toBe(LOADING);
+    expect(first({ pending: ["healthChecks"] })).toBe("offered");
+    expect(first({ refreshes: { kubeadmControlPlanes: REFUSED } })).toBe("offered");
+    expect(
+      planIn(REMEDIATING, MEMBER, { mark: "first", set: true }, { pending: ["kubeadmControlPlanes"] }),
+    ).toMatchObject({ problem: LOADING, then: [], typedName: MEMBER });
+  });
+
+  it("is Mark to go first and Force remediation while the owner is being deleted", () => {
+    const changes = [on("KubeadmControlPlane", going)];
+
+    expect(whyIn(REMEDIATING, MEMBER, "first", { changes })).toBe(OWNER_GOING);
+    expect(whyIn(REMEDIATING, MEMBER, "remediate", { changes })).toBe(OWNER_GOING);
+    expect(whyIn(REMEDIATING, MEMBER, "skip", { changes })).toBe("offered");
+    expect(whyIn(HEALTHY, WORKER, "remediate", { changes: [on("MachineSet", going)] })).toBe(
+      "Its MachineSet is being deleted, and all its Machines with it.",
+    );
+    // An external controller is asked all the same.
+    expect(whyIn(REMEDIATING, MEMBER, "remediate", { changes: [...changes, externally] })).toBe("offered");
   });
 
   it("is never Skip remediation", () => {
@@ -531,6 +581,11 @@ describe("what a mark writes (P3)", () => {
       expect(planUnread.problem).toBe("The Machine could not be read again, so what this rests on is not known.");
       expect(planUnread.gone).toBeUndefined();
       expect(planUnread.then).toEqual([]);
+
+      // The reverse of what the item was, too: somebody set the mark while the confirmation was open.
+      const reverse = markPlanOf(unread, { mark, set: false }, target, duration);
+
+      expect(reverse).toMatchObject({ problem: planUnread.problem, then: [], others: [] });
     }
   });
 
@@ -595,6 +650,10 @@ describe("the confirmation of Mark to go first (P6)", () => {
     expect(now).toMatchObject({ then: [REMOVING], others: [], typedName: MEMBER });
     expect(rest).toMatchObject({ then: [GOES("KubeadmControlPlane")], others: ["A rollout takes it first too."] });
     expect(rest).not.toHaveProperty("typedName");
+    // Nor is it said to be at rest while its control plane was not read.
+    expect(
+      first(REMEDIATING, MEMBER, { changes: [atRest], refreshes: { kubeadmControlPlanes: REFUSED } }),
+    ).toMatchObject({ then: [MAY_BE_REMOVING], others: [], typedName: MEMBER });
     // To take it off asks for no name.
     expect(planIn(REMEDIATING, MEMBER, { mark: "first", set: false })).not.toHaveProperty("typedName");
   });
@@ -772,14 +831,25 @@ describe("the confirmation of Force remediation (P6)", () => {
     const unknown = (...suffixes: readonly string[]) =>
       force(REMEDIATING, MEMBER, {
         changes: suffixes.map((suffix) => member(suffix, "EtcdMemberHealthy", "Unknown")),
-      }).others.at(-1);
+      }).others;
 
-    expect(unknown("f2n9s")).toBe(
+    // Whole: the line of Delete on the same, false here, is not there beside it.
+    expect(unknown("f2n9s")).toEqual([
+      BEHIND,
+      DRAIN_NO_LIMIT,
       `Its control plane may refuse to delete it: whether ${PLANE}-f2n9s is healthy is not known.`,
-    );
-    expect(unknown("c4w7d", "f2n9s")).toBe(
+    ]);
+    expect(unknown("c4w7d", "f2n9s")).toEqual([
+      BEHIND,
+      DRAIN_NO_LIMIT,
       `Its control plane may refuse to delete it: whether ${PLANE}-c4w7d and ${PLANE}-f2n9s are healthy is not known.`,
-    );
+    ]);
+  });
+
+  it("does not say that a control plane checks anything while it is not initialized", () => {
+    expect(force(REMEDIATING, MEMBER).then[0]).toBe(MEMBER_CHECKED);
+    expect(force(REMEDIATING, MEMBER, { changes: externalEtcd }).then[0]).toBe(MEMBER_CHECKED);
+    expect(force(REMEDIATING, MEMBER, { changes: [uninitialized] }).then).not.toContain(MEMBER_CHECKED);
   });
 });
 
@@ -861,6 +931,18 @@ describe("the confirmation of Skip remediation and of each mark to take off (P6)
     expect(off("capi-machineset", on("Machine", ofNobody, WORKER)).others).toEqual([]);
   });
 
+  it("says that nothing changes once a mark for the health checks is off, with none that watches the Machine", () => {
+    const without = ({ kind }: KubeObject) => kind === "MachineHealthCheck";
+    const off = (mark: MachineMark, key: string, setup: Setup) =>
+      planIn(HEALTHY, WORKER, { mark, set: false }, { changes: [marked(key, WORKER)], ...setup }).then;
+
+    expect(off("remediate", REMEDIATE, { without })).toEqual([NOTHING_WATCHES]);
+    expect(off("skip", SKIP, { without })).toEqual([NOTHING_WATCHES]);
+    expect(off("first", FIRST, { without })).not.toContain(NOTHING_WATCHES);
+    // Not known to be none.
+    expect(off("skip", SKIP, { without, refreshes: { healthChecks: REFUSED } })).not.toContain(NOTHING_WATCHES);
+  });
+
   it("says that nothing scales a Machine that nobody owns, once it is unmarked", () => {
     const changes = [marked(FIRST, WORKER), on("Machine", ofNobody, WORKER)];
 
@@ -892,6 +974,19 @@ describe("the plan of Delete beside Force remediation", () => {
       saferIn(REMEDIATING, MEMBER, { changes: [on("Machine", annotated(SKIP), MEMBER)] }),
       saferIn(REMEDIATING, MEMBER, { without }),
       saferIn(REMEDIATING, MEMBER, { changes: [externally] }),
+    ];
+
+    for (const { plan, safer } of same) {
+      expect(plan.problem).toBeUndefined();
+      expect(safer).toBe(plan);
+    }
+  });
+
+  it("is as it was where its control plane checks no etcd: not its own, not initialized, being deleted", () => {
+    const same = [
+      saferIn(REMEDIATING, MEMBER, { changes: externalEtcd }),
+      saferIn(REMEDIATING, MEMBER, { changes: [uninitialized] }),
+      saferIn(REMEDIATING, MEMBER, { changes: [on("KubeadmControlPlane", going)] }),
     ];
 
     for (const { plan, safer } of same) {

@@ -812,13 +812,34 @@ not by the maintainer:
   to go first off a Machine that no controller owns.
 - **A cluster that serves no MachineHealthCheck** counts as read with none, so
   "No health check watches this Machine, so nothing would act on it."
-- **An owner that could not be read** turns nothing off: a line of the
-  confirmation says that it was not read.
+- **An owner that could not be read** turns nothing off. The lines of Delete in the
+  confirmation of Force remediation say that it was not read, and Mark to go first
+  says, for a KubeadmControlPlane, "Whether its control plane is removing Machines
+  now is not known: if it is, its next step can delete this one, up to date or
+  not.", with the name to type and with no "Nothing is deleted now". The same holds
+  for one whose activities the status model cannot tell. While that control plane,
+  its Cluster or the Machines of the Cluster are loading, the item is off with
+  "Still loading what this rests on."
+- **An owner that is being deleted** scales nothing down and remediates nothing: a
+  KubeadmControlPlane waits for the workers to go, and then deletes its Machines
+  (`cluster-api-v1.15.1:controlplane/kubeadm/reconcilers/kubeadmcontrolplane/kubeadmcontrolplane_controller.go:320`).
+  Mark to go first and Force remediation are off with "Its <kind> is being deleted,
+  and all its Machines with it.", the second as for each reason of the owner, so not
+  beside a health check with a `templateRef`.
+- **With no health check that watches the Machine**, "Withdraw the remediation" and
+  "Stop skipping remediation" say "No health check watches it now, so taking the
+  mark off changes nothing until one does.", since no check judges it or looks at
+  it again.
+- **A KubeadmControlPlane that is not initialized** remediates with no check of its
+  other Machines (`remediation.go:216`), so "Its control plane checks that it can do
+  without it" is not said there.
+- **A Machine that could not be read again** while the confirmation is open is a
+  `problem` for every ask, also when the mark was set or taken off meanwhile.
 - **A mark that somebody else set or took off meanwhile** is the state "Changed"
   of the confirmation, and not a `problem` of the plan.
 - **"Is removing Machines now"** is told by the activities Upgrading, Rolling out
   and Scaling down of the KubeadmControlPlane, from the status model. Mark to go
-  first asks for the name then.
+  first asks for the name then, and when that is not known.
 - **The button of the menu** is there also when the three items are off, on a
   Machine that is being deleted, so that the reason can be read. It is the opener
   of the confirmation, and has the focus back.
@@ -831,7 +852,9 @@ not by the maintainer:
   for a Machine of a KubeadmControlPlane whose remediation can be forced. It is not
   there once the mark is set, nor while Delete is off, nor when the health checks
   that watch the Machine ask an external controller alone, since the control plane
-  checks nothing then.
+  checks nothing then. Nor is it for a control plane that checks no etcd: one that
+  does not manage it (`remediation.go:266,307`), that is not initialized yet, or
+  that is being deleted.
 - **The keys in the open menu** (H3). The host hears a key that comes from an item
   twice, on the window and on its list
   (`freelens:core/renderer/components/menu/menu.tsx:128,307-336,414`), so an arrow
