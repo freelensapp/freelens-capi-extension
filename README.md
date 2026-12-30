@@ -24,6 +24,10 @@ API at `v1beta2`, which Cluster API does from v1.11. It installs nothing in the
 cluster, and works with the permissions that you have there
 ([Permissions](#permissions)).
 
+The extension is not a product of Cluster API, which is a project of the
+Kubernetes community. Kubernetes is a registered trademark of the Linux
+Foundation.
+
 The extension is in development and has no release yet.
 
 In the sidebar of a cluster, the entry "Cluster API" holds its pages:

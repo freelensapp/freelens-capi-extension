@@ -373,3 +373,16 @@ before `1.0.0`; the cut of a README at 64K; the clusters in memory.
 
 Filled during implementation. For the kit (`docs/release.md`): no workflow opens
 the next version by itself (F4), and `X.Y.Z-0` gets no tag (F1).
+
+Of the README and of `docs/permissions.md`, decided while implementing pull
+request 3 and not by the maintainer:
+
+- **The trademark** (SPEC-0001, C3, which left it to the README): the Overview
+  says that the extension is not a product of Cluster API, and whose trademark
+  Kubernetes is, since the guidelines of the Linux Foundation are against
+  implying its endorsement.
+- **The pictures and "Video Demo"** have no place in it until pull request 6
+  brings them: T2 fails on a picture that is not in the repository.
+- **"The extension is in development and has no release yet"** stays until the
+  pull request of `1.0.0` takes it out (C14): npm shows the README of a prerelease
+  to whoever looks for it by its version.

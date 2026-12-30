@@ -114,9 +114,9 @@ against the real project.
 
 ### M4 - The release
 
-| Feature                                                                      | Spec                                           | Status                     |
-| ---------------------------------------------------------------------------- | ---------------------------------------------- | -------------------------- |
-| README with screenshots and a demo video, the walkthrough, release readiness | [SPEC-0027](../specs/SPEC-0027-the-release.md) | In PR, the second of seven |
+| Feature                                                                      | Spec                                           | Status                    |
+| ---------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------- |
+| README with screenshots and a demo video, the walkthrough, release readiness | [SPEC-0027](../specs/SPEC-0027-the-release.md) | In PR, the third of seven |
 
 Exit of M4: `1.0.0` published by the release workflow, installed from the
 official package and tried there.
