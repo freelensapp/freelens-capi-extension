@@ -17,8 +17,8 @@ It is in development and has no release yet. It changes an object only when the
 user confirms an action. Its actions are creating a Cluster from a ClusterClass,
 scaling a control plane, a
 MachineDeployment, a MachineSet or a MachinePool, in the topology of its Cluster
-where that sets the number, restarting the rollout of a MachineDeployment or of a KubeadmControlPlane whose
-date of rollout no topology sets, upgrading the Kubernetes version of a Cluster
+where that sets the number, restarting the rollout of a MachineDeployment or of a KubeadmControlPlane, in the
+topology of its Cluster where that sets the date of the rollout, upgrading the Kubernetes version of a Cluster
 that has a topology, pausing and resuming a Cluster, pausing and resuming the
 rollouts of a MachineDeployment, deleting a Cluster or
 one Machine, and marking a Machine to go first, to be remediated or to be left
@@ -369,6 +369,8 @@ of the cluster, and grants none.
 | Check the number with the control plane      | `controlplane.cluster.x-k8s.io`, or that of another provider | `kubeadmcontrolplanes`, or the kind of another provider | `patch`  | `spec.replicas`, as a dry run alone, which stores nothing                                    | While its confirmation is open, half a second after the last change of the number          |
 | Restart the rollout of a MachineDeployment   | `cluster.x-k8s.io`                                           | `machinedeployments`                                    | `patch`  | `spec.rollout.after`                                                                         | At the click, or the Enter, that confirms "Restart rollout"                                |
 | Restart the rollout of a KubeadmControlPlane | `controlplane.cluster.x-k8s.io`                              | `kubeadmcontrolplanes`                                  | `patch`  | `spec.rollout.after`                                                                         | The same                                                                                   |
+| Restart a MachineDeployment of a topology    | `cluster.x-k8s.io`                                           | `clusters`                                              | `patch`  | `rollout.after` of one entry of `spec.topology.workers.machineDeployments`                   | The same                                                                                   |
+| Restart the control plane of a topology      | `cluster.x-k8s.io`                                           | `clusters`                                              | `patch`  | `spec.topology.controlPlane.rollout.after`                                                   | The same                                                                                   |
 | Pause a Cluster                              | `cluster.x-k8s.io`                                           | `clusters`                                              | `patch`  | `spec.paused`, set to `true`                                                                 | At the click, or the Enter, that confirms "Pause"                                          |
 | Resume a Cluster                             | `cluster.x-k8s.io`                                           | `clusters`                                              | `patch`  | `spec.paused` and the annotation `cluster.x-k8s.io/paused`, each taken away when it is there | At the click, or the Enter, that confirms "Resume"                                         |
 | Pause the rollouts of a MachineDeployment    | `cluster.x-k8s.io`                                           | `machinedeployments`                                    | `patch`  | `spec.paused`, set to `true`                                                                 | At the click, or the Enter, that confirms "Pause rollouts"                                 |
@@ -412,13 +414,16 @@ still be confirmed.
 The button "Restart rollout" is in the section Rollout of the details of the
 object, in the row "Rollout after". What it writes is the time of now, by the
 clock of the API server when the cluster gave it, else by that of the computer,
-and then the confirmation says so. The button is not there when the topology of
-the Cluster sets the date. It is off, with the reason, when the object or its
-Cluster is being deleted, when the object, its Cluster or its rollouts are
-paused, when the class of the Cluster sets the date, when a rollout is already
+and then the confirmation says so. When the topology of the Cluster sets the
+date, the time is written there, in the Cluster, and the topology gives it to the
+object; else it is written on the object. The button is off, with the reason,
+when the object or its Cluster is being deleted, when the object is paused, by
+itself or with its Cluster, when its rollouts are, when the topology that sets the
+date is, when the topology has no entry for the object, when the
+class of the Cluster sets the date, when a rollout is already
 set to start later, when there is no Machine to replace, or when it is not known
 who sets the date. Its confirmation says what is written, how many Machines are
-replaced and how, and who else writes the date; it asks for the name of the
+replaced and how, what can hold the restart, and who else writes the date; it asks for the name of the
 object too when for a while no Machine may be available, and for a control plane
 of one member. The change is refused, and nothing is written, when the date is
 no longer the one that the confirmation showed.

@@ -6,7 +6,15 @@
 // Who may be scaled, and what a scaling writes and says (SPEC-0018, "Scaling"): pure functions of an object, of what its
 // view computed for it, and of its Cluster as the view read it. `scale-button.tsx` draws what they give.
 
-import { drainWords, isDeleting, isDoing, topologyFactsOf, writeTargetOf } from "./action-facts";
+import {
+  drainWords,
+  fieldOfControlPlane,
+  fieldOfEntry,
+  isDeleting,
+  isDoing,
+  topologyFactsOf,
+  writeTargetOf,
+} from "./action-facts";
 import { countIn } from "./cluster-cells";
 import { REPLICAS_MANAGED_BY } from "./machine-pool-cells";
 import { lastManagerOf, lastManagerOfEntry } from "./managed-fields";
@@ -16,10 +24,9 @@ import { AUTOSCALER_MAX, AUTOSCALER_MIN, MACHINE_DEPLOYMENT_WORKERS, MACHINE_POO
 import { templateFieldsOf } from "./replica-sections";
 import { targetOf } from "./upgrading";
 import { REPLICA_WORDS, SCALE_WORDS } from "./words";
-import { indexOfItem, placeOfItem, valueAt } from "./write-requests";
 
 import type { KubeObjectData, ObjectStatus } from "../status/index";
-import type { TopologyFacts } from "./action-facts";
+import type { FieldOfTopology, TopologyFacts, TopologyPlace } from "./action-facts";
 import type { CountedUnit } from "./cluster-cells";
 import type { ControlPlaneRow, MachineClusterInput } from "./context";
 import type { ResolvedReference } from "./references";
@@ -88,9 +95,6 @@ export interface ScaleFacts {
   readonly health?: string;
 }
 
-/** Where the number is, when it is not `spec.replicas` of the object: in the topology of its Cluster. */
-export type ScalePlace = Pick<FieldPatch, "guards" | "path" | "label">;
-
 export interface OfferedScaling {
   readonly state: "offered";
   readonly object: ScaledObject;
@@ -99,7 +103,7 @@ export interface OfferedScaling {
   readonly from: number | null;
   readonly facts: ScaleFacts;
   /** Then `target` is the Cluster and `from` the number of the entry (P3, G2). */
-  readonly place?: ScalePlace;
+  readonly place?: TopologyPlace;
   /** Undefined for the workers. */
   readonly controlPlane?: "kubeadm" | "other";
   /** The control plane whose number the topology sets, for the dry run of G10. */
@@ -151,45 +155,30 @@ const DEFAULT_ORDER = "Random";
 /** Where the topology of a Cluster has the number of an object: the write of it, its value and who wrote it last (P3). */
 interface NumberOfTopology {
   readonly target: WriteTarget;
-  readonly place: ScalePlace;
+  readonly place: TopologyPlace;
   readonly from: number | null;
   readonly last: string | undefined;
 }
 
-const TOPOLOGY = "/spec/topology";
+const REPLICAS = "/replicas";
 
-/**
- * Of an object of the workers: its entry, found by its name at every call, so that one whose index changed stays the
- * same entry, with the same label (G2). Undefined when the Cluster has none.
- */
+/** Of an object of the workers, by its entry (`fieldOfEntry`); undefined when the Cluster has none. */
 function entryOf(object: KubeObjectData, kind: ScaledKind, cluster: KubeObjectData): NumberOfTopology | undefined {
   const workers = kind === "MachinePool" ? MACHINE_POOL_WORKERS : MACHINE_DEPLOYMENT_WORKERS;
-  const list = `${TOPOLOGY}/workers/${workers.list}`;
   const name = labelOf(object, workers.nameLabel);
-  const index = name === undefined ? undefined : indexOfItem(cluster, list, name);
+  const field = fieldOfEntry(object, workers, cluster, REPLICAS);
 
-  if (name === undefined || index === undefined) return undefined;
-
-  const place = placeOfItem({ list, index, name, rest: "/replicas" });
-
-  return {
-    target: writeTargetOf(cluster, "Cluster", "clusters"),
-    place: { ...place, label: `spec.topology.workers.${workers.list}[${name}].replicas` },
-    from: countOf(valueAt(cluster, place.path)) ?? null,
-    last: lastManagerOfEntry(cluster, workers.list, name),
-  };
+  if (name === undefined || field === undefined) return undefined;
+  return numberOf(field, lastManagerOfEntry(cluster, workers.list, name));
 }
 
 /** Of a control plane, which is no entry of a list. */
 function controlPlaneNumberOf(cluster: KubeObjectData): NumberOfTopology {
-  const path = `${TOPOLOGY}/controlPlane/replicas`;
+  return numberOf(fieldOfControlPlane(cluster, REPLICAS), lastManagerOf(cluster, "topologyControlPlaneReplicas"));
+}
 
-  return {
-    target: writeTargetOf(cluster, "Cluster", "clusters"),
-    place: { guards: [], path, label: "spec.topology.controlPlane.replicas" },
-    from: countOf(valueAt(cluster, path)) ?? null,
-    last: lastManagerOf(cluster, "topologyControlPlaneReplicas"),
-  };
+function numberOf({ target, place, value }: FieldOfTopology, last: string | undefined): NumberOfTopology {
+  return { target, place, from: countOf(value) ?? null, last };
 }
 
 /** Whether an object may be scaled from its row Desired, and what a scaling of it rests on (P1 to P4). */
@@ -447,7 +436,7 @@ export function scalePlanOf(scaling: Scaling, typed: string, opened: Scaling = s
 }
 
 /** `spec.replicas` of the object itself, which no name places. */
-const OWN_NUMBER: ScalePlace = { guards: [], path: "/spec/replicas", label: "spec.replicas" };
+const OWN_NUMBER: TopologyPlace = { guards: [], path: "/spec/replicas", label: "spec.replicas" };
 
 /** The plan of a confirmation with nothing to send, which says why. */
 function emptyPlan(why: Pick<ScalePlan, "gone" | "problem">): ScalePlan {

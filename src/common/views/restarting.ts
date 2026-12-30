@@ -9,11 +9,19 @@
 // `DatedText` of `marks.tsx` draws in the time of the host.
 
 import { parseTime } from "../parsers/time";
-import { drainWords, isDeleting, isDoing, writeTargetOf } from "./action-facts";
+import {
+  drainWords,
+  fieldOfControlPlane,
+  fieldOfEntry,
+  isDeleting,
+  isDoing,
+  topologyFactsOf,
+  writeTargetOf,
+} from "./action-facts";
 import { startOf } from "./certificates";
 import { conditionOf } from "./cluster-cells";
-import { isManagedBy, lastManagerOf } from "./managed-fields";
-import { countOf, fieldsOf, labelOf, listOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
+import { isManagedBy, lastManagerOf, lastManagerOfEntry } from "./managed-fields";
+import { countOf, fieldsOf, labelOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
 import { MACHINE_DEPLOYMENT_WORKERS, TOPOLOGY_OWNED } from "./replica-cells";
 import { templateFieldsOf } from "./replica-sections";
 import { isCurrent } from "./revisions";
@@ -21,11 +29,11 @@ import { RESTART_WORDS } from "./words";
 import { SERVER_NOW } from "./write-requests";
 
 import type { KubeObjectData, ObjectStatus } from "../status/index";
+import type { FieldOfTopology, TopologyFacts, TopologyPlace } from "./action-facts";
 import type { Start } from "./certificates";
 import type { Time } from "./cluster-cells";
 import type { DeploymentSetRow, InputState, MachineClusterInput } from "./context";
 import type { MemberResult, MemberRows } from "./control-plane-members";
-import type { Fields } from "./objects";
 import type { FieldPatch, WriteTarget } from "./write-requests";
 
 /** The kinds that have the button (P1). */
@@ -36,7 +44,7 @@ export type DateSetBy =
   /** No topology, or one whose entry sets no date: the object is written. */
   | { readonly by: "nobody" }
   | { readonly by: "unset-topology" }
-  /** The entry of the topology sets it: `after` as written there. */
+  /** The entry of the topology sets it, `after` as written there: the Cluster is written. */
   | { readonly by: "topology"; readonly after: string }
   /** The template of the class of a control plane sets it (F7). */
   | { readonly by: "class" }
@@ -83,7 +91,7 @@ export interface RestartFacts {
   readonly machines: number | undefined;
   /** Those of them that are new already; undefined while they were not read. */
   readonly made: number | undefined;
-  /** Those of them that were created before the date of the object, once it has passed. */
+  /** Those of them that were created before the date that is written over, once it has passed. */
   readonly older: number;
   /** `spec.replicas`, 1 for one that is not set, the default of the project. */
   readonly replicas: number;
@@ -96,22 +104,31 @@ export interface RestartFacts {
   readonly nodeDrainSeconds: number | undefined;
   /** Who else writes the date, each a sentence (G3). */
   readonly writers: readonly string[];
+  /** Of an object whose date the topology sets, and of it alone. */
+  readonly topology?: TopologyFacts;
 }
 
 export interface OfferedRestart {
   readonly state: "offered";
   readonly object: RestartedObject;
   readonly target: WriteTarget;
-  /** `spec.rollout.after` as it was read, null for one that is not set: never parsed and written again. */
+  /** The date where it is written, as it was read, null for one that is not set: never parsed and written again. */
   readonly from: string | null;
   readonly facts: RestartFacts;
+  /** Where the topology sets the date: `target` is the Cluster then, and `from` the date of the entry (P2, G2). */
+  readonly place?: TopologyPlace;
 }
 
 export type Restart =
-  /** No button: the topology of the Cluster sets the date. */
-  | { readonly state: "none"; readonly object: RestartedObject }
   /** The button is off, and says why (P4); `gone`: the object left the store. */
-  | { readonly state: "off"; readonly object: RestartedObject; readonly why: string; readonly gone: boolean }
+  | {
+      readonly state: "off";
+      readonly object: RestartedObject;
+      readonly why: string;
+      readonly gone: boolean;
+      /** `why` is that the Cluster was not read, and the Clusters were: a confirmation that was open says it is gone. */
+      readonly clusterNotFound?: true;
+    }
   | OfferedRestart;
 
 /** What a restart gives the confirmation: the members of `ActionPlan` that it fills, which the type check compares. */
@@ -138,7 +155,7 @@ export interface RolloutAfterRow {
   /** The date that the topology asks and the object does not have yet, with its sentence before and after it. */
   readonly asked: { readonly before: string; readonly time: Time; readonly after: string } | undefined;
   readonly tooltip: readonly string[];
-  /** The instant, by the clock of the computer, at which the row says something else, for the clock of the view. */
+  /** The instant, by the clock of the computer, at which the row or its button says something else, for the view. */
   readonly at: number | undefined;
 }
 
@@ -150,22 +167,26 @@ const RESOURCES: Readonly<Record<RestartedKind, string>> = {
 /** The manager as which the topology writes (F7). */
 const TOPOLOGY_MANAGER = "capi-topology";
 
+/** From the control plane, or from an entry of the workers, of a topology. */
+const ROLLOUT_AFTER = "/rollout/after";
+
+/** The date of an object that no topology dates. */
+const OWN_DATE: TopologyPlace = { guards: [], path: "/spec/rollout/after", label: "spec.rollout.after" };
+
 /** Who sets the date of an object, the entry of a MachineDeployment being found by its name (P2, F7). */
 export function dateSetByOf(object: KubeObjectData, kind: RestartedKind, cluster: MachineClusterInput): DateSetBy {
   if (labelOf(object, TOPOLOGY_OWNED) === undefined) return { by: "nobody" };
   if (cluster === "pending") return { by: "loading" };
   if (typeof cluster === "string") return { by: "not-read" };
 
-  const topology = fieldsOf(fieldsOf(cluster.object.spec)?.topology);
-
-  if (topology === undefined) return { by: "no-entry" };
+  if (fieldsOf(fieldsOf(cluster.object.spec)?.topology) === undefined) return { by: "no-entry" };
 
   // A topology need not write its control plane, which sets nothing then.
-  const entry = kind === "KubeadmControlPlane" ? (fieldsOf(topology.controlPlane) ?? {}) : workersOf(object, topology);
+  const field = fieldOf(object, kind, cluster.object);
 
-  if (entry === undefined) return { by: "no-entry" };
+  if (field === undefined) return { by: "no-entry" };
 
-  const after = afterOf(entry);
+  const after = dateOf(field.value);
 
   if (after !== null) return { by: "topology", after };
   // Of the class of a control plane alone: a MachineDeployment has the date of its own entry (F7).
@@ -174,20 +195,21 @@ export function dateSetByOf(object: KubeObjectData, kind: RestartedKind, cluster
     : { by: "unset-topology" };
 }
 
-/** The item of the topology that a MachineDeployment is made from, by its name and never by its index. */
-function workersOf(object: KubeObjectData, topology: Fields): Fields | undefined {
-  const { list, nameLabel } = MACHINE_DEPLOYMENT_WORKERS;
-  const name = labelOf(object, nameLabel);
-
-  if (name === undefined) return undefined;
-  return listOf(fieldsOf(topology.workers)?.[list])
-    .map(fieldsOf)
-    .find((item) => textOf(item?.name) === name);
+/** The date of an object in the topology of its Cluster, set or not; undefined when that has no entry for it (P2). */
+function fieldOf(object: KubeObjectData, kind: RestartedKind, cluster: KubeObjectData): FieldOfTopology | undefined {
+  return kind === "KubeadmControlPlane"
+    ? fieldOfControlPlane(cluster, ROLLOUT_AFTER)
+    : fieldOfEntry(object, MACHINE_DEPLOYMENT_WORKERS, cluster, ROLLOUT_AFTER);
 }
 
-/** `rollout.after` of a spec or of an entry of a topology as written, null for one that is not set. */
+/** `spec.rollout.after` of an object as written, null for one that is not set. */
 function afterOf(spec: unknown): string | null {
-  return textOf(fieldsOf(fieldsOf(spec)?.rollout)?.after) || null;
+  return dateOf(fieldsOf(fieldsOf(spec)?.rollout)?.after);
+}
+
+/** A date as written, null for one that is not set, or that is no text. */
+function dateOf(value: unknown): string | null {
+  return textOf(value) || null;
 }
 
 /** The Machines of a MachineDeployment, through its MachineSets, whose creation is the one compared (F2). */
@@ -284,42 +306,64 @@ export function restartOf(
   /** By the clock of the API server, in milliseconds. */
   now: number,
 ): Restart {
-  const { kind } = row;
+  const { kind, setBy } = row;
+  const read = typeof cluster === "object" ? cluster.object : undefined;
   const restarted: RestartedObject = {
     kind,
     namespace: namespaceOf(object) ?? "",
     name: nameOf(object) ?? "",
-    cluster: typeof cluster === "object" ? nameOf(cluster.object) : textOf(fieldsOf(object.spec)?.clusterName),
+    cluster: read !== undefined ? nameOf(read) : textOf(fieldsOf(object.spec)?.clusterName),
   };
 
-  // First of all: an object with no button gains none by being gone or deleted.
-  if (row.setBy.by === "topology") return { state: "none", object: restarted };
+  const topology = setBy.by === "topology" && read !== undefined ? topologyFactsOf(read, row.clusterStatus) : undefined;
+  const why = whyOff(object, row, read, topology, machines, now);
 
-  const why = whyOff(object, row, cluster, machines, now);
+  if (why !== undefined) {
+    const clusterNotFound = cluster === "not-found" && why === RESTART_WORDS.clusterNotRead;
 
-  if (why !== undefined) return { state: "off", object: restarted, why, gone: false };
+    return { state: "off", object: restarted, why, gone: false, ...(clusterNotFound ? { clusterNotFound } : {}) };
+  }
+
+  const facts = factsOf(object, row, read, machines, now);
+
+  if (setBy.by !== "topology") {
+    return {
+      state: "offered",
+      object: restarted,
+      target: writeTargetOf(object, kind, RESOURCES[kind]),
+      from: afterOf(object.spec),
+      facts,
+    };
+  }
+
+  const field = read === undefined ? undefined : fieldOf(object, kind, read);
+
+  // The row found the entry in the same Cluster: this is for a caller whose two answers are of two reads.
+  if (field === undefined || topology === undefined) {
+    return { state: "off", object: restarted, why: RESTART_WORDS.noTopologyEntry, gone: false };
+  }
   return {
     state: "offered",
     object: restarted,
-    target: writeTargetOf(object, kind, RESOURCES[kind]),
-    from: afterOf(object.spec),
-    facts: factsOf(object, row, cluster, machines, now),
+    target: field.target,
+    from: setBy.after,
+    facts: { ...facts, topology },
+    place: field.place,
   };
 }
 
-/** The first case of "When it is off" that holds (P4). */
+/** The first case of "When it is off" that holds (P4); `topology` is of an object whose date the topology sets. */
 function whyOff(
   object: KubeObjectData,
   { kind, status, setBy }: RestartRow,
-  cluster: MachineClusterInput,
+  cluster: KubeObjectData | undefined,
+  topology: TopologyFacts | undefined,
   machines: RestartedMachines,
   now: number,
 ): string | undefined {
   const spec = fieldsOf(object.spec);
-  const after = afterOf(spec);
-  const start = startOf(after);
 
-  if (isDeleting(object) || (typeof cluster === "object" && isDeleting(cluster.object))) return RESTART_WORDS.deleting;
+  if (isDeleting(object) || (cluster !== undefined && isDeleting(cluster))) return RESTART_WORDS.deleting;
   if (setBy.by === "loading") return RESTART_WORDS.clusterLoading;
   if (setBy.by === "not-read") return RESTART_WORDS.clusterNotRead;
   if (setBy.by === "no-entry") return RESTART_WORDS.noTopologyEntry;
@@ -327,8 +371,15 @@ function whyOff(
   if (isDoing(status, "Paused")) return RESTART_WORDS.paused;
   // The field alone says it: `Paused` of the object stays False.
   if (kind === "MachineDeployment" && spec?.paused === true) return RESTART_WORDS.rolloutsPaused;
-  // A text that is no instant is neither passed nor ahead.
-  if (after !== null && isAhead(start, now)) return RESTART_WORDS.ahead(after);
+  // Its annotation holds the topology alone, and no object of the Cluster.
+  if (topology?.paused === true) return RESTART_WORDS.topologyPaused;
+
+  // That of the topology first, which takes the place of the other. A text that is no instant is neither passed nor ahead.
+  const ahead = [setBy.by === "topology" ? setBy.after : null, afterOf(spec)].find((date) =>
+    isAhead(startOf(date), now),
+  );
+
+  if (typeof ahead === "string") return RESTART_WORDS.ahead(ahead);
   if (spec?.replicas === 0 || (typeof machines === "object" && standing(machines).length === 0)) {
     return RESTART_WORDS.noMachine;
   }
@@ -347,7 +398,7 @@ function standing(machines: readonly RestartedMachine[]): readonly RestartedMach
 function factsOf(
   object: KubeObjectData,
   { kind, status, setBy, clusterStatus, controlPlane }: RestartRow,
-  cluster: MachineClusterInput,
+  cluster: KubeObjectData | undefined,
   machines: RestartedMachines,
   now: number,
 ): RestartFacts {
@@ -355,16 +406,18 @@ function factsOf(
   const counted = typeof machines === "string" ? undefined : standing(machines);
   const template = kind === "KubeadmControlPlane" ? spec?.machineTemplate : spec?.template;
   const version = kind === "KubeadmControlPlane" ? spec?.version : fieldsOf(fieldsOf(spec?.template)?.spec)?.version;
-  const wanted = typeof cluster === "object" ? fieldsOf(fieldsOf(cluster.object.spec)?.topology)?.version : undefined;
-  const last = lastManagerOf(object, "rolloutAfter");
-  const start = startOf(afterOf(spec));
-  const passed = isAhead(start, now) ? undefined : start?.instant;
-  // Never new, whatever the cluster still says of them in the second after a restart (F2, F12).
-  const isOlder = ({ created }: RestartedMachine) => passed !== undefined && created !== undefined && created < passed;
+  const wanted = fieldsOf(fieldsOf(cluster?.spec)?.topology)?.version;
+  const last = lastWriterOf(object, kind, setBy, cluster);
+  const own = afterOf(spec);
+  // The line is about the date that is written over, which the object may not have yet.
+  const isOlder = isFromBefore(setBy.by === "topology" ? setBy.after : own, now);
+  // Never new, whatever the cluster still says of them in the second after a restart (F2, F12): by the date that the
+  // object has, the one that the rollout began with.
+  const isLeft = isFromBefore(own, now);
 
   return {
     machines: counted?.length,
-    made: counted?.filter((machine) => machine.isNew && !isOlder(machine)).length,
+    made: counted?.filter((machine) => machine.isNew && !isLeft(machine)).length,
     older: counted?.filter(isOlder).length ?? 0,
     replicas: replicasOf(object),
     strategy: strategyOf(object, kind),
@@ -374,10 +427,35 @@ function factsOf(
     controlPlane: kind === "KubeadmControlPlane" ? unhealthyWord(status) : activityWord(controlPlane),
     nodeDrainSeconds: templateFieldsOf(template).nodeDrainTimeoutSeconds,
     writers: [
+      ...(setBy.by === "topology" ? [RESTART_WORDS.setByTopology(kind)] : []),
       ...(setBy.by === "unset-topology" ? [RESTART_WORDS.unsetByTopology] : []),
       ...(last === undefined ? [] : [RESTART_WORDS.lastManager(last)]),
     ],
   };
+}
+
+/** Whether a Machine was created before a date that has passed. */
+function isFromBefore(date: string | null, now: number): (machine: RestartedMachine) => boolean {
+  const start = startOf(date);
+  const passed = isAhead(start, now) ? undefined : start?.instant;
+
+  return ({ created }) => passed !== undefined && created !== undefined && created < passed;
+}
+
+/** The last manager of the date where it is written: of the object, or of its place in the topology (G3). */
+function lastWriterOf(
+  object: KubeObjectData,
+  kind: RestartedKind,
+  setBy: DateSetBy,
+  cluster: KubeObjectData | undefined,
+): string | undefined {
+  if (setBy.by !== "topology" || cluster === undefined) return lastManagerOf(object, "rolloutAfter");
+  if (kind === "KubeadmControlPlane") return lastManagerOf(cluster, "topologyControlPlaneRolloutAfter");
+
+  const { list, nameLabel } = MACHINE_DEPLOYMENT_WORKERS;
+  const name = labelOf(object, nameLabel);
+
+  return name === undefined ? undefined : lastManagerOfEntry(cluster, list, name, "rolloutAfter");
 }
 
 /** The health of a control plane that is not Healthy, as a word in a sentence. */
@@ -391,33 +469,34 @@ function activityWord(status: ObjectStatus | undefined): string | undefined {
 }
 
 /** The same restart once the object left the store: off, and gone. */
-export function goneRestart(restart: Restart): Restart {
-  if (restart.state === "none") return restart;
-
-  const { object } = restart;
-
+export function goneRestart({ object }: Restart): Restart {
   return { state: "off", object, why: RESTART_WORDS.gone(object.kind), gone: true };
 }
 
-/** What a restart writes, and what the confirmation says of it (P5, P6). */
-export function restartPlanOf(restart: Restart, clock: "server" | "computer"): RestartPlan {
-  // It was offered as the confirmation opened, and is not any more.
-  if (restart.state !== "offered") {
-    const why = restart.state === "off" ? restart.why : RESTART_WORDS.setByTopologyNow;
-
-    return {
-      ...(restart.state === "off" && restart.gone ? { gone: why } : { problem: why }),
-      writes: [],
-      then: [],
-      others: [],
-      notUndone: [],
-      confirm: RESTART_WORDS.button,
-      accepted: "",
-      acceptedLate: "",
-    };
+/**
+ * What a restart writes, and what the confirmation says of it (P5, P6). `opened` is the restart as the confirmation
+ * opened: one whose date is in another place by now is a problem, never a silent change of target.
+ */
+export function restartPlanOf(restart: Restart, clock: "server" | "computer", opened: Restart = restart): RestartPlan {
+  if (restart.state === "off") {
+    // It was there as the confirmation opened: a button that is off from the start says only that it was not read.
+    if (restart.clusterNotFound === true && opened.state === "offered") {
+      return emptyPlan({ gone: RESTART_WORDS.gone("Cluster") });
+    }
+    // The date that the topology gave a control plane stays on it until the topology takes it off, and reads as one of
+    // the class until then: the confirmation knew whose it is.
+    if (opened.state === "offered" && opened.place !== undefined && restart.why === RESTART_WORDS.setByClass) {
+      return emptyPlan({ problem: RESTART_WORDS.notSetByTopologyNow });
+    }
+    return emptyPlan(restart.gone ? { gone: restart.why } : { problem: restart.why });
+  }
+  if (opened.state === "offered" && opened.place?.label !== restart.place?.label) {
+    return emptyPlan({
+      problem: restart.place === undefined ? RESTART_WORDS.notSetByTopologyNow : RESTART_WORDS.setByTopologyNow,
+    });
   }
 
-  const { object, target, from, facts } = restart;
+  const { object, target, from, facts, place } = restart;
   const { kind, name } = object;
   const onDelete = facts.strategy.type === "on-delete";
 
@@ -426,9 +505,7 @@ export function restartPlanOf(restart: Restart, clock: "server" | "computer"): R
       {
         verb: "patch",
         target,
-        guards: [],
-        path: "/spec/rollout/after",
-        label: "spec.rollout.after",
+        ...(place ?? OWN_DATE),
         from,
         to: SERVER_NOW,
       },
@@ -441,6 +518,7 @@ export function restartPlanOf(restart: Restart, clock: "server" | "computer"): R
       ...(facts.beforeItsUpgrade
         ? [onDelete ? RESTART_WORDS.beforeItsUpgradeOnDelete(kind) : RESTART_WORDS.beforeItsUpgrade(kind)]
         : []),
+      ...topologyWords(kind, facts.topology, onDelete),
       ...(facts.controlPlane === undefined
         ? []
         : [
@@ -457,6 +535,37 @@ export function restartPlanOf(restart: Restart, clock: "server" | "computer"): R
     accepted: onDelete ? RESTART_WORDS.acceptedOnDelete(name) : RESTART_WORDS.accepted(facts.machines, kind, name),
     acceptedLate: RESTART_WORDS.acceptedLate(kind, name),
   };
+}
+
+/** A confirmation that writes nothing any more. */
+function emptyPlan(why: Pick<RestartPlan, "problem" | "gone">): RestartPlan {
+  return {
+    ...why,
+    writes: [],
+    then: [],
+    others: [],
+    notUndone: [],
+    confirm: RESTART_WORDS.button,
+    accepted: "",
+    acceptedLate: "",
+  };
+}
+
+/** What holds the date in the topology before the object has it; under OnDelete nothing starts by itself then (F11). */
+function topologyWords(kind: RestartedKind, topology: TopologyFacts | undefined, onDelete: boolean): readonly string[] {
+  if (topology === undefined) return [];
+
+  const { upgrading, deferred, failing } = topology;
+  const words: string[] = [];
+
+  // One that is deferred is Upgrading too, and says more.
+  if (deferred) {
+    words.push(onDelete ? RESTART_WORDS.upgradeDeferredOnDelete(kind) : RESTART_WORDS.upgradeDeferred(kind));
+  } else if (upgrading) {
+    words.push(onDelete ? RESTART_WORDS.topologyUpgradingOnDelete(kind) : RESTART_WORDS.topologyUpgrading(kind));
+  }
+  if (failing) words.push(onDelete ? RESTART_WORDS.topologyFailingOnDelete : RESTART_WORDS.topologyFailing);
+  return words;
 }
 
 /** Whether a moment with no Machine available is allowed (F10), or the one member of a control plane goes (P6). */
@@ -505,6 +614,10 @@ export function rolloutAfterRowOf(
 ): RolloutAfterRow {
   const start = startOf(fieldsOf(fieldsOf(object.spec)?.rollout)?.after);
   const passed = start?.instant !== undefined && !isAhead(start, now + ahead);
+  // Once that of the topology has passed the button goes on, though the words of the row stay.
+  const waits = [start, setBy.by === "topology" ? startOf(setBy.after) : undefined].flatMap((each) =>
+    each?.instant !== undefined && isAhead(each, now + ahead) ? [each.instant - ahead] : [],
+  );
 
   return {
     date: start === undefined ? undefined : { time: start.time, passed },
@@ -517,7 +630,7 @@ export function rolloutAfterRowOf(
       RESTART_WORDS.note,
       ...(strategyOf(object, kind).type === "on-delete" ? [RESTART_WORDS.noteOnDelete] : []),
     ],
-    at: start?.instant === undefined || passed ? undefined : start.instant - ahead,
+    at: waits.length === 0 ? undefined : Math.min(...waits),
   };
 }
 

@@ -444,3 +444,57 @@ describe("the last manager of a number of a topology", () => {
     expect(lastOf({ ...applied, time: "2026-01-01T00:00:09Z" }, ours)).toBe("a-pipeline");
   });
 });
+
+// The date that a topology asks for (SPEC-0020, G3 of SPEC-0018).
+describe("the last manager of a date of a topology", () => {
+  const DATE = { "f:rollout": { "f:after": {} } };
+  const TOPOLOGY = (fields: unknown) => ({ "f:spec": { "f:topology": fields } });
+  const entry = (name: string, fields: unknown, list = "f:machineDeployments") =>
+    TOPOLOGY({ "f:workers": { [list]: { [`k:{"name":"${name}"}`]: fields } } });
+  const clusterWith = (...writes: unknown[]) =>
+    objectOf(
+      "cluster.x-k8s.io",
+      "Cluster",
+      writes.map((fieldsV1, index) => ({
+        manager: `pipeline-${index}`,
+        operation: "Update",
+        fieldsV1,
+        time: `2026-01-01T00:00:0${index}Z`,
+      })),
+    );
+  const dateOf = (...writes: unknown[]) =>
+    lastManagerOfEntry(clusterWith(...writes), "machineDeployments", "md-0", "rolloutAfter");
+  const ofControlPlane = (...writes: unknown[]) =>
+    lastManagerOf(clusterWith(...writes), "topologyControlPlaneRolloutAfter");
+
+  it("is who wrote the date of that entry, and nobody who wrote another field, or another entry", () => {
+    expect(
+      dateOf(
+        entry("md-0", DATE),
+        entry("md-0", { "f:replicas": {} }),
+        entry("md-0", { "f:rollout": { "f:strategy": {} } }),
+        entry("md-1", DATE),
+        entry("md-0", DATE, "f:machinePools"),
+        TOPOLOGY({ "f:controlPlane": DATE }),
+        { "f:spec": DATE },
+      ),
+    ).toBe("pipeline-0");
+  });
+
+  it("is, of the control plane, that of its own date", () => {
+    expect(
+      ofControlPlane(
+        TOPOLOGY({ "f:controlPlane": DATE }),
+        TOPOLOGY({ "f:controlPlane": { "f:replicas": {} } }),
+        entry("md-0", DATE),
+        { "f:spec": DATE },
+      ),
+    ).toBe("pipeline-0");
+  });
+
+  it("leaves the number the one that is asked with no field named", () => {
+    const cluster = clusterWith(entry("md-0", { "f:replicas": {} }), entry("md-0", DATE));
+
+    expect(lastManagerOfEntry(cluster, "machineDeployments", "md-0")).toBe("pipeline-0");
+  });
+});

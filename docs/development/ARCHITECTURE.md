@@ -811,9 +811,14 @@ whose one `broadcast` has no argument.
   on a KubeadmControlPlane. Who sets the date, whether the object may be restarted,
   what is written, what the confirmation says and what the row Rollout after
   counts are pure functions of `src/common/views/restarting.ts`, over what the
-  view has read already: no read is added for them. What it has in common with
-  any action on an object with Machines, the target of the request, the deletion,
-  an activity of the status model and the words of the drain, is in
+  view has read already: no read is added for them. Where the topology sets the
+  date, the target of the write is the Cluster, and its `place` is the field in the
+  topology, as for the scaling: `fieldOfEntry`, which finds an entry by its name at
+  each render, and `fieldOfControlPlane` give the target, the place and the value to
+  both. When the place changes while the confirmation is open, the plan has a problem
+  and no write (P2, P4). What it has in common with
+  any action on an object with Machines, those two functions, the target of the
+  request, the deletion, an activity of the status model and the words of the drain, is in
   `src/common/views/action-facts.ts`. The row is `RolloutAfterItem` of
   `src/renderer/details/rollout-after.tsx`, the same for both kinds, and its button
   is `RestartButton` of `src/renderer/details/restart-button.tsx` over

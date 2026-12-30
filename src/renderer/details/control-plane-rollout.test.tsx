@@ -49,8 +49,30 @@ const ROLLOUT: ControlPlaneRollout = {
   strategy: { type: "RollingUpdate", surge: { text: "max surge 1", tooltip: ["what the surge does"] } },
   after: { date: undefined, count: undefined, asked: undefined, tooltip: ["what it rolls"], at: undefined },
   restarting: {
-    state: "none",
+    state: "offered",
     object: { kind: "KubeadmControlPlane", namespace: "default", name: "cp", cluster: "some-cluster" },
+    target: {
+      group: "controlplane.cluster.x-k8s.io",
+      version: "v1beta2",
+      resource: "kubeadmcontrolplanes",
+      kind: "KubeadmControlPlane",
+      namespace: "default",
+      name: "cp",
+      uid: "of-cp",
+    },
+    from: null,
+    facts: {
+      machines: 3,
+      made: 0,
+      older: 0,
+      replicas: 3,
+      strategy: { type: "rolling", surge: 1, unavailable: 0 },
+      rollingOut: false,
+      beforeItsUpgrade: false,
+      controlPlane: undefined,
+      nodeDrainSeconds: undefined,
+      writers: [],
+    },
   },
   upToDate: { text: "3 of 3 Machines", tooltip: ["what holds a rollout"] },
   notUpToDate: { state: "read", rows: [] },
@@ -81,6 +103,8 @@ function valueOf(end: string): string | null | undefined {
 }
 const tooltipOf = (end: string) =>
   [...screen.getByTestId(id(end)).querySelectorAll(".value [hidden] > *")].map((each) => each.textContent);
+// The words of the row Rollout after, without the button that ends it.
+const dateWords = () => screen.getByTestId(id("rollout-after-value")).textContent;
 // The names of the rows of a section, in their order.
 const labels = () => [...document.querySelectorAll("[data-drawer-item-name]")].map((name) => name.textContent);
 
@@ -101,7 +125,7 @@ describe("Rollout (SPEC-0011, The details, 6; P12)", () => {
 
     expect(within(screen.getByTestId(id("section-rollout"))).getByText("Rollout").tagName).toBe("H6");
     expect(labels()).toEqual(["Strategy", "Rollout after", "Up to date"]);
-    expect(valueOf("rollout-after")).toBe("not set");
+    expect(dateWords()).toBe("not set");
     expect(valueOf("rollout-strategy")).toBe("RollingUpdate, max surge 1");
     expect(tooltipOf("rollout-strategy")).toEqual(["what the surge does"]);
     expect(valueOf("rollout-up-to-date")).toBe("3 of 3 Machines");
@@ -122,7 +146,7 @@ describe("Rollout (SPEC-0011, The details, 6; P12)", () => {
     rollout({ after: { ...ROLLOUT.after, date: { time: time(offset), passed } } });
 
     expect(labels()).toEqual(["Strategy", "Rollout after", "Up to date"]);
-    expect(valueOf("rollout-after")).toBe(`${time(offset).text}${end}`);
+    expect(dateWords()).toBe(`${time(offset).text}${end}`);
     expect(tooltipOf("rollout-after")).toEqual(["what it rolls"]);
   });
 

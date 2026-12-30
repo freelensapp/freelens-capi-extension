@@ -682,7 +682,8 @@ variable (SPEC-0006, P4, P16).
   <instant>, which this MachineDeployment does not have yet.". The tooltip is "The
   Machines created before this instant are replaced once it has passed.", and
   under `OnDelete` also "Each is replaced only once it is deleted.". The row ends
-  with the button "Restart rollout" ("Actions"; SPEC-0020, P1, P7). The row
+  with the button "Restart rollout", also while the topology sets the date
+  ("Actions"; SPEC-0020, P1, P7). The row
   "Rollouts" is always there. It reads "not paused", or "paused by spec.paused"
   while `spec.paused` is true, also with no rollout pending (SPEC-0009, P9), and
   ends with the button "Pause rollouts" or "Resume rollouts" ("Actions";
@@ -3369,17 +3370,15 @@ and a part, a state or a box that an action does not give is not there.
   which tells apart the buttons of the parts of a topology. In Parts too it is the
   name of the object, and that of the entry for a part with no object.
   It has three states:
-  - **on**, when it can be written: in the object or, for "Scale", in the topology
-    of the Cluster when that sets the number;
+  - **on**, when it can be written: in the object or, for "Scale" and for "Restart
+    rollout", in the topology of the Cluster when that sets the number or the date;
   - **off**, when nothing can be written from there now, as while the object is
     being deleted or its Cluster was not read: it keeps its place and its stop of
     Tab, with `aria-disabled`, its frame is dashed, and its reason is its tooltip,
     on hover and on focus, and its description for a screen reader, as "Its
     MachineDeployment sets this number back. Scale the MachineDeployment.";
-  - **not there**: for "Restart rollout" when the topology of the Cluster sets the
-    date, since the row says so already and its link opens the Cluster; for "Scale"
-    on a control plane of another provider whose kind keeps no number to write, or
-    whose definition was not read.
+  - **not there**: for "Scale" on a control plane of another provider whose kind
+    keeps no number to write, or whose definition was not read.
 - **The form of a number** (SPEC-0018, P5) is one field, focused and selected as
   it opens, which starts at the number of now, with "3 now" beside it, or empty,
   with "not set now". What it refuses is said under the field, tied to it, from
@@ -3397,7 +3396,9 @@ and a part, a state or a box that an action does not give is not there.
   is written in the topology.
 - **When who sets the number changes** while the confirmation is open, it says so
   under the field and writes nothing: what it would write is no longer what it
-  showed. An entry that only moved in its list is followed to its new place.
+  showed. An entry that only moved in its list is followed to its new place. The
+  same holds for the date of a restart, whose words are in the line over the
+  buttons.
 - **A guarded form** is a long one, and departs from that in two ways
   (SPEC-0024, "The confirmation"). Enter in a field sends nothing. A click
   outside does nothing, and Escape closes at once only while nothing was typed:
@@ -3410,8 +3411,8 @@ and a part, a state or a box that an action does not give is not there.
   button off is said in the line over the buttons. The new date is "now" in the
   line of the write. "What happens then" says how many Machines are replaced, how
   many can be more or fewer meanwhile, the drain, a rollout that is on, a date that
-  has passed with Machines from before it, and an upgrade or a control plane that
-  holds the new ones. The part on who else writes
+  has passed with Machines from before it, an upgrade or a control plane that
+  holds the new ones, and what holds the topology that gives the date. The part on who else writes
   is "Who else writes this date". The name is typed when for a while no Machine of
   the MachineDeployment may be available, and for a control plane of one member.
 - **The date of a restart** is that of the API server at the click, by the `Date`
@@ -3666,10 +3667,38 @@ date that the confirmation sent and whose end it could not tell is remembered wh
 it is open: when the object has one of them the restart is accepted, late, and not
 "Changed".
 
+When the topology of the Cluster sets the date, the restart is written there
+(SPEC-0020, P2). The line of the write names the Cluster, and the date of the
+topology with "now" after it: `spec.topology.controlPlane.rollout.after`, or that of
+the entry, by its name, `spec.topology.workers.machineDeployments[md-0].rollout.after`.
+The name that is typed, the title and the notification stay those of the object.
+"Who else writes this date" begins with "The topology of the Cluster sets this
+date, so it is written there, and the topology gives it to the MachineDeployment.",
+and names the last writer of the date in the topology, not on the object. "What
+happens then" says what can hold it there, each line only while it holds:
+
+- "The Cluster is upgrading: the topology can hold the date until the turn of this
+  MachineDeployment, and the restart starts by itself then.";
+- in its place, when that upgrade waits for somebody, "An upgrade of the Cluster is
+  deferred: a MachineDeployment that waits for it gets the date only when somebody
+  lets it go on, and the restart starts by itself then.";
+- "The topology of the Cluster is failing, so the date may wait until that is
+  repaired, and the restart starts by itself then: see its condition
+  TopologyReconciled."
+
+Under `OnDelete`, where nothing starts by itself, each says "and its Machines count
+as out of date then" in the place of "and the restart starts by itself then".
+
 Restart rollout is off for the first of these that holds. When one begins while the
-confirmation is open, its words turn the confirming button off; so does a topology
-that begins to set the date, with "The topology of its Cluster sets this date now,
-and would put it back.", though the button of the row is then no longer there.
+confirmation is open, its words turn the confirming button off. So does a date that
+is set in another place by then, though the button of the row stays on and opens a
+confirmation on the new place: "The topology of its Cluster sets this date now, and
+would put it back.", or "The topology of its Cluster does not set this date any
+more.". A control plane alone, whose date is taken out of the topology, has that button
+off, with the words on the class, until the topology has taken the date off the object
+too. When the Cluster of an object that a topology owns goes meanwhile, the
+confirmation says "The Cluster is not there any more." and writes nothing, while the
+button of the row says that the Cluster was not read.
 
 | When                                                        | Its words                                                                                                                                                                |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -3681,7 +3710,8 @@ and would put it back.", though the button of the row is then no longer there.
 | The class sets the date of a control plane                  | "The class of its Cluster sets this date, and would put it back. Set controlPlane.rollout.after once in the topology of the Cluster, and it can be restarted from here." |
 | The status model says that it is paused                     | "It is paused, by itself or with its Cluster. End the pause first: a restart asked now would start by itself then."                                                      |
 | `spec.paused` of a MachineDeployment is true                | "Its rollouts are paused. Resume them first: a restart asked now would start by itself then."                                                                            |
-| The date is ahead                                           | "A rollout is already set to start at <instant>."                                                                                                                        |
+| The date is of the topology, paused by its annotation       | "The topology of its Cluster is paused. End the pause first: a restart asked now would start by itself then."                                                            |
+| The date of the topology, or else of the object, is ahead   | "A rollout is already set to start at <instant>."                                                                                                                        |
 | `spec.replicas` is 0, or no Machine but those being deleted | "There is no Machine to replace."                                                                                                                                        |
 
 ### Pausing and resuming a Cluster

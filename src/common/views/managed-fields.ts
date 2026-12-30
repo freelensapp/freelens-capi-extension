@@ -58,6 +58,7 @@ export const MANAGED_FIELDS = {
   rolloutAfter: ["f:spec", "f:rollout", "f:after"],
   topologyVersion: ["f:spec", "f:topology", "f:version"],
   topologyControlPlaneReplicas: ["f:spec", "f:topology", "f:controlPlane", "f:replicas"],
+  topologyControlPlaneRolloutAfter: ["f:spec", "f:topology", "f:controlPlane", "f:rollout", "f:after"],
   markFirst: ["f:metadata", "f:annotations", "f:cluster.x-k8s.io/delete-machine"],
   markRemediate: ["f:metadata", "f:annotations", "f:cluster.x-k8s.io/remediate-machine"],
   markSkip: ["f:metadata", "f:annotations", "f:cluster.x-k8s.io/skip-remediation"],
@@ -76,14 +77,24 @@ function lastOf(entries: readonly EntryOfField[]): string | undefined {
   return entries.find(({ manager, instant }) => instant === entries[0]?.instant && canWriteAgain(manager))?.manager;
 }
 
-// The same, of the number that an entry of the workers of a topology holds, by the name that keys the entry in its list.
+// The fields of an entry of the workers of a topology whose writers are read: the number of a scaling, the date of a
+// restart (SPEC-0020, G3 of SPEC-0018).
+const ENTRY_FIELDS = {
+  replicas: ["f:replicas"],
+  rolloutAfter: ["f:rollout", "f:after"],
+} as const;
+
+// The same, of a field that an entry of the workers of a topology holds, by the name that keys the entry in its list.
 // The key is compared as the object `{"name":"<name>"}` and leaves this module in no form (SPEC-0011, P4).
 export function lastManagerOfEntry(
   cluster: KubeObjectData,
   list: "machineDeployments" | "machinePools",
   name: string,
+  field: keyof typeof ENTRY_FIELDS = "replicas",
 ): string | undefined {
-  return lastOf(entriesOfField(cluster, ["f:spec", "f:topology", "f:workers", `f:${list}`, { name }, "f:replicas"]));
+  const entry = ["f:spec", "f:topology", "f:workers", `f:${list}`, { name }] as const;
+
+  return lastOf(entriesOfField(cluster, [...entry, ...ENTRY_FIELDS[field]]));
 }
 
 // Whether a manager of that name holds a field, as `capi-topology` holds a date of the class (SPEC-0020, F7).

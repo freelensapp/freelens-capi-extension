@@ -4098,6 +4098,41 @@ those that it names, whole, and `kubectl` reads the object back.
     end. The Cluster can read as not available meanwhile, with its API server
     answering, so the step does not compare it before.
 
+The restart of a part whose date the topology of its Cluster sets has modules of its
+own: `restart-topology-steps.ts` for the cluster of the definitions,
+`restart-topology-real-steps.ts` for the real project, and
+`restart-topology-checks.ts`, which `test/restart-topology-checks.test.ts` proves
+without a cluster.
+
+- **`restartTopologySteps`** makes the objects of `healthy` in a namespace of its own,
+  `freelens-capi-actions-restart`. `kubectl` gives the topology its date, and no
+  controller runs, so the object never gets it and the line of the row on the date
+  that the topology asks stays. Each case starts from the spec of the file:
+  - the date in the topology (D2), of the MachineDeployment, then of the control
+    plane of one, whose name is typed with one letter wrong first: one PATCH of the
+    Cluster, with the name of the entry tested for the first, and the object at the
+    same version;
+  - the date that changes while the confirmation is open, then "Go on", and the entry
+    that moves in its list, which the PATCH follows to its new index, with a pause of
+    the topology that begins and ends meanwhile (D4);
+  - the button that is off (D3): a Cluster paused by its annotation, and a date ahead
+    in the topology alone;
+  - the date taken out of the topology while the confirmation is open, which then
+    writes nothing, and put back; and last the Cluster deleted under it.
+- **`realRestartTopologySteps`** (R2), on `freelens-capi-md`: `kubectl` gives the class
+  of its MachineDeployment a strategy that is not the default, `maxSurge` `30%`, since a
+  default that is lost comes back by itself. Then it gives the entry of that
+  MachineDeployment a date, which starts a rollout, and once the first new Machine is
+  there the view restarts it. The confirmation counts what that rollout has made, the
+  PATCH is of the Cluster, the date reaches the MachineDeployment, every
+  Machine that was there at the click is replaced within 5 minutes, those new ones
+  included, and the strategy of the class stays as it was. Then the date is taken out of
+  the topology, the MachineDeployment loses it too, and the Machines stay the same. Last
+  the class loses the strategy again.
+
+On a workstation, on 2026-12-30, that restart was over 118 seconds after the click,
+and the strategy of the class was as before (SPEC-0020, "Notes and deviations").
+
 ### The steps of the deletion of a Cluster
 
 The deletion of a Cluster has steps in the two sessions of the actions and one
@@ -4698,8 +4733,8 @@ upgrade with one Machine of the control plane and one worker, 5.3 of them for on
 slow join: 16 minutes for the upgrade, and 20 for the workload cluster to be
 healthy, as in a capture. The containers come and go from the first step to the
 last, so the watches of the frame that a change of the network of the machine
-aborts are left out of the errors for that time. No run has measured these steps
-yet.
+aborts are left out of the errors for that time. On a workstation, on 2026-12-30, the
+workload cluster was healthy after 73 seconds and the upgrade took 135.
 
 ## The walk of the pass before a milestone review
 
@@ -5284,14 +5319,15 @@ itself: quit Freelens dev first ("The command of the pass").
 ### What the steps take
 
 The seconds of each step in the whole runs of 2026-12-28 and 2026-12-29 on the
-hosted runners, which the suite left after them: the fastest and the slowest,
-the runs of a step where a case failed left out, beside its limit. The same
-steps take up to twice as long from one machine to the next.
+hosted runners, and in that of 2026-12-30 on a workstation, which the suite left
+after them: the fastest and the slowest, the runs of a step where a case failed
+left out, beside its limit. The same steps take up to twice as long from one
+machine to the next.
 
 | Step                    | Fastest | Slowest | Limit |
 | ----------------------- | ------: | ------: | ----: |
 | `views`                 |     328 |     560 |  1500 |
-| `walk`                  |     990 |    1577 |  2520 |
+| `walk`                  |     928 |    1577 |  2520 |
 | `machines`              |      47 |      86 |   900 |
 | `machine-deployments`   |      74 |     132 |   600 |
 | `machine-pools`         |      32 |      61 |   600 |
@@ -5303,7 +5339,7 @@ steps take up to twice as long from one machine to the next.
 | `ip-addresses`          |      29 |      59 |   480 |
 | `cluster-resource-sets` |      28 |      51 |   300 |
 | `health-checks`         |      91 |     189 |   600 |
-| `actions`               |     674 |     812 |  1800 |
+| `actions`               |     674 |     891 |  1800 |
 | `large`                 |     140 |     300 |  2100 |
 | `tests`                 |     263 |     279 |   900 |
 | `sessions`              |    2846 |    2846 |  9000 |
@@ -6292,6 +6328,24 @@ writes an annotation, `freelens-capi-actions-restart`, on the entry of that
 MachineDeployment in the topology of the Cluster, and takes it away, also when a
 check failed. A run that is killed inside a rollout leaves it running, and the
 controllers bring it to its end.
+
+The steps of a date that the topology sets write on the cluster of the definitions in
+one namespace more, `freelens-capi-actions-restart`, which goes at their end, also
+when one failed. Through `kubectl` they write there the objects of `healthy`, the date
+of the topology, an entry before that of the MachineDeployment and the annotation
+`cluster.x-k8s.io/paused` of the Cluster, and last they take the finalizers of that
+Cluster away and delete it, what it owns left. The frame
+sends a PATCH of a date in the topology of that Cluster for each confirmation that a
+step confirms, and the questions about a permission.
+
+On the real project `kubectl` writes a date in the entry of the MachineDeployment in
+the topology of `freelens-capi-md`, the frame writes it once more, and `kubectl` takes
+the `rollout` out of that entry, also when a check failed. The Machines of that
+MachineDeployment are new ones twice. `kubectl` also gives the class of that entry, in
+its ClusterClass, a `rollout` with a strategy, and takes it away in the same way: every
+Cluster of that class has the strategy meanwhile, which replaces no Machine. A run that
+is killed can leave the strategy in the class, and the date in the topology: the next
+restart from the views is then written there too.
 
 ### The writes of the steps of the deletion of a Cluster
 

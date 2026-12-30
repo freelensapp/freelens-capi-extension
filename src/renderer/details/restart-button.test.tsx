@@ -46,7 +46,22 @@ const OFFERED: OfferedRestart = {
     writers: [],
   },
 };
-const NONE: Restart = { state: "none", object: OBJECT };
+const LIST = "/spec/topology/workers/machineDeployments";
+const LABEL = "spec.topology.workers.machineDeployments[md-0].rollout.after";
+
+// The same object where the topology of its Cluster sets the date, in the entry at that index.
+function inTopology(index = 0): OfferedRestart {
+  return {
+    ...OFFERED,
+    target: { ...OFFERED.target, resource: "clusters", kind: "Cluster", name: "md", uid: "uid-md" },
+    place: {
+      guards: [{ path: `${LIST}/${index}/name`, value: "md-0" }],
+      path: `${LIST}/${index}/rollout/after`,
+      label: LABEL,
+    },
+    facts: { ...OFFERED.facts, topology: { paused: false, upgrading: false, deferred: false, failing: false } },
+  };
+}
 
 function off(why: string, gone = false): Restart {
   return { state: "off", object: OBJECT, why, gone };
@@ -76,9 +91,11 @@ const methods = () => host.requests.map(({ method }) => method);
 
 beforeEach(() => {
   host.reset();
-  host.answer.mockImplementation(({ method }) => {
+  host.answer.mockImplementation(({ method, url }) => {
     if (method === "POST") return { status: 201, body: { status: { allowed: true } }, date: HEADER };
-    if (method === "PATCH") return { status: 200, body: { metadata: { uid: "uid-md-0" } }, date: HEADER };
+    if (method === "PATCH") {
+      return { status: 200, body: { metadata: { uid: url === PATH ? "uid-md-0" : "uid-md" } }, date: HEADER };
+    }
     throw new Error(`no answer for ${method}`);
   });
 });
@@ -109,9 +126,11 @@ describe("the clock that the confirmation names (SPEC-0020, The clock)", () => {
 });
 
 describe("the button (SPEC-0020, P1, P4)", () => {
-  it("is not there for an object whose date the topology of its Cluster sets", () => {
-    show(NONE);
-    expect(screen.getByTestId("row").innerHTML).toBe("");
+  it("is on, and named after the object, where the topology of its Cluster sets the date", () => {
+    show(inTopology());
+    expect(screen.getByRole("button", { name: "Restart rollout of MachineDeployment md-0" })).toBe(button());
+    expect(button().getAttribute("aria-disabled")).toBeNull();
+    expect(host.requests).toEqual([]);
   });
 
   it("says what it restarts to who hears it alone, and asks nothing of the cluster", () => {
@@ -187,6 +206,102 @@ describe("the confirmation (SPEC-0020, P5)", () => {
   });
 });
 
+describe("the confirmation where the topology sets the date (SPEC-0020, P2, P10)", () => {
+  const CLUSTER_PATH = "/apis/cluster.x-k8s.io/v1beta2/namespaces/default/clusters/md";
+  const operationsAt = (index: number) => [
+    { op: "test", path: "/metadata/uid", value: "uid-md" },
+    { op: "test", path: `${LIST}/${index}/name`, value: "md-0" },
+    { op: "test", path: `${LIST}/${index}/rollout/after`, value: OLD },
+    { op: "replace", path: `${LIST}/${index}/rollout/after`, value: "2026-12-28T15:20:31Z" },
+  ];
+
+  it("asks who may patch the Cluster, and says what is written there", async () => {
+    show(inTopology());
+    await press();
+    expect(host.requests).toMatchObject([
+      {
+        method: "POST",
+        body: {
+          spec: {
+            resourceAttributes: {
+              verb: "patch",
+              group: "cluster.x-k8s.io",
+              resource: "clusters",
+              namespace: "default",
+              name: "md",
+            },
+          },
+        },
+      },
+    ]);
+    expect(screen.getByRole("dialog", { name: "Restart the rollout of MachineDeployment md-0" })).toBe(dialog());
+    expect(dialog()?.textContent).toContain(`PATCH Cluster default/md${LABEL}: ${OLD} -> now`);
+  });
+
+  it("is off for who may not patch the Cluster, which it names", async () => {
+    host.answer.mockReturnValue({ status: 201, body: { status: { allowed: false } }, date: HEADER });
+    show(inTopology());
+    await press();
+    expect(confirm().disabled).toBe(true);
+    expect(said().textContent).toContain("patch clusters");
+    expect(said().textContent).not.toContain("machinedeployments");
+  });
+
+  it("sends one request to the Cluster, and names the MachineDeployment in the notification", async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 28, 15, 20, 31), toFake: ["Date"] });
+    show(inTopology());
+    await press();
+    await act(async () => confirm().click());
+    expect(host.requests.slice(1)).toEqual([
+      {
+        cluster: "frame-cluster",
+        method: "PATCH",
+        url: CLUSTER_PATH,
+        headers: { "content-type": "application/json-patch+json" },
+        body: operationsAt(0),
+      },
+    ]);
+    expect(host.notifications).toEqual([
+      {
+        kind: "ok",
+        message: "Asked to replace the 3 Machines of MachineDeployment md-0. Its details show how far it is.",
+      },
+    ]);
+  });
+
+  it("writes at the index that the entry has by now, with nothing to take again", async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 28, 15, 20, 31), toFake: ["Date"] });
+
+    const { becomes } = show(inTopology());
+
+    await press();
+    await becomes(inTopology(1));
+    expect([said().textContent, confirm().disabled]).toEqual(["", false]);
+    await act(async () => confirm().click());
+    expect(host.requests.at(-1)).toMatchObject({ method: "PATCH", url: CLUSTER_PATH, body: operationsAt(1) });
+  });
+
+  it.each<[string, Restart, string, string]>([
+    ["sets the date no more", OFFERED, "input-refused", "The topology of its Cluster does not set this date any more."],
+    [
+      "went with its Cluster",
+      {
+        ...off("Its Cluster was not read, so who sets this date is not known."),
+        clusterNotFound: true,
+      } as Restart,
+      "gone",
+      "The Cluster is not there any more.",
+    ],
+  ])("writes nothing once the topology %s", async (_what, next, state, words) => {
+    const { becomes } = show(inTopology());
+
+    await press();
+    await becomes(next);
+    expect([said().dataset.state, said().textContent, confirm().disabled]).toEqual([state, words, true]);
+    expect(methods()).toEqual(["POST"]);
+  });
+});
+
 describe("an open confirmation follows the object (SPEC-0020, P4, P8)", () => {
   it("stops at another date, and goes on from it", async () => {
     const { becomes } = show(OFFERED);
@@ -209,8 +324,8 @@ describe("an open confirmation follows the object (SPEC-0020, P4, P8)", () => {
       "The MachineDeployment is not there any more.",
     ],
     [
-      "is there no more, since the topology sets the date now",
-      NONE,
+      "is of a date that the topology sets now",
+      inTopology(),
       "input-refused",
       "The topology of its Cluster sets this date now, and would put it back.",
     ],
@@ -237,20 +352,20 @@ describe("an open confirmation follows the object (SPEC-0020, P4, P8)", () => {
     expect(confirm().disabled).toBe(false);
   });
 
-  it("never says of its object what is true of the next one, which has no button", async () => {
+  it("never says of its object what is true of the next one, whose date the topology sets", async () => {
     const { becomes } = show(OFFERED);
 
     await press();
-    await becomes({ state: "none", object: { ...OBJECT, name: "md-1" } });
+    await becomes({ ...inTopology(1), object: { ...OBJECT, name: "md-1" } });
     expect(dialog()?.textContent).toContain(`default/md-0spec.rollout.after: ${OLD} -> now`);
     expect([said().textContent, confirm().disabled]).toEqual(["", false]);
   });
 
-  it("never passes to it, not even after one with no button", async () => {
+  it("never passes to it, not even after the topology set the date of its own", async () => {
     const { becomes } = show(OFFERED);
 
     await press();
-    await becomes(NONE);
+    await becomes(inTopology());
     await becomes({ ...OFFERED, object: { ...OBJECT, name: "md-1" }, target: { ...OFFERED.target, name: "md-1" } });
     expect(said().textContent).toBe("The topology of its Cluster sets this date now, and would put it back.");
     expect(confirm().disabled).toBe(true);

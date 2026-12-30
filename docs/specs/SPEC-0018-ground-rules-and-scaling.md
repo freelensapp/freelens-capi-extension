@@ -1319,3 +1319,17 @@ Amended by SPEC-0019, in its second pull request, for the list of allowed writes
 `ALLOWED_WRITES` has `spec.paused` of `machinedeployments` too, to `true` or taken
 away. A `false` found in the read after a write counts as taken away there as for
 a Cluster.
+
+Amended by SPEC-0020, in its second pull request, for "The modules" and the list of
+allowed writes:
+
+- `ALLOWED_WRITES` has two lines more, both PATCH of `clusters` of
+  `cluster.x-k8s.io`: `/spec/topology/workers/machineDeployments/<n>/rollout/after`,
+  under the guard on the name of the entry (G2), and
+  `/spec/topology/controlPlane/rollout/after`. With those of its first pull request
+  the restart has four.
+- The field of a part in the topology, with the target of its write, its place and its
+  value, comes from `fieldOfEntry` and `fieldOfControlPlane` of
+  `src/common/views/action-facts.ts`, which the scaling and the restart call. What a
+  scaling writes and says does not change.
+- `lastManagerOfEntry` follows the date of an entry too, when it is asked for it (G3).

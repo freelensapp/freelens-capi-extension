@@ -171,28 +171,40 @@ export function dateWriterOf(object: KubeObject): { readonly manager: string; re
   return last === undefined ? undefined : { manager: String(last.manager), time: String(last.time) };
 }
 
-/** How far the date may be from the time that the API server gives its write (D1). */
-export const CLOCK_SECONDS = 5;
+// How far the date may be from the time that the API server gives its write (D1).
+const CLOCK_SECONDS = 5;
 
 /**
- * What is wrong with the date that a restart left on an object: one that is not of whole seconds in UTC, one that the
- * frame did not write, and one that is not within five seconds of the time of its write (SPEC-0020, P3, D1).
+ * What is wrong with a date and with those that the managed fields say wrote it, on an object or in a topology: one that
+ * is not of whole seconds in UTC, one that nobody or another than the frame wrote, and one that is not within five
+ * seconds of the time of its write (SPEC-0020, P3, D1).
  */
+export function writtenDateProblems(
+  date: string,
+  writers: readonly { readonly manager: string; readonly time: string }[],
+): string[] {
+  return [
+    ...(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(date) ? [] : [`${date} is not of whole seconds in UTC`]),
+    ...(writers.length === 0 ? [`nobody is the manager of the date ${date}`] : []),
+    ...writers.flatMap(({ manager, time }) => {
+      const apart = Math.abs(Date.parse(date) - Date.parse(time)) / 1000;
+
+      return [
+        // The name under which the API server keeps what the frame writes (SPEC-0018, G3).
+        ...(manager === "Freelens" ? [] : [`${manager} wrote the date, not Freelens`]),
+        ...(apart <= CLOCK_SECONDS ? [] : [`${date} is ${apart} s from the time of its write, ${time}`]),
+      ];
+    }),
+  ];
+}
+
+/** What is wrong with the date that a restart left on an object, whose writer is the last one (SPEC-0020, P3, D1). */
 export function dateProblems(object: KubeObject): string[] {
   const date = dateOf(object);
   const writer = dateWriterOf(object);
 
   if (date === null) return ["the object has no date"];
-  if (writer === undefined) return [`nobody is the manager of the date ${date}`];
-
-  const apart = Math.abs(Date.parse(date) - Date.parse(writer.time)) / 1000;
-
-  return [
-    ...(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(date) ? [] : [`${date} is not of whole seconds in UTC`]),
-    // The name under which the API server keeps what the frame writes (SPEC-0018, G3).
-    ...(writer.manager === "Freelens" ? [] : [`${writer.manager} wrote the date, not Freelens`]),
-    ...(apart <= CLOCK_SECONDS ? [] : [`${date} is ${apart} s from the time of its write, ${writer.time}`]),
-  ];
+  return writtenDateProblems(date, writer === undefined ? [] : [writer]);
 }
 
 /** The fields of the spec of an object that changed, by their paths, but the date (D1: "every other field"). */

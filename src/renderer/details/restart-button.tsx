@@ -24,21 +24,20 @@ export interface RestartButtonProps {
   readonly restarting: Restart;
 }
 
-/** The button, on, or off with why; nothing where there is none (P4). */
+/** The button, on, or off with why (P4). */
 export function RestartButton({ restarting }: RestartButtonProps): ReactElement {
-  // With no button too, the confirmation that is open has to say that the topology sets the date now.
   return (
     <ActionButton<Restart, undefined>
       label={RESTART_WORDS.button}
       testId={RESTART_BUTTON}
-      button={restarting.state === "none" ? undefined : buttonOf(restarting)}
+      button={buttonOf(restarting)}
       value={restarting}
       isSame={isSame}
     />
   );
 }
 
-function buttonOf(restarting: Exclude<Restart, { readonly state: "none" }>): DrawnAction<Restart, undefined> {
+function buttonOf(restarting: Restart): DrawnAction<Restart, undefined> {
   const { object } = restarting;
   const title = RESTART_WORDS.title(object.kind, object.name);
 
@@ -50,7 +49,8 @@ function buttonOf(restarting: Exclude<Restart, { readonly state: "none" }>): Dra
       object,
       initial: undefined,
       // The question about the permission brings the time of the API server, as the confirmation opens ("The clock").
-      plan: () => restartPlanOf(read(), serverAhead() === undefined ? "computer" : "server"),
+      // The restart of the click tells one whose date is in another place by now (P2).
+      plan: () => restartPlanOf(read(), serverAhead() === undefined ? "computer" : "server", restarting),
     }),
   };
 }

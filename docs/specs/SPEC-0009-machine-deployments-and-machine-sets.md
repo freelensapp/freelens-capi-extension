@@ -3710,3 +3710,8 @@ pause of the rollouts now; the annotation that pauses one MachineDeployment or o
 whole is offered by no view. "The rollouts stop, and the object still scales." is
 not said, in the row and beside the activity Rollout paused, while the
 MachineDeployment is paused as a whole too: it does not scale then (SPEC-0019, F1).
+
+Amended by SPEC-0020, in its second pull request, for P9: the row Rollout after of a
+MachineDeployment ends with the button Restart rollout also where the topology of the
+Cluster sets the date. The restart is then written in the entry of the topology, and
+not on the MachineDeployment (SPEC-0020, P1, P2). The words of the row do not change.

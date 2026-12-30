@@ -127,6 +127,19 @@ export const ALLOWED_WRITES: readonly AllowedWrite[] = [
     resource: "kubeadmcontrolplanes",
     path: "/spec/rollout/after",
   },
+  // The same date where the topology of the Cluster sets it, `<n>` the index of an entry found by its name.
+  {
+    verb: "patch",
+    group: "cluster.x-k8s.io",
+    resource: "clusters",
+    path: "/spec/topology/workers/machineDeployments/<n>/rollout/after",
+  },
+  {
+    verb: "patch",
+    group: "cluster.x-k8s.io",
+    resource: "clusters",
+    path: "/spec/topology/controlPlane/rollout/after",
+  },
   // A Cluster, with what the project deletes after it (SPEC-0026, P3).
   { verb: "delete", group: "cluster.x-k8s.io", resource: "clusters" },
   // A Machine, by its uid (SPEC-0021, P3).
