@@ -226,7 +226,8 @@ Rules that hold on top of the process:
   `ScaleButton` and `RestartButton` are, off with its reason, `aria-disabled` and
   never `disabled`; the two lines of G8; its row of the table "Write" and its verb
   in the role of the actions, in the README, and what it asks first, in
-  `docs/permissions.md`; its steps in the session `actions`, each with every
+  `docs/permissions.md`; its step in `docs/development/TRY-IT.md`, with a mark
+  that names the write; its steps in the session `actions`, each with every
   request that is no GET; its dialog in the walk of SPEC-0007, which opens it and
   closes it without confirming, and its button in `keyboardControlsOf` of that
   walk. In every session but `actions`, `actions-real`, the restricted one and the

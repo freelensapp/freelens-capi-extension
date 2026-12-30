@@ -5237,6 +5237,13 @@ each with its unit test (SPEC-0007, P2, P13, P14, P16).
   file of its package, that application is the official Freelens: the sessions
   install the package in the place of this checkout, whose version it must have,
   and the report has the version of Freelens from the application (SPEC-0027, P10).
+  Whoever starts it gives it `FREELENS_INTEGRATION_TESTING_DIR=<profile>`,
+  `LOG_LEVEL=debug` and `--remote-debugging-port=9223`, on Linux under
+  `xvfb-run -a`. In `<profile>/Freelens/lens-user-store.json` the preferences have
+  `theme`, `themeVariant` and, in `syncKubeconfigEntries`, the kubeconfigs of the
+  two clusters and the folder of the restricted session. The walk then takes that
+  folder in `TEST_RESTRICTED_KUBECONFIG_FOLDER`, and in `FREELENS_MAIN_LOG` the
+  file where the output of the application goes.
 - **The third form**, `pnpm pre-review report <folder>...`, writes one report
   from the folders of several walks, judged against the walks that the run
   asked: those of the full pass, or those that `--theme`, `--cluster` and

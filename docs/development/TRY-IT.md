@@ -1607,12 +1607,26 @@ with what was not run. Then the checks, one for each view and each rule; "Not
 opened", the states that no walk reaches, with the test that proves each;
 "Measured", what a run measured and does not judge, such as the contrast of
 the marks; "For human judgment", what the review looks at; and "Decisions
-under the delegation", the decisions of the specs of the milestone approved
-under the delegation, each with the link to its spec, for the maintainer to
-confirm. For the review of a milestone the pass runs in CI, in a run started by
-hand, and its report and its screenshots are an artifact of that run, kept 30
-days, which is brought to the maintainer at the review of M1 on a private page;
-the review then follows the walks above with the report in hand.
+under the delegation", the decisions of every spec approved under the delegation
+that no review confirmed yet, each with the link to its spec, for the maintainer
+to confirm. The pass runs on a workstation, and its report and its screenshots go
+to the maintainer on a private page: the review then follows the walks above with
+the report in hand.
+
+Before a release the pass runs on the official Freelens with the package of the
+extension ([SPEC-0027](../specs/SPEC-0027-the-release.md), P10). The command does
+not start that application: start it yourself, once for each theme, with a profile
+of its own that has the theme and the kubeconfigs of the two clusters, and with
+its port for the tests open, as "The command of the pass" of
+[TESTING.md](TESTING.md) says. Then one walk for each cluster, which installs the
+package that it names, and at the end one report from the folder of the walks:
+
+```sh
+pnpm pre-review walk --attach http://127.0.0.1:9223 --profile <profile> \
+  --theme freelens:dark --cluster demo --output <folder> \
+  --packaged @freelensapp/capi-extension@next
+pnpm pre-review report <folder>
+```
 
 ## Take it down
 
