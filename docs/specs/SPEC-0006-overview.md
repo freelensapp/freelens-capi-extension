@@ -2637,7 +2637,8 @@ deviations").
 - `src/renderer/styles.test.ts` (P4, P6, P14, P16): the stylesheet of the
   overview holds no color but tokens and `transparent`; its panels lie in a grid
   of columns at least 200 px wide, 16 px apart, and "Why" and "What is changing"
-  in one of columns at least 440 px wide; the cells of its tables and of its
+  in one of columns at least 440 px wide, which the two share whole, also where a
+  third would fit (`auto-fit`); the cells of its tables and of its
   list hold one line and cut what overflows with an ellipsis, as those of the
   list of the Clusters (`src/renderer/styles.test.ts:120-161`); the page, the
   list and the list layout form a chain of flexible boxes, each with
@@ -4137,7 +4138,9 @@ and not by the maintainer, each for the review of the milestone:
   at which the overview evaluates the model again (P13), so that a row that
   passes its threshold moves then and not before. Where the spec is silent:
   the tooltip of an activity gives the length of its threshold in seconds,
-  which the page words as a duration of the host, and for Blocked, Unknown and
+  which the page words as a duration of the host, the instant of its warning
+  where that is later than the length, as in the first 30 minutes of its
+  Cluster (SPEC-0003, P2; since 2026-12-30), and for Blocked, Unknown and
   Paused that it has none; the cell Through names where the model reads an
   activity of the Cluster itself, "From its condition" and its type, "From its
   deletion timestamp", "From spec.paused", "From the annotation

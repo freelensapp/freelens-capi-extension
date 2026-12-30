@@ -37,6 +37,8 @@ function clustersOf(set: ObjectSet, now: number): EvaluatedCluster[] {
   }));
 }
 
+const MINUTE = 60 * 1000;
+
 // A row as the expectations write it.
 function rowText(row: ChangeRow): string {
   const since =
@@ -180,6 +182,25 @@ describe("the tooltip of an activity", () => {
     const [deleting] = changeRowsOf(clustersOf(setOf("deleting"), CAPTURE));
 
     expect(deleting.threshold).toEqual({ state: "threshold", seconds: 900 });
+  });
+
+  // SPEC-0003, P2: no activity of a Cluster outlasts its threshold in the first 30 minutes of the Cluster.
+  it("gives the instant of the warning and no length while the first 30 minutes of its Cluster end after it", () => {
+    const thresholdsAt = (created: number) => {
+      const set = setOf("rolling-out", (cluster) => {
+        cluster.metadata.creationTimestamp = new Date(created).toISOString();
+        return cluster;
+      });
+
+      return changeRowsOf(clustersOf(set, CAPTURE)).map((row) => row.threshold);
+    };
+    const created = CAPTURE - 5 * MINUTE;
+    const [young, old] = [thresholdsAt(created), thresholdsAt(CAPTURE - 60 * MINUTE)];
+
+    expect(young.length).toBeGreaterThan(0);
+    for (const threshold of young) expect(threshold).toEqual({ state: "moved", to: created + 30 * MINUTE });
+    expect(old).toContainEqual({ state: "threshold", seconds: 600 });
+    expect(old.map(({ state }) => state)).toEqual(young.map(() => "threshold"));
   });
 
   it("gives, for an activity with no threshold, Blocked, Unknown or Paused, its state and that it has none", () => {

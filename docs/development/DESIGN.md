@@ -4457,7 +4457,9 @@ ends (SPEC-0022, P3, P9).
   the instant in the tooltip; an event with no time, or with one that is not
   valid, keeps its row, reads N/A and sorts last (SPEC-0017, P3, P4).
 - A threshold reads as a duration in the same form, as "a warning after
-  10m".
+  10m". Where something else gives the instant of the warning, the first 30
+  minutes of its Cluster or a wait of `minReadySeconds` (SPEC-0003, P2), the
+  instant is said and the duration is not.
 - A time that is still ahead and that the view works out, as that at which a
   target of a MachineHealthCheck can turn unhealthy, reads "not before
   <duration>", counted from now, and "due" once it has passed, since only the

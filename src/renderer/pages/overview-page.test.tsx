@@ -1050,6 +1050,25 @@ describe("the cells of the tables of the parts (P8, P9, P10)", () => {
 });
 
 describe("a row of What is changing (P9, P11)", () => {
+  it("gives an activity the length of its threshold in its tooltip, or the instant of its warning while the first 30 minutes of its Cluster end after that (P9; SPEC-0003, P2)", async () => {
+    await opened(["deleting", "rolling-out"], param(), param());
+    await runSlices();
+
+    const tooltips = new Map(
+      screen
+        .getAllByTestId("capi-overview-change")
+        .map((row) => [
+          within(row).getAllByRole("button")[0].textContent,
+          within(row).getByTestId("capi-overview-change-activity-tooltip").textContent,
+        ]),
+    );
+    const [young] = ofKind<KubeObject>(fixtureSet("rolling-out"), "Cluster");
+    const passesAt = Date.parse(young.metadata.creationTimestamp ?? "") + 30 * 60 * 1000;
+
+    expect(tooltips.get("freelens-capi-deleting")).toBe("A warning after 15m");
+    expect(tooltips.get("freelens-capi-rolling-out")).toBe(`A warning at ${new Date(passesAt).toISOString()}`);
+  });
+
   it("says N/A in Since for a start that is not valid, with the tooltip that the project wrote a time that is not valid", async () => {
     const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS]);
     const [cluster] = ofKind<KubeObject>(fixtureSet("paused"), "Cluster");

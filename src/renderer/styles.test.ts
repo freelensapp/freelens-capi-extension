@@ -797,11 +797,12 @@ describe("the overview of a management cluster (SPEC-0006, P4, P6, P9, P14, P16)
     expect(rule).toMatch(/gap: 16px;/);
   });
 
-  it("lays Why and What is changing in a grid of columns at least 440 px wide, 16 px apart (P9)", () => {
+  // `auto-fit` and not `auto-fill`, which leaves an empty third column beside the two where one would fit.
+  it("lays Why and What is changing in a grid of columns at least 440 px wide, 16 px apart, which share the row (P9)", () => {
     const rule = declarationsOf(overview, ".parts");
 
     expect(rule).toMatch(/display: grid;/);
-    expect(rule).toMatch(/grid-template-columns: repeat\(auto-fill, minmax\(440px, 1fr\)\);/);
+    expect(rule).toMatch(/grid-template-columns: repeat\(auto-fit, minmax\(440px, 1fr\)\);/);
     expect(rule).toMatch(/gap: 16px;/);
   });
 
@@ -1319,9 +1320,9 @@ describe("the columns of the list of the providers (SPEC-0016, The page and its 
   );
 });
 
-// The width, in pixels, of the narrowest column that a grid gives, from `repeat(auto-fill, minmax(<n>px, 1fr))`.
+// The width, in pixels, of the narrowest column that a grid gives, from `repeat(auto-fit, minmax(<n>px, 1fr))`.
 function gridMinimumOf(declarations: string): number {
-  const match = /grid-template-columns:\s*repeat\(auto-fill,\s*minmax\((\d+)px,\s*1fr\)\);/.exec(declarations);
+  const match = /grid-template-columns:\s*repeat\(auto-fit,\s*minmax\((\d+)px,\s*1fr\)\);/.exec(declarations);
 
   if (match === null) throw new Error(`No minimum width of a column in: ${declarations}`);
   return Number(match[1]);
@@ -1376,6 +1377,30 @@ describe("the table of Why of the overview (SPEC-0006, P8, P9)", () => {
       smallest.reduce((sum, width) => sum + width, 0),
       `the columns at their smallest, in the narrowest table, ${gridMinimum} px of the grid less ${padding} px of padding`,
     ).toBeLessThanOrEqual(gridMinimum - padding);
+  });
+});
+
+describe("the table of the plan of an upgrade in its confirmation (SPEC-0025, P6)", () => {
+  const css = blockOf(readFileSync(join(RENDERER, "details", "upgrade-button.module.scss"), "utf8"), ".parts");
+  const dialog = readFileSync(join(RENDERER, "writes", "action-dialog.module.scss"), "utf8");
+  const pixelsIn = (declarations: string, pattern: RegExp) => Number(pattern.exec(declarations)?.[1]);
+  const floor = pixelsIn(css, /^\s*min-width: (\d+)px;/);
+  const basisOf = (name: string) =>
+    pixelsOf(/flex: [\d.]+ [\d.]+ ([\d.]+em);/.exec(declarationsOf(css, `:global(.TableCell).${name}`))?.[1]);
+
+  // The scroll bar of the content takes 16 px (measured in Freelens 2.2.0).
+  it("fits in the dialog, beside its scroll bar, so that it does not scroll inside itself", () => {
+    const width = pixelsIn(declarationsOf(dialog, ".dialog"), /(?:^|\s)width: (\d+)px;/);
+    const side = pixelsIn(declarationsOf(dialog, ".content"), /padding: 0 (\d+)px 16px;/);
+
+    expect(floor).toBeLessThanOrEqual(width - 2 * side - 16);
+  });
+
+  it("holds its columns in its smallest width, and the kind of a control plane, 141 px, on one line", () => {
+    expect(["part", "now", "machines", "happens"].reduce((sum, name) => sum + basisOf(name), 0)).toBeLessThanOrEqual(
+      floor,
+    );
+    expect(basisOf("part")).toBeGreaterThanOrEqual(141 + 2 * 8);
   });
 });
 

@@ -101,7 +101,7 @@ import {
 } from "./provider-parts";
 import { viewDoors } from "./view-doors";
 
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import type { ClusterObject } from "../../common/status/index";
 import type { Availability } from "../../common/views/availability";
@@ -890,11 +890,22 @@ function toneOfToken(token: string): "ok" | "info" | "warning" | "error" | "vagu
 
 const ACTIVITY_TONES = { progress: "info", warning: "warning", vague: "vague", terminated: "terminated" } as const;
 
-// The tooltip of an activity: its threshold, as a duration of the host, or that it has none (P9).
-function thresholdWords(row: ChangeRow): string {
-  return row.threshold.state === "threshold"
-    ? `A warning after ${Common.Util.formatDuration(row.threshold.seconds * 1000)}`
-    : row.threshold.words;
+// The tooltip of an activity: its threshold, as a duration of the host or, where something moved it, as an instant; or
+// that it has none (P9).
+function thresholdWords({ threshold }: ChangeRow): ReactNode {
+  switch (threshold.state) {
+    case "threshold":
+      return `A warning after ${Common.Util.formatDuration(threshold.seconds * 1000)}`;
+    case "moved":
+      return (
+        <>
+          {"A warning at "}
+          <LocaleDate date={new Date(threshold.to)} />
+        </>
+      );
+    case "none":
+      return threshold.words;
+  }
 }
 
 // "What is changing": one row for each activity of each Cluster other than Idle and Unknown, eight, then the button

@@ -79,11 +79,11 @@
 }
 
 // "Why" and "What is changing", in a grid of columns at least 440 px wide, 16 px apart, side by side in a wide window
-// and one under the other in a narrow one (P9).
+// and one under the other in a narrow one (P9). The two share the whole row, also where a third column would fit.
 .parts {
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
   gap: 16px;
 }
 

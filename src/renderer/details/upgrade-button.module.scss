@@ -95,10 +95,11 @@
   margin: 0 0 1em;
 }
 
-// Under this width the box of the table scrolls sideways by itself. The columns wait for their own measure in the
-// running app.
+// Under this width the box of the table scrolls sideways by itself. The dialog, 560 px wide, leaves the table 496 px
+// beside its scroll bar (measured in Freelens 2.2.0): the columns, 14 px to the em, fit in them, and Part, the widest
+// word of which is "KubeadmControlPlane", 141 px and 8 px on each side, breaks none.
 .parts {
-  min-width: 560px;
+  min-width: 480px;
 
   // The host breaks the words of a cell anywhere and centers its content (table-cell.scss, at v2.2.0).
   :global(.TableCell) {
@@ -108,15 +109,15 @@
   }
 
   :global(.TableCell).part {
-    flex: 3 1 11em;
+    flex: 3 1 11.5em;
   }
 
   :global(.TableCell).now {
-    flex: 0 0 6em;
+    flex: 0 0 4.75em;
   }
 
   :global(.TableCell).machines {
-    flex: 1 1 6em;
+    flex: 0 1 5em;
   }
 
   :global(.TableCell).happens {
