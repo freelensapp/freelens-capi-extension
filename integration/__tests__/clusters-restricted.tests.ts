@@ -87,8 +87,9 @@
 //    as it was. It is the one case whose frame sends a write;
 // 64. after it, the Clusters granted in the namespace of `healthy`: Pause in the toolbar of its Cluster, for who reads and
 //    may not patch (SPEC-0019, "Tests", D5): the confirmation says so, stays off, and no PATCH is sent;
-// 65. between 35 and 36, nothing refused: the button Restart rollout of the MachineDeployment of `without-topology`, for
-//    who reads and may not patch (SPEC-0020, "Tests", D5): the confirmation says so, stays off, and no PATCH is sent;
+// 65. between 35 and 36, nothing refused: the buttons Restart rollout and Pause rollouts of the MachineDeployment of
+//    `without-topology`, for who reads and may not patch (SPEC-0020 and SPEC-0019, "Tests", D5 of each): each confirmation
+//    says so, stays off, and no PATCH is sent;
 // 39. to 42. the page of the control planes (SPEC-0011, "Tests", the restricted identity): the Clusters refused in the
 //    namespace of `healthy`, said once, its KubeadmControlPlane staying with its Cluster as text and why; the
 //    KubeadmControlPlanes refused there, said once, over the row of `paused` and in the place of the rows; the Machines,
@@ -503,6 +504,7 @@ import {
   SHOTS_KEPT_IN_VIEW,
   wrongAnswers,
 } from "./restricted-access";
+import { rolloutsWithoutPermission } from "./rollout-pause-steps";
 import {
   extensionConfigDetailsOf,
   extensionConfigDrawer,
@@ -4179,7 +4181,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
   );
 
   it(
-    "case 65: an identity that reads everything and may patch nothing: the confirmation of Restart rollout names the permission, its button stays off, and no PATCH is sent (SPEC-0020, scenario 7, P10)",
+    "case 65: an identity that reads everything and may patch nothing: the confirmations of Restart rollout and of Pause rollouts name the permission, the button of each stays off, and no PATCH is sent (SPEC-0020, scenario 7, P10; SPEC-0019, scenario 5, P8)",
     async () => {
       const { session, frame } = opened();
       const recorder = recordRequests(session.window);
@@ -4196,6 +4198,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
             { frame, recorder, kubectl: cluster.kubectl },
             { kind: "MachineDeployment", namespace, name },
           );
+          await rolloutsWithoutPermission({ frame, recorder, kubectl: cluster.kubectl }, { namespace, name });
           await closeReplicaDetails(frame, MACHINE_DEPLOYMENT_LIST);
           return { page, list: MACHINE_DEPLOYMENT_LIST };
         });

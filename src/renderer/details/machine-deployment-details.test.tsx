@@ -351,6 +351,7 @@ describe("the sections of the details of a MachineDeployment (SPEC-0009, The det
     expect(rows("rollout")).toEqual([
       "Strategy: RollingUpdatemax surge 1, max unavailable 0, no Machine created past 3 during a rollout",
       "Rollout after: 2025-12-31T23:59:38Z, passed: 1 of 2 Machines created since Restart rollout",
+      "Rollouts: not paused Pause rollouts",
       "Revision: 2",
     ]);
     expect(tableRows()).toEqual([
@@ -405,6 +406,7 @@ describe("the sections of the details of a MachineDeployment (SPEC-0009, The det
     expect(rows("rollout")).toEqual([
       "Strategy: RollingUpdatemax surge 1, max unavailable 0",
       "Rollout after: not set Restart rollout",
+      "Rollouts: not paused Pause rollouts",
       "MachineSets: No MachineSets yet",
     ]);
     expect(screen.queryByTestId("capi-machine-deployment-table-box")).toBeNull();
@@ -721,6 +723,7 @@ describe("the section Rollout (SPEC-0009, The details, 5; P9, P10)", () => {
 
     expect(rollout.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([
       `Restart rollout of MachineDeployment ${ROLLING_DEPLOYMENT}`,
+      `Pause rollouts of MachineDeployment ${ROLLING_DEPLOYMENT}`,
       null,
       `Open the 1 Machine of MachineSet ${CURRENT_SET}`,
       null,
@@ -776,7 +779,7 @@ describe("the section Rollout (SPEC-0009, The details, 5; P9, P10)", () => {
     page(viewOf("rollout-states", undefined, {}, "-paused"));
 
     expect(rows("rollout").at(-1)).toBe(
-      "Rollouts: paused by spec.pausedThe rollouts stop, and the object still scales.",
+      "Rollouts: paused by spec.paused Resume rolloutsThe rollouts stop, and the object still scales.No unhealthy Machine is replaced until the resume.",
     );
     expect(tableRows()[1][0]).toBe("1 Old");
     expect(screen.getByTestId("capi-machine-deployment-no-current").textContent).toBe(
@@ -801,7 +804,12 @@ describe("the section Rollout (SPEC-0009, The details, 5; P9, P10)", () => {
         delete named(objects, "MachineSet", OLD_SET).spec.template.spec.version;
       }),
     );
-    expect(rows("rollout")).toEqual(["Strategy: N/A", "Rollout after: not set Restart rollout", "Revision: 2"]);
+    expect(rows("rollout")).toEqual([
+      "Strategy: N/A",
+      "Rollout after: not set Restart rollout",
+      "Rollouts: not paused Pause rollouts",
+      "Revision: 2",
+    ]);
     expect(tooltip("capi-machine-deployment-strategy-type")).toBe("not set");
     expect(tableRows().map((cells) => cells[3])).toEqual(["Version", "v1.37.0", "N/A"]);
     expect(tooltip("capi-machine-deployment-set-version")).toBe("not set");
@@ -1448,17 +1456,17 @@ describe("the states of a view of one MachineDeployment (SPEC-0009, The states t
     expect(screen.getByTestId("capi-details-gone").textContent).toBe(
       "This MachineDeployment is not there any more: what it showed is kept until the details close.",
     );
-    // Nothing can be asked of it any more: its two buttons are off, and say why (SPEC-0018, SPEC-0020, P4).
+    // Nothing can be asked of it any more: its three buttons are off, and say why (SPEC-0018, SPEC-0020, P4; SPEC-0019,
+    // "Where the actions are").
     expect(sharedWords(container)).toEqual({
       ...shown,
       [SECTIONS.replicas]: shown[SECTIONS.replicas].replace(
         " Scale",
         " ScaleThe MachineDeployment is not there any more.",
       ),
-      [SECTIONS.rollout]: shown[SECTIONS.rollout].replace(
-        "Restart rollout",
-        "Restart rolloutThe MachineDeployment is not there any more.",
-      ),
+      [SECTIONS.rollout]: shown[SECTIONS.rollout]
+        .replace("Restart rollout", "Restart rolloutThe MachineDeployment is not there any more.")
+        .replace("Pause rollouts", "Pause rolloutsThe MachineDeployment is not there any more."),
     });
     expect(targetsBySection(container)).toEqual(targets);
 
@@ -1683,6 +1691,92 @@ describe("the restart of its rollout (SPEC-0020, P1, P3, P4, P7)", () => {
       expect(button()?.getAttribute("aria-disabled")).toBeNull();
     },
   );
+});
+
+describe("the row Rollouts (SPEC-0019, P7)", () => {
+  const PAUSED = "freelens-capi-rollout-states-paused";
+  const row = () => screen.getByTestId("capi-machine-deployment-rollouts");
+  const says = () => {
+    const button = within(row()).getByRole("button");
+
+    return [
+      button.getAttribute("aria-label"),
+      button.getAttribute("aria-disabled") === "true"
+        ? document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent
+        : "on",
+    ];
+  };
+
+  // In the page, in the panel and in the tree.
+  async function inEach(view: View, check: () => void) {
+    published(sourceOf(view));
+    for (const show of [() => page(view), () => panelOf(view, viewHostOfMocks()), () => inTree(view)]) {
+      const { unmount } = show();
+
+      await settle();
+      check();
+      unmount();
+    }
+  }
+
+  it("offers a Pause in the three places, under a topology too, which does not set the field", () =>
+    inEach(viewOf("rolling-out"), () => {
+      expect(wordsOf(row())).toBe("Rolloutsnot paused Pause rollouts");
+      expect(says()).toEqual([`Pause rollouts of MachineDeployment ${ROLLING_DEPLOYMENT}`, "on"]);
+    }));
+
+  it("offers a Resume in the three places, and says there that nothing repairs", () =>
+    inEach(viewOf("rollout-states", undefined, {}, "-paused"), () => {
+      expect(says()).toEqual([`Resume rollouts of MachineDeployment ${PAUSED}`, "on"]);
+      expect(screen.getByTestId("capi-machine-deployment-rollouts-remarks").textContent).toBe(
+        "The rollouts stop, and the object still scales.No unhealthy Machine is replaced until the resume.",
+      );
+    }));
+
+  it.each<[string, View]>([
+    ["with its Cluster", viewOf("deleting")],
+    [
+      "alone",
+      viewOf("healthy", (_objects, deployment) => {
+        deployment.metadata.deletionTimestamp = "2025-12-31T23:59:50Z";
+      }),
+    ],
+  ])("has its button off in the three places while it is being deleted %s", (_what, view) =>
+    inEach(view, () => {
+      expect(says()).toEqual([`Pause rollouts of MachineDeployment ${view.name}`, "It is being deleted."]);
+    }),
+  );
+
+  it("follows the MachineDeployment, with the same button", () => {
+    const at = (paused?: boolean) => {
+      const view = viewOf("healthy", (objects, deployment) => {
+        atVersion(String(paused))(objects, deployment);
+        if (paused !== undefined) deployment.spec.paused = paused;
+      });
+
+      return (
+        <MachineDeploymentView
+          source={sourceOf(view)}
+          namespace={view.namespace}
+          name={view.name}
+          host={viewHostOfMocks()}
+          metadata={true}
+        />
+      );
+    };
+    const { rerender } = render(at());
+    const button = within(row()).getByRole("button");
+
+    expect(wordsOf(row())).toBe("Rolloutsnot paused Pause rollouts");
+    rerender(at(true));
+    // Its MachineSet is the current one still, so its Machines are repaired.
+    expect(wordsOf(row())).toBe(
+      "Rolloutspaused by spec.paused Resume rolloutsThe rollouts stop, and the object still scales.",
+    );
+    expect(within(row()).getByRole("button")).toBe(button);
+    rerender(at(false));
+    expect(wordsOf(row())).toBe("Rolloutsnot paused Pause rollouts");
+  });
 });
 
 describe("the events of a MachineDeployment (SPEC-0017, P1, P4, P7)", () => {

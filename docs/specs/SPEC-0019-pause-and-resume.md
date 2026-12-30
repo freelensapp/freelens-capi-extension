@@ -582,3 +582,54 @@ milestone 3 and not by the maintainer:
   mark is set too, on an object that may have no annotations (SPEC-0018, "Notes
   and deviations"). Decided while implementing the requests, under the
   delegation for milestone 3 and not by the maintainer.
+
+Decided while implementing the second pull request, under the delegation for
+milestone 3 and not by the maintainer:
+
+- **The module** of the rollouts is `src/common/views/rollout-pause.ts`, and not
+  `pause.ts`, which is of the Cluster: the two share the type of the plan alone.
+  So the cases of U2 and U3 for them are in `rollout-pause.test.ts` and in
+  `rollouts-item.test.tsx`.
+- **How many are up to date** is read from the counters of the status,
+  `upToDateReplicas` of `replicas`, those of the section Replicas beside the row,
+  and not from the Machines, which a view may not read.
+- **When that is not known** the table of the words has a sentence more: "Its
+  rollout starts at once if a change of its template waits: how many of its
+  Machines are up to date is not known here." It is said when a counter is not
+  written, when the status is older than the spec, and when the counters are equal
+  while the model says that a change waits, by Rollout paused or, under
+  `OnDelete`, by its note that Machines differ from the spec: `RollingOut` and the
+  counters do not agree for about a second after a change (measured on a real
+  project). So no confirmation says by mistake that every Machine is as the
+  template asks.
+- **"The upgrade of the Cluster waits for it."** is said of a MachineDeployment of
+  the topology alone, by its label `topology.cluster.x-k8s.io/owned`: the upgrade
+  of a Cluster goes over those, and waits for no other
+  (`exp/topology/desiredstate/desired_state.go:205-210,1156-1160`).
+- **Paused as a whole too**: its line is said in the place of "The rollout stops
+  halfway" and of "Its rollout starts at once", as that of `OnDelete` is, and of
+  the sentence above, none of which would be true then. "All its Machines are as
+  its template asks." is still said when it holds.
+- **Under `OnDelete`** its line is always said, for both actions, and "All its
+  Machines are as its template asks." beside it on a Resume when that holds. That
+  the number is not known is not said there: nothing starts at once.
+- **What turns the button off** is a deletion alone, and an object that is gone.
+  A Cluster that is loading or was not read does not, since no topology sets the
+  field (F10): what is not known of it is then not said.
+- **The titles** are "Pause the rollouts of MachineDeployment md-0" and "Resume the
+  rollouts of MachineDeployment md-0". No name is typed, and nothing stands under
+  what is not undone.
+- **"Who else writes"** names a manager for both actions, `clusterctl` too: its
+  `alpha rollout pause` writes this field, and its `resume` leaves a `false`
+  (measured on a real project), which a Pause tests and replaces.
+- **Pause rollouts and Resume rollouts are one button** whose words change, so
+  that the focus stays on it.
+- **An open confirmation keeps the action that it was opened with**, and rests on
+  the field alone. With nothing left to do it says "Its rollouts are paused
+  already." or "Its rollouts are not paused any more.", with no button.
+- **D5 of a MachineDeployment** is a part of case 65 of the restricted session,
+  that of Restart rollout, on the same object and under the same access.
+- **R3 makes a MachineDeployment of its own**, as R2 does, and not that of the
+  session, with a MachineHealthCheck and a copy of its infrastructure template.
+  The change of its template is the name of that copy, which rolls out and depends
+  on no image.

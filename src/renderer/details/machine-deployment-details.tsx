@@ -35,6 +35,7 @@ import { deploymentSubjectTarget, machineDeploymentDetailsOf } from "../../commo
 import { versionOf } from "../../common/views/objects";
 import { clusterCell } from "../../common/views/replica-cells";
 import { goneRestart } from "../../common/views/restarting";
+import { goneRollouts } from "../../common/views/rollout-pause";
 import { scalingOf } from "../../common/views/scaling";
 import { addressOf } from "../../common/views/tree-address";
 import { MACHINE_DEPLOYMENT_DETAIL_WORDS, MACHINE_DEPLOYMENT_WORDS, REPLICA_WORDS } from "../../common/views/words";
@@ -69,6 +70,7 @@ import {
   Words,
 } from "./replica-sections";
 import { RolloutAfterItem } from "./rollout-after";
+import { RolloutsItem } from "./rollouts-item";
 import { TableBox } from "./table-box";
 
 import type { ReactElement } from "react";
@@ -320,7 +322,8 @@ function SetsView({ sets, links }: { sets: RolloutSets; links: MachineDeployment
   }
 }
 
-// A MachineDeployment that is not there any more has the button of its row Rollout after off (SPEC-0020, P1, P4).
+// A MachineDeployment that is not there any more has the buttons of its rows Rollout after and Rollouts off (SPEC-0020, P1,
+// P4; SPEC-0019, "Where the actions are").
 function RolloutView({
   rollout,
   links,
@@ -330,19 +333,14 @@ function RolloutView({
   links: MachineDeploymentLinks;
   gone: boolean;
 }) {
-  const { strategy, after, restarting, paused, revision, sets } = rollout;
+  const { strategy, after, restarting, rollouts, pausing, revision, sets } = rollout;
 
   return (
     <div data-testid={`${TEST_IDS}-section-rollout`}>
       <DrawerTitle>Rollout</DrawerTitle>
       <StrategyItem strategy={strategy} />
       <RolloutAfterItem row={after} restarting={gone ? goneRestart(restarting) : restarting} testIds={TEST_IDS} />
-      {paused ? (
-        <DrawerItem name="Rollouts" data-testid={`${TEST_IDS}-rollouts`}>
-          {MACHINE_DEPLOYMENT_WORDS.rolloutPaused}
-          <p className={styles.remark}>{WORDS.stillScales}</p>
-        </DrawerItem>
-      ) : null}
+      <RolloutsItem row={rollouts} pausing={gone ? goneRollouts(pausing) : pausing} testIds={TEST_IDS} />
       {revision === undefined ? null : (
         <DrawerItem name="Revision" data-testid={`${TEST_IDS}-revision`}>
           {revision}

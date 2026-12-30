@@ -798,6 +798,15 @@ whose one `broadcast` has no argument.
   text, the `basis`: when it changes, the confirmation reads "Changed". One
   request can change two fields of an object, the second in `also`, and every
   `test` of it comes before every change (SPEC-0019, P1 to P6, "The requests").
+- **The pause of the rollouts** of a MachineDeployment (SPEC-0019, P7) is another
+  field of another object, and shares with the pause of a Cluster the type of its
+  plan alone, `PausePlan`. `src/common/views/rollout-pause.ts`, pure, gives the row
+  Rollouts (`rolloutsRowOf`), which action it ends with and why it is off
+  (`rolloutsPauseOf`), and the request with the words of its confirmation
+  (`rolloutsPlanOf`), over the object, the results of the status model for it and
+  for its Cluster, and the Cluster as the view read it: no read is added for it.
+  `RolloutsItem` of `src/renderer/details/rollouts-item.tsx` draws the row in the
+  three places, over `ActionButton`.
 - **The restart of a rollout** (SPEC-0020) is an action on a MachineDeployment and
   on a KubeadmControlPlane. Who sets the date, whether the object may be restarted,
   what is written, what the confirmation says and what the row Rollout after

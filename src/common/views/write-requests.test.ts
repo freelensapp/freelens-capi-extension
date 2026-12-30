@@ -663,8 +663,8 @@ describe("the words of an outcome of the other verbs", () => {
   });
 });
 
-// The rows of "The requests" of SPEC-0019 for a Cluster (U1).
-describe("the request of a pause (SPEC-0019, P1)", () => {
+// The rows of "The requests" of SPEC-0019, for a Cluster and for the rollouts of a MachineDeployment (U1).
+describe("the request of a pause (SPEC-0019, P1, P7)", () => {
   const ANNOTATION = "/metadata/annotations/cluster.x-k8s.io~1paused";
   const LABEL = "metadata.annotations[cluster.x-k8s.io/paused]";
   const cluster: FieldPatch = {
@@ -677,6 +677,17 @@ describe("the request of a pause (SPEC-0019, P1)", () => {
     to: true,
   };
   const uid = { op: "test", path: "/metadata/uid", value: "uid-md" };
+  const rollouts: FieldPatch = {
+    ...cluster,
+    target: {
+      ...cluster.target,
+      resource: "machinedeployments",
+      kind: "MachineDeployment",
+      name: "md-0",
+      uid: "uid-md-0",
+    },
+  };
+  const uidOfMd0 = { ...uid, value: "uid-md-0" };
   const both: FieldPatch = {
     ...cluster,
     from: true,
@@ -732,6 +743,25 @@ describe("the request of a pause (SPEC-0019, P1)", () => {
         { op: "remove", path: "/spec/paused" },
         { op: "remove", path: ANNOTATION },
       ],
+    ],
+    [
+      "Pause rollouts, of a field that is not set (P7)",
+      rollouts,
+      [uidOfMd0, { op: "test", path: "/spec/paused", value: null }, { op: "add", path: "/spec/paused", value: true }],
+    ],
+    [
+      "Pause rollouts, of a field that is there with false (P7)",
+      { ...rollouts, from: false },
+      [
+        uidOfMd0,
+        { op: "test", path: "/spec/paused", value: false },
+        { op: "replace", path: "/spec/paused", value: true },
+      ],
+    ],
+    [
+      "Resume rollouts (P7)",
+      { ...rollouts, from: true, to: null },
+      [uidOfMd0, { op: "test", path: "/spec/paused", value: true }, { op: "remove", path: "/spec/paused" }],
     ],
   ])("%s", (_name, patch, operations) => {
     // Strictly: a `remove` holds no `value`, not even one that is undefined.

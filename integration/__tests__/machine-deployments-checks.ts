@@ -15,11 +15,7 @@ import { rowCells as deploymentCells } from "../../src/common/views/machine-depl
 import { machineDeploymentDetailsOf } from "../../src/common/views/machine-deployment-details";
 import { rowCells as setCells } from "../../src/common/views/machine-set-cells";
 import { machineSetDetailsOf } from "../../src/common/views/machine-set-details";
-import {
-  MACHINE_DEPLOYMENT_DETAIL_WORDS,
-  MACHINE_DEPLOYMENT_WORDS,
-  MACHINE_SET_DETAIL_WORDS,
-} from "../../src/common/views/words";
+import { MACHINE_DEPLOYMENT_DETAIL_WORDS, MACHINE_SET_DETAIL_WORDS } from "../../src/common/views/words";
 import { READ_NO_DEPLOYMENT } from "../../test/provider-sources";
 import { STAND_ALONE } from "./machine-deployment-expectations";
 import { activityProblems, readsOf } from "./machines-checks";
@@ -397,7 +393,8 @@ export const MACHINE_DEPLOYMENT_TEXTS: readonly string[] = [
   "version-reported",
   "strategy-type",
   "strategy-words",
-  "rollouts",
+  "rollouts-value",
+  "rollouts-remarks",
   "revision",
   "current-held",
   "no-current",
@@ -473,7 +470,7 @@ export function modelDeploymentDetails(objects: readonly KubeObject[], now: numb
       memo,
       kinds: undefined,
     });
-    const { strategy, sets, paused, revision } = rollout;
+    const { strategy, sets, rollouts, revision } = rollout;
     const { state, end } = rowNameOf(deployment);
     const words = [
       strategy.words,
@@ -491,9 +488,8 @@ export function modelDeploymentDetails(objects: readonly KubeObject[], now: numb
         ...textsAlike(replicas, versions, machines),
         "strategy-type": strategy.type ?? "N/A",
         "strategy-words": words.length === 0 ? undefined : words.join(", "),
-        rollouts: paused
-          ? together(MACHINE_DEPLOYMENT_WORDS.rolloutPaused, MACHINE_DEPLOYMENT_DETAIL_WORDS.stillScales)
-          : undefined,
+        "rollouts-value": rollouts.value,
+        "rollouts-remarks": rollouts.remarks.length === 0 ? undefined : together(...rollouts.remarks),
         revision,
         "current-held":
           sets.state === "rows" && sets.held.length > 0

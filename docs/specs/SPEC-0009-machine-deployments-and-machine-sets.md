@@ -3697,3 +3697,14 @@ While the entry and the object hold two numbers, the row Desired goes on with
 ", which asks for 5", outside the button that opens the Cluster, and its tooltip
 has one line more (SPEC-0018, P9). The words of the lists and of their searches do
 not change, and the scale subresource is still never requested.
+
+Amended by SPEC-0019, in its second pull request, for "Goal", "Scope" with its
+"Excluded", P9 and the points for the review of M2: that the views only read stays
+true of what this spec specifies. The row Rollouts of a MachineDeployment is
+always there: it reads "not paused", or "paused by spec.paused" with the words of
+P9, and ends with the button "Pause rollouts" or "Resume rollouts". While the
+rollouts are paused and none of its MachineSets is the current one, it adds "No
+unhealthy Machine is replaced until the resume." (SPEC-0019, F12, P7). The search
+finds the same objects as before. The pause of the rollouts is so in the roadmap,
+with SPEC-0019; the annotation that pauses one MachineDeployment or one MachineSet
+whole is offered by no view.

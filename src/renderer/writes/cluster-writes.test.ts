@@ -145,7 +145,7 @@ describe("the request of a write", () => {
 });
 
 describe("the closed list", () => {
-  it("holds the replicas of the workers and of a control plane, on the object and in the topology, the two forms of the pause of a Cluster, the date of a restart, the version of a topology with the check of that of a control plane, the deletions of a Cluster and of a Machine, the three marks of a Machine, the four acts on a kubeconfig, and the creation of a Cluster, alone", () => {
+  it("holds the replicas of the workers and of a control plane, on the object and in the topology, the two forms of the pause of a Cluster, that of the rollouts of a MachineDeployment, the date of a restart, the version of a topology with the check of that of a control plane, the deletions of a Cluster and of a Machine, the three marks of a Machine, the four acts on a kubeconfig, and the creation of a Cluster, alone", () => {
     expect(ALLOWED_WRITES).toEqual([
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/replicas" },
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinesets", path: "/spec/replicas" },
@@ -177,6 +177,13 @@ describe("the closed list", () => {
         resource: "clusters",
         path: "/metadata/annotations/cluster.x-k8s.io~1paused",
         to: [null],
+      },
+      {
+        verb: "patch",
+        group: "cluster.x-k8s.io",
+        resource: "machinedeployments",
+        path: "/spec/paused",
+        to: [true, null],
       },
       { verb: "patch", group: "cluster.x-k8s.io", resource: "machinedeployments", path: "/spec/rollout/after" },
       {
@@ -217,7 +224,7 @@ describe("the closed list", () => {
       "a resource of the list with its subresource",
       { ...request, target: { ...target, resource: "machinedeployments/scale" } },
     ],
-    ["another field", { ...request, path: "/spec/paused" }],
+    ["another field", { ...request, path: "/spec/minReadySeconds" }],
     [
       "the replicas of a kind that is no control plane",
       { ...request, target: { ...target, resource: "clusterclasses" } },
@@ -819,7 +826,7 @@ describe("the pause of a Cluster (SPEC-0019, P1)", () => {
     ["sets the annotation beside the field", { ...both, also: [{ ...annotation, from: null, to: "true" }] }],
     ["writes false in the field", { ...pause, from: true, to: false }],
     ["changes another field beside it", { ...both, also: [{ ...annotation, path: "/spec/topology" }] }],
-    ["pauses another kind", { ...pause, target: { ...pause.target, resource: "machinedeployments" } }],
+    ["pauses another kind", { ...pause, target: { ...pause.target, resource: "machinesets" } }],
   ])("throws on a request that %s, and sends nothing", (_what, off) => {
     expect(() => sendWrite(off)).toThrow("Not in ALLOWED_WRITES");
     expect(() => mayWrite(off, new AbortController().signal)).toThrow("Not in ALLOWED_WRITES");
@@ -873,6 +880,92 @@ describe("the pause of a Cluster (SPEC-0019, P1)", () => {
     answers(() => failure(504), cluster(true, "true"));
 
     await expect(sendWrite(both)).resolves.toEqual({ state: "unknown", message: "message of 504", read: true });
+  });
+});
+
+// U1 of SPEC-0019, for the rollouts of a MachineDeployment.
+describe("the pause of the rollouts of a MachineDeployment (SPEC-0019, P7)", () => {
+  const pause: FieldPatch = { ...request, path: "/spec/paused", label: "spec.paused", from: null, to: true };
+  const resume: FieldPatch = { ...pause, from: true, to: null };
+  const deployment = (paused?: boolean) => (): StubAnswer => ({
+    status: 200,
+    body: {
+      kind: "MachineDeployment",
+      metadata: { name: "md-0", uid: "uid-md-0" },
+      spec: { replicas: 3, ...(paused === undefined ? {} : { paused }) },
+    },
+  });
+
+  it.each([
+    [
+      "Pause",
+      pause,
+      [
+        { op: "test", path: "/spec/paused", value: null },
+        { op: "add", path: "/spec/paused", value: true },
+      ],
+    ],
+    [
+      "Resume",
+      resume,
+      [
+        { op: "test", path: "/spec/paused", value: true },
+        { op: "remove", path: "/spec/paused" },
+      ],
+    ],
+  ])("sends a %s to the MachineDeployment itself", async (_what, patch, operations) => {
+    answers(deployment());
+
+    await expect(sendWrite(patch)).resolves.toEqual({ state: "accepted", late: false });
+    expect(host.requests.map(({ method, url, body }) => [method, url, body])).toEqual([
+      ["PATCH", PATH, [{ op: "test", path: "/metadata/uid", value: "uid-md-0" }, ...operations]],
+    ]);
+  });
+
+  it("asks for patch on machinedeployments", async () => {
+    host.answer.mockReturnValue({ status: 201, body: { status: { allowed: true } } });
+
+    await expect(mayWrite(resume, new AbortController().signal)).resolves.toBe("allowed");
+    expect(host.requests[0].body).toMatchObject({
+      spec: {
+        resourceAttributes: {
+          verb: "patch",
+          group: "cluster.x-k8s.io",
+          resource: "machinedeployments",
+          namespace: "default",
+          name: "md-0",
+        },
+      },
+    });
+  });
+
+  it.each<[string, FieldPatch["to"]]>([
+    ["false", false],
+    ["a text", "true"],
+    ["a number", 1],
+  ])("throws on a request that writes %s in the field, and sends nothing", (_what, to) => {
+    const off: FieldPatch = { ...resume, to };
+
+    expect(() => sendWrite(off)).toThrow("Not in ALLOWED_WRITES");
+    expect(() => mayWrite(off, new AbortController().signal)).toThrow("Not in ALLOWED_WRITES");
+    expect(sent()).toEqual([]);
+  });
+
+  const DONE = { state: "accepted", late: true };
+  const REFUSED = { state: "refused", code: 422, message: GENERIC };
+
+  it.each<[string, FieldPatch, () => StubAnswer, unknown]>([
+    ["a Resume: taken away", resume, deployment(), DONE],
+    ["a Resume: a field that is there with false counts as taken away", resume, deployment(false), DONE],
+    ["a Resume: as before", resume, deployment(true), REFUSED],
+    ["a Pause: done", pause, deployment(true), DONE],
+    ["a Pause: as before", pause, deployment(), REFUSED],
+    ["a Pause: a false that was not there", pause, deployment(false), { state: "changed", now: false }],
+  ])("after a 422, %s", async (_what, patch, read, outcome) => {
+    answers(() => failure(422, GENERIC), read);
+
+    await expect(sendWrite(patch)).resolves.toEqual(outcome);
+    expect(sent()).toEqual([`PATCH ${PATH}`, `GET ${PATH}`]);
   });
 });
 

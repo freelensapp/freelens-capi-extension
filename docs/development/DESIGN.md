@@ -682,8 +682,12 @@ variable (SPEC-0006, P4, P16).
   Machines created before this instant are replaced once it has passed.", and
   under `OnDelete` also "Each is replaced only once it is deleted.". The row ends
   with the button "Restart rollout" ("Actions"; SPEC-0020, P1, P7). The row
-  "Rollouts" reads "paused by spec.paused" while `spec.paused` is true, also with
-  no rollout pending (SPEC-0009, P9).
+  "Rollouts" is always there. It reads "not paused", or "paused by spec.paused"
+  while `spec.paused` is true, also with no rollout pending (SPEC-0009, P9), and
+  ends with the button "Pause rollouts" or "Resume rollouts" ("Actions";
+  SPEC-0019, P7). Under a pause it adds "The rollouts stop, and the object still
+  scales.", and, when it has read its MachineSets and none is the current one, "No
+  unhealthy Machine is replaced until the resume.".
 - The table of the MachineSets of a MachineDeployment, in its section Rollout,
   gives each its revision with Current or Old, in the words of the column
   Revision of the list of the MachineSets, above, and in its tooltip at which
@@ -3276,7 +3280,8 @@ of every later spec. The first are "Scale", for a control plane, a
 MachineDeployment, a MachineSet and a MachinePool, "Restart rollout", for a
 MachineDeployment and a KubeadmControlPlane
 ([SPEC-0020](../specs/SPEC-0020-restarting-a-rollout.md)), and
-"Pause" and "Resume", for a Cluster. "Create Cluster"
+"Pause" and "Resume", for a Cluster, with "Pause rollouts" and "Resume rollouts",
+for a MachineDeployment. "Create Cluster"
 ([SPEC-0024](../specs/SPEC-0024-creating-a-cluster.md)) has a form with rules of its
 own, at the end of this section. What follows is what the confirmation takes,
 and a part, a state or a box that an action does not give is not there.
@@ -3349,13 +3354,14 @@ and a part, a state or a box that an action does not give is not there.
   outside close the dialog and leave the drawer open, also while the request is
   on its way, which goes on. As it closes, the button that opened it has the
   focus again.
-- **The button of an action beside a field**, as "Scale" and "Restart rollout" are
-  (SPEC-0018, P2, P4; SPEC-0020, P1, P4), ends the row of the field that it
+- **The button of an action beside a field**, as "Scale", "Restart rollout" and
+  "Pause rollouts" are (SPEC-0018, P2, P4; SPEC-0020, P1, P4; SPEC-0019, P7), ends the row of the field that it
   writes, after its value and who sets it, in the drawer of the page, in the panel
   of the details of Freelens and in the node of the tree: for "Scale" the row
   Desired of the section Replicas, and the cell Replicas of each row of the table
   Parts in the details of a Cluster, for "Restart rollout" the row Rollout after of
-  the section Rollout. It has a frame, which tells it from the text buttons beside
+  the section Rollout, for "Pause rollouts" and "Resume rollouts" the row Rollouts
+  of the same section. It has a frame, which tells it from the text buttons beside
   it that only open something. Its accessible name begins with the words that it
   shows and says the kind and the object, "Scale MachineDeployment md-md-0-x7k2p",
   which tells apart the buttons of the parts of a topology. In Parts too it is the
@@ -3774,6 +3780,55 @@ under the annotation of the Cluster alone.
 
 While the field is there and a kind that it counts is loading, the row shows that
 it loads.
+
+### Pausing and resuming the rollouts of a MachineDeployment
+
+The rule is P7 of [SPEC-0019](../specs/SPEC-0019-pause-and-resume.md). The words
+are in `ROLLOUT_PAUSE_WORDS` of `src/common/views/words.ts`, and those of the
+states that the pause of a Cluster has too in `PAUSE_ACTION_WORDS`; the names and
+the numbers below are those of an example. The word "Pause" alone is never used
+for the rollouts: it is the pause of a whole Cluster.
+
+- **One button** ends the row Rollouts: "Pause rollouts" while `spec.paused` is
+  not `true`, "Resume rollouts" while it is. It is one control whose words change,
+  so that it keeps the focus as the row turns. The remarks of the row stand under
+  it.
+- **It is off** for two reasons alone: "It is being deleted.", while the
+  MachineDeployment or its Cluster is, and "The MachineDeployment is not there any
+  more.", when the details still show one that is gone. It is on under a topology,
+  which does not set this field, and while its Cluster is loading or was not read:
+  what is not known of the Cluster is then not said.
+- **The confirmation**, "Pause the rollouts of MachineDeployment md-0" or "Resume
+  the rollouts of MachineDeployment md-0", has no form and no name to type. Its
+  write reads "spec.paused: not set -> true" or "spec.paused: true -> not set".
+  Under "Who else writes" it says "<manager> wrote this field last, and can write
+  it again.", for both, when G3 names a manager.
+- **It keeps the action that it was opened with.** When the field changes
+  meanwhile its state is "Changed", with "The pause changed while you were here."
+  and "Show it as it is now". When nothing is left to do it reads "Its rollouts
+  are paused already." or "Its rollouts are not paused any more.", with no button.
+- **How many are up to date** comes from the counters of the status, those of the
+  section Replicas. They are not known while one is not written, while the status
+  is older than the spec, and while they are equal though a change waits. Under
+  `OnDelete`, or paused as a whole, that they are not known is not said.
+
+What it says under "What happens then":
+
+| Action | When                                               | Its words                                                                                                                                                                                             |
+| ------ | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pause  | Always                                             | "A change of its template waits: no Machine is replaced for it. Scaling and deletions go on. Unhealthy Machines are replaced only until such a change waits: from then on none is, until the resume." |
+| Pause  | It is Rolling out                                  | "The rollout stops halfway, with Machines of two kinds. Those of the old one are not repaired."                                                                                                       |
+| Pause  | Its Cluster is Upgrading, and its topology owns it | "The upgrade of the Cluster waits for it."                                                                                                                                                            |
+| Resume | Not all its Machines are up to date                | "Its rollout starts at once: 1 of its 3 Machines is up to date."                                                                                                                                      |
+| Resume | How many are is not known                          | "Its rollout starts at once if a change of its template waits: how many of its Machines are up to date is not known here."                                                                            |
+| Resume | All are                                            | "All its Machines are as its template asks."                                                                                                                                                          |
+| Both   | Its strategy is `OnDelete`                         | "Its strategy is OnDelete: a Machine is replaced only when somebody deletes it.", in the place of the lines on a rollout that stops or starts                                                         |
+| Both   | Its Cluster, or its own annotation, pauses it      | "The MachineDeployment is paused as a whole too, so nothing rolls out until that pause ends.", in the place of the same lines                                                                         |
+
+The notification says "Asked to pause the rollouts of MachineDeployment md-0." or
+"Asked to resume the rollouts of MachineDeployment md-0."; for an answer that
+came late, "The rollouts of MachineDeployment md-0 are paused." or "The rollouts
+of MachineDeployment md-0 are not paused any more."
 
 ### Deleting a Machine
 

@@ -1586,14 +1586,20 @@ describe("the MachineDeployments and the MachineSets in the walk (SPEC-0009, Pul
       "capi-machine-set-machine-deployment-link",
       "capi-machine-sets-cluster-chip",
     ]);
-    // The box of the table of the Rollout and the button that restarts it, which a MachineSet does not have, are stops of
-    // Tab too (SPEC-0020, P1), beside the button that both have (SPEC-0018, P2).
+    // The box of the table of the Rollout, the button that restarts it and the one that pauses or resumes its rollouts, which
+    // a MachineSet does not have, are stops of Tab too (SPEC-0020, P1; SPEC-0019, P7), beside the button that both have
+    // (SPEC-0018, P2).
     expect(idsOf("machine-deployment-details")).toEqual([
       "capi-machine-deployment-table-box",
       SCALE_BUTTON,
       "capi-restart-rollout",
+      "capi-pause-rollouts",
+      "capi-resume-rollouts",
       ...events,
     ]);
+    expect(readOf("src/renderer/details/rollouts-item.tsx")).toContain(
+      'export const PAUSE_ROLLOUTS = "capi-pause-rollouts";\nexport const RESUME_ROLLOUTS = "capi-resume-rollouts";\n',
+    );
     expect(idsOf("machine-set-details")).toEqual([SCALE_BUTTON, ...events]);
     for (const place of ["machine-deployment-details", "machine-set-details"] as const) {
       expect(controlsOf(place).startsWith("button[data-capi-opens], "), place).toBe(true);

@@ -166,6 +166,7 @@ import {
   providersAddress,
   providersCount,
 } from "./providers-page";
+import { PAUSE_ROLLOUTS, RESUME_ROLLOUTS } from "./rollout-pause-checks";
 import {
   EXTENSION_CONFIG_DRAWER,
   EXTENSION_CONFIG_LIST,
@@ -2462,6 +2463,9 @@ const ACCESS_CONTROLS = '[data-testid="capi-details-section-access"] button';
 // The button Restart rollout of the row Rollout after, on or off.
 const RESTART_CONTROL = '[data-testid="capi-restart-rollout"]';
 
+// The button of the row Rollouts, on or off, which is one of the two by what `spec.paused` says (SPEC-0019, P7).
+const ROLLOUTS_CONTROLS = `[data-testid="${PAUSE_ROLLOUTS}"], [data-testid="${RESUME_ROLLOUTS}"]`;
+
 // The bin in the toolbar of a Cluster, on or off, by the test id of the view.
 const DELETE_CLUSTER = "capi-delete-cluster";
 const DELETE_CONTROL = `[data-testid="${DELETE_CLUSTER}"]`;
@@ -2520,7 +2524,8 @@ const UPGRADE_CONTROL = `[data-testid="${UPGRADE_BUTTON}"]`;
 // control plane, on their pages, in the panel and at a node of the tree, the button Scale, and in those of a Cluster one
 // for each part of its topology, in the box of their table (SPEC-0018, P2); in those of a
 // MachineDeployment and of a KubeadmControlPlane, in the same places, the button Restart rollout (SPEC-0020, P1), each a
-// stop also while it is off (P4 of both); and in the details of a Cluster, on its page and at the root of its tree, and
+// stop also while it is off (P4 of both), and in those of a MachineDeployment the button Pause rollouts or Resume rollouts
+// too, on or off (SPEC-0019, P7); and in the details of a Cluster, on its page and at the root of its tree, and
 // of a Machine, on its page and at its node, the bin of the toolbar, a stop on or off, and in those of a Cluster its
 // icons Pause and Resume, none of which the panel has (SPEC-0026, P1, P2; SPEC-0021, P1; SPEC-0019, P2). The buttons of
 // the section Access of a Cluster are in the three places, stops while they are off too (SPEC-0022, P1, P2). And in the
@@ -2536,9 +2541,9 @@ export function keyboardControlsOf(entry: Entry): string {
     case "cluster-details":
       return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${UPGRADE_CONTROL}, ${SCALE_CONTROL}, ${ACCESS_CONTROLS}, ${DELETE_CONTROL}, ${PAUSE_CONTROLS}, ${EVENTS_BUTTONS}`;
     case "host-details":
-      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${UPGRADE_CONTROL}, ${ACCESS_CONTROLS}, ${NODE_CONTROL}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${UPGRADE_CONTROL}, ${ACCESS_CONTROLS}, ${NODE_CONTROL}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${ROLLOUTS_CONTROLS}, ${EVENTS_BUTTONS}`;
     case "node-details":
-      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${UPGRADE_CONTROL}, ${ACCESS_CONTROLS}, ${NODE_CONTROL}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${DELETE_CONTROL}, ${PAUSE_CONTROLS}, ${MACHINE_DELETE_CONTROL}, ${MACHINE_MARKS_CONTROL}, ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="${RESUME_TEXT}"], ${CLUSTER_TABLE_BOXES}, ${UPGRADE_CONTROL}, ${ACCESS_CONTROLS}, ${NODE_CONTROL}, ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${ROLLOUTS_CONTROLS}, ${DELETE_CONTROL}, ${PAUSE_CONTROLS}, ${MACHINE_DELETE_CONTROL}, ${MACHINE_MARKS_CONTROL}, ${EVENTS_BUTTONS}`;
     case "cluster-tree":
       return '[data-testid="capi-tree"]';
     case "machines":
@@ -2548,7 +2553,7 @@ export function keyboardControlsOf(entry: Entry): string {
     case "machine-deployments":
       return '[data-testid="capi-machine-deployment-name"] button, [data-testid="capi-machine-deployment-cluster-link"], [data-testid="capi-machine-deployments-cluster-chip"]';
     case "machine-deployment-details":
-      return `button[data-capi-opens], [data-testid="capi-machine-deployment-table-box"], ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${EVENTS_BUTTONS}`;
+      return `button[data-capi-opens], [data-testid="capi-machine-deployment-table-box"], ${SCALE_CONTROL}, ${RESTART_CONTROL}, ${ROLLOUTS_CONTROLS}, ${EVENTS_BUTTONS}`;
     case "machine-set-details":
       return `button[data-capi-opens], ${SCALE_CONTROL}, ${EVENTS_BUTTONS}`;
     case "machine-sets":
