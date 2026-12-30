@@ -665,12 +665,13 @@ describe("the button Scale", () => {
     expect(why()).toBe("Its Cluster is being deleted.");
   });
 
+  // A KubeadmControlPlane that no Cluster names is one still; an object of another provider is not (SPEC-0003, P15).
   it.each([
-    ["healthy", "KubeadmControlPlane"],
-    ["kamaji-healthy", "KamajiControlPlane"],
+    ["healthy", "KubeadmControlPlane", "KubeadmControlPlane"],
+    ["kamaji-healthy", "KamajiControlPlane", "Cluster"],
   ])(
     "is off in the drawer of the control plane of %s that is not there any more, or that no Cluster names",
-    (state, kind) => {
+    (state, kind, unnamed) => {
       const view = viewOf(state);
       const { namespace = "", name = "" } = view.row.object.metadata;
       const address = { state: "object", group: GROUP, kind, namespace, name } as const;
@@ -680,7 +681,7 @@ describe("the button Scale", () => {
       for (const of of ["not-found", "unnamed"] as const) {
         rerender(drawerOf(view, { state: of, address }));
         expect(screen.getByTestId("capi-details-gone")).toBeDefined();
-        expect(why()).toBe(`The ${kind} is not there any more.`);
+        expect(why()).toBe(`The ${of === "unnamed" ? unnamed : kind} is not there any more.`);
       }
     },
   );

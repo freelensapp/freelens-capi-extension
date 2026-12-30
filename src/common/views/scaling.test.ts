@@ -1187,10 +1187,15 @@ describe("a control plane (P1 to P8, F16)", () => {
       gone: false,
     } as const;
 
-    expect(controlPlaneScalingOf(row, known).state).toBe("offered");
-    expect(controlPlaneScalingOf({ ...row, cluster: { state: "unnamed", label: undefined } }, known).state).toBe(
-      "none",
-    );
+    const named = controlPlaneScalingOf(row, known);
+    const unnamed = controlPlaneScalingOf({ ...row, cluster: { state: "unnamed", label: undefined } }, known);
+
+    expect([named.state, unnamed.state]).toEqual(["offered", "none"]);
+    // A confirmation that was open says that the Cluster went: the number of the object is still there.
+    const plan = scalePlanOf(unnamed, "3", named);
+
+    expect(plan).toMatchObject({ gone: "The Cluster is not there any more.", writes: [] });
+    expect(plan.problem).toBeUndefined();
   });
 
   it("says in an open confirmation that the Cluster is gone, once none names a KubeadmControlPlane of a topology", () => {

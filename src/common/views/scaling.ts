@@ -107,8 +107,8 @@ export interface OfferedScaling {
 }
 
 export type Scaling =
-  /** No button: a control plane whose kind has no number to write, or that no Cluster names (P1). */
-  | { readonly state: "none"; readonly object: ScaledObject }
+  /** No button: a control plane whose kind has no number to write, or that no Cluster names (P1), `clusterNotFound`. */
+  | { readonly state: "none"; readonly object: ScaledObject; readonly clusterNotFound?: true }
   /** The button is off, and says why (P4). */
   | {
       readonly state: "off";
@@ -279,7 +279,7 @@ export function controlPlaneScalingOf(row: ScaledControlPlaneRow, known: ScaledC
 
   // The reference of a Cluster alone makes an object of another provider a control plane (SPEC-0003, P15): the tree
   // holds also some that its Cluster does not name.
-  if (!isKubeadm && cluster.state === "unnamed") return { state: "none", object: scaled };
+  if (!isKubeadm && cluster.state === "unnamed") return { state: "none", object: scaled, clusterNotFound: true };
 
   const resolution = known.resolution?.state === "resolved" ? known.resolution : undefined;
   const target = controlPlaneTargetOf(object, isKubeadm, resolution);
@@ -407,7 +407,7 @@ function writersOf(object: KubeObjectData, kind: string, setBy: ReplicasSetBy, l
  */
 export function scalePlanOf(scaling: Scaling, typed: string, opened: Scaling = scaling): ScalePlan {
   // It was offered as the confirmation opened, and is not any more.
-  if (scaling.state === "off" && scaling.clusterNotFound === true && opened.state === "offered") {
+  if (scaling.state !== "offered" && scaling.clusterNotFound === true && opened.state === "offered") {
     // It was there as the confirmation opened: a button that is off from the start says only that it was not read.
     return emptyPlan({ gone: SCALE_WORDS.gone("Cluster") });
   }

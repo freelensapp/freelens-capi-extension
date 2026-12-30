@@ -1215,7 +1215,8 @@ milestone 3 and not by the maintainer:
   there any more.", when the topology owns the object. The button beside it says as
   for any Cluster that the view does not have, "Its Cluster was not read, so who sets
   this number is not known." Of a control plane, it is said when no Cluster that was
-  read names it any more.
+  read names it any more, and of one of another provider also when no topology sets
+  its number, since the reference of a Cluster is what makes it one (SPEC-0003, P15).
 - **Which of the outcomes a 422 is**, for an item of a list, is told by the read
   after it alone: a `test` that failed has the same bytes for another name and for an
   index past the end (measured). An entry that moved and has another number too is

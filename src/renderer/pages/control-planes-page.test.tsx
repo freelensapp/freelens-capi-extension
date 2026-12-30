@@ -318,9 +318,10 @@ const OTHER_SECTIONS = [
   "capi-details-section-events",
 ];
 
-// The words of a section of one that is not there any more: its button Scale is off, and says why (SPEC-0018, P4).
-const withScaleOff = (words: string | null) =>
-  words?.replace(/(?<= )Scale/, "ScaleThe KamajiControlPlane is not there any more.") ?? null;
+// The words of a section of one that is not there any more, or whose Cluster is not: its button Scale is off, and says
+// which of the two went (SPEC-0018, P4).
+const withScaleOff = (gone: "KamajiControlPlane" | "Cluster") => (words: string | null) =>
+  words?.replace(/(?<= )Scale/, `ScaleThe ${gone} is not there any more.`) ?? null;
 
 // The kinds that the details of a KamajiControlPlane read through stores of their own (P15), sorted.
 const OTHER_KINDS = ["Cluster", "KamajiControlPlane", "Machine", "MachineHealthCheck"];
@@ -1590,7 +1591,7 @@ describe("the details of the extension (SPEC-0011, P7, Pull requests, 1; SPEC-00
       "No Cluster that the view read names this KamajiControlPlane any more: what it showed is kept until the details close.",
     );
     expect(sectionsShown()).toEqual(OTHER_SECTIONS);
-    expect(contents()).toEqual(before.map(withScaleOff));
+    expect(contents()).toEqual(before.map(withScaleOff("Cluster")));
   });
 
   it.each([
@@ -1946,13 +1947,15 @@ describe("the details of a control plane of another provider outside the namespa
       "is not there any more",
       TREE_APIS.kamajiControlPlanes,
       "This KamajiControlPlane is not there any more: what it showed is kept until the details close.",
+      "KamajiControlPlane",
     ],
     [
       "no Cluster names any more",
       APIS.clusters,
       "No Cluster that the view read names this KamajiControlPlane any more: what it showed is kept until the details close.",
+      "Cluster",
     ],
-  ])("keep what they showed of one that %s, with a line that says so", async (_, api, words) => {
+  ] as const)("keep what they showed of one that %s, with a line that says so", async (_, api, words, gone) => {
     await outside();
     await settle();
 
@@ -1967,7 +1970,7 @@ describe("the details of a control plane of another provider outside the namespa
 
     expect(screen.getByTestId("capi-details-gone").textContent).toBe(words);
     expect(sectionsShown()).toEqual(OTHER_SECTIONS);
-    expect(contents()).toEqual(before.map(withScaleOff));
+    expect(contents()).toEqual(before.map(withScaleOff(gone)));
   });
 
   it("link the tenant of a KamajiControlPlane from a store of their own, the last one (SPEC-0028, P16, P17)", async () => {

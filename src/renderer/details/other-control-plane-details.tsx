@@ -155,8 +155,9 @@ export interface OtherControlPlaneSectionsProps {
   // and the other rows of Place follow them.
   readonly inTree: boolean;
   readonly providers: ProvidersOfNode;
-  // The view shows this control plane no more, and keeps what it showed: nothing can be asked of it.
-  readonly gone?: boolean;
+  // The view shows this control plane no more, and keeps what it showed: nothing can be asked of it. Its kind went, or
+  // its Cluster: one that no Cluster names is no control plane (SPEC-0003, P15).
+  readonly gone?: "object" | "cluster";
   // The reads of its kind that failed, for a view with no notice of its own above it.
   readonly reads?: readonly ReadFailureView[];
 }
@@ -169,7 +170,7 @@ export function OtherControlPlaneSections({
   links,
   inTree,
   providers,
-  gone = false,
+  gone,
   reads,
 }: OtherControlPlaneSectionsProps): ReactElement {
   const { object, place, replicas, machines, conditions } = details;
@@ -205,7 +206,11 @@ export function OtherControlPlaneSections({
             counters={replicas.counters}
             setBy={replicas.setBy}
             targets={{ cluster: links.cluster(place.cluster.namespace, place.cluster.name) }}
-            scale={gone && scaling !== undefined ? goneScaling(scaling) : scaling}
+            scale={
+              gone !== undefined && scaling !== undefined
+                ? goneScaling(scaling, gone === "cluster" ? "Cluster" : undefined)
+                : scaling
+            }
             testIds={TEST_IDS}
           />
         ),

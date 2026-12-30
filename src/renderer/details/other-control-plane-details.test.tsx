@@ -90,7 +90,7 @@ function viewOf(state: string, change: Change = () => undefined, options: TreeSo
   const details = otherControlPlaneDetailsOf(input);
 
   return {
-    onPage: (links: Partial<ControlPlaneLinks> = {}, gone = false) => (
+    onPage: (links: Partial<ControlPlaneLinks> = {}, gone?: "object" | "cluster") => (
       <OtherControlPlaneSections
         details={details}
         scaling={scaleOfControlPlane(input, details)}
@@ -335,7 +335,7 @@ describe("the sections of a control plane of another provider (SPEC-0011, P14)",
       act(() => closeAction());
       unmount();
     }
-    render(view.onPage({}, true));
+    render(view.onPage({}, "object"));
     expect(button().getAttribute("aria-disabled")).toBe("true");
     expect(document.getElementById(button().getAttribute("aria-describedby") ?? "")?.textContent).toBe(
       "The KamajiControlPlane is not there any more.",

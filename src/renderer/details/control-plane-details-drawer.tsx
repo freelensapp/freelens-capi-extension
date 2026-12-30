@@ -555,7 +555,7 @@ const DrawerBody = observer(({ state, index, templates, host, metadata, reads }:
           links={links}
           inTree={false}
           providers={ofProviders}
-          gone={gone !== undefined}
+          gone={state.state === "unnamed" ? "cluster" : gone === undefined ? undefined : "object"}
           reads={reads}
         />
       )}
