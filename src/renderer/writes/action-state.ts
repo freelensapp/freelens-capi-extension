@@ -53,6 +53,14 @@ export interface ActionFormProps<Input> {
   readonly hint?: string;
   /** The errors of the last refusal, of the check or of the send, until the next change of the input (SPEC-0024, P9). */
   readonly causes?: readonly RefusalCause[];
+  /** As `Action.plan` has it. */
+  readonly now?: FieldValue;
+}
+
+/** What the dialog gives the `preview` of a plan. */
+export interface ActionPreviewProps {
+  /** As `Action.plan` has it. */
+  readonly now?: FieldValue;
 }
 
 /** The pane at the right of the form (SPEC-0024, P2): `checked` is the answer of the check of this input. */
@@ -90,8 +98,12 @@ export interface Action<Input> {
    * could tell the end of is seen to have arrived (SPEC-0024, "The requests").
    */
   readonly stored?: (target: NewTarget) => unknown;
-  /** Called while the dialog renders, so that the plan follows the stores that it reads. */
-  readonly plan: (input: Input) => ActionPlan;
+  /**
+   * Called while the dialog renders, so that the plan follows the stores that it reads. `now` is the value that an answer
+   * of the API server gave of the one write of the plan, null for one that is not set, as long as the store has the one
+   * of before: the plan says from it what it says from that of the store (SPEC-0018, "The live value").
+   */
+  readonly plan: (input: Input, now?: FieldValue) => ActionPlan;
 }
 
 /** A section of the spec's own, after "What is written" (SPEC-0026). */
@@ -126,7 +138,7 @@ export interface ActionPlan {
   /** Sections of the spec's own, after "What is written". */
   readonly lists?: readonly ActionList[];
   /** A part of its own after the `lists`; one that throws leaves the dialog as it is (SPEC-0025). */
-  readonly preview?: ComponentType;
+  readonly preview?: ComponentType<ActionPreviewProps>;
   /** A box to tick over the buttons. `of` is what is acknowledged, as text: another text clears the box. */
   readonly acknowledge?: { readonly label: string; readonly of: string };
   readonly checkWords?: CheckWords;
@@ -393,7 +405,8 @@ export function writesToSend(writes: readonly ConfirmedWrite[]): readonly WriteR
     .map(({ request, shown }) => withFrom(request, shown));
 }
 
-function withFrom(request: WriteRequest, from: FieldValue): WriteRequest {
+/** The same write, from another value. */
+export function withFrom(request: WriteRequest, from: FieldValue): WriteRequest {
   switch (request.verb) {
     case "patch":
       return { ...request, from };

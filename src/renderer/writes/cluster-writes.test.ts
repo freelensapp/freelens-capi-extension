@@ -414,8 +414,8 @@ describe("the outcome of a write", () => {
       ["no object", reads.noObject, { state: "gone" }],
       ["another uid", reads.anotherUid, { state: "gone" }],
       ["the new value", reads.theNewValue, { state: "accepted", late: true }],
-      ["another value", reads.anotherValue, { state: "changed", now: 4 }],
-      ["no value", reads.noValue, { state: "changed", now: null }],
+      ["another value", reads.anotherValue, { state: "changed", now: 4, unanswered: true }],
+      ["no value", reads.noValue, { state: "changed", now: null, unanswered: true }],
       ["the old value", reads.theOldValue, { state: "unknown", message, read: true }],
       ["a refusal of the read", reads.refused, { state: "unknown", message, read: false }],
       ["a failure of the read", reads.failed, { state: "unknown", message, read: false }],
@@ -627,7 +627,7 @@ describe("a field of an item of a list (SPEC-0018, G2, G7)", () => {
   it.each([
     ["no entry of the name", finds.noItem, { state: "gone", item: "md-0" }],
     ["the new value at another index", finds.writtenElsewhere, { state: "accepted", late: true }],
-    ["another value at another index", finds.changedElsewhere, { state: "changed", now: 4 }],
+    ["another value at another index", finds.changedElsewhere, { state: "changed", now: 4, unanswered: true }],
     // The request may still arrive, whose test of the name would refuse it.
     [
       "the value of before at another index",
@@ -902,6 +902,17 @@ describe("the pause of a Cluster (SPEC-0019, P1)", () => {
 
     await expect(sendWrite(both)).resolves.toEqual({ state: "unknown", message: "message of 504", read: true });
   });
+
+  // The other form pauses the Cluster as well: it is not paused any more only when both are gone.
+  it.each<[string, FieldPatch, () => StubAnswer, unknown]>([
+    ["the field is gone and the annotation is there", fieldAlone, cluster(undefined, "true"), null],
+    ["both are there", fieldAlone, cluster(true, "true"), true],
+    ["the annotation is gone and the field is there", annotationAlone, cluster(true), null],
+  ])("changed after a lost answer, with no word that nothing was written, when %s", async (_what, patch, read, now) => {
+    answers(() => failure(504), read);
+
+    await expect(sendWrite(patch)).resolves.toEqual({ state: "changed", now, unanswered: true });
+  });
 });
 
 // U1 of SPEC-0019, for the rollouts of a MachineDeployment.
@@ -1139,7 +1150,7 @@ describe("the date of a restart", () => {
         { name: "md-9", rollout: { after: "2026-12-28T15:20:31Z" } },
         { name: "md-0", rollout: { after: "2026-12-28T15:20:30Z" } },
       ],
-      { state: "changed", now: "2026-12-28T15:20:30Z" },
+      { state: "changed", now: "2026-12-28T15:20:30Z", unanswered: true },
     ],
     ["no entry of the name", [{ name: "md-9", rollout: { after: OLD } }], { state: "gone", item: "md-0" }],
   ])("after a 504 of the write of an entry, when the read finds %s", async (_what, machineDeployments, outcome) => {
@@ -1228,8 +1239,8 @@ describe("the date of a restart", () => {
       OLD,
       { state: "unknown", message: "message of 504", read: true, sent: "2026-12-28T15:20:31Z" },
     ],
-    ["another date", "2026-12-28T15:20:30Z", { state: "changed", now: "2026-12-28T15:20:30Z" }],
-    ["no date", undefined, { state: "changed", now: null }],
+    ["another date", "2026-12-28T15:20:30Z", { state: "changed", now: "2026-12-28T15:20:30Z", unanswered: true }],
+    ["no date", undefined, { state: "changed", now: null, unanswered: true }],
   ])("after a 504, when the read finds %s", async (_what, found, outcome) => {
     const frame = await frameWith(0, allowed, LOST, objectOf(machineDeployment, found));
 
@@ -1272,25 +1283,28 @@ describe("the upgrade of a Cluster", () => {
       name: "md",
       uid: "uid-md",
     },
-    guards: [{ path: "/spec/paused", value: null }],
+    guards: [{ path: "/spec/paused", value: null, toEnter: true }],
     path: "/spec/topology/version",
     label: "spec.topology.version",
     from: "v1.35.2",
     to: "v1.37.0",
     noun: "version",
   };
-  const clusterWith = (version: string): StubAnswer => ({
+  const clusterWith = (version: string, paused?: boolean): StubAnswer => ({
     status: 200,
-    body: { kind: "Cluster", metadata: { name: "md", uid: "uid-md" }, spec: { topology: { version } } },
+    body: {
+      kind: "Cluster",
+      metadata: { name: "md", uid: "uid-md" },
+      spec: { topology: { version }, ...(paused === undefined ? {} : { paused }) },
+    },
   });
 
   it.each([null, false])("is one PATCH of the version, with spec.paused tested as %s", async (paused) => {
     answers(() => clusterWith("v1.37.0"));
 
-    await expect(sendWrite({ ...upgrade, guards: [{ path: "/spec/paused", value: paused }] })).resolves.toEqual({
-      state: "accepted",
-      late: false,
-    });
+    const guards = [{ path: "/spec/paused", value: paused, toEnter: true }] as const;
+
+    await expect(sendWrite({ ...upgrade, guards })).resolves.toEqual({ state: "accepted", late: false });
     expect(host.requests).toEqual([
       {
         cluster: "frame-cluster",
@@ -1319,6 +1333,55 @@ describe("the upgrade of a Cluster", () => {
 
     await expect(sendWrite(upgrade)).resolves.toEqual(outcome);
     expect(sent()).toEqual([`PATCH ${CLUSTER}`, `GET ${CLUSTER}`]);
+  });
+
+  const beside = (now: boolean | null) => ({ state: "moved", beside: { path: "/spec/paused", now } });
+  const LATE = { state: "accepted", late: true };
+
+  // A pause keeps the version out (G2), and says nothing of a version that is there.
+  it.each<[string, null | false, StubAnswer, unknown, unknown]>([
+    [
+      "a pause beside the version of before",
+      null,
+      clusterWith("v1.35.2", true),
+      beside(true),
+      { state: "unknown", message: "message of 504", read: true },
+    ],
+    [
+      "a false that was not there",
+      null,
+      clusterWith("v1.35.2", false),
+      beside(false),
+      { state: "unknown", message: "message of 504", read: true },
+    ],
+    [
+      "no false any more",
+      false,
+      clusterWith("v1.35.2"),
+      beside(null),
+      { state: "unknown", message: "message of 504", read: true },
+    ],
+    ["a pause beside the version asked", null, clusterWith("v1.37.0", true), LATE, LATE],
+    [
+      "a pause beside another version",
+      null,
+      clusterWith("v1.36.4", true),
+      { state: "changed", now: "v1.36.4" },
+      { state: "changed", now: "v1.36.4", unanswered: true },
+    ],
+  ])("tells a pause from the version, when the read finds %s", async (_what, value, found, refused, lost) => {
+    const patch: FieldPatch = { ...upgrade, guards: [{ path: "/spec/paused", value, toEnter: true }] };
+
+    answers(
+      () => failure(422, GENERIC),
+      () => found,
+    );
+    await expect(sendWrite(patch)).resolves.toStrictEqual(refused);
+    answers(
+      () => failure(504),
+      () => found,
+    );
+    await expect(sendWrite(patch)).resolves.toStrictEqual(lost);
   });
 
   const controlPlane = (group: string, resource: string): FieldPatch => ({

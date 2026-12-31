@@ -12,7 +12,7 @@ import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
 import { useId, useState } from "react";
 import { partNowOf } from "../../common/views/part-scaling";
-import { isOfSameObject, numberOfNow, scalePlanOf } from "../../common/views/scaling";
+import { isOfSameObject, numberOfNow, scalePlanOf, scalingFrom } from "../../common/views/scaling";
 import { SCALE_WORDS } from "../../common/views/words";
 import { ActionButton, useFollowed } from "./action-button";
 import scaleStyles from "./scale-button.module.scss";
@@ -123,17 +123,17 @@ function buttonOf(scaling: Exclude<Scaling, { readonly state: "none" }>): DrawnA
       object,
       initial: scaling.state === "off" || scaling.from === null ? "" : String(scaling.from),
       Form: formOf(read),
-      plan: (typed) => scalePlanOf(read(), typed, scaling),
+      plan: (typed, now) => scalePlanOf(scalingFrom(read(), now), typed, scaling),
     }),
   };
 }
 
 // The form of one action, made with it, so that it stays one component as long as its confirmation is open.
 function formOf(read: () => Scaling): ComponentType<ActionFormProps<string>> {
-  return observer(({ input, change, problem, hint }: ActionFormProps<string>) => {
+  return observer(({ input, change, problem, hint, now }: ActionFormProps<string>) => {
     const id = useId();
     const [typed, setTyped] = useState(false);
-    const scaling = read();
+    const scaling = scalingFrom(read(), now);
     // The form opens with the number of now, which it refuses: it says so only of what somebody typed. A button that
     // went off meanwhile says why at once.
     const said = typed || scaling.state !== "offered" ? problem : undefined;

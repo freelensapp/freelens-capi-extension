@@ -14,7 +14,7 @@ import { checkWrite, mayWrite, sendWrite } from "./cluster-writes";
 import type { ReactNode } from "react";
 
 import type { FieldPatch, WriteOutcome, WritePermission } from "../../common/views/write-requests";
-import type { Action, ActionFormProps, ActionPlan } from "./action-state";
+import type { Action, ActionFormProps, ActionPlan, ActionPreviewProps } from "./action-state";
 
 // The dialog of SPEC-0018 with an action of the test, a number and a form of one field. The module that writes is
 // replaced: what each call gets, and how many there are, is what these cases read (U4).
@@ -84,6 +84,10 @@ function Form({ input, change, problem, hint }: ActionFormProps<string>) {
       <span data-testid="under-field">{problem ?? hint}</span>
     </>
   );
+}
+
+function InPreview({ now }: ActionPreviewProps) {
+  return <span data-testid="in-preview">{String(now)}</span>;
 }
 
 const ACTION: Action<string> = {
@@ -351,6 +355,11 @@ describe("a write (SPEC-0018, G1, G7)", () => {
       "The list in the topology changed meanwhile, and nothing was written. Send it again.",
     ],
     [
+      "moved",
+      { state: "moved", beside: { path: "/spec/paused", now: true } },
+      "The MachineDeployment was paused meanwhile, and nothing was written.",
+    ],
+    [
       "not-known",
       { state: "unknown", message: "a 500", read: true },
       "The cluster did not say whether it was written, and the object still has 3. The request may still arrive: look at the object before you send it again.a 500",
@@ -480,6 +489,97 @@ describe("the live value (SPEC-0018, G2)", () => {
     await open();
     await sendFive({ state: "changed", now: null });
     expect(said().textContent).toBe("This number changed while you were here: it was 3 and is now not set.");
+  });
+
+  // The words, the name to type, the form and the preview of an action that says the value of now.
+  const SAYING: Action<string> = {
+    ...ACTION,
+    Form: ({ now, ...props }) => (
+      <>
+        <Form {...props} />
+        <span data-testid="in-form">{String(now)}</span>
+      </>
+    ),
+    plan: (typed, now) => {
+      const from = now === undefined ? store.replicas : Number(now);
+
+      return {
+        ...planOf(typed),
+        then: [`From ${from} to ${typed}.`],
+        ...(from !== null && Number(typed) < from ? { typedName: "md-0" } : {}),
+        preview: InPreview,
+      };
+    },
+  };
+  const nowOfParts = () => ["in-form", "in-preview"].map((id) => screen.getByTestId(id).textContent);
+
+  it("is what the action says, its form and its preview start from, once an answer gave it before the store", async () => {
+    await open(SAYING);
+    await sendFive({ state: "changed", now: 9 });
+    expect([stateName(), ...nowOfParts()]).toEqual(["changed", "9", "9"]);
+    expect(dialog()?.textContent).toContain("spec.replicas: 3 -> 5");
+    expect(dialog()?.textContent).toContain("From 9 to 5.");
+
+    // The number goes down from there, and its name is asked.
+    fireEvent.click(screen.getByText("Use 9"));
+    expect([stateName(), said().textContent, confirm().disabled]).toEqual([
+      "name-to-type",
+      "Type md-0 to confirm.",
+      true,
+    ]);
+    expect(dialog()?.textContent).toContain("spec.replicas: 9 -> 5");
+    await submitAnyway();
+    expect(sendWrite).toHaveBeenCalledTimes(1);
+
+    vi.mocked(sendWrite).mockResolvedValue(ACCEPTED);
+    await act(async () => fireEvent.change(screen.getByTestId("capi-action-name"), { target: { value: "md-0" } }));
+    await enter();
+    expect(vi.mocked(sendWrite).mock.calls.map(([request]) => (request as FieldPatch).from)).toEqual([3, 9]);
+    expect(dialog()).toBeNull();
+  });
+
+  it("is not set for the action when the answer found none", async () => {
+    await open(SAYING);
+    await sendFive({ state: "changed", now: null });
+    expect(nowOfParts()).toEqual(["null", "null"]);
+  });
+
+  it("is that of the store again for the action as soon as the store moves", async () => {
+    await open(SAYING);
+    await sendFive({ state: "changed", now: 9 });
+    await change({ replicas: 7 });
+    expect(nowOfParts()).toEqual(["undefined", "undefined"]);
+    expect(dialog()?.textContent).toContain("From 7 to 5.");
+    expect(said().textContent).toBe("This number changed while you were here: it was 3 and is now 7.");
+  });
+
+  it("leaves nothing to take when the action has nothing to write from it", async () => {
+    const plan = (_input: string, now?: unknown): ActionPlan =>
+      now === undefined ? planOf("5") : { ...planOf("5"), writes: [], problem: `It is ${String(now)}.` };
+
+    await open({ ...ACTION, Form: undefined, plan });
+    vi.mocked(sendWrite).mockResolvedValue({ state: "changed", now: 9 });
+    await enter();
+    expect([stateName(), said().textContent, confirm().disabled]).toEqual(["input-refused", "It is 9.", true]);
+    expect(screen.queryByTestId("capi-action-use")).toBeNull();
+    // The answer holds as long as the store has the value that it had then.
+    await submitAnyway();
+    expect(sendWrite).toHaveBeenCalledTimes(1);
+    await change({ replicas: 4 });
+    expect(stateName()).toBe("changed");
+  });
+
+  it("is not given to an action of two writes, whose value it is not known to be", async () => {
+    const plan = vi.fn((typed: string, _now?: unknown): ActionPlan => {
+      const { writes, ...said } = planOf(typed);
+
+      return { ...said, writes: [...writes, { ...CHECK(), path: "/spec/version", label: "spec.version", from: 1 }] };
+    });
+
+    await open({ ...ACTION, plan });
+    await sendFive({ state: "changed", now: 9 });
+    expect(stateName()).toBe("changed");
+    expect(plan.mock.calls.every(([, now]) => now === undefined)).toBe(true);
   });
 
   it("is not there when the object left the store, or when another one took its name", async () => {
@@ -1158,17 +1258,19 @@ describe("a plan with a basis (SPEC-0019, Changed)", () => {
     expect(host.notifications).toEqual([{ kind: "info", message: "It is not paused any more." }]);
   });
 
-  it("says in the notification that the pause changed, and never a number", async () => {
+  it.each<[string, WriteOutcome, string]>([
+    ["a refusal", { state: "changed", now: true }, "Resume Cluster md: The pause changed. Nothing was written."],
+    // It can have been written, and changed again after it.
+    ["no answer", { state: "changed", now: null, unanswered: true }, "Resume Cluster md: The pause changed."],
+  ])("says in the notification that the pause changed after %s, and never a number", async (_, outcome, message) => {
     const answer = deferred<WriteOutcome>();
 
     await open(RESUME);
     vi.mocked(sendWrite).mockReturnValue(answer.promise);
     await enter();
     fireEvent.click(cancel());
-    await answer.resolve({ state: "changed", now: true });
-    expect(host.notifications).toEqual([
-      { kind: "info", message: "Resume Cluster md: The pause changed. Nothing was written." },
-    ]);
+    await answer.resolve(outcome);
+    expect(host.notifications).toEqual([{ kind: "info", message }]);
   });
 
   it("holds in the strict mode of React", async () => {

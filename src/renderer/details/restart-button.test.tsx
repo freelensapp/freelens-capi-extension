@@ -45,7 +45,10 @@ const OFFERED: OfferedRestart = {
     nodeDrainSeconds: undefined,
     writers: [],
   },
+  own: OLD,
+  counted: undefined,
 };
+const CREATED = Date.parse("2026-12-21T10:00:00Z");
 const LIST = "/spec/topology/workers/machineDeployments";
 const LABEL = "spec.topology.workers.machineDeployments[md-0].rollout.after";
 
@@ -313,6 +316,50 @@ describe("an open confirmation follows the object (SPEC-0020, P4, P8)", () => {
     fireEvent.click(screen.getByText("Go on"));
     await act(async () => confirm().click());
     expect(host.requests.at(-1)?.body).toContainEqual({ op: "test", path: "/spec/rollout/after", value: date });
+  });
+
+  // Another date is there as the write arrives, and the view does not have it yet.
+  async function sendOver(date: string) {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 28, 15, 20, 31), toFake: ["Date"] });
+    host.answer.mockImplementation(({ method }) => {
+      if (method === "POST") return { status: 201, body: { status: { allowed: true } }, date: HEADER };
+      if (method === "PATCH")
+        return { status: 422, body: { message: "the server rejected our request" }, date: HEADER };
+      return { status: 200, body: { metadata: { uid: "uid-md-0" }, spec: { rollout: { after: date } } }, date: HEADER };
+    });
+    show({
+      ...OFFERED,
+      counted: [CREATED, CREATED, CREATED].map((created) => ({ created, deleting: false, isNew: false })),
+    });
+    await press();
+    await act(async () => confirm().click());
+  }
+
+  it("counts the Machines from before the date that an answer gave, and goes on from it", async () => {
+    const date = "2026-12-28T15:20:00Z";
+
+    await sendOver(date);
+    expect([said().dataset.state, confirm().disabled]).toEqual(["changed", true]);
+    expect(dialog()?.textContent).toContain(
+      "This date has passed, and 3 Machines were created before it: a restart may be on already.",
+    );
+    fireEvent.click(screen.getByText("Go on"));
+    await act(async () => confirm().click());
+    expect(host.requests.filter(({ method }) => method === "PATCH").at(-1)?.body).toContainEqual({
+      op: "test",
+      path: "/spec/rollout/after",
+      value: date,
+    });
+  });
+
+  it("does not go on over a rollout that an answer found set to start later", async () => {
+    await sendOver("2026-12-28T16:00:00Z");
+    expect([said().dataset.state, said().textContent, confirm().disabled]).toEqual([
+      "input-refused",
+      "A rollout is already set to start at 2026-12-28T16:00:00Z.",
+      true,
+    ]);
+    expect(screen.queryByText("Go on")).toBeNull();
   });
 
   it.each([

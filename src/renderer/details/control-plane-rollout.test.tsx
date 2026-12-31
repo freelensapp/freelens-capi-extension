@@ -73,6 +73,8 @@ const ROLLOUT: ControlPlaneRollout = {
       nodeDrainSeconds: undefined,
       writers: [],
     },
+    own: null,
+    counted: undefined,
   },
   upToDate: { text: "3 of 3 Machines", tooltip: ["what holds a rollout"] },
   notUpToDate: { state: "read", rows: [] },

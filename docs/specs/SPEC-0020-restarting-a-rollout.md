@@ -663,3 +663,11 @@ Not tried yet:
 
 The two are left to the checks by hand of the review of milestone 3. The row of the
 roadmap says that the two pull requests are there, and not that these were tried.
+
+Corrected on 2026-12-31 with SPEC-0018 ("The live value"), for P4, P5 and P8, by a
+decision of the implementation and not of the maintainer: a date that the read after a
+422 or after no answer found, and that the view does not have yet, is the one that the
+whole confirmation starts from. "Go on" left the lines of P5 as they were, by the date of
+the view, and the button on over a date ahead. Now the Machines are counted from that
+date, and one that is ahead turns the button off, as P4 has it. In that state alone the
+clock is read at each render of the confirmation, and not at the tick of the view.

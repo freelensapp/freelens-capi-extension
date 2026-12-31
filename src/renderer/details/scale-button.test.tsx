@@ -406,6 +406,66 @@ describe("an open confirmation follows the object (SPEC-0018, G2)", () => {
     expect(host.requests.at(-1)?.body).toContainEqual({ op: "test", path: "/spec/replicas", value: 4 });
   });
 
+  // Another number is there as the write arrives, and the view does not have it yet.
+  it.each<[string, OfferedScaling, number, string, string, string | undefined]>([
+    [
+      "a kubeadm control plane that loses members",
+      { ...CONTROL_PLANE, from: 1 },
+      5,
+      "3",
+      "2 members of the control plane are deleted, one at a time",
+      "md-cp",
+    ],
+    [
+      "a control plane of another provider that loses members",
+      {
+        ...CONTROL_PLANE,
+        from: 1,
+        object: { ...CONTROL_PLANE.object, kind: "AnotherControlPlane" },
+        controlPlane: "other",
+      },
+      3,
+      "2",
+      "1 member of the control plane goes away.",
+      "md-cp",
+    ],
+    ["a MachineDeployment that loses Machines", { ...OFFERED, from: 2 }, 9, "4", "5 Machines are deleted", undefined],
+  ])(
+    "says what happens from the number that an answer gave, for %s",
+    async (_what, scaling, now, typed, then, name) => {
+      host.answer.mockImplementation(({ method, body }) => {
+        if (method === "POST") return { status: 201, body: { status: { allowed: true } } };
+        if (method === "GET") return objectWith(now);
+
+        const [, { value: tested }, { value }] = body as { value: number }[];
+
+        return tested === now
+          ? objectWith(value)
+          : { status: 422, body: { message: "the server rejected our request" } };
+      });
+      show(scaling);
+      await press();
+      await type(typed);
+      expect(words()).not.toContain(then);
+      await enter();
+      expect([stateName(), screen.getByTestId(SCALE_NOW).textContent]).toEqual(["changed", `${now} now`]);
+      expect(words()).toContain(then);
+
+      await act(async () => screen.getByTestId("capi-action-use").click());
+      expect([stateName(), confirm().disabled]).toEqual(name === undefined ? ["ready", false] : ["name-to-type", true]);
+      if (name !== undefined) {
+        await act(async () => fireEvent.change(screen.getByTestId("capi-action-name"), { target: { value: name } }));
+      }
+      await enter();
+      expect(host.requests.at(-1)?.body).toEqual([
+        { op: "test", path: "/metadata/uid", value: "uid-md-0" },
+        { op: "test", path: "/spec/replicas", value: now },
+        { op: "replace", path: "/spec/replicas", value: Number(typed) },
+      ]);
+      expect(dialog()).toBeNull();
+    },
+  );
+
   it("renders nothing again while nothing of the object changes", async () => {
     const { becomes } = show(OFFERED);
 

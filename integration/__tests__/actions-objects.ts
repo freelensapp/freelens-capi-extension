@@ -302,11 +302,16 @@ export function versionedResourceOf(target: Pick<WrittenTarget, "kind">): string
   return `${resourceOf(target)}.${version}.${group}`;
 }
 
-/** The path of an object in the API of the cluster. */
-export function pathOf(target: WrittenTarget): string {
+/** The path of the list of an object's kind in its namespace, in the API of the cluster, which its watch has too. */
+export function listPathOf(target: WrittenTarget): string {
   const { group, version } = servedOf(target);
 
-  return `/apis/${group}/${version}/namespaces/${target.namespace}/${resourceOf(target)}/${target.name}`;
+  return `/apis/${group}/${version}/namespaces/${target.namespace}/${resourceOf(target)}`;
+}
+
+/** The path of an object in the API of the cluster. */
+export function pathOf(target: WrittenTarget): string {
+  return `${listPathOf(target)}/${target.name}`;
 }
 
 /** A request that is no GET, whole: its method, its path on the frame, its query and its body. */

@@ -833,7 +833,7 @@ export function upgradeSteps(inputs: UpgradeStepInputs): void {
             expect(await stateOf(dialog)).toBe("sending");
             pause(true);
             await held.letGo();
-            // The pause is said before the refusal, whose own words name no field.
+            // The words of the view, which has the pause by then, come before those of the refusal.
             await untilState(dialog, "input-refused");
             await untilSaid(dialog, PAUSED(from));
           } finally {

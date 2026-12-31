@@ -738,7 +738,11 @@ whose one `broadcast` has no argument.
   an answer to a write that does not say whether it was written, the module
   reads the object once and says what it found; so it does after a 422 of a
   PATCH or of a DELETE, and after a 409 of a DELETE, which is the answer for
-  another uid and for a conflict of the storage. For a create it looks for the
+  another uid and for a conflict of the storage. A guard of a PATCH marked
+  `toEnter`, as the test of the pause beside an upgrade, says only whether the
+  write may enter: the read takes a value that is there for one that arrived,
+  whatever that field is by then. A guard with no mark is a part of what was
+  written, as the other form of a pause. For a create it looks for the
   name, after no 4xx, and takes the object for its own only when it holds every
   value that was sent; the confirmation asks for that look again before a second
   send, and sends no create of another name when the look cannot read. A write
@@ -770,7 +774,12 @@ whose one `broadcast` has no argument.
   button hands the object of each render to the open confirmation, which so follows
   the live value (SPEC-0018, P1 to P5). For a part the table does it, by
   `useFollowedPart`, which finds the entry again by its kind and its name, since the
-  row of an entry goes with it.
+  row of an entry goes with it. A value that the read after a write found, and that
+  the view does not have yet, comes from the dialog, as the second argument of
+  `Action.plan` and as `now` of the form and of the preview: `scalingFrom` makes of
+  it the `Scaling` that the view will have, so that the words, the name to type and
+  the write start from one number. `upgradingFrom` and `restartFrom` do the same for
+  an upgrade and for a restart.
 - **A write through a list** of an object names its item by its index, as a JSON
   patch does, and tests its name in the same request, so that an entry that moved
   is never written in the place of another (SPEC-0018, G2). `placeOfItem` of

@@ -6,9 +6,9 @@
 // The button Restart rollout of the row Rollout after (SPEC-0020, P1, P4, P5): an action with no form. Who may be
 // restarted, what is written and what is said of it come from `restarting.ts`.
 
-import { restartPlanOf } from "../../common/views/restarting";
+import { restartFrom, restartPlanOf } from "../../common/views/restarting";
 import { RESTART_WORDS } from "../../common/views/words";
-import { serverAhead } from "../writes/server-clock";
+import { serverAhead, serverNow } from "../writes/server-clock";
 import { ActionButton } from "./action-button";
 
 import type { ReactElement } from "react";
@@ -50,7 +50,12 @@ function buttonOf(restarting: Restart): DrawnAction<Restart, undefined> {
       initial: undefined,
       // The question about the permission brings the time of the API server, as the confirmation opens ("The clock").
       // The restart of the click tells one whose date is in another place by now (P2).
-      plan: () => restartPlanOf(read(), serverAhead() === undefined ? "computer" : "server", restarting),
+      plan: (_input, now) =>
+        restartPlanOf(
+          restartFrom(read(), now, serverNow()),
+          serverAhead() === undefined ? "computer" : "server",
+          restarting,
+        ),
     }),
   };
 }

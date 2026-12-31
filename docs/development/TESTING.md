@@ -2040,12 +2040,14 @@ the readers of the button and of the confirmation, and the steps on them, in
   keeps the 7, no notification comes, the number stays, and 6 goes from the same
   confirmation.
 - **The object moves** (D4): its number changes while the confirmation is open,
-  then while the request is on its way; the API server applies the write and the
-  frame gets a 500, which the read after it tells as accepted, with one request;
-  and the object is deleted and made again under its name while the request is
-  on its way. The session holds a request of the frame, or changes its answer,
-  with the Fetch domain of the DevTools protocol, on the one path that it names
-  (`holdRequest` of `extension-helpers.ts`).
+  then while the request is on its way; it changes again while the watch of the
+  page is held, so that the confirmation knows the new number from the answer
+  alone, and says from it that Machines go, and no more that one is made; the API
+  server applies the write and the frame gets a 500, which the read after it tells
+  as accepted, with one request; and the object is deleted and made again under
+  its name while the request is on its way. The session holds a request of the
+  frame, or changes its answer, with the Fetch domain of the DevTools protocol, on
+  the one path that it names (`holdRequest` of `extension-helpers.ts`).
 - **To 0** (D6): with one letter of the name wrong the button stays off and
   Enter sends nothing; with the name, the number is 0.
 - **"Safety"**, in each step and last: the requests of the frame that are no

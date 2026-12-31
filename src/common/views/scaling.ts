@@ -341,6 +341,20 @@ export function goneScaling(scaling: Scaling, kind = scaling.object.kind): Scali
   return { state: "off", object: scaling.object, why: SCALE_WORDS.gone(kind), gone: true };
 }
 
+/**
+ * The same scaling from the number that an answer of the API server gave, before the view has it (SPEC-0018, "The live
+ * value"); `given` is undefined for none.
+ */
+export function scalingFrom(scaling: Scaling, given: FieldPatch["from"] | undefined): Scaling {
+  if (given === undefined || scaling.state !== "offered") return scaling;
+
+  const { place, ...rest } = scaling;
+  const from = countOf(given) ?? null;
+
+  // A topology that has the number no more does not set it: that of the object is another write (P3).
+  return { ...rest, from, ...(place === undefined || from === null ? {} : { place }) };
+}
+
 function factsOf(
   object: KubeObjectData,
   { status, setBy, unit, controlPlane }: Pick<ScaledRow, "status" | "setBy" | "unit" | "controlPlane">,

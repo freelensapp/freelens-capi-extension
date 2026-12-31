@@ -711,3 +711,20 @@ Decided for the sessions, in the same way:
   `freelens-capi-upgrade` yet, as in CI. The session `actions` has 1800 seconds:
   it took 581 on the same day, before the eleven cases of the upgrade. The first
   run of each says whether they hold (TESTING.md, "The workflows").
+
+Corrected on 2026-12-31 with SPEC-0018 ("The live value" and "A guard that only lets a
+write in"), for P2, P5, P6 and P9, by a decision of the implementation and not of the
+maintainer:
+
+- **A version that the read after a write found**, and that the view does not have yet,
+  is the one that the form, the plan and the box start from: the button is off with "The
+  upgrade to v1.37.2 is not finished." while a part that was read has another version, as
+  once the view has it. After "Use v1.37.2" the confirmation was ready to ask for
+  v1.37.0, with the box still ticked for the version of before, and the webhook of the
+  Cluster alone refused it.
+- **A pause that the view does not have yet**, and that keeps the version out, is said by
+  the refusal: "The Cluster was paused meanwhile, and nothing was written." The button
+  stays on, as in the state "Moved", and once the view has the pause its own words come
+  first.
+- **A version that arrived** with its answer lost is accepted, late, also when the Cluster
+  was paused after it.
