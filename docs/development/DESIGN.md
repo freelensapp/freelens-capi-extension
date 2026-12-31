@@ -3952,12 +3952,15 @@ below are those of an example.
   once it has begun." What was not read is said as not known for its Pods and
   its Node and for the new Machine. "What can hold it" has only what was read: a
   pause or an upgrade of an object that the view did not read has no line there.
-  Its lines on a paused MachineSet or MachineDeployment and on what holds the new
-  Machine back are there only when one is made, one pause alone and, of the
-  latter, only the first that holds. A kubeadm control plane that has more
-  Machines than it wants makes none, but for one that is Rolling out or
-  Upgrading: "Its control plane is replacing its Machines, and can still make a
-  new one."
+  Its lines on a paused MachineSet or MachineDeployment, on a rollout whose new
+  Machines are not all available, and on what holds the new Machine back are
+  there only when one is made, one pause alone and, of the last, only the first
+  that holds. A kubeadm control plane that has more Machines than it wants makes
+  none, but for one that is Rolling out or Upgrading: "Its control plane is
+  replacing its Machines, and can still make a new one." Nor is one made in the
+  place of the last old Machines of a rollout, whose MachineDeployment has the new
+  ones already: "No new one is made: its MachineDeployment has more Machines than
+  it wants."
 - **The name is typed**, always (G4). The notification says "Asked to delete
   Machine demo-cp-1. Its details show how far it is.", or, for an answer that
   came late, "Machine demo-cp-1 is being deleted, or is gone already."
@@ -3987,13 +3990,14 @@ What can hold it:
 | Its volumes are waited for, and it is not drained, or with a limit                                | "The volumes of its Node have to be detached first, with no limit of time: a Pod that stays keeps its own."                         |
 | The same, with a limit for the volumes                                                            | "The volumes of its Node have to be detached first: it waits for 5m at most."                                                       |
 | Its Cluster has "Workload cluster unreachable", and a wait, or its end, has no limit of time      | "The workload cluster does not answer: the deletion can wait for as long as that lasts."                                            |
-| The same, and each wait that there is has a limit, and nothing else needs that cluster            | "The workload cluster does not answer: the deletion can wait until these limits are over."                                          |
+| The same, and each wait that there is has a limit, and nothing else needs that cluster            | "The workload cluster does not answer: the deletion can wait well past these limits, then it goes on by itself."                    |
 | It has hooks that its control plane does not take off; one before the drain only if waited for    | "It waits until somebody takes off:" and the whole keys                                                                             |
 | It, or its Cluster, is paused                                                                     | "It is paused, by itself or with its Cluster: nothing moves until the pause ends."                                                  |
 | Its KubeadmControlPlane alone is paused                                                           | "Its control plane is paused: the deletion stops halfway, with the Pods already moved, until the pause ends."                       |
 | Its MachineSet alone is paused                                                                    | "Its MachineSet is paused: no new one is made until the pause ends."                                                                |
 | Its MachineSet makes no new one and its MachineDeployment does, which is paused as a whole        | "Its MachineDeployment is paused: no new one is made until the pause ends."                                                         |
 | The same, and its rollouts alone are paused                                                       | "The rollouts of its MachineDeployment are paused: no new one is made until they are resumed."                                      |
+| The same, by a rollout, while the new Machines that it has made are not all available             | "The new Machines of its MachineDeployment are not all available: the new one can wait until they are."                             |
 | A MachineSet makes the new one, and the control plane waits for an upgrade of the topology        | "The control plane waits for its upgrade to v1.37.0: the new one can wait until it is done."                                        |
 | The same; else, the control plane is provisioning or upgrading                                    | "The control plane is upgrading: the new one can wait until it is done."                                                            |
 | The same; else, the versions of the two do not go together                                        | "Its MachineSet is at v1.36.4 and the control plane at v1.37.0: the new one can wait until they are the same."                      |

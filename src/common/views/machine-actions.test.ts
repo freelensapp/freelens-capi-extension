@@ -33,6 +33,7 @@ const NEW_FROM_SET = "Once it is gone, its MachineSet makes a new one.";
 const NEW_FROM_DEPLOYMENT = "Once it is gone, a new one is made from the new template of its MachineDeployment.";
 // The one Machine left of an older MachineSet, at v1.35.2 while the current one and the control plane are at v1.36.4.
 const OF_OLDER_SET = "freelens-capi-topology-states-md-0-rz8kw-5xcjq-nh64b";
+const CURRENT_SET = "freelens-capi-topology-states-md-0-rz8kw-tv2md";
 const ETCD_REFUSED = `The deletion would stop halfway, with its Pods already moved: etcd, the database of the control plane, would have 1 healthy of 2 members, and needs 2. Not healthy: ${PLANE}-v5j8k.`;
 
 type Change = (object: KubeObject) => KubeObject;
@@ -110,6 +111,8 @@ const versioned = (name: string, version: string): Change =>
     },
     name,
   );
+// Its MachineDeployment wants 1 Machine, which its current MachineSet asks for already: with 2 it is halfway.
+const halfway = on("MachineDeployment", replicas(2), "freelens-capi-topology-states-md-0-rz8kw");
 const rollingOut =
   (status: "True" | "False"): Change =>
   (plane) =>
@@ -441,12 +444,13 @@ describe("what happens then, in its place", () => {
     const upgrading = on("KubeadmControlPlane", (plane) =>
       withStatus(plane, { version: "v1.35.2", versions: [{ version: "v1.35.2", replicas: 1 }] }),
     );
-    const successorWith = (setup: Setup = {}) => successorIn("topology-states", OF_OLDER_SET, setup);
+    const successorWith = ({ changes = [], ...setup }: Setup = {}) =>
+      successorIn("topology-states", OF_OLDER_SET, { ...setup, changes: [halfway, ...changes] });
 
     expect(successorWith()).toEqual([NEW_FROM_DEPLOYMENT]);
     // While its control plane upgrades too, which is what the checks ask before the versions.
     expect(successorWith({ changes: [upgrading] })).toEqual([NEW_FROM_DEPLOYMENT]);
-    expect(holdsIn("topology-states", OF_OLDER_SET, { changes: [upgrading] }).at(-1)).toBe(
+    expect(holdsIn("topology-states", OF_OLDER_SET, { changes: [halfway, upgrading] }).at(-1)).toBe(
       "The control plane is upgrading: the new one can wait until it is done.",
     );
     // One that is refused nothing makes it at once, and so does the current one, whose version is to be that of the other.
@@ -458,6 +462,30 @@ describe("what happens then, in its place", () => {
     for (const kind of ["kubeadmControlPlanes", "machineDeployments"] as const) {
       expect(successorWith({ failures: { [kind]: [REFUSED] } })).toEqual([NEW_FROM_SET]);
     }
+  });
+
+  it("is none where the current MachineSet asks already for all that the MachineDeployment wants (F5)", () => {
+    const none = ["No new one is made: its MachineDeployment has more Machines than it wants."];
+    const wants = (count: number | undefined) => [on("MachineDeployment", replicas(count))];
+
+    // As at the end of every rollout with a surge, which with 1 Machine is all of it.
+    expect(successorIn("topology-states", OF_OLDER_SET)).toEqual(none);
+    expect(successorIn("rollout-states", ON_DELETE, { changes: wants(0) })).toEqual(none);
+    // One that is missing says nothing of it.
+    expect(successorIn("topology-states", OF_OLDER_SET, { changes: wants(undefined) })).toEqual([NEW_FROM_DEPLOYMENT]);
+    expect(
+      successorIn("topology-states", OF_OLDER_SET, { without: ({ metadata }) => metadata.name === CURRENT_SET }),
+    ).toEqual([NEW_FROM_DEPLOYMENT]);
+    // An older one that is refused nothing makes its own, whatever the current one asks for, and what the older one is
+    // to do comes first.
+    const older = OF_OLDER_SET.slice(0, -6);
+    const successorWith = (change: Change) => successorIn("topology-states", OF_OLDER_SET, { changes: [change] });
+
+    expect(successorWith(versioned(older, "v1.36.4"))).toEqual([NEW_FROM_SET]);
+    expect(successorWith(on("MachineSet", going, older))).toEqual(["No new one is made."]);
+    expect(successorWith(on("MachineSet", replicas(0), older))).toEqual([
+      "No new one is made: its MachineSet has more Machines than it wants.",
+    ]);
   });
 
   it("is not known while its MachineSet, its number or its Machines are not read", () => {
@@ -570,7 +598,10 @@ describe("what can hold it", () => {
     "The volumes of its Node have to be detached first, with no limit of time: a Pod that stays keeps its own.";
   const VOLUMES_LIMIT = "The volumes of its Node have to be detached first: it waits for <300000> at most.";
   const UNREACHABLE = "The workload cluster does not answer: the deletion can wait for as long as that lasts.";
-  const UNREACHABLE_LIMIT = "The workload cluster does not answer: the deletion can wait until these limits are over.";
+  const UNREACHABLE_LIMIT =
+    "The workload cluster does not answer: the deletion can wait well past these limits, then it goes on by itself.";
+  const NOT_AVAILABLE =
+    "The new Machines of its MachineDeployment are not all available: the new one can wait until they are.";
 
   // A limit of 0 is none. `unreachable`: the line of a workload cluster that does not answer.
   it.each<[of: string, changes: readonly Change[], waits: readonly string[], unreachable: string | undefined]>([
@@ -772,8 +803,9 @@ describe("what can hold it", () => {
   });
 
   it("is what holds the MachineDeployment, where the version of its older MachineSet is refused (F5)", () => {
-    const holdsWith = (...changes: readonly Change[]) => holdsIn("topology-states", OF_OLDER_SET, { changes });
-    const current = "freelens-capi-topology-states-md-0-rz8kw-tv2md";
+    const available = on("MachineSet", (set) => withStatus(set, { availableReplicas: 1 }), CURRENT_SET);
+    const holdsWith = (...changes: readonly Change[]) =>
+      holdsIn("topology-states", OF_OLDER_SET, { changes: [halfway, available, ...changes] });
     const rollouts = on("MachineDeployment", (deployment) => withSpec(deployment, { paused: true }));
     const waits = [
       "After <300000> it stops waiting for the Pods.",
@@ -782,7 +814,7 @@ describe("what can hold it", () => {
 
     // Never that the version of the older one waits to be the same.
     expect(holdsWith()).toEqual(waits);
-    expect(holdsWith(versioned(current, "v1.35.2"))).toEqual([
+    expect(holdsWith(versioned(CURRENT_SET, "v1.35.2"))).toEqual([
       ...waits,
       "Its MachineDeployment is at v1.35.2 and the control plane at v1.36.4: the new one can wait until they are the same.",
     ]);
@@ -790,6 +822,36 @@ describe("what can hold it", () => {
       ...waits,
       "The rollouts of its MachineDeployment are paused: no new one is made until they are resumed.",
     ]);
+  });
+
+  it("is a rollout that waits for its new Machines, where the MachineDeployment makes the new one (F5)", () => {
+    const linesOf = (state: string, name: string, ...changes: readonly Change[]) =>
+      holdsIn(state, name, { changes }).filter((line) => line.includes("new one"));
+    const inOlder = (...changes: readonly Change[]) => linesOf("topology-states", OF_OLDER_SET, ...changes);
+    const counts = (replicas: number | undefined, availableReplicas: number | undefined) =>
+      on("MachineSet", (set) => withStatus(withSpec(set, { replicas }), { availableReplicas }), CURRENT_SET);
+
+    // As the project wrote it, its current MachineSet has 1 Machine, not available yet.
+    expect(inOlder(halfway)).toEqual([NOT_AVAILABLE]);
+    expect(inOlder(halfway, counts(1, undefined))).toEqual([NOT_AVAILABLE]);
+    expect(inOlder(halfway, counts(1, 1))).toEqual([]);
+    expect(inOlder(halfway, counts(undefined, undefined))).toEqual([]);
+    // Where none is made nothing holds it.
+    expect(inOlder()).toEqual([]);
+    // Under OnDelete the number goes to the current one at once.
+    expect(
+      linesOf(
+        "rollout-states",
+        ON_DELETE,
+        on(
+          "MachineSet",
+          (set) => withStatus(withSpec(set, { replicas: 1 }), { availableReplicas: 0 }),
+          "freelens-capi-rollout-states-on-delete-9tgkt",
+        ),
+      ),
+    ).toEqual([]);
+    // Nor of the MachineSet that makes its own, at the same moment of its rollout.
+    expect(linesOf("rolling-out", "freelens-capi-rolling-out-md-0-t96dp-xkg62-kkdsc")).toEqual([]);
   });
 
   it("is an upgrade that its KubeadmControlPlane waits for, while it is to make a new one (F6)", () => {
@@ -843,6 +905,7 @@ describe("what can hold it", () => {
       needsCluster: false,
       hooks: ["a"],
       paused: "machine-set",
+      rolloutWaits: true,
       controlPlane: "upgrading",
       removal: { answer: "components", proven: false, notHealthy: ["b", "c"], notKnown: ["c"] },
     };
@@ -853,6 +916,7 @@ describe("what can hold it", () => {
       UNREACHABLE,
       "It waits until somebody takes off: a.",
       "Its MachineSet is paused: no new one is made until the pause ends.",
+      NOT_AVAILABLE,
       "The control plane is upgrading: the new one can wait until it is done.",
       "Its control plane may refuse to let it go, with its Pods already moved: whether c is healthy is not known.",
     ]);

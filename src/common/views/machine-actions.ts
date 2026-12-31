@@ -35,6 +35,7 @@ import {
 } from "./objects";
 import { lookup } from "./reference-sections";
 import { contractReferenceOf, isKubeadmControlPlane } from "./references";
+import { strategyOf } from "./restarting";
 import { isCurrent } from "./revisions";
 import { MACHINE_ACTION_WORDS, MACHINE_WORDS } from "./words";
 
@@ -93,6 +94,7 @@ export type Successor =
   | { readonly state: "machine-deployment" }
   /** `first`: with this one it loses its only Machine, and it makes the first of a control plane with no check. */
   | { readonly state: "kubeadm-control-plane"; readonly first?: boolean }
+  /** Of its owner, or of the MachineDeployment that would make it. */
   | { readonly state: "surplus"; readonly kind: string }
   /** A KubeadmControlPlane past its number while it replaces its Machines. */
   | { readonly state: "replacing" }
@@ -120,6 +122,8 @@ export interface MachineFacts {
    * new one comes from its MachineDeployment, that one, or the rollouts of it alone.
    */
   readonly paused: "machine" | "control-plane" | "machine-set" | "machine-deployment" | "rollouts" | undefined;
+  /** The new one comes from its MachineDeployment, whose rollout waits until the new Machines are available. */
+  readonly rolloutWaits: boolean;
   /** What holds back a new Machine of its MachineSet or of its KubeadmControlPlane, and a remediation by either. */
   readonly controlPlane: NewMachineHold | undefined;
   /** Of a control plane Machine alone. */
@@ -366,7 +370,7 @@ function successorOf(
   machine: MachineObject,
   owner: Owner | undefined,
   replacing: boolean,
-  { set, leavesIt }: Makers,
+  makers: Makers,
 ): Pick<MachineFacts, "successor" | "etcdMember"> {
   const none = (successor: Successor) => ({ successor, etcdMember: false });
 
@@ -377,7 +381,14 @@ function successorOf(
   const { reads, controlPlanes, machinePools } = index.objects;
 
   if (group === CORE && kind === "MachineSet") {
-    return none(replacedBy(index, set, owner, namespace, leavesIt ? "machine-deployment" : "machine-set"));
+    const state = makers.leavesIt ? "machine-deployment" : "machine-set";
+    const successor = replacedBy(index, makers.set, owner, namespace, state);
+
+    return none(
+      successor.state === "machine-deployment" && asksForAll(makers)
+        ? { state: "surplus", kind: "MachineDeployment" }
+        : successor,
+    );
   }
   if (group === CORE && kind === "MachinePool") {
     const pool = coreObject(index, machinePools, namespace, name);
@@ -506,6 +517,30 @@ function makersOf(
   };
 }
 
+// Whether the current MachineSet asks for the whole number of the MachineDeployment already, as while the last of the
+// older Machines are still there. It never asks for more, so nothing takes the place of one of them
+// (core/reconcilers/machinedeployment/mdutil/util.go:682-683).
+function asksForAll({ maker, deployment }: Makers): boolean {
+  const asked = countOf(fieldsOf(maker?.spec)?.replicas);
+  const wanted = countOf(fieldsOf(deployment?.spec)?.replicas);
+
+  return asked !== undefined && wanted !== undefined && asked >= wanted;
+}
+
+// Whether the rollout of the MachineDeployment that is to make the new one waits until its new Machines are available:
+// it counts each that is not before it takes a number off an older MachineSet, and the current one gets no more
+// meanwhile (core/reconcilers/machinedeployment/machinedeployment_rollout_rollingupdate.go:254-264). Under OnDelete the
+// number goes over at once (core/reconcilers/machinedeployment/machinedeployment_rollout_ondelete.go:105-120).
+function isRolloutWaiting({ maker, deployment }: Makers): boolean {
+  if (maker === undefined || deployment === undefined) return false;
+  if (strategyOf(deployment, "MachineDeployment").type === "on-delete") return false;
+
+  const asked = countOf(fieldsOf(maker.spec)?.replicas) ?? 0;
+  const available = countOf(fieldsOf(maker.status)?.availableReplicas) ?? 0;
+
+  return asked > available;
+}
+
 // The pauses that hold a deletion, and what holds its successor back; `plane` is the control plane that owns the
 // Machine, or that of its Cluster.
 function heldBackOf(
@@ -513,10 +548,11 @@ function heldBackOf(
   row: MachineRow,
   owner: Owner | undefined,
   plane: ReadControlPlane | undefined,
-  { set, maker, deployment }: Makers,
+  makers: Makers,
   now: number,
   memo: StatusMemo,
-): Pick<MachineFacts, "paused" | "controlPlane"> {
+): Pick<MachineFacts, "paused" | "rolloutWaits" | "controlPlane"> {
+  const { set, maker, deployment } = makers;
   const cluster = typeof row.cluster === "object" ? row.cluster.object : undefined;
   // The rule of a Machine takes the pause of its Cluster too, and so do those of its owners.
   const paused = isDoing(row.status, "Paused");
@@ -524,17 +560,19 @@ function heldBackOf(
   if (owner !== undefined && isKubeadmControlPlane(owner.group, owner.kind)) {
     return {
       paused: paused ? "machine" : isDoing(plane?.status, "Paused") ? "control-plane" : undefined,
+      rolloutWaits: false,
       controlPlane: newMachineHoldOf(cluster, plane, plane?.object),
     };
   }
   if (owner?.group !== CORE || owner.kind !== "MachineSet") {
-    return { paused: paused ? "machine" : undefined, controlPlane: undefined };
+    return { paused: paused ? "machine" : undefined, rolloutWaits: false, controlPlane: undefined };
   }
 
   const setPaused = set !== undefined && isDoing(machineSetRowOf(index, set, now, memo).status, "Paused");
 
   return {
     paused: paused ? "machine" : setPaused ? "machine-set" : deploymentPauseOf(index, deployment, now, memo),
+    rolloutWaits: isRolloutWaiting(makers),
     controlPlane: newMachineHoldOf(cluster, plane, maker),
   };
 }
@@ -693,7 +731,7 @@ function nodeWaitLines(
 
 /** "What can hold it" of a deletion, each line only while its case holds. */
 export function deletionHoldsOf(facts: MachineFacts, duration: DurationText): readonly string[] {
-  const { successor, hooks, paused, controlPlane, removal } = facts;
+  const { successor, hooks, paused, rolloutWaits, controlPlane, removal } = facts;
   // What holds a new one back is said only where one is made.
   const maker = makerKindOf(successor);
   const words = MACHINE_ACTION_WORDS;
@@ -703,6 +741,7 @@ export function deletionHoldsOf(facts: MachineFacts, duration: DurationText): re
   if (paused === "machine" || paused === "control-plane" || (paused !== undefined && maker !== undefined)) {
     lines.push(pausedLine(paused, facts));
   }
+  if (rolloutWaits && maker !== undefined) lines.push(words.newNotAvailable);
   if (controlPlane !== undefined && maker !== undefined) lines.push(holdLineOf(words, controlPlane, maker));
   if (typeof removal === "object" && (removal.answer === "etcd" || removal.answer === "components")) {
     // One that is proven turns the action off, and has its words there.
