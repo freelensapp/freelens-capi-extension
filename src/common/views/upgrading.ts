@@ -339,7 +339,8 @@ function whyKept(back: NonNullable<UpgradePart["keptBack"]>): string {
 
 /**
  * The same upgrade from the version that an answer of the API server gave, before the view has it (SPEC-0018, "The live
- * value"); `given` is undefined for none. The upgrade to it is on while a part that was read is not there (P2).
+ * value"); `given` is undefined for none. The upgrade to it is on while a part that was read is not there (P2), and
+ * who wrote it is not known.
  */
 export function upgradingFrom(upgrading: Upgrading, given: FieldPatch["from"] | undefined): Upgrading {
   if (given === undefined || upgrading.state !== "offered") return upgrading;
@@ -351,7 +352,7 @@ export function upgradingFrom(upgrading: Upgrading, given: FieldPatch["from"] | 
   }
   return facts.parts.some(({ now }) => now !== undefined && now !== given)
     ? { state: "off", object, why: notFinishedOf(given, facts.parts), target, from: given }
-    : { ...upgrading, from: given };
+    : { ...upgrading, from: given, facts: { ...facts, writer: undefined } };
 }
 
 /** The object of a request, at its own version. */

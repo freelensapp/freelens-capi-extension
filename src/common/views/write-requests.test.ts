@@ -290,14 +290,18 @@ describe("the words of an outcome", () => {
 
   it("says that a list moved", () => {
     expect(outcomeWordsOf({ state: "moved" }, shown)).toEqual({
-      words: "The list in the topology changed meanwhile, and nothing was written. Send it again.",
+      words:
+        "The list in the topology changed meanwhile, and nothing was written. Send it again, or open the page again if this comes back.",
     });
   });
 
   it("says that the object was paused meanwhile, only when it is paused, and else that it changed", () => {
     const beside = (path: string, now: unknown) =>
       outcomeWordsOf({ state: "moved", beside: { path, now } }, shownOf(inTopology));
-    const other = { words: "The Cluster changed meanwhile, and nothing was written. Send it again." };
+    const other = {
+      words:
+        "The Cluster changed meanwhile, and nothing was written. Send it again, or open the page again if this comes back.",
+    };
 
     expect(beside("/spec/paused", true)).toEqual({
       words: "The Cluster was paused meanwhile, and nothing was written.",
@@ -657,7 +661,7 @@ describe("the words of an outcome of the other verbs", () => {
       "Somebody took the mark off meanwhile.",
     );
     expect(outcomeWordsOf({ state: "moved" }, shownOf(marked)).words).toBe(
-      "The Machine changed meanwhile, and nothing was written. Send it again.",
+      "The Machine changed meanwhile, and nothing was written. Send it again, or open the page again if this comes back.",
     );
   });
 

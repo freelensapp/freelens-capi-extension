@@ -103,7 +103,9 @@ is `controlplane/kubeadm/reconcilers/kubeadmcontrolplane/`. What follows
   that leaves it out, `machine.cluster.x-k8s.io/exclude-node-draining` and
   `machine.cluster.x-k8s.io/exclude-wait-for-node-volume-detach` (`:699-774`).
   The volumes of a Pod that stays are waited for, but where a drain rule skips it
-  (`:1032-1047`).
+  (`:1032-1047`). The Node is deleted after them, and with no answer the deletion
+  goes on without it once `nodeDeletionTimeoutSeconds` is over, 10 seconds by
+  default; at 0 it never does (`:656-677,776-793`).
 - **F4.** A pause of the Machine or `spec.paused` of its Cluster stops the
   controller before anything else (`:225-227`). Measured: the DELETE is accepted
   and waits, and on resume it goes on by itself.
@@ -114,7 +116,10 @@ is `controlplane/kubeadm/reconcilers/kubeadmcontrolplane/`. What follows
   (`reconcilers/machinedeployment/mdutil/rollout_planner.go:73-84`;
   `machinedeployment_rollout_planner.go:246-254`;
   `machinedeployment_rollout_ondelete.go:82-147`). It makes none while one of
-  its checks fails (SPEC-0018, F12). Measured: created 1 second after the old
+  its checks fails (SPEC-0018, F12), so an older MachineSet whose own version a
+  check refuses makes none for good: that version never changes
+  (`machinedeployment_rollout_planner.go:306`), its number goes to the current
+  one, and that one makes it here too. Measured: created 1 second after the old
   one was gone. That current MachineSet gets its number from the
   MachineDeployment, which gives none while it is paused: as a whole it does
   nothing, and with `spec.paused` it leaves each MachineSet as it is until the
@@ -135,7 +140,9 @@ is `controlplane/kubeadm/reconcilers/kubeadmcontrolplane/`. What follows
   that stays has its API server, controller manager, scheduler and etcd Pods
   healthy; and that etcd keeps its quorum. Then it removes the etcd member and
   its hook (`kcp/kubeadmcontrolplane_controller.go:1488-1646`;
-  `kcp/remediation.go:914-936`).
+  `kcp/remediation.go:914-936`). It reaches the workload cluster before it comes
+  to that, and with no answer it leaves both, with no limit of time
+  (`kcp/kubeadmcontrolplane_controller.go:508-521,1129-1148`).
 - **F9.** The quorum: with V members left, those whose `EtcdMemberHealthy` is
   True must be V / 2, rounded down, plus 1. One that is Unknown counts as
   unhealthy, and a member still joining makes the answer no
@@ -451,7 +458,7 @@ Machine itself counted as deleting; of the others, each.
 | The same, and they are not                                               | "After <10m> it stops waiting for the Pods, and goes on."                                                           |
 | Its volumes are waited for, and it is not drained, or with a limit (F3)  | "The volumes of its Node have to be detached first, with no limit of time: a Pod that stays keeps its own."         |
 | The same, with a limit for the volumes                                   | "The volumes of its Node have to be detached first: it waits for <5m> at most."                                     |
-| Workload cluster unreachable (SPEC-0003, P25), and a wait has no limit   | "The workload cluster does not answer: the deletion can wait for as long as that lasts."                            |
+| Workload cluster unreachable (SPEC-0003, P25), with no limit of time     | "The workload cluster does not answer: the deletion can wait for as long as that lasts."                            |
 | The same, and each wait that there is has a limit                        | "The workload cluster does not answer: the deletion can wait until these limits are over."                          |
 | Hooks but `kcp-cleanup`; one before the drain only if waited for (F2)    | "It waits until somebody takes off: <keys>."                                                                        |
 | Paused, the Machine or its Cluster                                       | "It is paused, by itself or with its Cluster: nothing moves until the pause ends."                                  |
@@ -466,7 +473,13 @@ Machine itself counted as deleting; of the others, each.
 | `etcd` or `components`, not proven                                       | "Its control plane may refuse to let it go, with its Pods already moved: whether <names> are healthy is not known." |
 | A KubeadmControlPlane owns it, and Force remediation is on               | "Force remediation is safer here: the control plane checks its etcd before the Pods are moved, not after."          |
 
-The two waits are those for the Pods and for the volumes. What holds a new
+The two waits are those for the Pods and for the volumes. With a workload cluster
+that does not answer there is no limit of time where one of them has none, and,
+whatever they have, for a Machine with the hook of its KubeadmControlPlane (F8)
+and for one whose Node is deleted with no limit (F3). That the Pods have been
+moved is said, here and in "When an action is off", only of a Machine whose Node
+is drained first: one with no Node, or that is marked not to be drained, has the
+same words without it. What holds a new
 Machine back is the first check of its MachineSet that fails (SPEC-0018, F12); a
 control plane waits for an upgrade while the topology asks for a version that it
 has not got yet.
@@ -981,3 +994,18 @@ maintainer, after the words of the confirmations were read against the sources a
   the flag of the controllers that turn a check off, for which the words say "can
   wait"; and an infrastructure machine that is gone or being deleted, with which neither
   the drain nor the volumes are waited for (`machine_controller.go:708-710,730-732`).
+
+Corrected on 2026-12-31, after a second reading of the changes of that day, by a
+decision of the implementation and not of the maintainer. Read in the sources at both
+releases, which do the same, and seen on no cluster:
+
+- **A workload cluster that does not answer** can hold a deletion for as long as that
+  lasts also when each wait has a limit, by the hook of a KubeadmControlPlane (F8) or by
+  a deletion of the Node with no limit (F3). The confirmation said "until these limits
+  are over", and nothing at all of a member with neither of the two waits.
+- **An older MachineSet whose version a check refuses** makes no new Machine, and never
+  will (F5). The confirmation said that it makes one, once the versions are the same. It
+  says now what it says of a MachineSet that makes none: the version and the pauses that
+  count are those of the current MachineSet and of its MachineDeployment.
+- **"with its Pods already moved"** was said also of a Machine whose Pods are not moved,
+  since it has no Node or is marked not to be drained.

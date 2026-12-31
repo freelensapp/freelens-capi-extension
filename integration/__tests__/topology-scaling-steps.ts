@@ -106,7 +106,8 @@ const WRITTEN_THERE = (kind: string) =>
 const NO_ENTRY = "The topology of its Cluster has no entry for it.";
 const EVEN = "An even number is refused, unless this control plane uses an external etcd.";
 const REFUSED_BY_CHECK = "The control plane would refuse this. Nothing was written.";
-const MOVED = "The list in the topology changed meanwhile, and nothing was written. Send it again.";
+const MOVED =
+  "The list in the topology changed meanwhile, and nothing was written. Send it again, or open the page again if this comes back.";
 
 /** The words of the notification of a scaling that was accepted. */
 export const askedFor = (of: string, { kind, name }: Pick<WrittenTarget, "kind" | "name">) => ({

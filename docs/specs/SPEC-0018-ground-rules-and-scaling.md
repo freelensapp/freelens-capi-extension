@@ -241,7 +241,11 @@ frame sent by hand. Paths of the project are at `v1.15.1`; `freelens:` is the ho
   alone, not the objects (`util/paused/paused.go:94-115`;
   `core/reconcilers/topology/cluster/cluster_controller.go:315`). Measured: a
   number written while `spec.paused` of the Cluster holds stays without effect,
-  and goes on by itself one second after the end of the pause.
+  and goes on by itself one second after the end of the pause. While the rollouts
+  alone are paused no MachineSet is made for a new template
+  (`machinedeployment_sync.go:50`; `machinedeployment_rollout_planner.go:185-188`),
+  so a Machine that is made then has the version of the MachineSet that makes it,
+  and it is that version that the checks of F12 compare.
 - **F14.** The Node of a Machine that goes is drained first, with no limit of
   time unless `spec.deletion.nodeDrainTimeoutSeconds` sets one
   (`api/core/v1beta2/machine_types.go:534-545`).
@@ -493,7 +497,7 @@ One line over the buttons says the state, in a live region:
 | Refused by a check | The refusals of G10                                                | "The control plane would refuse this. Nothing was written." and the message                                                                                                      | Off               |
 | Name to type       | `typedName`, not matched yet                                       | "Type md-md-0-x7k2p to confirm."                                                                                                                                                 | Off               |
 | Refused            | An outcome `refused`                                               | "The API server refused this. Nothing was written." and the message as it came                                                                                                   | On                |
-| Moved              | An outcome `moved`                                                 | "The list in the topology changed meanwhile, and nothing was written. Send it again."                                                                                            | On                |
+| Moved              | An outcome `moved`                                                 | "The list in the topology changed meanwhile, and nothing was written. Send it again, or open the page again if this comes back."                                                 | On                |
 | Not known          | An outcome `unknown`                                               | "The cluster did not say whether it was written, and the object still has 3. The request may still arrive: look at the object before you send it again." and the message, if any | On                |
 | Not checked        | G10                                                                | "Not checked with the control plane:" and why. "If it refuses the number, the topology of the Cluster stops, its workers included."                                              | On                |
 | Hint               | `hint` is there, beside any other state                            | Under the field, those of the form                                                                                                                                               | On                |
@@ -587,10 +591,11 @@ in the singular.
 | The same, to 1                                                                    | "On the way it has 2 members, and with an etcd of its own the loss of either stops the control plane. Then one is left, and the control plane does not survive its loss."                       |
 | MachineDeployment, MachineSet, up                                                 | "n more Machines are created, all together."                                                                                                                                                    |
 | MachineDeployment, MachineSet, down                                               | "n Machines are deleted, all together: first those marked to go first, then those updating in place, then the unhealthy ones, then by the order <spec.deletion.order, or its default, Random>." |
-| The same, of a MachineDeployment with Machines of more than one MachineSet        | After it: "Machines of its older MachineSets can go before these, whatever is marked." (F12)                                                                                                    |
+| The same, of a MachineDeployment whose Machines can be of several MachineSets     | After it: "With Machines of more than one MachineSet, those of the older ones can go first, whatever is marked." (F12)                                                                          |
 | The control plane is Provisioning or Upgrading; MachineDeployment, MachineSet, up | "The control plane is <upgrading>: new Machines can wait until it is done." (F12)                                                                                                               |
 | In its place, while the control plane waits for an upgrade of the topology        | "The control plane waits for its upgrade to <version>: new Machines can wait until it is done." (F12)                                                                                           |
 | With neither, while the versions of the two do not go together                    | "It is at <version> and the control plane at <version>: new Machines can wait until they are the same." (F12)                                                                                   |
+| With its rollouts paused, while a check refuses only the version of its Machines  | "It has Machines at <version> and the control plane is at <version>: new ones can wait until its rollouts are resumed." (F12, F13)                                                              |
 | KubeadmControlPlane, up, while it waits for an upgrade of the topology            | "It waits for its upgrade to <version>: no new Machine is made until that begins." (F11)                                                                                                        |
 | A rollout is on; MachineDeployment, down                                          | "This can leave fewer Machines available than maxUnavailable allows."                                                                                                                           |
 | Any of the above, down                                                            | "The Node of each is drained first, for 10 minutes at most.", or "with no limit of time.", by the limit that the section Template shows                                                         |
@@ -602,7 +607,7 @@ in the singular.
 | The object is paused, by itself or by `spec.paused` of its Cluster                | "The <kind> is paused, by itself or with its Cluster: the number is written, and nothing moves until the pause ends."                                                                           |
 | The topology sets it, and the Cluster alone is paused, by its annotation          | "The topology of the Cluster is paused: the <kind> gets the number when the pause ends." (F13)                                                                                                  |
 | A rollout is on                                                                   | "A rollout is on, and goes on with the new number."                                                                                                                                             |
-| The rollout of a MachineDeployment is paused                                      | "Its rollout is paused. Its scaling is not."                                                                                                                                                    |
+| The rollout of a MachineDeployment is paused, and that line is not there          | "Its rollout is paused. Its scaling is not."                                                                                                                                                    |
 | The same under `OnDelete`, with Machines of an older template                     | First of all: "Its rollouts are paused, with Machines of an older template: it may scale only once they are resumed." (F13)                                                                     |
 | The topology sets it, and the Cluster is upgrading                                | "The Cluster is upgrading: the topology can hold the number until the turn of this <kind>."                                                                                                     |
 | The same, and that Upgrading is Blocked by a deferred reason                      | "An upgrade of the Cluster is deferred: a <kind> that waits for it gets the number only when somebody lets it go on." (F8)                                                                      |
@@ -623,7 +628,13 @@ differ from its spec, which it gives under `OnDelete`. The pause of the rollouts
 under `OnDelete` is no activity of the model: the function of the row Rollouts
 (SPEC-0019, F12) asks the field, the strategy and the counters. Counters that are
 not written, or older than the spec, count as Machines of an older template,
-since the words say "may".
+since the words say "may". While the MachineDeployment is paused as a whole
+nobody writes them, and the note of the model counts alone.
+
+While the rollouts of a MachineDeployment are paused, with Machines of an older
+template, its version is not that of its template but each that its
+`status.versions` reports: the first that a check refuses has its line. When the
+check refuses that of the template too, the line is the one of the template.
 
 The notification: "Asked for 5 Machines for MachineDeployment md-md-0-x7k2p. Its
 details show how far it is."; late: "The cluster has the number: 5 Machines are
@@ -1395,8 +1406,8 @@ of the implementation and not of the maintainer:
   among what was written: with the value that was asked, the write is accepted, late,
   whatever that field is by then. With the value of before, after a 422, the outcome is
   `moved`, with the field that kept the write out as its `beside`: "The Cluster was
-  paused meanwhile, and nothing was written.", or, when that field is not a pause, "The
-  Cluster changed meanwhile, and nothing was written. Send it again." After no answer it
+  paused meanwhile, and nothing was written.", or, when that field is not a pause, the
+  words of "Moved" with "The Cluster" in the place of the list. After no answer it
   is `unknown`, as without the guard. It was `changed` in each case: with the version of
   before the open confirmation then said nothing, and the notification "it was v1.36.4
   and is now v1.36.4". A guard with no mark counts as before, as the other form of a
@@ -1434,7 +1445,7 @@ the maintainer, for F11, F12 and "What the confirmation says":
   `src/common/views/action-facts.ts` gives the first of these that holds, for the
   scaling, the restart (SPEC-0020) and the actions on a Machine (SPEC-0021).
 - **The version of a MachineDeployment** is that of its template, which its current
-  MachineSet has too.
+  MachineSet has too, but while its rollouts are paused (below).
 - **Provisioning** is what the check of the project reads, a control plane that reports
   no version yet, and no more the activity of the status model, which a
   KubeadmControlPlane has while any of its Machines comes up.
@@ -1445,3 +1456,27 @@ the maintainer, for F11, F12 and "What the confirmation says":
   the controllers that turn a check off, for which the words say "can wait"; and the
   scaling down of a KubeadmControlPlane, which waits for the upgrade too
   (`scale.go:164`).
+
+Corrected on 2026-12-31, after a second reading of the changes of that day, by a
+decision of the implementation and not of the maintainer:
+
+- **While its rollouts are paused** a MachineDeployment was judged by the version of its
+  template, though the number goes to the MachineSets that it has (F13). With a template
+  that went to the version of its control plane during the pause, the confirmation said
+  "Its rollout is paused. Its scaling is not.", and no Machine is made before the resume;
+  with one that went ahead of it, that new Machines can wait, and they are made at once.
+  `versionHoldOf` of `src/common/views/action-facts.ts` is now asked for each version
+  that the status reports. With none reported there is no line.
+- **"Machines of its older MachineSets can go before these"** was said of one that may
+  have a single MachineSet: a rollout that is on, or paused, does not tell. The words
+  begin with that condition now.
+- **A MachineDeployment that is paused as a whole** was said to have Machines of an older
+  template, by counters that nobody writes until the pause ends.
+- **Who wrote a value last** is known of that of the view alone. The line on the last
+  manager stayed beside a number that an answer had given, and so did that of a restart
+  (SPEC-0020) and of an upgrade (SPEC-0025), which said that this manager goes on asking
+  for a version that it never wrote. It goes with the value of the view.
+- **"Send it again."** was all that "Moved" said, and a view that read the object once
+  has the place in the list, and the value of a guard, of that read: each send was kept
+  out again, for as long as the page was open. The words say now what to do then.
+- **None of it was seen on a cluster.** The unit cases hold it.

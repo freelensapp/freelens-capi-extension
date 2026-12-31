@@ -513,9 +513,14 @@ export function outcomeWordsOf(
         return { words: `The ${shown.kind} was paused meanwhile, and nothing was written.` };
       }
       if (shown.verb === "annotate" || outcome.beside !== undefined) {
-        return { words: `The ${shown.kind} changed meanwhile, and nothing was written. Send it again.` };
+        return {
+          words: `The ${shown.kind} changed meanwhile, and nothing was written. Send it again, or open the page again if this comes back.`,
+        };
       }
-      return { words: "The list in the topology changed meanwhile, and nothing was written. Send it again." };
+      return {
+        words:
+          "The list in the topology changed meanwhile, and nothing was written. Send it again, or open the page again if this comes back.",
+      };
     case "told":
       return withMessage(outcome.words, outcome.message ?? "");
     case "refused":

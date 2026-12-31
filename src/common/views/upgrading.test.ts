@@ -1414,6 +1414,16 @@ describe("the action of a Cluster that is not offered, and of a class that is re
     expect(upgradingFrom(offeredIn("healthy"), null)).toMatchObject({ state: "off", why: NOT_COMPARABLE, from: null });
     // With no part that was read at another version, nothing says that the upgrade is on.
     expect(upgradingFrom(offeredWith({ parts: [] }), "v1.36.4")).toEqual(offeredWith({ parts: [] }, "v1.36.4"));
+
+    // Whoever wrote the version that the view has goes on asking for that one, and did not write the other.
+    const written = offeredWith({ parts: [], writer: "a-pipeline" });
+
+    expect(upgradeActionOf(written, LISTED, "v1.37.0").others).toEqual([
+      expect.stringMatching(
+        /^a-pipeline wrote this version last\..* goes on asking for v1\.35\.2, which is refused\.$/,
+      ),
+    ]);
+    expect(upgradeActionOf(upgradingFrom(written, "v1.36.4"), LISTED, "v1.37.0").others).toEqual([]);
   });
 
   it("has the guard of the pause as the Cluster has it", () => {
