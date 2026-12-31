@@ -136,6 +136,9 @@ export const MACHINE_ACTION_WORDS = {
   controlPlanePaused:
     "Its control plane is paused: the deletion stops halfway, with the Pods already moved, until the pause ends.",
   machineSetPaused: "Its MachineSet is paused: no new one is made until the pause ends.",
+  // Of the MachineDeployment that makes the new one in the place of its MachineSet.
+  deploymentPaused: "Its MachineDeployment is paused: no new one is made until the pause ends.",
+  rolloutsPaused: "The rollouts of its MachineDeployment are paused: no new one is made until they are resumed.",
   controlPlaneHolds: (activity: string) => `The control plane is ${activity}: the new one can wait until it is done.`,
   upgradeHolds: (version: string) =>
     `The control plane waits for its upgrade to ${version}: the new one can wait until it is done.`,

@@ -596,6 +596,29 @@ describe("what can hold it", () => {
     expect(holdsIn("paused", "freelens-capi-paused-md-0-vzf8f-62l5g-w9zwm")).toContain(PAUSED);
   });
 
+  it("is a pause of the MachineDeployment that makes the new one, or of its rollouts alone (F5)", () => {
+    const whole = on("MachineDeployment", pausedAlone);
+    const rollouts = on("MachineDeployment", (deployment) => withSpec(deployment, { paused: true }));
+    const SET = "Its MachineSet is paused: no new one is made until the pause ends.";
+    const WHOLE = "Its MachineDeployment is paused: no new one is made until the pause ends.";
+    const ROLLOUTS = "The rollouts of its MachineDeployment are paused: no new one is made until they are resumed.";
+    const holdsWith = (...changes: readonly Change[]) => holdsIn("rollout-states", ON_DELETE, { changes });
+
+    expect(holdsWith()).toEqual([DRAIN_NO_LIMIT]);
+    expect(holdsWith(whole)).toEqual([DRAIN_NO_LIMIT, WHOLE]);
+    expect(holdsWith(rollouts)).toEqual([DRAIN_NO_LIMIT, ROLLOUTS]);
+    // One line alone, from the Machine up.
+    expect(holdsWith(rollouts, whole)).toEqual([DRAIN_NO_LIMIT, WHOLE]);
+    expect(holdsWith(rollouts, on("MachineSet", pausedAlone))).toEqual([DRAIN_NO_LIMIT, SET]);
+    expect(holdsWith(rollouts, on("Machine", pausedAlone))).toEqual([DRAIN_NO_LIMIT, PAUSED]);
+    // Not where no new one is made, nor where its MachineSet makes it, which no pause of its MachineDeployment stops.
+    expect(holdsWith(rollouts, on("MachineSet", replicas(0)))).toEqual([DRAIN_NO_LIMIT]);
+    expect(holdsIn("without-topology", WORKER, { changes: [rollouts, whole] })).toEqual([DRAIN_NO_LIMIT]);
+    expect(
+      holdsIn("rollout-states", ON_DELETE, { changes: [rollouts], failures: { machineDeployments: [REFUSED] } }),
+    ).toEqual([DRAIN_NO_LIMIT]);
+  });
+
   it("is a control plane that is busy, for a Machine of a MachineSet alone", () => {
     const words = (activity: string) => `The control plane is ${activity}: the new one can wait until it is done.`;
     const PROVISIONING = "freelens-capi-provisioning-md-0-5cs96-hbvpm-c26hp";

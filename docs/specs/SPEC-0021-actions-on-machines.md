@@ -115,7 +115,11 @@ is `controlplane/kubeadm/reconcilers/kubeadmcontrolplane/`. What follows
   `machinedeployment_rollout_planner.go:246-254`;
   `machinedeployment_rollout_ondelete.go:82-147`). It makes none while one of
   its checks fails (SPEC-0018, F12). Measured: created 1 second after the old
-  one was gone.
+  one was gone. That current MachineSet gets its number from the
+  MachineDeployment, which gives none while it is paused: as a whole it does
+  nothing, and with `spec.paused` it leaves each MachineSet as it is until the
+  resume (`machinedeployment_controller.go:189-191,355-357`;
+  `machinedeployment_sync.go:44-86,119-146`).
 - **F6.** Nothing makes again a Machine that no controller owns.
 - **F7.** For a Machine of a MachinePool the provider decides, and some
   providers cannot delete one
@@ -453,6 +457,8 @@ Machine itself counted as deleting; of the others, each.
 | Paused, the Machine or its Cluster                                       | "It is paused, by itself or with its Cluster: nothing moves until the pause ends."                                  |
 | Its KubeadmControlPlane alone is paused                                  | "Its control plane is paused: the deletion stops halfway, with the Pods already moved, until the pause ends."       |
 | Its MachineSet alone is paused                                           | "Its MachineSet is paused: no new one is made until the pause ends."                                                |
+| Its MachineDeployment makes the new one (F5), and is paused as a whole   | "Its MachineDeployment is paused: no new one is made until the pause ends."                                         |
+| The same, and its rollouts alone are paused                              | "The rollouts of its MachineDeployment are paused: no new one is made until they are resumed."                      |
 | The control plane is Provisioning or Upgrading, and a MachineSet owns it | "The control plane is <upgrading>: the new one can wait until it is done."                                          |
 | In its place, while the control plane waits for an upgrade (F5)          | "The control plane waits for its upgrade to <version>: the new one can wait until it is done."                      |
 | With neither, while the versions of the two do not go together (F5)      | "Its <kind> is at <version> and the control plane at <version>: the new one can wait until they are the same."      |
@@ -941,6 +947,12 @@ maintainer, after the words of the confirmations were read against the sources a
 - **The version that counts** is that of the MachineSet that makes the new Machine.
   Where its own makes none (F5), that is the current one of its MachineDeployment, and
   the line begins with "Its MachineDeployment is at".
+- **A pause of that MachineDeployment** was not said, nor that of its rollouts, while
+  "Once it is gone, a new one is made" was, and nobody makes it before the resume (F5).
+  Each has a line now, after the pauses of the Machine and of its MachineSet, and one
+  pause alone is said. There is none where its own MachineSet makes the new one, which
+  goes on while its MachineDeployment is paused. Read in the sources, and seen on no
+  cluster.
 - **Provisioning** is what the check of the project reads, a control plane that reports
   no version yet (`internal/contract/controlplane.go:277-293`), and no more the
   activity of the status model. A KubeadmControlPlane has that one while any of its

@@ -14,6 +14,7 @@ import {
   controlledSetsOf,
   controlPlaneRowOf,
   inputStateOf,
+  machineDeploymentRowOf,
   machineRowOf,
   machineSetOwnerOf,
   machineSetRowOf,
@@ -37,7 +38,13 @@ import { contractReferenceOf, isKubeadmControlPlane } from "./references";
 import { isCurrent } from "./revisions";
 import { MACHINE_ACTION_WORDS, MACHINE_WORDS } from "./words";
 
-import type { KubeObjectData, MachineObject, MachineSetObject, MemberRemoval } from "../status/index";
+import type {
+  KubeObjectData,
+  MachineDeploymentObject,
+  MachineObject,
+  MachineSetObject,
+  MemberRemoval,
+} from "../status/index";
 import type { NewMachineHold, ReadControlPlane } from "./action-facts";
 import type { ContextIndex, KindObjects, MachineRow, StatusMemo } from "./context";
 import type { DurationText } from "./health-check-forms";
@@ -106,8 +113,11 @@ export interface MachineFacts {
   readonly unreachable: boolean;
   /** The hooks that its deletion waits for but that of its control plane, each key as written. */
   readonly hooks: readonly string[];
-  /** The Machine, or its Cluster, is paused; else its KubeadmControlPlane alone, or its MachineSet alone. */
-  readonly paused: "machine" | "control-plane" | "machine-set" | undefined;
+  /**
+   * The Machine, or its Cluster, is paused; else its KubeadmControlPlane alone, or its MachineSet alone; else, where the
+   * new one comes from its MachineDeployment, that one, or the rollouts of it alone.
+   */
+  readonly paused: "machine" | "control-plane" | "machine-set" | "machine-deployment" | "rollouts" | undefined;
   /** What holds back a new Machine of its MachineSet or of its KubeadmControlPlane, and a remediation by either. */
   readonly controlPlane: NewMachineHold | undefined;
   /** Of a control plane Machine alone. */
@@ -162,6 +172,10 @@ export function machineIn(index: ContextIndex, namespace: string, name: string):
 
 // On an old MachineSet under OnDelete, which makes no Machine (SPEC-0021, F5).
 const MAKES_NONE = "cluster.x-k8s.io/disable-machine-create";
+
+function makesNone(set: MachineSetObject): boolean {
+  return annotationOf(set, MAKES_NONE) === "true";
+}
 
 const CORE = "cluster.x-k8s.io";
 
@@ -362,7 +376,7 @@ function successorOf(
         set,
         owner,
         namespace,
-        set !== undefined && annotationOf(set, MAKES_NONE) === "true" ? "machine-deployment" : "machine-set",
+        set !== undefined && makesNone(set) ? "machine-deployment" : "machine-set",
       ),
     );
   }
@@ -443,22 +457,27 @@ export function readControlPlaneOf(
     : undefined;
 }
 
-// The MachineSet that makes the new one, whose version its checks compare: its own, or the current one of its
-// MachineDeployment where its own makes none (F5); undefined while that is not known.
-function makerOf(
+// Who makes the new one of a Machine of `set` (F5): that MachineSet, or, where it makes none, the current one of its
+// MachineDeployment, which is then given too. `maker` is the one whose version the checks compare; each is undefined
+// while it is not known.
+function makersOf(
   index: ContextIndex,
   set: MachineSetObject | undefined,
   namespace: string,
-): MachineSetObject | undefined {
-  if (set === undefined || annotationOf(set, MAKES_NONE) !== "true") return set;
+): { readonly maker: MachineSetObject | undefined; readonly deployment?: MachineDeploymentObject } {
+  if (set === undefined || !makesNone(set)) return { maker: set };
 
-  const deployment = machineSetOwnerOf(index, set, namespace);
+  const owner = machineSetOwnerOf(index, set, namespace);
 
-  if (deployment.state !== "given") return undefined;
+  if (owner.state !== "given") return { maker: undefined };
 
-  const { machineSets } = controlledSetsOf(index, deployment.object, namespace);
+  const { object: deployment } = owner;
+  const { machineSets } = controlledSetsOf(index, deployment, namespace);
 
-  return typeof machineSets === "string" ? undefined : machineSets.find((each) => isCurrent(each, deployment.object));
+  return {
+    maker: typeof machineSets === "string" ? undefined : machineSets.find((each) => isCurrent(each, deployment)),
+    deployment,
+  };
 }
 
 // The pauses that hold a deletion, and what holds its successor back.
@@ -490,11 +509,26 @@ function heldBackOf(
 
   const set = coreObject(index, index.objects.machineSets, namespace, owner.name);
   const setPaused = set !== undefined && isDoing(machineSetRowOf(index, set, now, memo).status, "Paused");
+  const { maker, deployment } = makersOf(index, set, namespace);
 
   return {
-    paused: paused ? "machine" : setPaused ? "machine-set" : undefined,
-    controlPlane: newMachineHoldOf(cluster, planeOf(namedControlPlaneOf(row)), makerOf(index, set, namespace)),
+    paused: paused ? "machine" : setPaused ? "machine-set" : deploymentPauseOf(index, deployment, now, memo),
+    controlPlane: newMachineHoldOf(cluster, planeOf(namedControlPlaneOf(row)), maker),
   };
+}
+
+// The pause of the MachineDeployment that is to give the new one to its current MachineSet. Paused as a whole it does
+// nothing; with its rollouts paused it leaves the number of an older MachineSet as it is, and the new one waits for the
+// resume (core/reconcilers/machinedeployment/machinedeployment_controller.go:178, 331-341).
+function deploymentPauseOf(
+  index: ContextIndex,
+  deployment: MachineDeploymentObject | undefined,
+  now: number,
+  memo: StatusMemo,
+): "machine-deployment" | "rollouts" | undefined {
+  if (deployment === undefined) return undefined;
+  if (isDoing(machineDeploymentRowOf(index, deployment, now, memo).status, "Paused")) return "machine-deployment";
+  return fieldsOf(deployment.spec)?.paused === true ? "rollouts" : undefined;
 }
 
 /** The actions on a Machine that the toolbar showed and that its view no longer holds, each off. */
@@ -567,6 +601,8 @@ const PAUSED_LINES = {
   machine: MACHINE_ACTION_WORDS.paused,
   "control-plane": MACHINE_ACTION_WORDS.controlPlanePaused,
   "machine-set": MACHINE_ACTION_WORDS.machineSetPaused,
+  "machine-deployment": MACHINE_ACTION_WORDS.deploymentPaused,
+  rollouts: MACHINE_ACTION_WORDS.rolloutsPaused,
 } as const;
 
 // The kind of what makes the new one, where a check of it can hold that back.
@@ -624,7 +660,9 @@ export function deletionHoldsOf(facts: MachineFacts, duration: DurationText): re
   const lines = [...nodeWaitLines(facts, duration)];
 
   if (hooks.length > 0) lines.push(words.hooks(namesInWords(hooks)));
-  if (paused !== undefined && (paused !== "machine-set" || maker !== undefined)) lines.push(PAUSED_LINES[paused]);
+  if (paused === "machine" || paused === "control-plane" || (paused !== undefined && maker !== undefined)) {
+    lines.push(PAUSED_LINES[paused]);
+  }
   if (controlPlane !== undefined && maker !== undefined) lines.push(holdLineOf(words, controlPlane, maker));
   if (typeof removal === "object" && (removal.answer === "etcd" || removal.answer === "components")) {
     // One that is proven turns the action off, and has its words there.

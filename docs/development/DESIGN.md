@@ -3950,11 +3950,12 @@ below are those of an example.
   once it has begun." What was not read is said as not known for its Pods and
   its Node and for the new Machine. "What can hold it" has only what was read: a
   pause or an upgrade of an object that the view did not read has no line there.
-  Its lines on a paused MachineSet and on what holds the new Machine back are
-  there only when one is made, and of the latter only the first that holds. A
-  kubeadm control plane that has more Machines than it wants makes none, but for
-  one that is Rolling out or Upgrading: "Its control plane is replacing its
-  Machines, and can still make a new one."
+  Its lines on a paused MachineSet or MachineDeployment and on what holds the new
+  Machine back are there only when one is made, one pause alone and, of the
+  latter, only the first that holds. A kubeadm control plane that has more
+  Machines than it wants makes none, but for one that is Rolling out or
+  Upgrading: "Its control plane is replacing its Machines, and can still make a
+  new one."
 - **The name is typed**, always (G4). The notification says "Asked to delete
   Machine demo-cp-1. Its details show how far it is.", or, for an answer that
   came late, "Machine demo-cp-1 is being deleted, or is gone already."
@@ -3989,6 +3990,8 @@ What can hold it:
 | It, or its Cluster, is paused                                                                     | "It is paused, by itself or with its Cluster: nothing moves until the pause ends."                                                  |
 | Its KubeadmControlPlane alone is paused                                                           | "Its control plane is paused: the deletion stops halfway, with the Pods already moved, until the pause ends."                       |
 | Its MachineSet alone is paused                                                                    | "Its MachineSet is paused: no new one is made until the pause ends."                                                                |
+| Its MachineSet makes no new one and its MachineDeployment does, which is paused as a whole        | "Its MachineDeployment is paused: no new one is made until the pause ends."                                                         |
+| The same, and its rollouts alone are paused                                                       | "The rollouts of its MachineDeployment are paused: no new one is made until they are resumed."                                      |
 | A MachineSet makes the new one, and the control plane waits for an upgrade of the topology        | "The control plane waits for its upgrade to v1.37.0: the new one can wait until it is done."                                        |
 | The same; else, the control plane is provisioning or upgrading                                    | "The control plane is upgrading: the new one can wait until it is done."                                                            |
 | The same; else, the versions of the two do not go together                                        | "Its MachineSet is at v1.36.4 and the control plane at v1.37.0: the new one can wait until they are the same."                      |
