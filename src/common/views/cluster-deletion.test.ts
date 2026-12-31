@@ -430,6 +430,28 @@ describe("what goes (SPEC-0026, P4)", () => {
     ]);
   });
 
+  it("says that the control plane Machines of a Cluster that names no control plane go with the workers", () => {
+    const thenOf = (named: boolean, ...without: string[]) =>
+      planOf(
+        setOf("healthy", (each) => {
+          if (!named) delete specOf(clusterOf(each)).controlPlaneRef;
+          for (const kind of without) remove(each, kind);
+        }),
+      ).then;
+    const inTurn = [
+      "The workers go first, then the control plane, then the infrastructure.",
+      "What runs on them is not moved away first: it stops with its machine.",
+    ];
+
+    expect(thenOf(false)).toEqual([
+      "The workers and the control plane Machines go together, then the infrastructure.",
+      inTurn[1],
+    ]);
+    // Not with none of them, nor with a control plane that is named, there or not.
+    expect(thenOf(false, "Machine")).toEqual(inTurn);
+    expect(thenOf(true, "KubeadmControlPlane")).toEqual(inTurn);
+  });
+
   it("counts the control plane Machines of a Cluster whose control plane is not there, and those alone", () => {
     const goesWithout = (...kinds: string[]) =>
       goes(

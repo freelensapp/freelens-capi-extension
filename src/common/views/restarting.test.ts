@@ -39,6 +39,7 @@ const at = (instant: number) => new Date(instant).toISOString().replace(".000Z",
 interface Changes {
   readonly spec?: object;
   readonly metadata?: object;
+  readonly status?: object;
 }
 
 const deployment = ({ spec, metadata }: Changes = {}) =>
@@ -48,12 +49,13 @@ const deployment = ({ spec, metadata }: Changes = {}) =>
     metadata: { namespace: "some-namespace", name: "some-md", uid: "of-md", ...metadata },
     spec: { clusterName: "some-cluster", replicas: 3, template: { spec: { version: "v1.36.0" } }, ...spec },
   }) as unknown as KubeObjectData;
-const plane = ({ spec, metadata }: Changes = {}) =>
+const plane = ({ spec, metadata, status }: Changes = {}) =>
   ({
     apiVersion: "controlplane.cluster.x-k8s.io/v1beta2",
     kind: KCP,
     metadata: { namespace: "some-namespace", name: "some-cp", uid: "of-cp", ...metadata },
     spec: { replicas: 3, version: "v1.36.0", ...spec },
+    status,
   }) as unknown as KubeObjectData;
 const objectOf = (kind: RestartedKind, changes?: Changes) => (kind === MD ? deployment(changes) : plane(changes));
 const KINDS = [[MD], [KCP]] as const;
@@ -98,6 +100,12 @@ const statusOf = (activities: readonly string[] = [], health = "Healthy") =>
     health: { health },
     activities: { state: "read", activities: activities.map((name) => ({ name, state: "Progressing" })) },
   }) as unknown as ObjectStatus;
+
+// The control plane of a MachineDeployment, as its view read it: at a version, which it has reported or not.
+const planeOf = (version: string, activities: readonly string[] = [], status: object = { version }) => ({
+  object: plane({ spec: { version }, status }),
+  status: statusOf(activities, "Degraded"),
+});
 
 const machine = (changes: Partial<RestartedMachine> = {}): RestartedMachine => ({
   created: NOW - 60 * MINUTE,
@@ -775,7 +783,7 @@ describe.each(KINDS)("the restart of a %s whose date the topology sets (P2, G2)"
     const row: Partial<RestartRow> = {
       status: statusOf(["Rolling out"], "Degraded"),
       clusterStatus: statusOf(["Upgrading"]),
-      controlPlane: statusOf(["Upgrading"]),
+      controlPlane: planeOf("v1.36.0", ["Upgrading"]),
     };
 
     expect(planOf(kind, owned(kind, { row })).then.map((line) => line.split(/[:,]/)[0])).toEqual([
@@ -1111,18 +1119,40 @@ describe("how the Machines go (P5, P6)", () => {
     for (const health of ["Healthy", "none"]) expect(last(health)).toContain("is drained first");
   });
 
-  it("of a MachineDeployment whose control plane is provisioning or upgrading: new Machines can wait", () => {
-    const last = (controlPlane?: ObjectStatus) => planOf(MD, { row: { controlPlane } }).then.at(-1);
+  it("of a MachineDeployment whose control plane holds new Machines back: they can wait", () => {
+    const asks = clusterOf({ version: "v1.37.0" });
+    const last = (controlPlane?: ReturnType<typeof planeOf>, cluster = CLUSTER) =>
+      planOf(MD, { row: { controlPlane }, cluster }).then.at(-1);
 
-    expect(last(statusOf(["Provisioning"]))).toBe(
+    expect(last(planeOf("v1.36.0", [], {}))).toBe(
       "The control plane is provisioning: new Machines can wait until it is done.",
     );
-    expect(last(statusOf(["Upgrading"], "Degraded"))).toBe(
+    expect(last(planeOf("v1.36.0", ["Upgrading"]))).toBe(
       "The control plane is upgrading: new Machines can wait until it is done.",
     );
-    // The health of a MachineDeployment itself holds nothing.
+    expect(last(planeOf("v1.36.0"), asks)).toBe(
+      "The control plane waits for its upgrade to v1.37.0: new Machines can wait until it is done.",
+    );
+    expect(last(planeOf("v1.37.0"), asks)).toBe(
+      "It is at v1.36.0 and the control plane at v1.37.0: new Machines can wait until they are the same.",
+    );
+    // The health of a MachineDeployment itself holds nothing, nor does that of its control plane.
     expect(planOf(MD, { row: { status: statusOf([], "Degraded") } }).then.at(-1)).toContain("is drained first");
-    for (const none of [undefined, statusOf([], "Degraded")]) expect(last(none)).toContain("is drained first");
+    for (const none of [undefined, planeOf("v1.36.0")]) expect(last(none)).toContain("is drained first");
+  });
+
+  it("of a control plane that waits for its upgrade: no new Machine until that begins, and before its health", () => {
+    const WAITS = "It waits for its upgrade to v1.37.0: no new Machine is made until that begins.";
+    const cluster = clusterOf({ version: "v1.37.0" });
+    const row = { status: statusOf(["Provisioning"], "Degraded") };
+    const thenOf = (version: string) =>
+      planOf(KCP, { spec: { version }, status: { version }, cluster, row }).then.slice(-2);
+
+    expect(thenOf("v1.36.0")).toEqual([
+      WAITS,
+      "The control plane is degraded: a step starts only when its Machines are healthy.",
+    ]);
+    expect(thenOf("v1.37.0")).not.toContain(WAITS);
   });
 });
 
@@ -1309,6 +1339,21 @@ describe("the restart on every set of the fixtures", () => {
       type: "rolling",
       surge: 1,
       unavailable: 0,
+    });
+  });
+
+  it("knows what holds new Machines back, from the control plane and the Cluster of the details", () => {
+    const holdIn = (state: string, end: string) => offered(restartIn(state, end)).facts.controlPlane;
+    const waits = { state: "upgrade-waits", to: "v1.37.0" };
+
+    expect(holdIn("healthy", "-md-0-m9x7h")).toBeUndefined();
+    expect(holdIn("upgrading", "-md-0-82krw")).toBe("upgrading");
+    expect(holdIn("topology-hook-blocked", "-md-0-5z68p")).toEqual(waits);
+    expect(holdIn("topology-hook-blocked", "-tgp7l")).toEqual(waits);
+    expect(holdIn("topology-deferred", "-md-1-h4dxw")).toEqual({
+      state: "versions",
+      own: "v1.36.4",
+      plane: "v1.37.0",
     });
   });
 

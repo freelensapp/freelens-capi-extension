@@ -93,12 +93,17 @@ is `controlplane/kubeadm/reconcilers/kubeadmcontrolplane/`. What follows
 - **F2.** The order: hooks before the drain, drain, volumes, hooks before the
   end, infrastructure, bootstrap, Node (SPEC-0008, fact 9). The Node is not
   touched when the Machine has none, when its Cluster or its control plane is
-  deleting, or when no other control plane Machine is active; the hooks before
-  the end are waited for even then
-  (`reconcilers/machine/machine_controller.go:600-621,797-885`).
+  deleting, or when no other control plane Machine is active. Then the hooks
+  before the drain are not waited for, and those before the end are. Of a Machine
+  that has no Node and has a `spec.providerID` the Node is looked for once more
+  (`reconcilers/machine/machine_controller.go:494-517,600-621,797-885`).
 - **F3.** With the workload cluster not answering, the drain and the wait for
   the volumes each end in an error and are tried again (`:895-898,997-1000`).
-  Each has no limit of time unless `spec.deletion` sets one (`:741-765`).
+  Each has no limit of time unless `spec.deletion` sets one, and an annotation
+  that leaves it out, `machine.cluster.x-k8s.io/exclude-node-draining` and
+  `machine.cluster.x-k8s.io/exclude-wait-for-node-volume-detach` (`:699-774`).
+  The volumes of a Pod that stays are waited for, but where a drain rule skips it
+  (`:1032-1047`).
 - **F4.** A pause of the Machine or `spec.paused` of its Cluster stops the
   controller before anything else (`:225-227`). Measured: the DELETE is accepted
   and waits, and on resume it goes on by itself.
@@ -108,8 +113,13 @@ is `controlplane/kubeadm/reconcilers/kubeadmcontrolplane/`. What follows
   under `OnDelete`: the current MachineSet then makes it, from the new template
   (`reconcilers/machinedeployment/mdutil/rollout_planner.go:73-84`;
   `machinedeployment_rollout_planner.go:246-254`;
-  `machinedeployment_rollout_ondelete.go:82-147`). Measured: created 1 second
-  after the old one was gone.
+  `machinedeployment_rollout_ondelete.go:82-147`). It makes none while one of
+  its checks fails (SPEC-0018, F12). Measured: created 1 second after the old
+  one was gone. That current MachineSet gets its number from the
+  MachineDeployment, which gives none while it is paused: as a whole it does
+  nothing, and with `spec.paused` it leaves each MachineSet as it is until the
+  resume (`machinedeployment_controller.go:189-191,355-357`;
+  `machinedeployment_sync.go:44-86,119-146`).
 - **F6.** Nothing makes again a Machine that no controller owns.
 - **F7.** For a Machine of a MachinePool the provider decides, and some
   providers cannot delete one
@@ -145,7 +155,9 @@ is `controlplane/kubeadm/reconcilers/kubeadmcontrolplane/`. What follows
   or `InternalError`
   (`core/reconcilers/cluster/cluster_controller_status.go:551-660`).
 - **F12.** While one is being deleted the control plane neither scales nor
-  remediates (`kcp/preflight.go:100-111`; `kcp/remediation.go:249-261`).
+  remediates (`kcp/preflight.go:100-111`; `kcp/remediation.go:249-261`), nor
+  while its topology asks for a version that it has not got yet (SPEC-0018, F11;
+  `kcp/remediation.go:168-201`).
 
 ### The three marks
 
@@ -172,12 +184,14 @@ is `controlplane/kubeadm/reconcilers/kubeadmcontrolplane/`. What follows
   and a KubeadmControlPlane do; that one never with a single Machine once
   initialized, and it asks F8 and F9 **before** the drain
   (`reconcilers/machineset/machineset_controller.go:1810-1828`;
-  `kcp/remediation.go:221-233,293-304`). With a `templateRef` an external
-  controller is asked instead (R4.91). At `v1.14.4` a control plane with an
-  external etcd always waits (its `kcp/remediation.go:275`; inference).
-  Measured, on the only Machine of a control plane, healthy:
-  `CannotBeRemediated`, not deleted, and `Ready` and `Available` False, until 20
-  seconds after the mark was off.
+  `kcp/remediation.go:221-233,293-304`). What holds a new Machine of either back
+  (F5, F12) holds this too, before anything is deleted, with
+  `RemediationDeferred` (`machineset_controller.go:1896-1930`). With a
+  `templateRef` an external controller is asked instead (R4.91). At `v1.14.4` a
+  control plane with an external etcd always waits (its
+  `kcp/remediation.go:275`; inference). Measured, on the only Machine of a
+  control plane, healthy: `CannotBeRemediated`, not deleted, and `Ready` and
+  `Available` False, until 20 seconds after the mark was off.
 - **F17.** Taken off before the deletion begins, the health check judges again,
   and the owner drops the request once it is healthy
   (`machinehealthcheck_targets.go:435-447`).
@@ -433,15 +447,29 @@ Machine itself counted as deleting; of the others, each.
 | Case                                                                     | Words                                                                                                               |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | It is drained, with no limit                                             | "Moving the Pods has no limit of time: one that may not be moved holds it."                                         |
-| It is drained, with a limit                                              | "After <10m> it stops waiting for the Pods, and goes on."                                                           |
-| The workload cluster is unreachable (SPEC-0003, P25), and it is drained  | "The workload cluster does not answer: the deletion can wait for as long as that lasts."                            |
-| Hooks but `kcp-cleanup`                                                  | "It waits until somebody takes off: <keys>."                                                                        |
+| It is drained, with a limit, and its volumes are waited for next (F3)    | "After <10m> it stops waiting for the Pods."                                                                        |
+| The same, and they are not                                               | "After <10m> it stops waiting for the Pods, and goes on."                                                           |
+| Its volumes are waited for, and it is not drained, or with a limit (F3)  | "The volumes of its Node have to be detached first, with no limit of time: a Pod that stays keeps its own."         |
+| The same, with a limit for the volumes                                   | "The volumes of its Node have to be detached first: it waits for <5m> at most."                                     |
+| Workload cluster unreachable (SPEC-0003, P25), and a wait has no limit   | "The workload cluster does not answer: the deletion can wait for as long as that lasts."                            |
+| The same, and each wait that there is has a limit                        | "The workload cluster does not answer: the deletion can wait until these limits are over."                          |
+| Hooks but `kcp-cleanup`; one before the drain only if waited for (F2)    | "It waits until somebody takes off: <keys>."                                                                        |
 | Paused, the Machine or its Cluster                                       | "It is paused, by itself or with its Cluster: nothing moves until the pause ends."                                  |
 | Its KubeadmControlPlane alone is paused                                  | "Its control plane is paused: the deletion stops halfway, with the Pods already moved, until the pause ends."       |
 | Its MachineSet alone is paused                                           | "Its MachineSet is paused: no new one is made until the pause ends."                                                |
+| Its MachineDeployment makes the new one (F5), and is paused as a whole   | "Its MachineDeployment is paused: no new one is made until the pause ends."                                         |
+| The same, and its rollouts alone are paused                              | "The rollouts of its MachineDeployment are paused: no new one is made until they are resumed."                      |
 | The control plane is Provisioning or Upgrading, and a MachineSet owns it | "The control plane is <upgrading>: the new one can wait until it is done."                                          |
+| In its place, while the control plane waits for an upgrade (F5)          | "The control plane waits for its upgrade to <version>: the new one can wait until it is done."                      |
+| With neither, while the versions of the two do not go together (F5)      | "Its <kind> is at <version> and the control plane at <version>: the new one can wait until they are the same."      |
+| A KubeadmControlPlane makes the new one, and waits for an upgrade (F12)  | "Its control plane waits for its upgrade to <version>: no new one is made until that begins."                       |
 | `etcd` or `components`, not proven                                       | "Its control plane may refuse to let it go, with its Pods already moved: whether <names> are healthy is not known." |
 | A KubeadmControlPlane owns it, and Force remediation is on               | "Force remediation is safer here: the control plane checks its etcd before the Pods are moved, not after."          |
+
+The two waits are those for the Pods and for the volumes. What holds a new
+Machine back is the first check of its MachineSet that fails (SPEC-0018, F12); a
+control plane waits for an upgrade while the topology asks for a version that it
+has not got yet.
 
 **The marks.** "What is not undone" is there for Force remediation alone: "Until
 the deletion begins you can withdraw it. After that it cannot be stopped."
@@ -450,10 +478,18 @@ the deletion begins you can withdraw it. After that it cannot be stopped."
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Mark to go first          | "Nothing is deleted now. When its <MachineSet> scales down, this Machine goes first." For a MachinePool or another control plane: "Its <kind> may follow the mark, and need not." While its KubeadmControlPlane is Upgrading, Rolling out or Scaling down, in place of all this and with the name to type: "Its control plane is removing Machines now: its next step can delete this one, up to date or not."                                                                                                             | In a MachineDeployment: "Its MachineDeployment can take a Machine of an older MachineSet before it." A KubeadmControlPlane: "A rollout takes it first too."                                                                                                                                                                                                                                                                                                             |
 | Unmark as first to go     | "When its <MachineSet> scales down, it goes by the usual order."                                                                                                                                                                                                                                                                                                                                                                                                                                                           | The case below                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Force remediation         | "The health check <name> declares it unhealthy, and its <MachineSet> deletes it, as with Delete: its Pods are moved first, and a new one is made." For a KubeadmControlPlane, first: "Its control plane checks that it can do without it. If it cannot, nothing is deleted, and the details say why." Always: "From then on it counts as not ready and not available, until it is deleted or you withdraw this." With a `templateRef`: "The health check <name> asks an external controller to repair it, in its own way." | "It can wait behind other remediations: the details say so." Each cause of the row Held back of the check (SPEC-0013, P5), in its words: the check is paused, the workload cluster cannot be reached, and the others. At 0 more allowed, and it healthy: "With this one too many Machines are unhealthy: <name> then starts no remediation at all, this one included, until fewer are." The lines on the drain, the hooks, the pauses and the not proven, as for Delete |
+| Force remediation         | "The health check <name> declares it unhealthy, and its <MachineSet> deletes it, as with Delete: its Pods are moved first, and a new one is made." For a KubeadmControlPlane, first: "Its control plane checks that it can do without it. If it cannot, nothing is deleted, and the details say why." Always: "From then on it counts as not ready and not available, until it is deleted or you withdraw this." With a `templateRef`: "The health check <name> asks an external controller to repair it, in its own way." | "It can wait behind other remediations: the details say so." Each cause of the row Held back of the check (SPEC-0013, P5), in its words: the check is paused, the workload cluster cannot be reached, and the others. At 0 more allowed, and it healthy: "With this one too many Machines are unhealthy: <name> then starts no remediation at all, this one included, until fewer are." The lines on the waits, the hooks, the pauses and the not proven, as for Delete |
 | Withdraw the remediation  | "The health check judges it again. A Machine that is healthy stays."                                                                                                                                                                                                                                                                                                                                                                                                                                                       | The case below                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Skip remediation          | "Its health checks leave it out: it is not replaced when it turns unhealthy. It can still go by a scale down, a rollout or a deletion." With none that watches it: "No health check watches it now. The mark counts if one does later."                                                                                                                                                                                                                                                                                    | While it is Remediating: "A remediation has begun already, and goes on."                                                                                                                                                                                                                                                                                                                                                                                                |
 | Stop skipping remediation | "Its health checks look at it again, and can replace it at once if it is unhealthy."                                                                                                                                                                                                                                                                                                                                                                                                                                       | The case below                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+
+Force remediation also says, while its owner would make no new Machine and so
+deletes none (F16): "The control plane waits for its upgrade to <version>: its
+MachineSet can delete nothing until it is done.", "The control plane is
+<upgrading>: its MachineSet can delete nothing until it is done." or "Its
+MachineSet is at <version> and the control plane at <version>: it can delete
+nothing until they are the same."; and, of a KubeadmControlPlane, "Its control
+plane waits for its upgrade to <version>: it deletes nothing until that begins."
 
 The case below, for a mark to take off: when a manager that G3 names set it,
 "<manager> set this mark, and can set it again."; when it is one of the project,
@@ -797,7 +833,8 @@ not by the maintainer:
   has words of its own: "Its control plane may refuse to delete it: whether <names>
   are healthy is not known.", "Its control plane is paused: it deletes nothing
   until the pause ends." and "Its MachineSet is paused: it deletes nothing until
-  the pause ends." With one name the first reads "is healthy", as for Delete.
+  the pause ends." With one name the first reads "is healthy", as for Delete. Those
+  on what holds the new Machine back are false too (the last of these notes).
 - **Several health checks can watch a Machine.** The owner remediates for the
   first by name that has no `templateRef`, and each one that has it gives a line of
   its own. The reasons of the owner turn Force remediation off only when none of
@@ -896,3 +933,51 @@ Measured on a real project at `v1.15.1` on 2026-12-28:
   `expectedMachines` and of `status.targets`, and its `HealthCheckSucceeded` stayed
   True, so no condition says it: the row Marks does. With both marks nothing
   happened for 35 seconds; the skip taken off, the other one acted.
+
+Corrected on 2026-12-31, under the delegation for milestone 3 and not by the
+maintainer, after the words of the confirmations were read against the sources at
+`v1.14.4` and at `v1.15.1`, which do the same here:
+
+- **What holds a new Machine back** was said of a control plane that is Provisioning
+  or Upgrading alone. A MachineSet makes none either while the topology asks for a
+  version that its control plane has not got, nor while a check refuses its own version
+  (SPEC-0018, F12), and a KubeadmControlPlane none while it waits for its upgrade
+  (F12). `newMachineHoldOf` of `src/common/views/action-facts.ts` gives the first of
+  these that holds, to Delete, to Force remediation and to the scaling.
+- **The version that counts** is that of the MachineSet that makes the new Machine.
+  Where its own makes none (F5), that is the current one of its MachineDeployment, and
+  the line begins with "Its MachineDeployment is at".
+- **A pause of that MachineDeployment** was not said, nor that of its rollouts, while
+  "Once it is gone, a new one is made" was, and nobody makes it before the resume (F5).
+  Each has a line now, after the pauses of the Machine and of its MachineSet, and one
+  pause alone is said. There is none where its own MachineSet makes the new one, which
+  goes on while its MachineDeployment is paused. Read in the sources, and seen on no
+  cluster.
+- **Provisioning** is what the check of the project reads, a control plane that reports
+  no version yet (`internal/contract/controlplane.go:277-293`), and no more the
+  activity of the status model. A KubeadmControlPlane has that one while any of its
+  Machines comes up, and the line was there then with nothing that held a worker back.
+- **A KubeadmControlPlane that waits for its upgrade** makes its first Machine all the
+  same, with no check (`kcp/preflight.go:69-73`), so the line is not there for the only
+  one of a control plane that is not initialized yet. One that is replacing its
+  Machines has it: each step of a rollout makes the same check
+  (`kcp/update.go:110-192`; `kcp/scale.go:106,164`).
+- **Force remediation** had the line of Delete, that the new Machine can wait, while
+  its owner deletes nothing at all (F16). It has lines of its own, above. What happens
+  then is said as before, as with an owner that is paused. In Delete, "Force
+  remediation is safer here" stays meanwhile: the remediation begins only later, and
+  checks etcd before the Pods are moved then too.
+- **The wait for the volumes** (F3) was not said. It has a line where a Pod can stay on
+  the Node: after a drain with no limit none does, and the line of the drain says what
+  holds it. ", and goes on" is said only where the volumes are not waited for.
+- **A workload cluster that does not answer** holds that wait too, so the line is there
+  also for a Machine that is excluded from the drain, and it says "for as long as that
+  lasts" only while one of the two waits has no limit. The section Deletion and the
+  confirmations take the limits and the annotations from one function, `nodeWaitOf` of
+  `src/common/views/machine-details.ts`.
+- **A hook before the drain** was said also where the Node is not touched, and there the
+  deletion does not wait for it (F2).
+- **What is not read has no line**: the annotation of a bootstrap template, the gate and
+  the flag of the controllers that turn a check off, for which the words say "can
+  wait"; and an infrastructure machine that is gone or being deleted, with which neither
+  the drain nor the volumes are waited for (`machine_controller.go:708-710,730-732`).

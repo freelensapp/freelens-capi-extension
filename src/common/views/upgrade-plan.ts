@@ -47,7 +47,7 @@ export interface UpgradeAsked {
 type Known = Extract<KubernetesVersion, { state: "known" }>;
 
 /** How many minor versions a worker may stay behind its control plane, so that it stops at each third one (F7). */
-const MOST_BEHIND = 3;
+export const MOST_BEHIND = 3;
 
 /** Where a version comes against another by the numbers and the pre-release alone, with no build metadata (F8). */
 export function orderWithoutBuild(one: string, other: string): VersionOrder {

@@ -1057,22 +1057,8 @@ function thenOf(typed: string): readonly string[] | undefined {
   return openedAction()?.action.plan(typed).then;
 }
 
-// The same view, whose tree computed one activity for the control plane of the Cluster.
-function withControlPlane(view: View, name: "Provisioning" | "Upgrading"): View {
-  const statuses = [...view.statuses].map(([node, result]): [string, NodeStatus] => {
-    if (!node.includes("/KubeadmControlPlane/")) return [node, result];
-
-    const activities = { state: "read", activities: [{ name }] } as unknown as NodeStatus["status"]["activities"];
-
-    return [node, { ...result, status: { ...result.status, activities } }];
-  });
-
-  expect(statuses).not.toEqual([...view.statuses]);
-  return { ...view, statuses: new Map(statuses) };
-}
-
 describe("the button Scale (SPEC-0018, P1, P2, P4)", () => {
-  const alone = () => viewOf("machine-without-node", undefined, {}, STAND_ALONE);
+  const alone = (change?: Change) => viewOf("machine-without-node", change, {}, STAND_ALONE);
 
   it.each([
     ["on for one that no MachineDeployment controls", alone, "on"],
@@ -1115,17 +1101,34 @@ describe("the button Scale (SPEC-0018, P1, P2, P4)", () => {
     expect(scaleSays()).toBe("The MachineSet is not there any more.");
   });
 
-  it("says in the tree alone, which reads the control plane, that new Machines can wait for it", () => {
-    const view = withControlPlane(alone(), "Provisioning");
-    const waits = "The control plane is provisioning: new Machines can wait until it is done.";
-    const { unmount } = inTree(view);
+  it.each<[of: string, change: Change, waits: string]>([
+    [
+      "that reports no version",
+      (objects) => {
+        Object.assign(named(objects, "KubeadmControlPlane").status, { version: undefined, versions: undefined });
+      },
+      "The control plane is provisioning: new Machines can wait until it is done.",
+    ],
+    [
+      "of a topology that asks for another version",
+      (objects) => {
+        named(objects, "Cluster").spec.topology.version = "v1.38.0";
+      },
+      "The control plane waits for its upgrade to v1.38.0: new Machines can wait until it is done.",
+    ],
+  ])(
+    "says in the tree alone, which reads the control plane, that new Machines can wait for one %s",
+    (_, change, waits) => {
+      const view = alone(change);
+      const { unmount } = inTree(view);
 
-    expect(thenOf("9")).toContain(waits);
-    unmount();
-    page(view);
-    expect(thenOf("9")).not.toContain(waits);
-    expect(thenOf("9")).not.toEqual([]);
-  });
+      expect(thenOf("9")).toContain(waits);
+      unmount();
+      page(view);
+      expect(thenOf("9")).not.toContain(waits);
+      expect(thenOf("9")).not.toEqual([]);
+    },
+  );
 });
 
 describe("whose reads a view of one MachineSet takes (SPEC-0009, P13)", () => {

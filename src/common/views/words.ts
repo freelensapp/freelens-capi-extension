@@ -123,14 +123,29 @@ export const MACHINE_ACTION_WORDS = {
   ownerNotRead: (kind: string) => `Its ${kind} was not read, so whether a new one is made is not known.`,
   // What can hold it.
   drainNoLimit: "Moving the Pods has no limit of time: one that may not be moved holds it.",
-  drainLimit: (limit: string) => `After ${limit} it stops waiting for the Pods, and goes on.`,
+  drainLimit: (limit: string) => `After ${limit} it stops waiting for the Pods.`,
+  // In its place where the volumes are not waited for next.
+  drainLimitAlone: (limit: string) => `After ${limit} it stops waiting for the Pods, and goes on.`,
+  volumesNoLimit:
+    "The volumes of its Node have to be detached first, with no limit of time: a Pod that stays keeps its own.",
+  volumesLimit: (limit: string) => `The volumes of its Node have to be detached first: it waits for ${limit} at most.`,
   unreachable: "The workload cluster does not answer: the deletion can wait for as long as that lasts.",
+  unreachableLimited: "The workload cluster does not answer: the deletion can wait until these limits are over.",
   hooks: (keys: string) => `It waits until somebody takes off: ${keys}.`,
   paused: "It is paused, by itself or with its Cluster: nothing moves until the pause ends.",
   controlPlanePaused:
     "Its control plane is paused: the deletion stops halfway, with the Pods already moved, until the pause ends.",
   machineSetPaused: "Its MachineSet is paused: no new one is made until the pause ends.",
-  controlPlaneBusy: (activity: string) => `The control plane is ${activity}: the new one can wait until it is done.`,
+  // Of the MachineDeployment that makes the new one in the place of its MachineSet.
+  deploymentPaused: "Its MachineDeployment is paused: no new one is made until the pause ends.",
+  rolloutsPaused: "The rollouts of its MachineDeployment are paused: no new one is made until they are resumed.",
+  controlPlaneHolds: (activity: string) => `The control plane is ${activity}: the new one can wait until it is done.`,
+  upgradeHolds: (version: string) =>
+    `The control plane waits for its upgrade to ${version}: the new one can wait until it is done.`,
+  versionsHold: (own: string, plane: string, kind: string) =>
+    `Its ${kind} is at ${own} and the control plane at ${plane}: the new one can wait until they are the same.`,
+  kubeadmWaits: (version: string) =>
+    `Its control plane waits for its upgrade to ${version}: no new one is made until that begins.`,
   mayRefuse: (names: string, count: number) =>
     `Its control plane may refuse to let it go, with its Pods already moved: whether ${names} ${count === 1 ? "is" : "are"} healthy is not known.`,
   notUndone: "A deletion cannot be stopped once it has begun.",
@@ -191,6 +206,14 @@ export const MACHINE_MARK_WORDS = {
     `Its control plane may refuse to delete it: whether ${names} ${count === 1 ? "is" : "are"} healthy is not known.`,
   controlPlanePaused: "Its control plane is paused: it deletes nothing until the pause ends.",
   machineSetPaused: "Its MachineSet is paused: it deletes nothing until the pause ends.",
+  controlPlaneHolds: (activity: string) =>
+    `The control plane is ${activity}: its MachineSet can delete nothing until it is done.`,
+  upgradeHolds: (version: string) =>
+    `The control plane waits for its upgrade to ${version}: its MachineSet can delete nothing until it is done.`,
+  versionsHold: (own: string, plane: string) =>
+    `Its MachineSet is at ${own} and the control plane at ${plane}: it can delete nothing until they are the same.`,
+  kubeadmWaits: (version: string) =>
+    `Its control plane waits for its upgrade to ${version}: it deletes nothing until that begins.`,
   forceNotUndone: "Until the deletion begins you can withdraw it. After that it cannot be stopped.",
   judgedAgain: "The health check judges it again. A Machine that is healthy stays.",
   // Skip remediation, and its end.
@@ -478,6 +501,10 @@ export const SCALE_WORDS = {
   drained: (limit: string) => `The Node of each is drained first, for ${limit} at most.`,
   drainedWithNoLimit: "The Node of each is drained first, with no limit of time.",
   controlPlaneHolds: (activity: string) => `The control plane is ${activity}: new Machines can wait until it is done.`,
+  upgradeHolds: (version: string) =>
+    `The control plane waits for its upgrade to ${version}: new Machines can wait until it is done.`,
+  versionsHold: (own: string, plane: string) =>
+    `It is at ${own} and the control plane at ${plane}: new Machines can wait until they are the same.`,
   underMaxUnavailable: "This can leave fewer Machines available than maxUnavailable allows.",
   nothingLeft: (kind: string) => `Nothing is left of this ${kind}: its workloads have no Node of it to run on.`,
   paused: (kind: string) =>
@@ -492,6 +519,8 @@ export const SCALE_WORDS = {
     count === 1
       ? `1 more ${unit} is created, once the others are healthy.`
       : `${count} more ${unit} are created, one at a time, each once the others are healthy.`,
+  kubeadmWaits: (version: string) =>
+    `It waits for its upgrade to ${version}: no new Machine is made until that begins.`,
   kubeadmRemoves: (count: number) =>
     `${count === 1 ? "1 member of the control plane is deleted" : `${count} members of the control plane are deleted, one at a time`}, while the others are healthy: first one marked to go first, else the oldest of the failure domain that has most.`,
   kubeadmToOne:
@@ -741,7 +770,6 @@ export const RESTART_WORDS = {
     `The Cluster is upgrading: at the turn of this ${kind} its Machines count as out of date again.`,
   controlPlaneHealth: (health: string) =>
     `The control plane is ${health}: a step starts only when its Machines are healthy.`,
-  controlPlaneHolds: (activity: string) => `The control plane is ${activity}: new Machines can wait until it is done.`,
   // While the topology sets the date (F7), with an end of its own under OnDelete.
   topologyUpgrading: (kind: string) =>
     `The Cluster is upgrading: the topology can hold the date until the turn of this ${kind}, and the restart starts by itself then.`,
@@ -1993,6 +2021,8 @@ export const DELETION_WORDS = {
   entry: "Its entry in Freelens, if you added one, which opens nothing any more, until you remove it.",
   // What happens then.
   order: "The workers go first, then the control plane, then the infrastructure.",
+  // Of a Cluster that names no control plane, and has the Machines of one.
+  orderTogether: "The workers and the control plane Machines go together, then the infrastructure.",
   notMoved: "What runs on them is not moved away first: it stops with its machine.",
   nothingHolds: "Nothing holds this Cluster: it goes at once, and what it owns after it.",
   // Finalizers that are not of the project, with none of the project beside them.

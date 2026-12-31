@@ -10,6 +10,7 @@ import { hostObjects, sourceOf } from "../../../test/view-sources";
 import { StatusMemo } from "./context";
 import { deletionPlanOf, machineActionsOf, machineIn } from "./machine-actions";
 import { markActionsOf, markLabelOf, markPlanOf, marksWithout, withSaferWay } from "./machine-marks";
+import { fieldsOf } from "./objects";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { SourceOptions } from "../../../test/view-sources";
@@ -157,6 +158,10 @@ const externally = on("MachineHealthCheck", (check) =>
 );
 const uninitialized = on("KubeadmControlPlane", (plane) =>
   withStatus(plane, { initialization: { controlPlaneInitialized: false } }),
+);
+// The topology asks for a version that no control plane of the fixtures has.
+const asksForMore = on("Cluster", (cluster) =>
+  withSpec(cluster, { topology: { ...fieldsOf(cluster.spec?.topology), version: "v1.38.0" } }),
 );
 const member = (suffix: string, type: string, status: string): Change =>
   on("Machine", (machine) => withCondition(machine, type, { status }), `${PLANE}-${suffix}`);
@@ -827,6 +832,78 @@ describe("the confirmation of Force remediation (P6)", () => {
     ]);
   });
 
+  it.each<[does: string, state: string, name: string, changes: readonly Change[], line: string]>([
+    [
+      "waits for its upgrade",
+      "topology-hook-blocked",
+      "freelens-capi-topology-hook-blocked-md-0-5z68p-lg7kt-9bxlj",
+      [],
+      "The control plane waits for its upgrade to v1.37.0: its MachineSet can delete nothing until it is done.",
+    ],
+    [
+      "reports no version",
+      HEALTHY,
+      WORKER,
+      [on("KubeadmControlPlane", (plane) => withStatus(plane, { version: undefined, versions: undefined }))],
+      "The control plane is provisioning: its MachineSet can delete nothing until it is done.",
+    ],
+    [
+      "is upgrading",
+      "upgrading",
+      "freelens-capi-upgrading-md-0-82krw-g5cdv-zqqm9",
+      [],
+      "The control plane is upgrading: its MachineSet can delete nothing until it is done.",
+    ],
+    [
+      "has another version",
+      "topology-deferred",
+      "freelens-capi-topology-deferred-md-1-h4dxw-z6rqk-s8nlc",
+      [],
+      "Its MachineSet is at v1.36.4 and the control plane at v1.37.0: it can delete nothing until they are the same.",
+    ],
+  ])(
+    "says that its MachineSet can delete nothing while the control plane %s, a new one made or not",
+    (_, state, name, changes, line) => {
+      const check = name.split("-").slice(0, -2).join("-");
+      const surplus = force(state, name, { changes: [...changes, on("MachineSet", replicas(0))] });
+
+      expect(force(state, name, { changes })).toMatchObject({
+        then: [andMade(check, "MachineSet"), NOT_READY],
+        others: [BEHIND, DRAIN_NO_LIMIT, line],
+      });
+      expect(surplus.then).toContain("No new one is made: its MachineSet has more Machines than it wants.");
+      expect(surplus.others).toEqual([BEHIND, DRAIN_NO_LIMIT, line]);
+      // Whose version it is is not known then.
+      expect(force(state, name, { changes, refreshes: { machineSets: REFUSED } }).others).toEqual([
+        BEHIND,
+        DRAIN_NO_LIMIT,
+      ]);
+    },
+  );
+
+  it("says that a control plane that waits for its upgrade deletes nothing, initialized or not", () => {
+    const WAITS = "Its control plane waits for its upgrade to v1.38.0: it deletes nothing until that begins.";
+
+    expect(force(REMEDIATING, MEMBER, { changes: [asksForMore] }).others).toEqual([BEHIND, DRAIN_NO_LIMIT, WAITS]);
+    expect(
+      force("provisioning", "freelens-capi-provisioning-5cqww-6fcc7", { changes: [asksForMore] }).others,
+    ).toContain(WAITS);
+  });
+
+  it("has the wait for the volumes as Delete has it", () => {
+    const limited = on(
+      "Machine",
+      (machine) => withSpec(machine, { deletion: { nodeDrainTimeoutSeconds: 600 } }),
+      WORKER,
+    );
+
+    expect(force(HEALTHY, WORKER, { changes: [limited] }).others).toEqual([
+      BEHIND,
+      "After <600000> it stops waiting for the Pods.",
+      "The volumes of its Node have to be detached first, with no limit of time: a Pod that stays keeps its own.",
+    ]);
+  });
+
   it("says that a member is not known, before any Pod is moved", () => {
     const unknown = (...suffixes: readonly string[]) =>
       force(REMEDIATING, MEMBER, {
@@ -964,6 +1041,12 @@ describe("the plan of Delete beside Force remediation", () => {
     const { plan, safer } = saferIn(REMEDIATING, MEMBER);
 
     expect(safer).toEqual({ ...plan, others: [DRAIN_NO_LIMIT, SAFER] });
+    // One that waits for its upgrade checks its etcd before the Pods are moved too, whenever it begins.
+    expect(saferIn(REMEDIATING, MEMBER, { changes: [asksForMore] }).safer.others).toEqual([
+      DRAIN_NO_LIMIT,
+      "Its control plane waits for its upgrade to v1.38.0: no new one is made until that begins.",
+      SAFER,
+    ]);
   });
 
   it("is as it was for a worker, for one that is marked, and where Force is off or asks no control plane", () => {

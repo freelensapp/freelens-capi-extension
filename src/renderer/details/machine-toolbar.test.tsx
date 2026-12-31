@@ -409,15 +409,16 @@ describe("the confirmation (SPEC-0021, P3, P6)", () => {
     expect(confirm().disabled).toBe(false);
   });
 
-  it("says a limit of the drain as the section Deletion says it", async () => {
+  it("says the limits of the drain and of the volumes as the section Deletion says them", async () => {
     const reads = readsOver("healthy");
 
     await reads.changes(WORKER, (machine) => {
-      machine.spec.deletion = { nodeDrainTimeoutSeconds: 600 };
+      machine.spec.deletion = { nodeDrainTimeoutSeconds: 600, nodeVolumeDetachTimeoutSeconds: 300 };
     });
     await shown(pageView(reads, WORKER));
     await press();
-    expect(dialog()?.textContent).toMatch(/After (10m|10m 0s) it stops waiting for the Pods, and goes on\./);
+    expect(dialog()?.textContent).toMatch(/After (10m|10m 0s) it stops waiting for the Pods\./);
+    expect(dialog()?.textContent).toMatch(/have to be detached first: it waits for (5m|5m 0s) at most\./);
   });
 
   it("asks for one deletion, by the uid of the Machine, and leaves the details open, the focus on the icon, which is then off", async () => {

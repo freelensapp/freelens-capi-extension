@@ -13,8 +13,10 @@ import {
   drainWords,
   fieldOfControlPlane,
   fieldOfEntry,
+  holdLineOf,
   isDeleting,
   isDoing,
+  newMachineHoldOf,
   topologyFactsOf,
   writeTargetOf,
 } from "./action-facts";
@@ -25,11 +27,11 @@ import { countOf, fieldsOf, labelOf, metadataOf, nameOf, namespaceOf, textOf } f
 import { MACHINE_DEPLOYMENT_WORKERS, TOPOLOGY_OWNED } from "./replica-cells";
 import { templateFieldsOf } from "./replica-sections";
 import { isCurrent } from "./revisions";
-import { RESTART_WORDS } from "./words";
+import { RESTART_WORDS, SCALE_WORDS } from "./words";
 import { SERVER_NOW } from "./write-requests";
 
 import type { KubeObjectData, ObjectStatus } from "../status/index";
-import type { FieldOfTopology, TopologyFacts, TopologyPlace } from "./action-facts";
+import type { FieldOfTopology, NewMachineHold, ReadControlPlane, TopologyFacts, TopologyPlace } from "./action-facts";
 import type { Start } from "./certificates";
 import type { Time } from "./cluster-cells";
 import type { DeploymentSetRow, InputState, MachineClusterInput } from "./context";
@@ -70,8 +72,8 @@ export interface RestartRow {
   readonly setBy: DateSetBy;
   /** What the model computed for its Cluster, whose Upgrading is asked; undefined while that was not read. */
   readonly clusterStatus: ObjectStatus | undefined;
-  /** Of a MachineDeployment: what the model computed for the control plane, where the view read it. */
-  readonly controlPlane: ObjectStatus | undefined;
+  /** Of a MachineDeployment: the control plane of its Cluster, where the view read it. */
+  readonly controlPlane: ReadControlPlane | undefined;
 }
 
 export interface RestartedObject {
@@ -99,8 +101,10 @@ export interface RestartFacts {
   readonly rollingOut: boolean;
   /** The Cluster is Upgrading, by the model, and the object has not its version yet. */
   readonly beforeItsUpgrade: boolean;
-  /** Of a control plane that is not Healthy, its health; of a MachineDeployment, what its control plane does. */
-  readonly controlPlane: string | undefined;
+  /** What of the control plane holds new Machines back, of a KubeadmControlPlane its own (SPEC-0018, F11, F12). */
+  readonly controlPlane: NewMachineHold | undefined;
+  /** Of a KubeadmControlPlane: its health, when it is not Healthy. */
+  readonly health?: string;
   readonly nodeDrainSeconds: number | undefined;
   /** Who else writes the date, each a sentence (G3). */
   readonly writers: readonly string[];
@@ -466,7 +470,8 @@ function factsOf(
     // Of the status model alone, as every state that a confirmation says.
     rollingOut: isDoing(status, "Rolling out"),
     beforeItsUpgrade: setBy.by === "unset-topology" && isDoing(clusterStatus, "Upgrading") && version !== wanted,
-    controlPlane: kind === "KubeadmControlPlane" ? unhealthyWord(status) : activityWord(controlPlane),
+    controlPlane: newMachineHoldOf(cluster, kind === "KubeadmControlPlane" ? { object, status } : controlPlane, object),
+    health: kind === "KubeadmControlPlane" ? unhealthyWord(status) : undefined,
     nodeDrainSeconds: templateFieldsOf(template).nodeDrainTimeoutSeconds,
     writers: [
       ...(setBy.by === "topology" ? [RESTART_WORDS.setByTopology(kind)] : []),
@@ -521,11 +526,6 @@ function unhealthyWord({ health: { health } }: ObjectStatus): string | undefined
   return health === "none" || health === "Healthy" ? undefined : health.toLowerCase();
 }
 
-/** What a control plane does that holds the new Machines of its workers. */
-function activityWord(status: ObjectStatus | undefined): string | undefined {
-  return isDoing(status, "Provisioning") ? "provisioning" : isDoing(status, "Upgrading") ? "upgrading" : undefined;
-}
-
 /** The same restart once the object left the store: off, and gone. */
 export function goneRestart({ object }: Restart): Restart {
   return { state: "off", object, why: RESTART_WORDS.gone(object.kind), gone: true };
@@ -577,13 +577,8 @@ export function restartPlanOf(restart: Restart, clock: "server" | "computer", op
         ? [onDelete ? RESTART_WORDS.beforeItsUpgradeOnDelete(kind) : RESTART_WORDS.beforeItsUpgrade(kind)]
         : []),
       ...topologyWords(kind, facts.topology, onDelete),
-      ...(facts.controlPlane === undefined
-        ? []
-        : [
-            kind === "KubeadmControlPlane"
-              ? RESTART_WORDS.controlPlaneHealth(facts.controlPlane)
-              : RESTART_WORDS.controlPlaneHolds(facts.controlPlane),
-          ]),
+      ...(facts.controlPlane === undefined ? [] : [holdLineOf(SCALE_WORDS, facts.controlPlane, kind)]),
+      ...(facts.health === undefined ? [] : [RESTART_WORDS.controlPlaneHealth(facts.health)]),
     ],
     others: facts.writers,
     othersTitle: RESTART_WORDS.writers,

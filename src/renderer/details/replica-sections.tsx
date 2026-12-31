@@ -14,9 +14,7 @@
 import { Renderer } from "@freelensapp/extensions";
 import { Fragment } from "react";
 import { ownerAddressOf } from "../../common/views/owner-address";
-import { contractReferenceOf } from "../../common/views/references";
 import { answerTexts } from "../../common/views/replica-cells";
-import { addressOf } from "../../common/views/tree-address";
 import { REPLICA_WORDS } from "../../common/views/words";
 import styles from "./cluster-details.module.scss";
 import { Deprecated, Pending, TextButton } from "./cluster-details-v1beta2";
@@ -25,8 +23,6 @@ import { ScaleButton } from "./scale-button";
 
 import type { ReactElement, ReactNode } from "react";
 
-import type { ObjectStatus } from "../../common/status/index";
-import type { MachineClusterInput } from "../../common/views/context";
 import type { MachineCounts } from "../../common/views/machine-counts";
 import type { OwnerAddress } from "../../common/views/owner-address";
 import type { ReplicasAnswer, ReplicasSetBy } from "../../common/views/replica-cells";
@@ -184,20 +180,6 @@ export function ReplicasSectionView({
       {children}
     </div>
   );
-}
-
-// What the tree computed for the control plane that a Cluster names, by the node of its reference: while it moves, new
-// Machines can wait for it (SPEC-0018, "What the confirmation says"). The page and the panel read no control plane.
-export function controlPlaneStatusOf(
-  cluster: MachineClusterInput,
-  statusOf: (node: string) => { readonly status: ObjectStatus } | undefined,
-): ObjectStatus | undefined {
-  if (typeof cluster === "string") return undefined;
-
-  const reference = contractReferenceOf(cluster.object.spec?.controlPlaneRef);
-
-  if (reference === undefined) return undefined;
-  return statusOf(addressOf(reference.apiGroup, reference.kind, reference.name))?.status;
 }
 
 // Versions: the one wanted, and each reported with its count, in the order of the status (SPEC-0010, P5); N/A with why

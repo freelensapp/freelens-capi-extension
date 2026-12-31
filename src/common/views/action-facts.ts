@@ -3,20 +3,28 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// What the actions on an object with Machines share (SPEC-0018, SPEC-0020): the object of a request, the place of a field
-// in the topology of its Cluster, what the status model says of it, of its Cluster and of its control plane, and the
-// words of the drain. Pure.
+// What the actions on an object with Machines share (SPEC-0018, SPEC-0020, SPEC-0021): the object of a request, the
+// place of a field in the topology of its Cluster, what the status model says of it, of its Cluster and of its control
+// plane, what holds a new Machine back, and the words of the drain. Pure.
 
+import { parseKubernetesVersion } from "../parsers/kubernetes-version";
+import { parseListAnnotation, SKIP_PREFLIGHT_CHECKS_ANNOTATION } from "../parsers/list-annotation";
 import { DEFERRED_REASONS } from "../status/activity";
 import { conditionsOf } from "../status/index";
+import { reportedVersionsOf } from "./cluster-cells";
+import { UPGRADE_STEP } from "./cluster-topology";
 import { clusterRowOf } from "./context";
-import { groupOf, labelOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
+import { annotationOf, fieldsOf, groupOf, labelOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
+import { contractReferenceOf, isKubeadmConfigTemplate, isKubeadmControlPlane } from "./references";
 import { addressOf } from "./tree-address";
+import { MOST_BEHIND } from "./upgrade-plan";
 import { SCALE_WORDS } from "./words";
 import { indexOfItem, placeOfItem, valueAt } from "./write-requests";
 
+import type { PREFLIGHT_CHECKS } from "../parsers/list-annotation";
 import type { ActivityName, KubeObjectData, ObjectStatus } from "../status/index";
-import type { ContextIndex, MachineClusterInput, StatusMemo } from "./context";
+import type { ContextIndex, MachineClusterInput, Part, StatusMemo } from "./context";
+import type { Fields } from "./objects";
 import type { TopologyWorkers } from "./replica-cells";
 import type { FieldPatch, WriteTarget } from "./write-requests";
 
@@ -101,6 +109,108 @@ export function isDoing(status: ObjectStatus | undefined, name: ActivityName): b
   return status?.activities.state === "read" && status.activities.activities.some((each) => each.name === name);
 }
 
+/** A control plane as a view read it, with what the model computes for it. */
+export type ReadControlPlane = Pick<Part, "object" | "status">;
+
+/** What holds back a new Machine of a MachineSet or of a KubeadmControlPlane, and every remediation by it. */
+export type NewMachineHold =
+  /** The topology asks for the version `to`, which its control plane has not got yet. */
+  | { readonly state: "upgrade-waits"; readonly to: string }
+  | "provisioning"
+  | "upgrading"
+  | { readonly state: "versions"; readonly own: string; readonly plane: string };
+
+/**
+ * The first that fails of the checks that `maker` makes before a new Machine and before a remediation: a MachineSet, or
+ * the MachineDeployment whose template one takes (core/reconcilers/machineset/machineset_preflight.go:48-279), or a
+ * KubeadmControlPlane (preflight.go:61-97 and remediation.go:179-212 of
+ * controlplane/kubeadm/reconcilers/kubeadmcontrolplane). Undefined of what was not read. The annotation of a bootstrap
+ * template can skip a check too, and is not read: hence the "can wait" of its words.
+ */
+export function newMachineHoldOf(
+  cluster: KubeObjectData | undefined,
+  controlPlane: ReadControlPlane | undefined,
+  maker: KubeObjectData | undefined,
+): NewMachineHold | undefined {
+  const plane = textOf(fieldsOf(controlPlane?.object.spec)?.version);
+
+  if (cluster === undefined || controlPlane === undefined || maker === undefined || !plane) return undefined;
+
+  const to = pendingUpgradeOf(cluster, plane);
+  // By the versions that it reports, as the check has it (internal/contract/controlplane.go:277-293): the activity of
+  // the model goes with any of its Machines that comes up.
+  const isProvisioning = reportedVersionsOf(controlPlane.object) === undefined;
+
+  if (isKubeadmControlPlane(groupOf(textOf(maker.apiVersion) ?? ""), maker.kind)) {
+    // Its first Machine is made with no check, and it reports a version from that one on.
+    return to === undefined || isProvisioning ? undefined : { state: "upgrade-waits", to };
+  }
+
+  const runs = checksRunBy(maker);
+
+  if (runs("ControlPlaneIsStable")) {
+    if (to !== undefined) return { state: "upgrade-waits", to };
+    if (isProvisioning) return "provisioning";
+    if (isDoing(controlPlane.status, "Upgrading")) return "upgrading";
+  }
+
+  const template = fieldsOf(fieldsOf(fieldsOf(maker.spec)?.template)?.spec);
+  const own = textOf(template?.version);
+
+  return own && isVersionRefused(own, plane, template, topologyVersionOf(cluster) !== undefined, runs)
+    ? { state: "versions", own, plane }
+    : undefined;
+}
+
+type PreflightCheck = (typeof PREFLIGHT_CHECKS)[number];
+
+/** Which checks its own annotation leaves on: `All` skips every one, and each name its own. */
+function checksRunBy(maker: KubeObjectData): (check: PreflightCheck) => boolean {
+  const list = parseListAnnotation(
+    SKIP_PREFLIGHT_CHECKS_ANNOTATION,
+    annotationOf(maker, SKIP_PREFLIGHT_CHECKS_ANNOTATION),
+  );
+  const skipped = list.state === "read" ? list.items.map(({ name }) => name) : [];
+
+  return (check) => !skipped.includes("All") && !skipped.includes(check);
+}
+
+function topologyVersionOf(cluster: KubeObjectData): string | undefined {
+  return textOf(fieldsOf(fieldsOf(cluster.spec)?.topology)?.version);
+}
+
+/** The version that the topology asks of its control plane next: that of the step of its upgrade, when it has one. */
+function pendingUpgradeOf(cluster: KubeObjectData, plane: string): string | undefined {
+  const asked = topologyVersionOf(cluster);
+  const step = annotationOf(cluster, UPGRADE_STEP) || undefined;
+
+  return !asked || asked === plane || step === plane ? undefined : (step ?? asked);
+}
+
+/** The checks of the two versions: any difference in a topology, else what kubeadm and then a kubelet can take. */
+function isVersionRefused(
+  own: string,
+  plane: string,
+  template: Fields | undefined,
+  hasTopology: boolean,
+  runs: (check: PreflightCheck) => boolean,
+): boolean {
+  if (hasTopology && own !== plane && runs("ControlPlaneVersionSkew")) return true;
+
+  const [one, other] = [parseKubernetesVersion(own), parseKubernetesVersion(plane)];
+
+  if (one.state !== "known" || other.state !== "known") return false;
+
+  const behind = other.minor - one.minor;
+  const bootstrap = contractReferenceOf(fieldsOf(template?.bootstrap)?.configRef);
+  const isKubeadm = bootstrap !== undefined && isKubeadmConfigTemplate(bootstrap.apiGroup, bootstrap.kind);
+
+  return (
+    (behind !== 0 && isKubeadm && runs("KubeadmVersionSkew")) ||
+    ((behind < 0 || behind > MOST_BEHIND) && runs("KubernetesVersionSkew"))
+  );
+}
+
 /** What holds back a number that the topology gives to its objects (SPEC-0018, "What the confirmation says"). */
 export interface TopologyFacts {
   /** The Cluster is paused, by its field or its annotation. */
@@ -136,6 +246,21 @@ export function topologyFactsOf(cluster: KubeObjectData, status: ObjectStatus | 
   };
 }
 
+/** The words of an action on what holds a new Machine back; `kind` is that of what makes it. */
+export interface HoldWords {
+  readonly controlPlaneHolds: (activity: string) => string;
+  readonly upgradeHolds: (version: string) => string;
+  readonly versionsHold: (own: string, plane: string, kind: string) => string;
+  readonly kubeadmWaits: (version: string) => string;
+}
+
+/** The line of an action on what holds a new Machine back, in its own words. */
+export function holdLineOf(words: HoldWords, hold: NewMachineHold, kind: string): string {
+  if (typeof hold === "string") return words.controlPlaneHolds(hold);
+  if (hold.state === "versions") return words.versionsHold(hold.own, hold.plane, kind);
+  return kind === "KubeadmControlPlane" ? words.kubeadmWaits(hold.to) : words.upgradeHolds(hold.to);
+}
+
 /** For how long the Node of a Machine that goes is drained: unset and 0 are no limit (SPEC-0018, F14). */
 export function drainWords(seconds: number | undefined): string {
   if (seconds === undefined || seconds === 0) return SCALE_WORDS.drainedWithNoLimit;
@@ -145,10 +270,10 @@ export function drainWords(seconds: number | undefined): string {
   return SCALE_WORDS.drained(`${count} ${unit}${count === 1 ? "" : "s"}`);
 }
 
-/** What the model computes for the Cluster of an object and for its control plane, each undefined while not read. */
+/** What the model computes for the Cluster of an object, and its control plane, each undefined while not read. */
 export interface ClusterStatuses {
   readonly cluster: ObjectStatus | undefined;
-  readonly controlPlane: ObjectStatus | undefined;
+  readonly controlPlane: ReadControlPlane | undefined;
 }
 
 /** From the reads that the view of the object has already: in the tree the Cluster is its node, so that both agree. */
@@ -173,6 +298,6 @@ export function clusterStatusesOf(
 
   return {
     cluster: (node ?? row).status,
-    controlPlane: typeof row.controlPlane === "object" ? row.controlPlane.status : undefined,
+    controlPlane: typeof row.controlPlane === "object" ? row.controlPlane : undefined,
   };
 }

@@ -23,6 +23,7 @@
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
 import { useState } from "react";
+import { clusterStatusesOf } from "../../common/views/action-facts";
 import { machineSetOwnerOf, machineSetRowOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf } from "../../common/views/details-address";
 import { machineSetDetailsOf, setSubjectTarget } from "../../common/views/machine-set-details";
@@ -45,17 +46,12 @@ import {
   replicaViewsOf,
   SelectorItem,
 } from "./replica-details";
-import {
-  controlPlaneStatusOf,
-  ReplicasSectionView,
-  TopologyItem,
-  VersionsSectionView,
-  Words,
-} from "./replica-sections";
+import { ReplicasSectionView, TopologyItem, VersionsSectionView, Words } from "./replica-sections";
 
 import type { ReactElement, ReactNode } from "react";
 
 import type { MachineSetObject, ObjectStatus } from "../../common/status/index";
+import type { ReadControlPlane } from "../../common/views/action-facts";
 import type { ReadFailureView } from "../../common/views/cluster-details";
 import type { ContextIndex, KindObjects, MachineSetRow } from "../../common/views/context";
 import type {
@@ -245,9 +241,9 @@ export interface MachineSetSectionsProps {
   readonly providers: ProvidersOfNode;
   // The refresh of the MachineSets that failed and left this one as it was last read (SPEC-0004, P25, P26).
   readonly reads?: readonly ReadFailureView[];
-  // What the tree computed for the control plane of its Cluster, which the page and the panel do not read, and whether
-  // the namespace no longer holds the object: both for its button Scale (SPEC-0018, P4, P7).
-  readonly controlPlane?: ObjectStatus;
+  // The control plane of its Cluster, as the tree read it, which the page and the panel do not, and whether the
+  // namespace no longer holds the object: both for its button Scale (SPEC-0018, P4, P7).
+  readonly controlPlane?: ReadControlPlane;
   readonly gone?: boolean;
 }
 
@@ -356,14 +352,8 @@ export const NodeMachineSetSections = observer(
 
     memo.sweep();
 
-    const details = machineSetDetailsOf({
-      index: context.index,
-      row,
-      now: Date.now(),
-      memo,
-      kinds: context.objects,
-      statusOf,
-    });
+    const input = { index: context.index, row, now: Date.now(), memo, kinds: context.objects, statusOf };
+    const details = machineSetDetailsOf(input);
     const doorOf = (node: string): ReplicasTarget => ({ open: () => openNode(node), opens: `node:${node}` });
     const nodeLinks: MachineSetLinks = {
       cluster: (_namespace, name) => doorOf(addressOf(CORE, "Cluster", name)),
@@ -388,7 +378,7 @@ export const NodeMachineSetSections = observer(
           links={nodeLinks}
           place={false}
           providers={providers}
-          controlPlane={controlPlaneStatusOf(row.cluster, statusOf)}
+          controlPlane={clusterStatusesOf(input, row.cluster).controlPlane}
         />
       </>
     );

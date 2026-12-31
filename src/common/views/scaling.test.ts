@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CAPTURE, fixtureSet, STATES } from "../../../test/fixture-sets";
 import { withMetadata, withSpec } from "../../../test/status-objects";
-import { ObjectSet } from "../../../test/status-views";
+import { CONTROL_PLANE, ObjectSet } from "../../../test/status-views";
 import { hostObjects, RESOLVED, sourceOf } from "../../../test/view-sources";
 import { clusterStatusesOf } from "./action-facts";
 import { controlPlaneRowOf, listedControlPlanesOf, StatusMemo } from "./context";
@@ -20,7 +20,8 @@ import { controlPlaneNodeUnit } from "./tree-cells";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { SourceOptions } from "../../../test/view-sources";
-import type { ActivityName, KubeObjectData, ObjectStatus } from "../status/index";
+import type { KubeObjectData } from "../status/index";
+import type { NewMachineHold } from "./action-facts";
 import type { MachineClusterInput } from "./context";
 import type { ResolvedReference } from "./references";
 import type { ReplicasSetBy } from "./replica-cells";
@@ -139,6 +140,10 @@ const LEFT_UNSET = [
   ["scaling-up-held", "MachineDeployment", "freelens-capi-scaling-up-held-md-0-fn7vm"],
   ["machine-pool-states", "MachinePool", "freelens-capi-pool-states-two-versions-b5n8k"],
 ] as const;
+
+// What can hold a new Machine back, beside a control plane that is provisioning or upgrading.
+const UPGRADE = { state: "upgrade-waits", to: "v1.37.0" } as const;
+const BEHIND = { state: "versions", own: "v1.36.4", plane: "v1.37.0" } as const;
 
 const REVISIONS_OF = "freelens-capi-without-topology-md-0";
 const controlledSet = SETS.get("without-topology")
@@ -362,8 +367,6 @@ describe("the facts of the confirmation (P7)", () => {
     bounds: undefined,
     writers: [],
   };
-  const doing = (...names: ActivityName[]) =>
-    ({ activities: { state: "read", activities: names.map((name) => ({ name })) } }) as unknown as ObjectStatus;
 
   it.each(Object.values(OFFERED))("are plain in %s for the %s %s", (...of) => {
     expect(offeredIn(...of).facts).toEqual(PLAIN);
@@ -428,15 +431,21 @@ describe("the facts of the confirmation (P7)", () => {
     });
   });
 
-  it.each([
-    [["Provisioning"], "provisioning"],
-    [["Upgrading"], "upgrading"],
-    [["Provisioning", "Upgrading"], "provisioning"],
-    [["Rolling out", "Scaling up"], undefined],
-  ] as const)("say of a control plane that is %j: %s", (activities, word) => {
-    const row = { controlPlane: doing(...activities) };
+  // Each check has its cases in `action-facts.test.ts`.
+  it.each<[state: string, kind: ScaledKind, name: string, hold: NewMachineHold | undefined]>([
+    ["healthy", "MachineDeployment", "freelens-capi-healthy-md-0-m9x7h", undefined],
+    ["no-status", "MachineSet", "freelens-capi-no-status-set", "provisioning"],
+    ["upgrading", "MachineDeployment", "freelens-capi-upgrading-md-0-82krw", "upgrading"],
+    ["topology-hook-blocked", "MachineDeployment", "freelens-capi-topology-hook-blocked-md-0-5z68p", UPGRADE],
+    ["topology-deferred", "MachineDeployment", "freelens-capi-topology-deferred-md-1-h4dxw", BEHIND],
+  ])("say, in %s of the %s %s, what of its control plane holds new ones back: %o", (state, kind, name, hold) => {
+    const set = SETS.get(state) as ObjectSet;
+    const [plane] = set.ofKind("KubeadmControlPlane", CONTROL_PLANE);
+    const controlPlane = { object: plane as unknown as KubeObjectData, status: set.statusOf(plane, CAPTURE) };
 
-    expect(offeredIn(...OFFERED.MachineDeployment, { row }).facts.controlPlane).toBe(word);
+    expect(offeredIn(state, kind, name, { row: { controlPlane } }).facts.controlPlane).toEqual(hold);
+    // Nothing in a view that does not read it.
+    expect(offeredIn(state, kind, name).facts.controlPlane).toBeUndefined();
   });
 
   it.each(Object.values(OFFERED))(
@@ -628,16 +637,20 @@ describe("the plan of a scaling", () => {
     expect(plan("MachineSet", 3, 2, { nodeDrainSeconds }).then[1]).toBe(words);
   });
 
-  it("says that the control plane holds new Machines back, going up, for the kinds that make Machines (F12)", () => {
-    for (const controlPlane of ["provisioning", "upgrading"] as const) {
-      const words = `The control plane is ${controlPlane}: new Machines can wait until it is done.`;
-
-      expect(plan("MachineDeployment", 1, 2, { controlPlane }).then).toContain(words);
-      expect(plan("MachineSet", 1, 2, { controlPlane }).then).toContain(words);
-      expect(plan("MachinePool", 1, 2, { controlPlane }).then).not.toContain(words);
-      expect(plan("MachineDeployment", 2, 1, { controlPlane }).then).not.toContain(words);
-    }
-  });
+  it.each<[hold: NewMachineHold, words: string]>([
+    ["provisioning", "The control plane is provisioning: new Machines can wait until it is done."],
+    ["upgrading", "The control plane is upgrading: new Machines can wait until it is done."],
+    [UPGRADE, "The control plane waits for its upgrade to v1.37.0: new Machines can wait until it is done."],
+    [BEHIND, "It is at v1.36.4 and the control plane at v1.37.0: new Machines can wait until they are the same."],
+  ])(
+    "says that %o holds new Machines back, going up, for the kinds that make Machines (F12)",
+    (controlPlane, words) => {
+      expect(plan("MachineDeployment", 1, 2, { controlPlane }).then).toEqual(["1 more Machine is created.", words]);
+      expect(plan("MachineSet", 1, 2, { controlPlane }).then).toEqual(["1 more Machine is created.", words]);
+      expect(plan("MachinePool", 1, 2, { controlPlane }).then).toEqual(plan("MachinePool", 1, 2).then);
+      expect(plan("MachineDeployment", 2, 1, { controlPlane }).then).toEqual(plan("MachineDeployment", 2, 1).then);
+    },
+  );
 
   it("says what a rollout has to do with it, for a MachineDeployment alone", () => {
     expect(plan("MachineDeployment", 1, 2, { rollingOut: true }).then).toEqual(["1 more Machine is created.", ROLLOUT]);
@@ -1464,6 +1477,25 @@ describe("a control plane (P1 to P8, F16)", () => {
       ]);
       // How another one rolls out is its own.
       expect(scalePlanOf(other(1, { rollingOut: true }), "3").then).toHaveLength(1);
+    });
+
+    it("says that a kubeadm one that grows waits for its upgrade, and nothing else of what holds the workers (F11)", () => {
+      const waiting = offeredControlPlane("topology-hook-blocked");
+      const more = "2 more Machines are created, one at a time, each once the others are healthy.";
+
+      expect(waiting.facts.controlPlane).toEqual(UPGRADE);
+      expect(scalePlanOf(waiting, "3").then.slice(0, 2)).toEqual([
+        more,
+        "It waits for its upgrade to v1.37.0: no new Machine is made until that begins.",
+      ]);
+      expect(scalePlanOf(kubeadm(3, waiting.facts), "1").then).toEqual(
+        scalePlanOf(kubeadm(3, { ...waiting.facts, controlPlane: undefined }), "1").then,
+      );
+      expect(offeredControlPlane("upgrading").facts.controlPlane).toBeUndefined();
+      // Another one makes its own in its own way.
+      const topology = ofCluster((cluster) => withSpec(cluster, { topology: { version: "v1.37.0" } }));
+
+      expect(offeredControlPlane("kamaji-healthy", { change: topology }).facts.controlPlane).toBeUndefined();
     });
 
     it("asks for its name whenever it goes to fewer, and not when it grows (P8)", () => {

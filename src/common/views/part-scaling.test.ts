@@ -115,12 +115,19 @@ describe("the scalings of the entries of a topology", () => {
   });
 
   it("have the states of the Cluster and of its control plane, from the reads of the details", () => {
-    const [controlPlane, workers] = scalingsIn("upgrading").map(
-      (part) => (part.state === "of-object" ? part.scaling : undefined) as OfferedScaling,
-    );
+    const factsIn = (state: string) =>
+      scalingsIn(state).map(
+        (part) => ((part.state === "of-object" ? part.scaling : undefined) as OfferedScaling).facts,
+      );
+    const [controlPlane, workers] = factsIn("upgrading");
 
-    expect(workers.facts).toMatchObject({ controlPlane: "provisioning", topology: { upgrading: true } });
-    expect(controlPlane.facts).toMatchObject({ health: "degraded", topology: { upgrading: true } });
+    expect(workers).toMatchObject({ controlPlane: "upgrading", topology: { upgrading: true } });
+    expect(controlPlane).toMatchObject({ health: "degraded", topology: { upgrading: true }, controlPlane: undefined });
+    // The object of the control plane too, whose version tells an upgrade that waits.
+    expect(factsIn("topology-hook-blocked").map((facts) => facts.controlPlane)).toEqual([
+      { state: "upgrade-waits", to: "v1.37.0" },
+      { state: "upgrade-waits", to: "v1.37.0" },
+    ]);
   });
 
   it("count the replicas of a pool, whose infrastructure the details of a Cluster do not read", () => {

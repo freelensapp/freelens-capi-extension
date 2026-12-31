@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
+import { CAPTURE, fixtureSet, STATES } from "../../../test/fixture-sets";
 import { READ_NO_DEPLOYMENT } from "../../../test/provider-sources";
 import { withCondition } from "../../../test/status-objects";
+import { ObjectSet } from "../../../test/status-views";
 import { treeSourceOf } from "../../../test/tree-sources";
+import { SKIP_PREFLIGHT_CHECKS_ANNOTATION } from "../parsers/list-annotation";
 import {
   clusterStatusesOf,
   drainWords,
@@ -10,9 +12,11 @@ import {
   fieldOfEntry,
   isDeleting,
   isDoing,
+  newMachineHoldOf,
   topologyFactsOf,
   writeTargetOf,
 } from "./action-facts";
+import { UPGRADE_STEP } from "./cluster-topology";
 import { indexContext, StatusMemo } from "./context";
 import { MACHINE_DEPLOYMENT_WORKERS, MACHINE_POOL_WORKERS } from "./replica-cells";
 
@@ -238,6 +242,203 @@ describe("what holds back a number of the topology (SPEC-0018, F8, F13)", () => 
     expect(failing(withCondition(failed, "TopologyReconciled", { status: "Unknown" }))).toBe(false);
     expect(failing(withCondition(failed, "TopologyReconciled", { reason: "ClusterUpgrading" }))).toBe(false);
     expect(failing(withCondition(failed, "TopologyReconciled", { type: "Available" }))).toBe(false);
+  });
+});
+
+// Which check of a MachineSet is the first to fail, on the sets of the fixtures and on objects made for the case.
+describe("what holds a new Machine back (SPEC-0018, F11, F12; SPEC-0021, F5)", () => {
+  const statusOf = (...names: string[]) =>
+    ({
+      activities: { state: "read", activities: names.map((name) => ({ name, state: "Progressing" })) },
+    }) as unknown as ObjectStatus;
+  const holdsIn = (kind: "KubeadmControlPlane" | "MachineSet" | "MachineDeployment") =>
+    Object.fromEntries(
+      STATES.flatMap((state) => {
+        const set = new ObjectSet(state, fixtureSet(state));
+
+        return set.objects
+          .filter((object) => object.kind === kind)
+          .flatMap((object) => {
+            const cluster = set.clusterOf(object);
+            const named = cluster?.spec?.controlPlaneRef as { kind: string; name: string } | undefined;
+            const plane = named && set.named(named.kind, named.name);
+            const hold = newMachineHoldOf(
+              cluster as unknown as KubeObjectData | undefined,
+              plane && { object: plane as unknown as KubeObjectData, status: set.statusOf(plane, CAPTURE) },
+              object as unknown as KubeObjectData,
+            );
+
+            return hold === undefined ? [] : [[object.metadata.name.replace("freelens-capi-", ""), hold]];
+          });
+      }),
+    );
+  const versions = (own: string, plane: string) => ({ state: "versions", own, plane });
+
+  it("is, of the MachineSets of the fixtures, that of these alone", () => {
+    expect(holdsIn("MachineSet")).toEqual({
+      "kamaji-upgrading-md-0-s75j7": "upgrading",
+      "kamaji-version-refused-md-0-nmk5k": "upgrading",
+      // Its control plane has no status.
+      "no-status-set": "provisioning",
+      "scaling-up-held-md-0-fn7vm-v7kvn": "upgrading",
+      // The control plane has the version of the topology, and these come after it.
+      "topology-deferred-md-1-h4dxw-z6rqk": versions("v1.36.4", "v1.37.0"),
+      "topology-deferred-md-2-r9gpz-l7csb": versions("v1.36.4", "v1.37.0"),
+      "topology-hook-blocked-md-0-5z68p-lg7kt": { state: "upgrade-waits", to: "v1.37.0" },
+      "topology-pending-md-0-j8xwd-r5vcl": "upgrading",
+      "topology-pending-md-1-q2lpv-n7dbj": "upgrading",
+      "topology-pending-md-2-v5nqr-m8jxc": "upgrading",
+      "topology-pending-md-3-d9krs-h5qgt": "upgrading",
+      "topology-pending-md-4-t4zdj-k9lhb": "upgrading",
+      // The control plane has the version of the step, though not yet that of the topology.
+      "topology-states-md-0-rz8kw-5xcjq": versions("v1.35.2", "v1.36.4"),
+      "topology-states-md-1-jd5hr-c8wtn": versions("v1.35.2", "v1.36.4"),
+      "upgrading-md-0-82krw-g5cdv": "upgrading",
+    });
+  });
+
+  it("is, of the KubeadmControlPlanes of the fixtures, that of the one that waits for its upgrade", () => {
+    expect(holdsIn("KubeadmControlPlane")).toEqual({
+      "topology-hook-blocked-tgp7l": { state: "upgrade-waits", to: "v1.37.0" },
+    });
+  });
+
+  const clusterOf = (version?: string, step?: string) =>
+    objectOf({
+      metadata: { annotations: step === undefined ? {} : { [UPGRADE_STEP]: step } },
+      spec: version === undefined ? {} : { topology: { version } },
+    });
+  const planeOf = (version: unknown, { reports = { versions: [{ version }] }, doing = [] as string[] } = {}) => ({
+    object: objectOf({
+      apiVersion: "controlplane.cluster.x-k8s.io/v1beta2",
+      kind: "KubeadmControlPlane",
+      metadata: { annotations: { [SKIP_PREFLIGHT_CHECKS_ANNOTATION]: "All" } },
+      spec: { version },
+      status: reports,
+    }),
+    status: statusOf(...doing),
+  });
+  const KUBEADM = { apiGroup: "bootstrap.cluster.x-k8s.io", kind: "KubeadmConfigTemplate", name: "some" };
+  const OTHER = { ...KUBEADM, kind: "SomeConfigTemplate" };
+  const setOf = (version?: string, configRef: object | undefined = KUBEADM, skip?: string) =>
+    objectOf({
+      apiVersion: "cluster.x-k8s.io/v1beta2",
+      kind: "MachineSet",
+      metadata: { annotations: skip === undefined ? {} : { [SKIP_PREFLIGHT_CHECKS_ANNOTATION]: skip } },
+      spec: { template: { spec: { version, bootstrap: { configRef } } } },
+    });
+
+  it("is an upgrade that waits, to the version of the step when there is one", () => {
+    const waits = (to: string) => ({ state: "upgrade-waits", to });
+    const holdOf = (asked: string, step?: string) =>
+      newMachineHoldOf(clusterOf(asked, step), planeOf("v1.36.4"), setOf("v1.36.4"));
+
+    expect(holdOf("v1.37.0")).toEqual(waits("v1.37.0"));
+    expect(holdOf("v1.37.0", "")).toEqual(waits("v1.37.0"));
+    expect(holdOf("v1.38.0", "v1.37.0")).toEqual(waits("v1.37.0"));
+    expect(holdOf("v1.36.4")).toBeUndefined();
+    // The control plane has the step, or the end, whatever the other says.
+    expect(holdOf("v1.38.0", "v1.36.4")).toBeUndefined();
+    expect(holdOf("v1.36.4", "v1.35.0")).toBeUndefined();
+  });
+
+  it("is a control plane that says no version yet, and not one of whose Machines one is provisioning", () => {
+    const holdOf = (reports?: object, doing: string[] = []) =>
+      newMachineHoldOf(clusterOf(), planeOf("v1.37.0", { reports, doing } as never), setOf("v1.37.0"));
+
+    for (const reports of [{}, { versions: [] }, { version: "" }]) expect(holdOf(reports)).toBe("provisioning");
+    expect(holdOf({ version: "v1.37.0" })).toBeUndefined();
+    expect(holdOf({ versions: [{ version: "v1.37.0" }] }, ["Provisioning"])).toBeUndefined();
+  });
+
+  it("is a control plane that is upgrading, as the model has it", () => {
+    expect(
+      newMachineHoldOf(clusterOf(), planeOf("v1.37.0", { doing: ["Rolling out", "Upgrading"] }), setOf("v1.37.0")),
+    ).toBe("upgrading");
+  });
+
+  it("is the first of them that holds", () => {
+    const busy = { reports: {} as never, doing: ["Upgrading"] };
+
+    expect(newMachineHoldOf(clusterOf("v1.38.0"), planeOf("v1.37.0", busy), setOf("v1.36.4"))).toMatchObject({
+      state: "upgrade-waits",
+    });
+    expect(newMachineHoldOf(clusterOf("v1.37.0"), planeOf("v1.37.0", busy), setOf("v1.36.4"))).toBe("provisioning");
+    expect(newMachineHoldOf(clusterOf("v1.37.0"), planeOf("v1.37.0", { doing: ["Upgrading"] }), setOf("v1.36.4"))).toBe(
+      "upgrading",
+    );
+  });
+
+  it.each<[own: string | undefined, plane: string, configRef: object | undefined, topology: boolean, held: boolean]>([
+    // Of a topology, any other version, whatever the bootstrap.
+    ["v1.37.0", "v1.37.1", OTHER, true, true],
+    ["v1.37.1", "v1.37.1", KUBEADM, true, false],
+    // Without one, another minor with kubeadm.
+    ["v1.37.0", "v1.37.1", KUBEADM, false, false],
+    ["v1.36.4", "v1.37.0", KUBEADM, false, true],
+    // And with any other a higher minor, or more than three behind.
+    ["v1.36.4", "v1.37.0", OTHER, false, false],
+    ["v1.34.9", "v1.37.0", OTHER, false, false],
+    ["v1.33.9", "v1.37.0", OTHER, false, true],
+    ["v1.38.0", "v1.37.0", undefined, false, true],
+    ["v1.36.4", "v1.37.0", undefined, false, false],
+    // Of what says no version, or one that cannot be read, nothing is known.
+    [undefined, "v1.37.0", KUBEADM, true, false],
+    ["", "v1.37.0", KUBEADM, true, false],
+    ["latest", "v1.37.0", KUBEADM, false, false],
+    ["v1.36.4", "latest", KUBEADM, false, false],
+  ])(
+    "is two versions that a check refuses: %s of the one, %s of the control plane, %o, %s",
+    (own, plane, ref, topology, held) => {
+      expect(newMachineHoldOf(clusterOf(topology ? plane : undefined), planeOf(plane), setOf(own, ref ?? {}))).toEqual(
+        held ? versions(own as string, plane) : undefined,
+      );
+    },
+  );
+
+  it("is not that of a check that its annotation skips", () => {
+    const waiting = (skip: string, own = "v1.36.4") =>
+      newMachineHoldOf(clusterOf("v1.37.0"), planeOf("v1.36.4"), setOf(own, KUBEADM, skip));
+    const differing = (skip: string, own = "v1.36.4") =>
+      newMachineHoldOf(clusterOf("v1.37.0"), planeOf("v1.37.0"), setOf(own, KUBEADM, skip));
+
+    for (const none of ["", "KubeadmVersionSkew,KubernetesVersionSkew", "ControlPlaneStable", "all"]) {
+      expect(waiting(none)).toMatchObject({ state: "upgrade-waits" });
+    }
+    for (const its of ["All", "ControlPlaneIsStable", "KubeadmVersionSkew, ControlPlaneIsStable"]) {
+      expect(waiting(its)).toBeUndefined();
+    }
+    // The checks of the versions go on, each by its own name.
+    expect(waiting("ControlPlaneIsStable", "v1.35.2")).toEqual(versions("v1.35.2", "v1.36.4"));
+    expect(differing("ControlPlaneVersionSkew")).toEqual(versions("v1.36.4", "v1.37.0"));
+    expect(differing("KubeadmVersionSkew")).toEqual(versions("v1.36.4", "v1.37.0"));
+    expect(differing("ControlPlaneVersionSkew,KubeadmVersionSkew")).toBeUndefined();
+    expect(differing("ControlPlaneVersionSkew,KubeadmVersionSkew", "v1.33.9")).toEqual(versions("v1.33.9", "v1.37.0"));
+    expect(differing("ControlPlaneVersionSkew,KubeadmVersionSkew,KubernetesVersionSkew", "v1.33.9")).toBeUndefined();
+    expect(differing("All")).toBeUndefined();
+  });
+
+  it("is, of a KubeadmControlPlane that makes one itself, the upgrade alone, once it has a Machine", () => {
+    const own = (asked: string | undefined, plane: ReturnType<typeof planeOf>) =>
+      newMachineHoldOf(clusterOf(asked), plane, plane.object);
+
+    // It has no annotation to skip its check.
+    expect(own("v1.37.0", planeOf("v1.36.4"))).toEqual({ state: "upgrade-waits", to: "v1.37.0" });
+    expect(own("v1.36.4", planeOf("v1.36.4", { doing: ["Upgrading"] }))).toBeUndefined();
+    expect(own(undefined, planeOf("v1.36.4"))).toBeUndefined();
+    // Its first Machine is made with no check.
+    expect(own("v1.37.0", planeOf("v1.36.4", { reports: {} as never }))).toBeUndefined();
+    expect(own("v1.36.4", planeOf("v1.36.4", { reports: {} as never }))).toBeUndefined();
+  });
+
+  it("is nothing that was not read, and nothing of a control plane with no version", () => {
+    const [cluster, plane, set] = [clusterOf("v1.37.0"), planeOf("v1.36.4"), setOf("v1.35.0")];
+
+    expect(newMachineHoldOf(cluster, plane, set)).toBeDefined();
+    expect(newMachineHoldOf(undefined, plane, set)).toBeUndefined();
+    expect(newMachineHoldOf(cluster, undefined, set)).toBeUndefined();
+    expect(newMachineHoldOf(cluster, plane, undefined)).toBeUndefined();
+    for (const version of [undefined, ""]) expect(newMachineHoldOf(cluster, planeOf(version), set)).toBeUndefined();
   });
 });
 

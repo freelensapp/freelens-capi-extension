@@ -207,7 +207,12 @@ export function deletionPlanOf(opened: WriteTarget, reads: DeletionReads, nodes:
       { title: DELETION_WORDS.stays, lines: staysLines(cluster, parts.objects) },
     ],
     then: held
-      ? [DELETION_WORDS.order, DELETION_WORDS.notMoved]
+      ? [
+          // The parts have them for a Cluster that names no control plane alone, which deletes them with its workers
+          // (core/reconcilers/cluster/cluster_controller.go:374, 673-675).
+          listed(parts.shown.controlPlaneMachines).length > 0 ? DELETION_WORDS.orderTogether : DELETION_WORDS.order,
+          DELETION_WORDS.notMoved,
+        ]
       : // Any finalizer keeps the object, also one that is not of the project.
         [
           finalizers.length === 0

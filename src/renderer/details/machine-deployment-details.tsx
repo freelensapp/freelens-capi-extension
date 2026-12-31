@@ -61,14 +61,7 @@ import {
   replicaViewsOf,
   SelectorItem,
 } from "./replica-details";
-import {
-  controlPlaneStatusOf,
-  MachineCountsView,
-  ReplicasSectionView,
-  TopologyItem,
-  VersionsSectionView,
-  Words,
-} from "./replica-sections";
+import { MachineCountsView, ReplicasSectionView, TopologyItem, VersionsSectionView, Words } from "./replica-sections";
 import { RolloutAfterItem } from "./rollout-after";
 import { RolloutsItem } from "./rollouts-item";
 import { TableBox } from "./table-box";
@@ -76,6 +69,7 @@ import { TableBox } from "./table-box";
 import type { ReactElement } from "react";
 
 import type { MachineDeploymentObject, ObjectStatus } from "../../common/status/index";
+import type { ReadControlPlane } from "../../common/views/action-facts";
 import type { ReadFailureView } from "../../common/views/cluster-details";
 import type { ContextIndex, KindObjects, MachineDeploymentRow } from "../../common/views/context";
 import type { MachineCounts } from "../../common/views/machine-counts";
@@ -363,9 +357,9 @@ export interface MachineDeploymentSectionsProps {
   readonly providers: ProvidersOfNode;
   // The refresh of the MachineDeployments that failed and left this one as it was last read (SPEC-0004, P25, P26).
   readonly reads?: readonly ReadFailureView[];
-  // What the tree computed for the control plane of its Cluster, which the page and the panel do not read, for its button
-  // Scale (SPEC-0018, P7).
-  readonly controlPlane?: ObjectStatus;
+  // The control plane of its Cluster, as the tree read it, which the page and the panel do not, for its button Scale
+  // (SPEC-0018, P7).
+  readonly controlPlane?: ReadControlPlane;
   // What the model computed for its Cluster, which can hold back a number that its topology gives (SPEC-0018, P7).
   readonly clusterStatus?: ObjectStatus;
   // The namespace no longer holds this one, and the view keeps what it showed: nothing can be asked of it (SPEC-0018,
@@ -508,6 +502,8 @@ export const NodeMachineDeploymentSections = observer(
       nodes: { ...references, open: openNode },
     };
 
+    const statuses = clusterStatusesOf(input, row.cluster);
+
     // The tree waits for the times that its results name; the instant of the rollout is in none of them.
     useClock(rollout.after.at);
 
@@ -523,8 +519,8 @@ export const NodeMachineDeploymentSections = observer(
           links={nodeLinks}
           place={false}
           providers={providers}
-          controlPlane={controlPlaneStatusOf(row.cluster, statusOf)}
-          clusterStatus={clusterStatusesOf(input, row.cluster).cluster}
+          controlPlane={statuses.controlPlane}
+          clusterStatus={statuses.cluster}
         />
       </>
     );
