@@ -679,6 +679,31 @@ describe("an object of a provider (P15)", () => {
         }
       });
 
+      it.each<["v1beta1" | "v1beta2", Record<string, unknown>]>([
+        ["v1beta1", { initialized: true }],
+        ["v1beta2", initialized],
+      ])(
+        "reads Unknown a control plane of the contract %s with fewer replicas ready than it asks for, and no other counter",
+        (contract, provisionedBy) => {
+          const at = (ready: number, replicas?: number) =>
+            healthOf(plane({ ...provisionedBy, replicas: 3, readyReplicas: ready }, replicas), {
+              ...as("control-plane"),
+              contract,
+            });
+
+          expect(at(0, 3)).toEqual(unknownBy("Available"));
+          expect(at(2, 3)).toEqual(unknownBy("Available"));
+          for (const [ready, replicas] of [
+            [3, 3],
+            [4, 3],
+            [0, 0],
+            [0, undefined],
+          ] as const) {
+            expect(at(ready, replicas).health).toBe("Healthy");
+          }
+        },
+      );
+
       it("reads Unknown a control plane of the contract v1beta1 with replicas unavailable, or whose ready is false", () => {
         const at = (status: Record<string, unknown>, contract: "v1beta1" | "v1beta2" = "v1beta1", replicas = 3) =>
           healthOf(plane({ initialized: true, ...initialized, ...status }, replicas), {
@@ -717,6 +742,7 @@ describe("an object of a provider (P15)", () => {
         ["status.failureMessage", plane({ ...initialized, failureMessage: {} }), V1BETA2],
         ["spec.replicas", plane({ ...initialized, availableReplicas: 3 }, "3"), V1BETA2],
         ["status.availableReplicas", plane({ ...initialized, availableReplicas: "3" }, 3), V1BETA2],
+        ["status.readyReplicas", plane({ ...initialized, availableReplicas: 3, readyReplicas: "3" }, 3), V1BETA2],
         ["status.unavailableReplicas", plane({ initialized: true, unavailableReplicas: -1 }, 3), V1BETA1],
         ["status.ready", plane({ initialized: true, ready: "true" }), V1BETA1],
       ])("reads Unknown, and notes it, a %s of the wrong type, which may say so", (field, object, context) => {

@@ -817,8 +817,9 @@ Objects of a provider:
     (docs/book/src/developer/providers/contracts/control-plane.md:807-809);
   - for a control plane, fewer replicas available than `spec.replicas`, as the
     project counts them at each contract
-    (core/reconcilers/cluster/cluster_controller_status.go:150-164), and at
-    `v1beta1` a `status.ready` that is `false`, since the field is another there;
+    (core/reconcilers/cluster/cluster_controller_status.go:150-164), or fewer
+    ready, by `status.readyReplicas`; and at `v1beta1` a `status.ready` that is
+    `false`, since the field is another there;
   - one of these fields that cannot be read, which may say so too, with its note.
 
 Kinds with no status:
@@ -3204,3 +3205,10 @@ second, and reads `src/common/parsers/` too.
   `HealthBasis` has a form more, `contract`, with the path of the field. An IPAM
   pool, a remediation request and an object whose role is not known read as
   before, and so does every object that writes its condition.
+- Corrected on 2026-12-31, for P15, after a second reading: a control plane of a
+  provider that writes no `Available`, and leaves out the counter of its contract
+  for the available replicas, read Healthy with 1 of 3 replicas ready. The ready
+  ones count too, since one that is not ready is not available. The project does
+  not look at them there, and gives the `ControlPlaneAvailable` of the Cluster as
+  `True`
+  (cluster-api-v1.15.1:core/reconcilers/cluster/cluster_controller_status.go:468-475).
