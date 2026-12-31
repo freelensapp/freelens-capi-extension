@@ -19,6 +19,7 @@
 import { headlineOf } from "./cluster-cells";
 import { noteWords } from "./cluster-details";
 import { groupId, groupNamed, groupOfStatus, needsLook, OVERVIEW_GROUPS, stuckDeletion } from "./overview-counts";
+import { CONTRACT_BASIS_WORDS } from "./words";
 
 import type { Activity, FreshnessMark, Issue, ObjectStatus, WeightedCondition } from "../status/index";
 import type { GroupWords, OverviewGroup, OverviewObject } from "./overview-counts";
@@ -106,6 +107,7 @@ const BASIS_WORDS = {
   replicas: "Machines available of the replicas",
   targets: "Targets healthy of those expected",
   address: "The address of the claim",
+  contract: CONTRACT_BASIS_WORDS.ready,
   none: "No condition sums it up",
 } as const;
 
@@ -138,6 +140,7 @@ function restsOnOf(status: ObjectStatus, pausedByAnnotation: boolean): RestsOn {
     }
     case "targets":
     case "address":
+    case "contract":
     case "none":
       return wordsRestsOn(BASIS_WORDS[basis.form]);
   }

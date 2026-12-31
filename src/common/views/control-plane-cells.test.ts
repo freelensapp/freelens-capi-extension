@@ -894,6 +894,27 @@ describe("the Status of a control plane (The list, Status; SPEC-0004, P11)", () 
     });
   });
 
+  it("is that it is ready by its contract, with the field, for one of another provider that writes neither", () => {
+    const writing = (initialized: boolean) =>
+      changing((object) => ({
+        ...object,
+        status: { ...object.status, conditions: [], initialization: { controlPlaneInitialized: initialized } },
+      }));
+    const row = rowOf("kamaji-healthy", writing(true));
+
+    expect(statusCell(row)).toEqual({
+      text: "Ready by its contract",
+      lines: [
+        { indentation: 0, text: "status.initialization.controlPlaneInitialized: true" },
+        { indentation: 0, text: "It writes no condition that sums it up." },
+      ],
+      reported: true,
+      none: undefined,
+    });
+    expect(conditionCell(row).mark).toMatchObject({ word: "Healthy" });
+    expect(statusCell(rowOf("kamaji-healthy", writing(false)))).toMatchObject({ text: "N/A", none: "not written yet" });
+  });
+
   it("is N/A with not written yet while the control plane writes none", () => {
     for (const state of ["no-status", "kamaji-provisioning"]) {
       expect(statusCell(rowOf(state))).toMatchObject({ text: "N/A", none: "not written yet" });

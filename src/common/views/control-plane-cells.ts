@@ -18,7 +18,7 @@ import { fieldsOf, labelOf, nameOf, namespaceOf, textOf } from "./objects";
 import { isKubeadmControlPlane } from "./references";
 import { LAST, noVersionWords, numberOfTopology, setByAnswers, TOPOLOGY_OWNED, versionCellOf } from "./replica-cells";
 import { controlPlaneNodeUnit, replicaCounters, replicasOf } from "./tree-cells";
-import { CONTROL_PLANE_WORDS, MACHINE_POOL_WORDS, REPLICA_WORDS } from "./words";
+import { CONTRACT_BASIS_WORDS, CONTROL_PLANE_WORDS, MACHINE_POOL_WORDS, REPLICA_WORDS } from "./words";
 
 import type { ObjectStatus } from "../status/index";
 import type { ActivityCell, HealthCell, StatusCell } from "./cluster-cells";
@@ -279,13 +279,22 @@ export function summaryTypeOf({ group, kind, conditions }: ControlPlaneRow): "Av
 }
 
 // The Status of a control plane ("The list", Status; SPEC-0004, P11): the headline of the message of the condition that
-// sums it up, else its reason, with the whole message for the tooltip; N/A with "not written yet" while it writes none.
+// sums it up, else its reason, with the whole message for the tooltip. While it writes none, that it is ready by its
+// contract, when the model says so of one of another provider (SPEC-0003, P15), else N/A with "not written yet".
 export interface ControlPlaneStatusCell extends StatusCell {
   // Why it is N/A; undefined for a condition that is written, whose lines are those of its message.
   readonly none: string | undefined;
 }
 
 export function statusCell(row: ControlPlaneRow): ControlPlaneStatusCell {
+  const { health } = row.status;
+
+  if (health.health !== "none" && health.restsOn.form === "contract") {
+    const lines = CONTRACT_BASIS_WORDS.why(health.restsOn.field).map((text) => ({ indentation: 0, text }));
+
+    return { text: CONTRACT_BASIS_WORDS.ready, lines, reported: true, none: undefined };
+  }
+
   const cell = summaryCell(row.conditions, summaryTypeOf(row));
 
   return { ...cell, none: cell.reported ? undefined : REPLICA_WORDS.notWritten };

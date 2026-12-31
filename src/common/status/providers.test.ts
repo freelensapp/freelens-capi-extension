@@ -2,7 +2,8 @@
 // IPAM and providers, and Objects of a provider; P13, P14, P15, P16; SPEC-0001, R2.86 to R2.88 and H1): an
 // IPAddressClaim with and without `Ready`; the kinds of the operator, the wait for the core provider, an upgrade that
 // failed or whose manifests cannot be fetched, and a `ProviderUpgraded` that is stale; the objects of a provider by
-// their role; and the kinds of the group with no status. The fixtures of SPEC-0002 have objects of the development
+// their role, by their condition and, with none, by the field of their contract; and the kinds of the group with no
+// status. The fixtures of SPEC-0002 have objects of the development
 // provider, which the cases read in each role, and no captured IPAddressClaim with a status nor any object of the
 // operator, since the IPAM provider of the test environment writes no condition on a claim (SPEC-0015, P16) and
 // clusterctl installs its providers: those are written from the schemas of
@@ -502,6 +503,111 @@ describe("an object of a provider (P15)", () => {
 
   it("reads Unknown an object of a provider with no status yet", () => {
     expect(healthOf(noStatus.devCluster, as("infrastructure-cluster")).health).toBe("Unknown");
+  });
+
+  // The contracts ask for no condition, and Cluster API reads their field in its place: the `InfrastructureReady` of
+  // the Clusters of the fleet of the demo is `True`, with a DevCluster in memory that writes `Paused` alone.
+  describe("with no condition that sums it up", () => {
+    const paused = condition("Paused", "False", "NotPaused");
+    const provisioned = { initialization: { provisioned: true } };
+    const V1BETA1 = { contract: "v1beta1" } as const;
+    const V1BETA2 = { contract: "v1beta2" } as const;
+    // The whole status, with nothing of that of the fixture.
+    const writing = (status: Record<string, unknown>): KubeObjectData => ({ ...healthy.devCluster, status });
+
+    it.each<[ProviderRole, Record<string, unknown>, Partial<StatusContext>, string]>([
+      ["infrastructure-cluster", provisioned, V1BETA2, "status.initialization.provisioned"],
+      ["infrastructure-cluster", { ready: true }, V1BETA1, "status.ready"],
+      ["infrastructure-machine", provisioned, V1BETA2, "status.initialization.provisioned"],
+      ["infrastructure-machine", { ready: true }, V1BETA1, "status.ready"],
+      ["infrastructure-machine-pool", provisioned, V1BETA2, "status.initialization.provisioned"],
+      ["infrastructure-machine-pool", { ready: true }, V1BETA2, "status.ready"],
+      ["infrastructure-machine-pool", { ready: true }, V1BETA1, "status.ready"],
+      [
+        "bootstrap-config",
+        { initialization: { dataSecretCreated: true } },
+        V1BETA2,
+        "status.initialization.dataSecretCreated",
+      ],
+      [
+        "control-plane",
+        { initialization: { controlPlaneInitialized: true } },
+        V1BETA2,
+        "status.initialization.controlPlaneInitialized",
+      ],
+      ["control-plane", { initialized: true }, V1BETA1, "status.initialized"],
+      ["bootstrap-config", { ready: true }, V1BETA1, "status.ready"],
+      // With no contract given, as the fact "Ready by its contract" of the details reads it.
+      ["infrastructure-cluster", provisioned, {}, "status.initialization.provisioned"],
+    ])("reads as %s, with %j and %j, Healthy by the field of its contract", (role, status, context, field) => {
+      for (const conditions of [undefined, [], [paused]]) {
+        expect(healthOf(writing({ ...status, conditions }), { ...as(role), ...context })).toEqual({
+          health: "Healthy",
+          restsOn: { form: "contract", field },
+          issues: [],
+        });
+      }
+    });
+
+    it.each([
+      ["not set", {}],
+      ["false", { initialization: { provisioned: false } }],
+      ["of the wrong type", { initialization: { provisioned: "true" } }],
+      ["that of the other contract", { ready: true }],
+    ])("reads Unknown while the field of its contract is %s", (_title, status) => {
+      expect(healthOf(writing({ ...status, conditions: [paused] }), as("infrastructure-cluster"))).toEqual({
+        health: "Unknown",
+        restsOn: { form: "condition", type: "Ready", condition: undefined },
+        issues: [],
+      });
+    });
+
+    it.each([
+      ["is no list", "Ready"],
+      ["holds an entry that is no condition", [paused, "Ready"]],
+    ])(
+      "reads Unknown when the list of its conditions %s, which may hold the one that sums it up",
+      (_title, conditions) => {
+        const status = statusOf(writing({ ...provisioned, conditions }), contextOf(as("infrastructure-cluster")));
+
+        expect(status.health).toEqual({ health: "Unknown", restsOn: { form: "none" }, issues: [] });
+        expect(status.notes).toContainEqual({ code: "field-unreadable", field: "status.conditions" });
+      },
+    );
+
+    it("reads Degraded when another condition of positive polarity is False", () => {
+      const balancer = condition("LoadBalancerAvailable", "False", "NotAvailable");
+      const object = writing({ ...provisioned, conditions: [paused, balancer] });
+
+      expect(healthOf(object, as("infrastructure-cluster"))).toMatchObject({
+        health: "Degraded",
+        restsOn: { form: "contract", field: "status.initialization.provisioned" },
+        issues: [{ form: "condition", type: "LoadBalancerAvailable" }],
+      });
+    });
+
+    it("gives way to the condition as soon as the object writes it, whatever the field says", () => {
+      for (const [status, word] of [
+        ["False", "Unhealthy"],
+        ["Unknown", "Unknown"],
+      ] as const) {
+        const object = writing({ ...provisioned, conditions: [condition("Ready", status, "X")] });
+
+        expect(healthOf(object, as("infrastructure-cluster"))).toMatchObject({
+          health: word,
+          restsOn: { form: "condition", type: "Ready" },
+        });
+      }
+    });
+
+    it("stays Unknown as an IPAM pool, whose contract has no such field", () => {
+      const object = writing({ ...provisioned, ready: true, conditions: [paused] });
+
+      expect(healthOf(object, as("ipam-pool"))).toMatchObject({
+        health: "Unknown",
+        restsOn: { form: "condition", type: "Ready", condition: undefined },
+      });
+    });
   });
 });
 

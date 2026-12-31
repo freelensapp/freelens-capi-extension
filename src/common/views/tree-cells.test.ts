@@ -479,6 +479,28 @@ describe("each form of what the health rests on, in the cell Status (P10)", () =
     return viewOf([...objects, claim, address], HEALTHY);
   }
 
+  it("an object of a provider that writes no Ready and is ready by its contract: Healthy, with the field in the tooltip", () => {
+    const objects = setOf("healthy");
+    const infrastructure = named(objects, "DevCluster");
+
+    infrastructure.status = {
+      conditions: infrastructure.status.conditions.filter((condition: { type: string }) => condition.type === "Paused"),
+      initialization: { provisioned: true },
+    };
+
+    const cells = cellsOf(
+      viewOf(objects, HEALTHY),
+      `DevCluster ${infrastructure.metadata.name} (infrastructure cluster)`,
+    );
+
+    expect(conditionText(cells)).toBe("Healthy");
+    expect(statusText(cells)).toBe("Ready by its contract");
+    expect(cells.status.form === "words" ? tooltipOf(cells.status.words.tooltip) : []).toEqual([
+      "status.initialization.provisioned: true",
+      "It writes no condition that sums it up.",
+    ]);
+  });
+
   it("an IPAddressClaim that writes no Ready: the name of the IPAddress of status.addressRef, or N/A with why", () => {
     const none = cellsOf(
       claimed(() => undefined),

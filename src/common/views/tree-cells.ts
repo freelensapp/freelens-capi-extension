@@ -44,7 +44,7 @@ import { replicasStatusCell } from "./replica-cells";
 import { addressOf } from "./tree-address";
 import { eventsCellOf, TREE_EVENT_WORDS } from "./tree-events";
 import { countWords, nodeWords, VIRTUAL_NAMES } from "./tree-rows";
-import { NO_HEALTH_WORDS, ROLE_WORDS } from "./words";
+import { CONTRACT_BASIS_WORDS, NO_HEALTH_WORDS, ROLE_WORDS } from "./words";
 
 import type { ClusterObject, ConditionsResult, KubeObjectData, WeightedCondition } from "../status/index";
 import type { ActivityCell, ControlPlaneOfRow, CountedUnit, HealthCell, Time } from "./cluster-cells";
@@ -712,6 +712,8 @@ function objectStatus(
       return basis.address === undefined || basis.address === ""
         ? notApplicable("No address is written yet.")
         : words(basis.address, `IPAddress ${basis.address}`);
+    case "contract":
+      return words(CONTRACT_BASIS_WORDS.ready, ...CONTRACT_BASIS_WORDS.why(basis.field));
     case "bindings":
       return conditionWords("ResourcesApplied", basis.condition);
     case "none":

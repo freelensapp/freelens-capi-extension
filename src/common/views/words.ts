@@ -267,6 +267,14 @@ export const NO_HEALTH_WORDS = {
   "no status": "Its kind has no status.",
 } as const satisfies Record<Extract<Health, { health: "none" }>["because"], string>;
 
+// What the health of an object of a provider rests on when it writes no condition that sums it up and the field of its
+// contract is `true` (SPEC-0003, P15): the words of its Status and the lines of their tooltip, in the tree (SPEC-0005,
+// P10), in the list of the control planes and in the details of both.
+export const CONTRACT_BASIS_WORDS = {
+  ready: "Ready by its contract",
+  why: (field: string) => [`${field}: true`, "It writes no condition that sums it up."],
+} as const;
+
 // The words of the details of a Cluster: after "Stage: ", while its Deleting tells no stage (SPEC-0026, P9).
 export const CLUSTER_DETAIL_WORDS = {
   noStage: "none written yet",

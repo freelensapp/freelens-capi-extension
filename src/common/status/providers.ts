@@ -21,11 +21,22 @@
 //   included, since only the reason tells the wait apart. `ProviderUpgraded` counts by point 3 while
 //   `status.installedVersion` differs from `spec.version`; once they match it is stale, no issue, At rest, and noted.
 // - The objects of a provider (P15): `Ready` sums them up, `Available` else `Ready` for a control plane, and every
-//   other condition of positive polarity makes them Degraded. A remediation request is Unknown, since no contract
-//   of the book names a condition of it, and a template of a provider has no status (P16).
+//   other condition of positive polarity makes them Degraded. The contracts ask for no condition: with none that sums
+//   the object up, the field of its contract that says that it is ready stands for one once it is `true`, as it does
+//   for Cluster API, and the object is Unknown until then. A remediation request is Unknown, since no contract of the
+//   book names a condition of it, and a template of a provider has no status (P16).
 
 import { conditionOf, upgradeSettled } from "./conditions";
-import { everyOtherCondition, noStatusRule, summaryHealth, summaryTypeOf, unknownHealth, wordOf } from "./health";
+import { readContractReady, readyFieldsOf } from "./contract";
+import {
+  conditionIssues,
+  everyOtherCondition,
+  noStatusRule,
+  summaryHealth,
+  summaryTypeOf,
+  unknownHealth,
+  wordOf,
+} from "./health";
 import { claimAddress } from "./ip-address-claim";
 
 import type { WeightedCondition } from "./conditions";
@@ -156,10 +167,13 @@ export const PROVIDER_ROLES: readonly ProviderRole[] = [
   "template",
 ];
 
-// The roles whose contracts ask their controllers to honour the request of a pause, as the kinds of Cluster API do
-// (P19): those of an infrastructure cluster, machine and machine pool, of a control plane and of a bootstrap config
-// (docs/book/src/developer/providers/contracts/bootstrap-config.md:474-476).
-const PAUSED_BY_REQUEST: readonly ProviderRole[] = [
+// The roles of the objects that make a Cluster: an infrastructure cluster, machine and machine pool, a control plane
+// and a bootstrap config. Their contracts ask their controllers to honour the request of a pause, as the kinds of
+// Cluster API do (P19; docs/book/src/developer/providers/contracts/bootstrap-config.md:474-476), and have a field that
+// says that the object is ready (P17; contract.ts), which Cluster API takes in the place of the condition that the
+// object does not write (cluster-api-v1.15.1:core/reconcilers/cluster/cluster_controller_status.go:367-374, 468-475;
+// core/reconcilers/machine/machine_controller_status.go:89-96, 160-167).
+const ROLES_OF_A_CLUSTER: readonly ProviderRole[] = [
   "infrastructure-cluster",
   "infrastructure-machine",
   "infrastructure-machine-pool",
@@ -174,9 +188,30 @@ function providerHealth(rule: KindRule): (input: HealthInput) => HealthOutcome {
     }
 
     const summary = summaryTypeOf(rule, input.conditions) ?? "Ready";
+    const field = conditionOf(input.conditions, summary) === undefined ? contractFieldOf(rule, input) : undefined;
 
-    return { health: summaryHealth(input.conditions, summary, everyOtherCondition), notes: [] };
+    if (field === undefined) {
+      return { health: summaryHealth(input.conditions, summary, everyOtherCondition), notes: [] };
+    }
+
+    const issues = conditionIssues(input.conditions, undefined, everyOtherCondition);
+
+    return {
+      health: { health: issues.length > 0 ? "Degraded" : "Healthy", restsOn: { form: "contract", field }, issues },
+      notes: [],
+    };
   };
+}
+
+// The field of its contract that says that the object is ready, once it is `true`; undefined until then, and for a role
+// whose contract has none. With no contract given, the fields are those of `v1beta2`, as for the fact "Ready by its
+// contract" of the details, so that the two agree: a field that is `true` answers whatever the contract.
+function contractFieldOf({ role }: KindRule, { status, context }: HealthInput): string | undefined {
+  if (role === undefined || !ROLES_OF_A_CLUSTER.includes(role)) return undefined;
+
+  const { answer, field } = readContractReady({ status }, readyFieldsOf(role, context.contract ?? "v1beta2"));
+
+  return answer === "ready" ? field : undefined;
 }
 
 // The rule of an object of a provider, from its role. Its conditions are read as those of an object of a provider
@@ -184,7 +219,7 @@ function providerHealth(rule: KindRule): (input: HealthInput) => HealthOutcome {
 export function providerRule(kind: string, role: ProviderRole): KindRule {
   if (role === "template") return noStatusRule(kind, undefined, role);
 
-  const pause: PauseRequest = PAUSED_BY_REQUEST.includes(role) ? "object-or-cluster" : "none";
+  const pause: PauseRequest = ROLES_OF_A_CLUSTER.includes(role) ? "object-or-cluster" : "none";
   const rule: KindRule = {
     kind,
     role,

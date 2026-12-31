@@ -53,8 +53,10 @@ beforeEach(() => {
   extension = new Extension({} as ConstructorParameters<typeof CapiMain>[0]);
 });
 
-afterEach(() => {
+afterEach(async () => {
   KubeconfigIpc.resetInstance();
+  // The start makes its folder on its own, and an act that is not taken does not wait for it.
+  await vi.waitFor(() => statSync(join(host.extensionFolder, "kubeconfigs")));
   rmSync(host.extensionFolder, { recursive: true, force: true });
 });
 

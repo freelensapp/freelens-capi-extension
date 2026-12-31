@@ -87,6 +87,7 @@ let root: string;
 let folder: string;
 let chosen: string;
 let entries: KubeconfigEntries;
+let started: ReturnType<KubeconfigEntries["start"]>;
 let outcomes: unknown[];
 
 beforeEach(async () => {
@@ -99,17 +100,22 @@ beforeEach(async () => {
   vi.mocked(electron.dialog.showSaveDialog).mockResolvedValue({ canceled: false, filePath: chosen });
   host.answer.mockResolvedValue(secretOf(kubeconfigWith()));
   entries = new KubeconfigEntries({ folder: async () => folder, clusters: () => [{ id: "m", name: "kind-capi" }] });
+  started = Promise.resolve([]);
 });
 
-afterEach(() => {
+afterEach(async () => {
   disk.fails = () => false;
+  // The start makes its folder on its own, and an act that a read or a refusal ends does not wait for it.
+  await started;
   rmSync(root, { recursive: true, force: true });
 });
 
 function handlerOf() {
+  started = entries.start();
+
   const handle = kubeconfigHandlerOf({
     entries,
-    started: entries.start(),
+    started,
     readSecret: readKubeconfigOf,
     chooseFile,
     writeFile: writeChosenFile,
