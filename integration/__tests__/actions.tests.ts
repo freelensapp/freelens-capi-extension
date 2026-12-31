@@ -816,10 +816,11 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
 
           await watch.arrived();
           setApart(DEPLOYMENT, 9);
-          await type(dialog, 7);
+          // Not 7, which the policy of D3 refuses for as long as the session runs.
+          await type(dialog, 8);
           await untilState(dialog, "ready");
-          expect(await wordsOf(dialog)).toContain("1 more Machine is created");
-          await confirm(dialog, "Scale to 7");
+          expect(await wordsOf(dialog)).toContain("2 more Machines are created");
+          await confirm(dialog, "Scale to 8");
           expect(await untilState(dialog, "changed")).toContain("it was 6 and is now 9.");
           expect(await desiredOf(view, DEPLOYMENT), "the number of the view, which the watch did not reach").toBe(
             "6 Machines",
@@ -831,25 +832,25 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
 
           const said = await wordsOf(dialog);
 
-          expect(said).toContain("spec.replicas: 9 -> 7");
-          expect(said).toContain("2 Machines are deleted");
+          expect(said).toContain("spec.replicas: 9 -> 8");
+          expect(said).toContain("1 Machine is deleted");
           expect(said).toContain(NOT_UNDONE);
           expect(said).not.toContain("created");
-          await confirm(dialog, "Scale to 7");
+          await confirm(dialog, "Scale to 8");
           await gone(dialog);
-          await told([asked("7 Machines", DEPLOYMENT)]);
+          await told([asked("8 Machines", DEPLOYMENT)]);
           await watch.end();
-          await untilDesired(view, DEPLOYMENT, "7 Machines");
+          await untilDesired(view, DEPLOYMENT, "8 Machines");
           return [
             reviewOf(DEPLOYMENT),
-            scaleOf(DEPLOYMENT, uidOf(before), 6, 7),
-            scaleOf(DEPLOYMENT, uidOf(before), 9, 7),
+            scaleOf(DEPLOYMENT, uidOf(before), 6, 8),
+            scaleOf(DEPLOYMENT, uidOf(before), 9, 8),
           ];
         }, [{ path: pathOf(DEPLOYMENT), status: "422" }]);
       } finally {
         await watch.end();
       }
-      expect(specProblems(before, read(DEPLOYMENT), 7)).toEqual([]);
+      expect(specProblems(before, read(DEPLOYMENT), 8)).toEqual([]);
     },
     stepTimeout,
   );
@@ -880,7 +881,7 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
             text: `The cluster has the number: 3 Machines are asked for MachineDeployment ${DEPLOYMENT.name}.`,
           },
         ]);
-        return [reviewOf(DEPLOYMENT), scaleOf(DEPLOYMENT, uidOf(before), 7, 3)];
+        return [reviewOf(DEPLOYMENT), scaleOf(DEPLOYMENT, uidOf(before), 8, 3)];
       }, [{ path: pathOf(DEPLOYMENT), status: "500" }]);
       expect(specProblems(before, read(DEPLOYMENT), 3)).toEqual([]);
     },
