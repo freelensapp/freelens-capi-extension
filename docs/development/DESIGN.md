@@ -4292,7 +4292,8 @@ object at the right. What it adds to the rules above (SPEC-0024, "The form"):
   field that is still to fill in.
 - **A variable** (P5, P6) has the control of its schema, by a closed list: a
   text, a number, a choice, a box with a field for each member; any other schema
-  takes JSON, and says why. "as JSON" turns any of them into that text, and back
+  takes JSON, and says why. "as JSON" turns any of them into that text, with what
+  was typed for another class and has no place in the field of this one, and back
   only when the value can be kept. A text of several lines, pasted in a field of
   one, does it by itself, and the field says so: "It has more than one line, so it
   is written as JSON." "Not set", an empty text and the default are three things,

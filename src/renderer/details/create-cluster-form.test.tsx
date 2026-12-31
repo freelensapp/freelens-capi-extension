@@ -979,6 +979,25 @@ describe("what was typed, for a class whose fields are others (SPEC-0024, P4)", 
     expect(shown.input().variableInputs).toBe(variableInputs);
   });
 
+  it("is not lost by JSON either, which has a place for what the field of the other class has not", () => {
+    const { given, shown } = fill();
+    const turn = (words: string) => fireEvent.click(screen.getByRole("button", { name: `ids ${words}` }));
+    const ids = () => control(FIELD.variable("ids")).value;
+
+    hold(given, first, second);
+    choose(control(FIELD.clusterClass), "other");
+    expect(ids()).toBe("");
+    turn("as JSON");
+    expect(ids()).toBe('["i-1"]');
+    turn("as fields");
+    expect(ids()).toBe('["i-1"]');
+    expect(formText()).toContain("It stays JSON: its fields cannot hold this value.");
+
+    choose(control(FIELD.clusterClass), "quick-start");
+    expect(ids()).toBe('["i-1"]');
+    expect(variablesOf(given, shown.input())).toEqual(VALUES);
+  });
+
   it("counts among the variables that are set only where it has a place", () => {
     const given = actionOf({ namespace: "default" }, { classes: read([optional("quick-start", LIST)]) });
     const more = () => screen.getByTestId(CREATION_IDS.moreVariables);

@@ -549,16 +549,12 @@ export function severalLinesOf(given: string): string | undefined {
 
 /**
  * Turns the field of a variable into the one that takes JSON, or back, with its value ("as JSON"). The same input comes
- * back when the fields cannot hold the value: it stays JSON.
+ * back when the fields cannot hold the value: it stays JSON. What was typed for another class and has no place in the
+ * fields of this one has it in JSON, where nothing of it is lost.
  */
 export function withJson(field: VariableField, input: VariableInput, asJson: boolean): VariableInput {
   if (input.asJson === asJson || field.value?.form === "json") return input;
-  if (asJson) {
-    const read = inputFor(field, input);
-    const text = field.value === undefined ? jsonOfObject(membersFor(field, read)) : jsonTextOf(read);
-
-    return { ...NOT_SET, asJson, form: "json", text: isVariableSet(field, read) ? text : "" };
-  }
+  if (asJson) return { ...NOT_SET, asJson, form: "json", text: wholeJsonOf(field, input) };
   if (input.text.trim() === "") return NOT_SET;
 
   const parsed = jsonProblemOf(input.text) === undefined ? parsedOf(input.text) : undefined;
@@ -584,14 +580,43 @@ export function withJson(field: VariableField, input: VariableInput, asJson: boo
   return typed.length < Object.keys(value).length ? input : { ...NOT_SET, isSet: true, members: new Map(typed) };
 }
 
+// What was typed for a variable, as JSON: as its fields of now write it, and what has no place there as it was typed.
+function wholeJsonOf(field: VariableField, input: VariableInput): string {
+  const read = inputFor(field, input);
+
+  if (field.value !== undefined && isTyped(read)) return jsonTextOf(read);
+  if (field.value === undefined && read.isSet) {
+    const drawn = membersFor(field, read).filter(([, own]) => isTyped(own));
+    const names = new Set(drawn.map(([name]) => name));
+    const others = [...read.members].filter(([name]) => !names.has(name));
+
+    return jsonOfObject([...drawn, ...others]);
+  }
+  if (input.isSet) return jsonOfObject(input.members);
+  if (isTyped(input)) return jsonTextOf(input);
+  // An object that the class requires has no box, and is there with no member.
+  return isVariableSet(field, read) ? jsonOfObject([]) : "";
+}
+
 // The digits of a number stay as they were typed, whatever they are, without the blanks around them.
 function jsonTextOf({ form, text }: TypedText): string {
   if (form === "text") return jsonOf(text);
   return form === "number" ? text.trim() : text;
 }
 
+// The digits of a member stay too: a number that is too large is refused in JSON as it was in its field. What is no
+// JSON is there as the text that it is.
 function jsonOfObject(members: Iterable<readonly [string, TypedText]>): string {
-  return JSON.stringify(objectOf(members), undefined, 2);
+  const lines = [...members]
+    .filter(([, own]) => isTyped(own))
+    .map(([name, own]) => {
+      const text = jsonTextOf(own);
+
+      return `  ${jsonOf(name)}: ${parsedOf(text) === undefined ? jsonOf(own.text) : text}`;
+    });
+  const whole = lines.length === 0 ? "{}" : `{\n${lines.join(",\n")}\n}`;
+
+  return jsonProblemOf(whole) === undefined ? JSON.stringify(parsedOf(whole)?.at(0), undefined, 2) : whole;
 }
 
 /** What the form refuses, in the order of the fields (P7). An input of a variable that the class has not is left out. */

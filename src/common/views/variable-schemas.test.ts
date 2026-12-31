@@ -597,9 +597,32 @@ describe('"as JSON", there and back', () => {
   it("keeps what is no number yet, as it was typed", () => {
     expect(withJson(fieldOf(INTEGER), typed("12a", "number"), true).text).toBe("12a");
     expect(withJson(fieldOf(INTEGER), typed("9007199254740993", "number"), true).text).toBe("9007199254740993");
-    expect(JSON.parse(withJson(fieldOf(NETWORK), typedMembers({ mtu: "9007199254740993" }), true).text)).toEqual({
-      mtu: "9007199254740993",
-    });
+    expect(withJson(fieldOf(NETWORK), typedMembers({ mtu: "1500 bytes" }), true).text).toBe(
+      '{\n  "mtu": "1500 bytes"\n}',
+    );
+  });
+
+  it("keeps the digits of a member that is too large, which JSON refuses as its field does", () => {
+    const input = typedMembers({ cidr: "a", mtu: " 9007199254740993 " });
+    const there = withJson(fieldOf(NETWORK), input, true);
+
+    expect(wordsOf(fieldOf(NETWORK), input)).toEqual([TOO_LARGE]);
+    expect(there).toEqual(typedJson('{\n  "cidr": "a",\n  "mtu": 9007199254740993\n}'));
+    expect(wordsOf(fieldOf(NETWORK), there)).toEqual([TOO_LARGE]);
+    expect(withJson(fieldOf(NETWORK), there, false)).toBe(there);
+
+    // Where the class has a field for JSON, that has them too; one in a member that takes JSON stays whole.
+    const inList = { ...input, members: new Map([["ids", { form: "json" as const, text: "[1, 9007199254740993]" }]]) };
+
+    for (const [own, digits] of [
+      [input, '"mtu": 9007199254740993'],
+      [inList, '"ids": [1, 9007199254740993]'],
+    ] as const) {
+      const map = fieldOf({ type: "object", additionalProperties: STRING });
+
+      expect(inputFor(map, own).text).toContain(digits);
+      expect(wordsOf(map, own)).toEqual([TOO_LARGE]);
+    }
   });
 
   it.each([
@@ -703,8 +726,13 @@ describe("what was typed for a class that had another field of the name (P4)", (
     expect(wordsOf(field, input)).toEqual(["The class requires it."]);
     expect(isVariableSet(field, input)).toBe(false);
     expect(inputFor(field, input)).toEqual(typed("", field.value?.form));
-    expect(withJson(field, input, true)).toEqual(typedJson(""));
     expect(inPart(schema, { form, text })).toEqual([{}]);
+
+    // JSON has a place for it, and the class that it was typed for finds it there.
+    const there = withJson(field, input, true);
+
+    expect(there).toEqual(typedJson(form === "text" ? `"${text}"` : text));
+    expect(withJson(field, there, false)).toBe(there);
   });
 
   it("is the same input where nothing differs, and one that the user turned into JSON stays JSON", () => {
@@ -730,6 +758,10 @@ describe("what was typed for a class that had another field of the name (P4)", (
     for (const schema of [STRING, INTEGER, CHOICE]) {
       expect(isVariableSet(fieldOf(schema), input)).toBe(false);
       expect(wordsOf(fieldOf(schema, true), input)).toEqual(["The class requires it."]);
+      expect(sentOf(fieldOf(schema), withJson(fieldOf(schema), input, true))).toEqual([
+        { cidr: "10.0.0.0/8", mtu: 1400, gone: "x" },
+      ]);
+      expect(withJson(fieldOf(schema), { ...input, isSet: false }, true)).toEqual(typedJson(""));
     }
   });
 
@@ -741,7 +773,10 @@ describe("what was typed for a class that had another field of the name (P4)", (
     expect(sentOf(field, input)).toEqual([{ cidr: "10.0.0.0/8", mtu: 1400 }]);
     expect(wordsOf(field, input)).toEqual([]);
     expect(wordsOf(field, typed('{"mtu": 9}', "json"))).toEqual(["The class requires it.", "At least 500."]);
-    expect(withJson(field, input, true).text).toBe('{\n  "cidr": "10.0.0.0/8",\n  "mtu": 1400\n}');
+    // JSON has a place for the others too, which are as they were typed.
+    expect(sentOf(field, withJson(field, input, true))).toEqual([
+      { cidr: "10.0.0.0/8", mtu: 1400, debug: "no", vlan: 3 },
+    ]);
   });
 
   it.each<[string, Form]>([
@@ -754,6 +789,16 @@ describe("what was typed for a class that had another field of the name (P4)", (
   ])("is no object from %s, typed as %s", (text, form) => {
     expect(isVariableSet(fieldOf(NETWORK), typed(text, form))).toBe(false);
     expect(sentOf(fieldOf(NETWORK, true), typed(text, form))).toEqual([{}]);
+    for (const required of [false, true]) {
+      expect(withJson(fieldOf(NETWORK, required), typed(text, form), true)).toEqual(
+        typedJson(form === "text" ? JSON.stringify(text) : text),
+      );
+    }
+  });
+
+  it("is JSON with no member, of an object that the class requires and that has none yet", () => {
+    expect(withJson(fieldOf(NETWORK, true), NOT_SET, true)).toEqual(typedJson("{}"));
+    expect(withJson(fieldOf(NETWORK), NOT_SET, true)).toEqual(typedJson(""));
   });
 
   it("is there again for the first class, and so are the members that had no place in the other", () => {
