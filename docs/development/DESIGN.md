@@ -3259,9 +3259,11 @@ the way from it to the objects behind it, as the overview does (SPEC-0006):
   where every door moves it, is a ring outside its box in the token
   `--textColorAccent`, since the pressed one is filled with `--primary`, on
   which an outline of that token would not show (SPEC-0006, P14). The search
-  alone cannot keep one
-  health, since it matches a word inside another, so the filter lives in the
-  overview until the lists filter by state (SPEC-0006, P7). Until the first
+  takes no focus as the list mounts, as that of the host would: the list is the
+  last part of the page, and the browser would scroll down to it (SPEC-0006,
+  P14). The search alone cannot keep one health, since it matches a word inside
+  another, so the filter lives in the overview until the lists filter by state
+  (SPEC-0006, P7). Until the first
   pass of the evaluation of the Machines has ended, the list shows the spinner
   of the host and no row, since its first filter reads their results, and so
   does every count that rests on a result of the model; then the list applies

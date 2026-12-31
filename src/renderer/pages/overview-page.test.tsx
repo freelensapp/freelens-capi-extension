@@ -889,6 +889,31 @@ describe("the panel of the control planes with a kind that has no store (P4)", (
   );
 });
 
+describe("the search of the list (P14)", () => {
+  // The kind of a provider that the Clusters name joins the list once they are read, and the list mounts again (P3).
+  it("takes no focus as the list mounts, nor as it mounts again, so that the page stays at its top", async () => {
+    await opened(["healthy"]);
+
+    expect(host.layoutMounts).toBe(2);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("keeps the focus that it has as the list mounts again", async () => {
+    hold(serve(undefined, [...DEFINITIONS, DEV_CLUSTERS]), ["healthy"]);
+    select(["freelens-capi-healthy"]);
+    render(pageOf());
+
+    const before = screen.getByTestId("host-search");
+
+    before.focus();
+    await loadEvery(["freelens-capi-healthy"]);
+
+    expect(host.layoutMounts).toBe(2);
+    expect(screen.getByTestId("host-search")).not.toBe(before);
+    expect(document.activeElement).toBe(screen.getByTestId("host-search"));
+  });
+});
+
 describe("the filter of the list (P7)", () => {
   it("has its buttons with their counts, the one of the value shown pressed, a press writing show, and a press of the pressed one giving the first value back", async () => {
     const { show } = await opened(["healthy", "rolling-out"]);

@@ -896,6 +896,7 @@ interface HeaderPlaceholders {
   title?: React.ReactNode;
   info?: React.ReactNode;
   filters?: React.ReactNode;
+  searchProps?: { autoFocus?: boolean; placeholder?: string };
 }
 
 interface StubListLayoutProps {
@@ -933,7 +934,9 @@ const LoadErrors = observer(({ stores }: { stores: readonly StubListStore[] }) =
 // The parts of the host's list layout where it calls back into the extension
 // or decides from the props of a page: the header, with the count that the
 // store gives followed by the mark of the reads that failed and by a mark of
-// the host, through the customizers of the page; the rows of `items`, else of
+// the host, and the search, which takes the focus when it mounts unless its
+// `autoFocus` is false (header.tsx:89 and input/search-input.tsx:28, at
+// v2.2.0), through the customizers of the page; the rows of `items`, else of
 // the `contextItems` of the store, with the cells that `renderTableContents`
 // gives from its own render, a child of the page; with no row, the `noItems` of
 // `tableProps`, else the spinner while it is not ready and its empty list once
@@ -969,6 +972,7 @@ const KubeObjectListLayout = vi.fn((props: StubListLayoutProps) => {
       React.createElement(LoadErrors, { stores: subscribeStores ? [...new Set([store, ...dependentStores])] : [] }),
       React.createElement("span", { "data-testid": "host-mark" }, "mark of the host"),
     ),
+    searchProps: { placeholder: "Search..." },
   };
   const header = [customizeHeader]
     .flat()
@@ -998,7 +1002,7 @@ const KubeObjectListLayout = vi.fn((props: StubListLayoutProps) => {
       header.title,
       header.filters,
       header.info,
-      React.createElement("input", { "data-testid": "host-search", placeholder: "Search..." }),
+      React.createElement("input", { "data-testid": "host-search", autoFocus: true, ...header.searchProps }),
       React.createElement("div", { "data-testid": "host-head-menu" }),
     ),
     rows.length === 0

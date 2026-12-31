@@ -2105,8 +2105,10 @@ extension with the outline of DESIGN.md ("Navigation"), 2 px of `--primary`
 inside its box, since the host resets the outline of every element (SPEC-0004,
 "Notes and deviations"), and on a card with the outline of the host (H3). The
 details over the overview close on Escape, the focus back on the name that
-opened them (SPEC-0004, P15). The page adds no key binding of its own, so it
-shadows none of the host (kit, `docs/design.md`, "Interaction and performance").
+opened them (SPEC-0004, P15). The search of the list, which the host focuses as a
+list mounts, takes no focus here, and keeps the one that it has as the list mounts
+again. The page adds no key binding of its own, so it shadows none of the host
+(kit, `docs/design.md`, "Interaction and performance").
 
 ### The states that are not the happy one
 
@@ -5400,3 +5402,14 @@ stays:
     room, and one under the other in a narrower window, each with the whole row,
     where every column shows its usual words, down to 1024 px. A part is never
     wider than the page.
+- **The page opened at its end** (P14). Corrected on 2026-12-31, seen in the pictures
+  of the demo. The search of a list of the host takes the focus as the list mounts
+  (freelens:packages/core/src/renderer/components/input/search-input.tsx:28 at
+  v2.2.0), and the browser scrolls to what takes the focus. The list of the overview
+  is its last part, and it mounts again once the reads name the kinds of a provider
+  and at each choice of namespaces. On the fleet of the demo, in Freelens 2.2.0, the
+  page was 1174 px down of its 1554 at the first opening and at each return from
+  another page, and as far down after each choice of the filter. The list now gives
+  its search `autoFocus` only while the search of before has the focus, so that who
+  is typing goes on. The tree and the page of the providers gave it none already
+  (SPEC-0005, P15; SPEC-0016).
