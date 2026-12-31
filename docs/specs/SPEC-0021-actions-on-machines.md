@@ -1093,11 +1093,34 @@ did, at `v1.15.1` in Freelens 2.2.0:
 The new sentences were then read in the app the same way:
 
 - halfway, with a new Machine that took 100 seconds to start, the confirmation said that
-  the new Machines are not all available. The older MachineSet went from 2 to 1, and the
-  current one from 1 to 2, within 5 seconds of the moment in which that Machine was
-  available, 112 seconds after the deletion;
+  the new Machines are not all available. The number of the older MachineSet went from 2
+  to 1, and that of the current one from 1 to 2, within 5 seconds of the moment in which
+  that Machine was available, 112 seconds after the deletion;
 - with 1 Machine to have, it said "No new one is made: its MachineDeployment has more
   Machines than it wants." In the 45 seconds after the older one was gone none came;
+- with a workload cluster that never answered again, on a Machine with 10 seconds for
+  each of the three waits, it said "The workload cluster does not answer: the deletion can
+  wait well past these limits, then it goes on by itself." Another with the same limits,
+  deleted there, went by itself after 31 minutes and 43 seconds. Its controller had come
+  back to it after 13, 22 and 32 minutes, and each time found one limit over and went on
+  to the next wait. One with no limit for the deletion of its Node was still at that wait
+  then (F3).
+
+Read the same way on that day, and left as they were:
+
+- **A forced remediation that is one too many for its health check** (F15). With a check
+  that allows no unhealthy Machine the confirmation said that it then starts no
+  remediation at all, this one included. The Machine was unhealthy 24 seconds later, and
+  still there after a minute, with no `OwnerRemediated`. With the mark withdrawn it was
+  healthy again in 14 seconds.
+- **One that waits behind another** (F16). With `maxInFlight` at 1, and a first Machine
+  that a hook held, the second had `OwnerRemediated` False with `RemediationDeferred`,
+  which its details show. Both were gone 7 seconds after the hook was.
+- **A control plane of three halfway through a rollout** (F8, F14). After the deletion of
+  an old member, with one new Machine still starting, the control plane made another as
+  soon as that one was ready: it "can still make a new one". The new member that was then
+  marked to go first was deleted at the next step, a minute later, with two old ones
+  still there: "up to date or not".
 
 Corrected on 2027-01-01, by a decision of the implementation and not of the
 maintainer, after a reading of these words by somebody who had not written them, in
