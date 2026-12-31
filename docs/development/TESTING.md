@@ -6694,7 +6694,8 @@ request, never on the current context, it writes:
 - a ValidatingAdmissionPolicy and its binding, both named
   `freelens-capi-actions-replicas`, the two objects of the whole cluster that it
   makes. The binding selects that namespace alone, by its name, and the policy
-  refuses 7 replicas on a MachineDeployment and nothing else;
+  refuses 7 replicas on a MachineDeployment and nothing else, until the session
+  ends: a later step that asks for 7 passes alone and fails in the whole session;
 - on the MachineDeployments of that namespace, the numbers that another client
   sets while a confirmation is open, and one of them deleted, its MachineSet
   left, and made again under its name.
