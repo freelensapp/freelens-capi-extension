@@ -166,7 +166,7 @@ function actionOf(
 type Made = ReturnType<typeof actionOf>;
 
 const REGION_SET: CreationInput["variableInputs"] = new Map([
-  ["region", { asJson: false, text: '"eu-west"', isSet: false, members: new Map() }],
+  ["region", { asJson: false, form: "choice", text: '"eu-west"', isSet: false, members: new Map() }],
 ]);
 const FILLED: CreationInput = { name: "demo", variableInputs: REGION_SET };
 
@@ -859,6 +859,156 @@ describe("the variables in the form (SPEC-0024, The variables, Where a refusal g
     show(actionOf(FROM_CLASS, { classes: read([classOf("quick-start", { settings: [bold] })]) }));
     expect(rowOf(FIELD.variable("region"))?.textContent).toContain("<b>Where</b>");
   });
+
+  it("send a pasted text of several lines whole, with the focus in the field that has it now", () => {
+    const settings = [...SETTINGS, variable("config", true, { type: "string" })];
+    const given = actionOf(FROM_CLASS, { classes: read([classOf("quick-start", { settings })]) });
+    const shown = show(given, FILLED);
+    const config = FIELD.variable("config");
+
+    control(config).focus();
+    fireEvent.paste(control(config), { clipboardData: { getData: () => "a: 1\r\nb: 2\r\n" } });
+    expect(requestOf(given, shown.input()).body.spec).toMatchObject({
+      topology: {
+        variables: [
+          { name: "region", value: "eu-west" },
+          { name: "config", value: "a: 1\nb: 2" },
+        ],
+      },
+    });
+    expect(yaml()).toMatch(/value: \|-\n +a: 1\n +b: 2/);
+    expect(control(config).tagName).toBe("TEXTAREA");
+    expect(document.activeElement).toBe(control(config));
+  });
+});
+
+describe("what was typed, for a class whose fields are others (SPEC-0024, P4)", () => {
+  const TEXT = { type: "string" };
+  const NUMBER = { type: "integer" };
+  const objectOf = (properties: object) => ({ type: "object", properties });
+  const LIST = { type: "array" };
+  const FIRST = [
+    variable("size", true, { ...TEXT, enum: ["m5.large", "m5.xlarge"] }),
+    variable("ids", true, LIST),
+    variable("tag", true, TEXT),
+    variable("net", true, objectOf({ zone: { ...TEXT, enum: ["z1", "z2"] } })),
+    variable("disk", true, objectOf({ gb: NUMBER })),
+    variable("proxy", true, { type: "object", additionalProperties: TEXT }),
+  ];
+  const SECOND = [
+    variable("size", true, TEXT),
+    variable("ids", true, TEXT),
+    variable("tag", true, LIST),
+    variable("net", true, objectOf({ zone: TEXT })),
+    variable("disk", true, { type: "object", additionalProperties: NUMBER }),
+    variable("proxy", true, objectOf({ host: TEXT, port: NUMBER })),
+  ];
+  const VALUES = [
+    { name: "size", value: "m5.large" },
+    { name: "ids", value: ["i-1"] },
+    { name: "tag", value: "12" },
+    { name: "net", value: { zone: "z1" } },
+    { name: "disk", value: { gb: 20 } },
+    { name: "proxy", value: { host: "a", port: 3128 } },
+  ];
+  const [first, second] = [classOf("quick-start", { settings: FIRST }), classOf("other", { settings: SECOND })];
+  const optional = (name: string, schema: object) =>
+    classOf(name, { settings: [variable("region", true, REGION), variable("extra", false, schema)] });
+  const hold = ({ reads }: Made, ...items: KubeObjectData[]) =>
+    act(() => runInAction(() => reads.classes.set(read(items))));
+  const variablesOf = (given: Made, input: CreationInput) =>
+    (requestOf(given, input).body.spec as { topology: { variables: unknown } }).topology.variables;
+
+  /** The form of the first class, the one that it chose by itself, filled as a user fills it. */
+  function fill() {
+    const given = actionOf({ namespace: "default" }, { classes: read([first]) });
+    const shown = show(given);
+
+    type(FIELD.name, "demo");
+    choose(control(FIELD.variable("size")), "m5.large");
+    type(FIELD.variable("ids"), '["i-1"]');
+    type(FIELD.variable("tag"), "12");
+    choose(control(FIELD.variable("net", "zone")), "z1");
+    type(FIELD.variable("disk", "gb"), "20");
+    type(FIELD.variable("proxy"), '{"host": "a", "port": 3128}');
+    expect(variablesOf(given, shown.input())).toEqual(VALUES);
+    return { given, shown };
+  }
+
+  it.each<[string, (given: Made) => void]>([
+    [
+      "that is chosen",
+      (given) => {
+        hold(given, first, second);
+        choose(control(FIELD.clusterClass), "other");
+      },
+    ],
+    ["edited meanwhile", (given) => hold(given, classOf("quick-start", { generation: 2, settings: SECOND }))],
+    ["that the form chooses, the first being gone", (given) => hold(given, second)],
+  ])("is sent by its value for one %s, and is to fill in again where it has no place", (_which, turn) => {
+    const { given, shown } = fill();
+    const valueIn = (name: string, member?: string) => control(FIELD.variable(name, member)).value;
+
+    turn(given);
+    expect(yaml()).toContain("value: m5.large");
+    expect([valueIn("size"), valueIn("net", "zone"), valueIn("tag")]).toEqual(["m5.large", "z1", '"12"']);
+    expect([valueIn("disk"), valueIn("proxy", "host"), valueIn("proxy", "port")]).toEqual([
+      '{\n  "gb": 20\n}',
+      "a",
+      "3128",
+    ]);
+    expect(valueIn("ids")).toBe("");
+    expect(given.action.plan(shown.input()).missing?.map(({ label }) => label)).toEqual(["ids"]);
+
+    type(FIELD.variable("ids"), "i-2");
+    expect(variablesOf(given, shown.input())).toEqual(
+      VALUES.map((one) => (one.name === "ids" ? { name: "ids", value: "i-2" } : one)),
+    );
+  });
+
+  it("is there again, as it was typed, when the first class is chosen again", () => {
+    const { given, shown } = fill();
+    const { variableInputs } = shown.input();
+
+    hold(given, first, second);
+    choose(control(FIELD.clusterClass), "other");
+    choose(control(FIELD.clusterClass), "quick-start");
+    expect(control(FIELD.variable("ids")).value).toBe('["i-1"]');
+    expect(variablesOf(given, shown.input())).toEqual(VALUES);
+    // The choice of a class writes nothing over it.
+    expect(shown.input().variableInputs).toBe(variableInputs);
+  });
+
+  it("counts among the variables that are set only where it has a place", () => {
+    const given = actionOf({ namespace: "default" }, { classes: read([optional("quick-start", LIST)]) });
+    const more = () => screen.getByTestId(CREATION_IDS.moreVariables);
+
+    show(given);
+    fireEvent.click(more());
+    type(FIELD.variable("extra"), '["i-1"]');
+    expect(more().textContent).toBe("1 more variable, 1 set");
+    hold(given, optional("other", TEXT));
+    expect(more().textContent).toBe("1 more variable, not set");
+  });
+
+  it("is, of an object that was typed as JSON, a box that is ticked and its members, to clear and to type in", () => {
+    const given = actionOf({ namespace: "default" }, { classes: read([optional("quick-start", LIST)]) });
+
+    show(given);
+    fireEvent.click(screen.getByTestId(CREATION_IDS.moreVariables));
+    type(FIELD.variable("extra"), '{"host": "a"}');
+    hold(given, optional("other", objectOf({ host: TEXT })));
+
+    const box = () => screen.getByLabelText<HTMLInputElement>("Set extra");
+    const host = FIELD.variable("extra", "host");
+
+    expect([box().checked, control(host).value]).toEqual([true, "a"]);
+    fireEvent.click(box());
+    expect(box().checked).toBe(false);
+    fireEvent.click(box());
+    type(host, "b");
+    expect(control(host).value).toBe("b");
+  });
 });
 
 describe("the labels (SPEC-0024, The fields)", () => {
@@ -880,6 +1030,40 @@ describe("the labels (SPEC-0024, The fields)", () => {
     expect(formText()).not.toContain(CREATION_WORDS.noSetTakes);
     fireEvent.click(screen.getByLabelText("cni: cni=kindnet"));
     expect(shown.input()).toEqual({ sets: [] });
+  });
+
+  it("say under a box when its set does not take the Cluster, or takes it all the same, and refuse nothing", () => {
+    const given = actionOf(FROM_CLASS, {
+      sets: read([
+        setOf("calico", { matchLabels: { cni: "calico" } }),
+        setOf("cilium", { matchLabels: { cni: "cilium" } }),
+        setOf("monitoring", { matchLabels: { tier: "x" } }),
+      ]),
+    });
+    const shown = show(given, FILLED);
+    const box = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
+    // What a screen reader says of a box, after its name.
+    const saidOf = (name: string) =>
+      document.getElementById(box(name).getAttribute("aria-describedby") ?? "")?.textContent;
+
+    fireEvent.click(box("cilium: cni=cilium"));
+    fireEvent.click(box("calico: cni=calico"));
+    expect(saidOf("calico: cni=calico")).toBe(
+      "It does not take the Cluster: it needs cni=calico, and the Cluster has cni=cilium.",
+    );
+    expect(saidOf("cilium: cni=cilium")).toBeUndefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add a label" }));
+    type(FIELD.label(0, "key"), "tier");
+    type(FIELD.label(0, "value"), "x");
+    expect(saidOf("monitoring: tier=x")).toBe("The labels of the Cluster make this set take it too.");
+    expect(box("monitoring: tier=x").checked).toBe(false);
+
+    const { problem, missing, writes } = given.action.plan(shown.input());
+
+    expect([problem, missing, writes.length]).toEqual([undefined, undefined, 1]);
+    fireEvent.click(box("cilium: cni=cilium"));
+    expect(saidOf("calico: cni=calico")).toBeUndefined();
   });
 
   it("have rows of a key and a value, each refused at its field, that leave to Add a label", () => {

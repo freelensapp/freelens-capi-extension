@@ -136,6 +136,8 @@ export const FIELD = {
   services: "services",
   serviceDomain: "service-domain",
   worker: (id: number, member: "name" | "class" | "replicas"): FieldId => `workers:${id}:${member}`,
+  /** The box of a ClusterResourceSet, for what stands under it: no refusal goes there. */
+  set: (name: string): FieldId => `set:${name}`,
   label: (id: number, member: "key" | "value"): FieldId => `label:${id}:${member}`,
   variable: (name: string, member?: string): FieldId => JSON.stringify(["variable", name, member ?? null]),
 } as const;
@@ -423,15 +425,30 @@ export function hintsOf(filled: FilledCreation, facts: CreationFacts): ReadonlyM
     hints.set(FIELD.worker(id, "replicas"), [CREATION_WORDS.autoscaler]);
   }
 
+  const choices = setChoicesOf(facts, filled);
   // Of a namespace whose sets were all read, one or none: what was not read is said by `unreadLinesOf`.
   const isNoneTaking =
-    filled.namespace !== "" &&
-    !sets.isLoading &&
-    sets.unread.length === 0 &&
-    !setChoicesOf(facts, filled).some(({ takes }) => takes);
+    filled.namespace !== "" && !sets.isLoading && sets.unread.length === 0 && !choices.some(({ takes }) => takes);
 
   hints.set(FIELD.labels, [CREATION_WORDS.setsApply, ...(isNoneTaking ? [CREATION_WORDS.noSetTakes] : [])]);
+  for (const { name, labels: pairs, takes } of choices) {
+    const isOn = filled.sets.includes(name);
+
+    // Every label of the form counts for every set, so that a box can say the contrary of what its set does.
+    if (pairs === undefined || takes === isOn) continue;
+    hints.set(FIELD.set(name), [
+      isOn ? takesNotWordsOf(pairs, labelsInBody(filled, facts)) : CREATION_WORDS.setTakesToo,
+    ]);
+  }
   return hints;
+}
+
+// Why a set whose box is on does not take the Cluster: another box, or a row, gives some of its keys another value.
+function takesNotWordsOf(pairs: Readonly<Record<string, string>>, labels: Readonly<Record<string, string>>): string {
+  const keys = Object.keys(pairs).filter((key) => labels[key] !== pairs[key]);
+  const writtenIn = (values: Readonly<Record<string, string>>) => keys.map((key) => `${key}=${values[key]}`).join(", ");
+
+  return CREATION_WORDS.setTakesNot(writtenIn(pairs), writtenIn(labels));
 }
 
 // The words on one Machine and on an even number are those of the etcd of kubeadm: the replicas of another provider need

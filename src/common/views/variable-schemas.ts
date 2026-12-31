@@ -20,21 +20,26 @@ export interface TopologyVariables {
   readonly variables?: readonly { readonly name: string; readonly value: unknown }[];
 }
 
-/** What was typed for one variable, or for one member of an object. */
-export interface VariableInput {
-  /** The user asked for the field that takes JSON. */
-  readonly asJson: boolean;
+/** What was typed in a field, with the form of that field: another class can have another one for the name (P4). */
+export interface TypedText {
+  readonly form: ValueField["form"];
   /** A text, a number or JSON as typed; of a choice the JSON of its entry; "" is not set. */
   readonly text: string;
+}
+
+/** What was typed for one variable: its field of now reads it by `inputFor`. */
+export interface VariableInput extends TypedText {
+  /** The user asked for the field that takes JSON. */
+  readonly asJson: boolean;
   /** Of an object drawn as fields: its box, and its members by their names. */
   readonly isSet: boolean;
-  readonly members: ReadonlyMap<string, string>;
+  readonly members: ReadonlyMap<string, TypedText>;
 }
 
 /** By the name of the variable. One with no entry is not set. */
 export type VariableInputs = ReadonlyMap<string, VariableInput>;
 
-export const NOT_SET: VariableInput = { asJson: false, text: "", isSet: false, members: new Map() };
+export const NOT_SET: VariableInput = { asJson: false, form: "text", text: "", isSet: false, members: new Map() };
 
 /** What one field draws: that of a variable, or that of a member of an object. */
 export interface ValueField {
@@ -358,7 +363,7 @@ function isExactJson(text: string): boolean {
 }
 
 function choiceProblemOf(choices: ValueField["choices"], text: string): string | undefined {
-  // What was typed for a class that had another field of this name (P4).
+  // What was chosen for a class that had another choice of this name (P4).
   if (!choices.some(({ json }) => json === text)) return "Choose one of its values.";
   return isExactJson(text) ? undefined : CREATION_WORDS.tooLarge;
 }
@@ -417,35 +422,41 @@ function fieldTypedIn(field: VariableField, input: VariableInput): ValueField | 
 }
 
 // A text of blanks is a text, and nothing anywhere else.
-function isTyped(field: ValueField, text: string): boolean {
-  return (field.form === "text" ? text : text.trim()) !== "";
+function isTyped({ form, text }: TypedText): boolean {
+  return (form === "text" ? text : text.trim()) !== "";
 }
 
 /** Whether a variable is sent (P6). An object that the class requires has no box, and always is. */
-export function isVariableSet(field: VariableField, input: VariableInput = NOT_SET): boolean {
-  const own = fieldTypedIn(field, input);
+export function isVariableSet(field: VariableField, input?: VariableInput): boolean {
+  const read = inputFor(field, input);
+  const own = fieldTypedIn(field, read);
 
-  return own === undefined ? field.needed || input.isSet : isTyped(own, input.text);
+  return own === undefined ? field.needed || read.isSet : isTyped(read);
 }
 
 // The value of a text that was typed. One that the form refuses is given as the text that it is: the object that shows
-// beside the form holds what was written, and nothing sends it.
-function valueOf(field: ValueField, text: string): unknown {
-  if (field.form === "text") return text;
+// beside the form holds what was written, and nothing sends it. A number is read without the blanks around it, of which
+// JSON knows four alone.
+function valueOf({ form, text }: TypedText): unknown {
+  if (form === "text") return text;
 
-  const problem = field.form === "number" ? numberProblemOf([], text, false) : jsonProblemOf(text);
+  const written = form === "number" ? text.trim() : text;
+  const problem = form === "number" ? numberProblemOf([], written, false) : jsonProblemOf(written);
 
-  return problem === undefined ? parsedOf(text)?.at(0) : text;
+  return problem === undefined ? parsedOf(written)?.at(0) : text;
 }
 
-function objectOf(field: VariableField, input: VariableInput): Fields {
-  return Object.fromEntries(
-    (field.members ?? []).flatMap((member) => {
-      const text = input.members.get(member.name) ?? "";
+// The members of an object that were typed, by their names.
+function objectOf(members: Iterable<readonly [string, TypedText]>): Fields {
+  return Object.fromEntries([...members].flatMap(([name, own]) => (isTyped(own) ? [[name, valueOf(own)]] : [])));
+}
 
-      return isTyped(member, text) ? [[member.name, valueOf(member, text)]] : [];
-    }),
-  );
+// The members of an input as the fields of a class read them, in the order of the class.
+function membersFor(field: VariableField, input: VariableInput): readonly (readonly [string, TypedText])[] {
+  return (field.members ?? []).map((member) => [
+    member.name,
+    { form: member.form, text: textFor(member, input.members.get(member.name)) },
+  ]);
 }
 
 // What was typed as it is written in a field for a value, undefined when that field cannot hold the value whole: an
@@ -460,13 +471,94 @@ function textIn(field: ValueField, value: unknown): string | undefined {
   return field.choices.find(({ json }) => json === jsonOf(value))?.json;
 }
 
+// What was typed as a field of one line has it: a number and a boolean as they were written, so that no digit changes;
+// undefined for a list, an object and null.
+function plainTextOf({ form, text }: TypedText): string | undefined {
+  if (form === "text") return text;
+  if (form === "number") return text.trim();
+
+  const value = parsedOf(text)?.at(0);
+
+  return typeof value === "number" || typeof value === "boolean" ? text.trim() : textOf(value);
+}
+
+/**
+ * What was typed for a variable, or for a member of it, as its field of now writes it (P4): the text itself in a field
+ * of the form that it was typed in, its value in any other, and "" where that has no place, which is not set. It is
+ * converted here, where it is read, and never where a class is chosen, since a class can change under the open form:
+ * the input stays as it was typed, for the class that it was typed for.
+ */
+export function textFor(field: ValueField, typed: TypedText = NOT_SET): string {
+  if (typed.form === field.form) return typed.text;
+  // What is no JSON stands for no value.
+  if (!isTyped(typed) || (typed.form === "json" && parsedOf(typed.text) === undefined)) return "";
+  if (field.form === "json") return jsonTextOf(typed);
+
+  const text = plainTextOf(typed);
+
+  if (field.form === "number") return text !== undefined && NUMBER.test(text.trim()) ? text.trim() : "";
+  if (field.form === "text") return textIn(field, text) ?? "";
+  // The entry of the value, else that of its text, else the one that is written so: the number 3 for the text 3.
+  return (
+    textIn(field, valueOf(typed)) ?? textIn(field, text) ?? field.choices.find(({ json }) => json === text)?.json ?? ""
+  );
+}
+
+/**
+ * An input as the field of its variable has it now: everything that reads an input reads it through here. Its text is
+ * that of `textFor`, and an object goes from the fields of its members to JSON, or back; the text of a member is still
+ * to read by `textFor`. One that the user turned into JSON stays so, since every variable has a field for it.
+ */
+export function inputFor(field: VariableField, input: VariableInput = NOT_SET): VariableInput {
+  if (input.asJson) return input;
+  if (field.value !== undefined) {
+    if (!input.isSet && input.form === field.value.form) return input;
+
+    const typed: TypedText = input.isSet ? { form: "json", text: jsonOfObject(input.members) } : input;
+
+    return { ...NOT_SET, form: field.value.form, text: textFor(field.value, typed) };
+  }
+  if (input.isSet || !isTyped(input)) return input;
+
+  const value = valueOf(input);
+
+  if (!isFields(value)) return NOT_SET;
+  return {
+    ...NOT_SET,
+    isSet: true,
+    members: new Map(Object.entries(value).map(([name, own]) => [name, { form: "json", text: jsonOf(own) }])),
+  };
+}
+
+/** An input that `inputFor` read, with a text that was typed in its own field, or in that of a member. */
+export function withText(input: VariableInput, { form }: ValueField, text: string, member?: string): VariableInput {
+  if (member === undefined) return { ...input, form, text };
+  // An object that the class requires has no box to set it.
+  return { ...input, isSet: true, members: new Map([...input.members, [member, { form, text }]]) };
+}
+
+/**
+ * A text of several lines that is pasted in a field of one line, or dropped on it, with the line ends that a field of
+ * more lines would have, and none after the last line. Undefined for a text of one line, which the browser puts there.
+ */
+export function severalLinesOf(given: string): string | undefined {
+  const text = given.replace(/\r\n?/g, "\n").replace(/\n+$/, "");
+
+  return text.includes("\n") ? text : undefined;
+}
+
 /**
  * Turns the field of a variable into the one that takes JSON, or back, with its value ("as JSON"). The same input comes
  * back when the fields cannot hold the value: it stays JSON.
  */
 export function withJson(field: VariableField, input: VariableInput, asJson: boolean): VariableInput {
   if (input.asJson === asJson || field.value?.form === "json") return input;
-  if (asJson) return { ...NOT_SET, asJson, text: isVariableSet(field, input) ? jsonTextOf(field, input) : "" };
+  if (asJson) {
+    const read = inputFor(field, input);
+    const text = field.value === undefined ? jsonOfObject(membersFor(field, read)) : jsonTextOf(read);
+
+    return { ...NOT_SET, asJson, form: "json", text: isVariableSet(field, read) ? text : "" };
+  }
   if (input.text.trim() === "") return NOT_SET;
 
   const parsed = jsonProblemOf(input.text) === undefined ? parsedOf(input.text) : undefined;
@@ -478,7 +570,7 @@ export function withJson(field: VariableField, input: VariableInput, asJson: boo
   if (field.value !== undefined) {
     const text = textIn(field.value, value);
 
-    return text === undefined ? input : { ...NOT_SET, text };
+    return text === undefined ? input : { ...NOT_SET, form: field.value.form, text };
   }
   if (!isFields(value)) return input;
 
@@ -486,16 +578,20 @@ export function withJson(field: VariableField, input: VariableInput, asJson: boo
     const member = field.members?.find((each) => each.name === name);
     const text = member === undefined ? undefined : textIn(member, own);
 
-    return text === undefined ? [] : [[name, text] as const];
+    return member === undefined || text === undefined ? [] : [[name, { form: member.form, text }] as const];
   });
 
   return typed.length < Object.keys(value).length ? input : { ...NOT_SET, isSet: true, members: new Map(typed) };
 }
 
-// The digits of a number stay as they were typed, whatever they are.
-function jsonTextOf(field: VariableField, input: VariableInput): string {
-  if (field.value === undefined) return JSON.stringify(objectOf(field, input), undefined, 2);
-  return field.value.form === "text" ? jsonOf(input.text) : input.text;
+// The digits of a number stay as they were typed, whatever they are, without the blanks around them.
+function jsonTextOf({ form, text }: TypedText): string {
+  if (form === "text") return jsonOf(text);
+  return form === "number" ? text.trim() : text;
+}
+
+function jsonOfObject(members: Iterable<readonly [string, TypedText]>): string {
+  return JSON.stringify(objectOf(members), undefined, 2);
 }
 
 /** What the form refuses, in the order of the fields (P7). An input of a variable that the class has not is left out. */
@@ -504,20 +600,20 @@ export function variableProblemsOf(
   inputs: VariableInputs,
 ): readonly VariableProblem[] {
   const problemOf = (own: ValueField, text: string, place: { variable: string; member?: string }) => {
-    const isMissing = !isTyped(own, text);
+    const isMissing = !isTyped({ form: own.form, text });
     const words = isMissing ? (own.needed ? CREATION_WORDS.classRequires : undefined) : own.refuses?.(text);
 
     return words === undefined ? [] : [{ ...place, words, isMissing }];
   };
 
   return fields.flatMap((field) => {
-    const input = inputs.get(field.name) ?? NOT_SET;
+    const input = inputFor(field, inputs.get(field.name));
     const own = fieldTypedIn(field, input);
 
     if (own !== undefined) return problemOf(own, input.text, { variable: field.name });
     if (!isVariableSet(field, input)) return [];
     return (field.members ?? []).flatMap((member) =>
-      problemOf(member, input.members.get(member.name) ?? "", { variable: field.name, member: member.name }),
+      problemOf(member, textFor(member, input.members.get(member.name)), { variable: field.name, member: member.name }),
     );
   });
 }
@@ -525,11 +621,11 @@ export function variableProblemsOf(
 /** The part of the body that sets the variables: those that are set, in the order of the class (P6). */
 export function topologyVariablesOf(fields: readonly VariableField[], inputs: VariableInputs): TopologyVariables {
   const variables = fields.flatMap((field) => {
-    const input = inputs.get(field.name) ?? NOT_SET;
+    const input = inputFor(field, inputs.get(field.name));
     const own = fieldTypedIn(field, input);
 
     if (!isVariableSet(field, input)) return [];
-    return [{ name: field.name, value: own === undefined ? objectOf(field, input) : valueOf(own, input.text) }];
+    return [{ name: field.name, value: own === undefined ? objectOf(membersFor(field, input)) : valueOf(input) }];
   });
 
   return variables.length === 0 ? {} : { variables };

@@ -216,7 +216,7 @@ the dialog (H5, H6) and of the API server.
 | **P1**  | "Create Cluster" is in two places: a button of the toolbar of the details of a ClusterClass, which fills the class, and the round button of the page of the Clusters (H2). The first is off, with its words, when the class is being deleted or is not ready (P4)                                                                                                                          | U4, D1, D3         |
 | **P2**  | The form is its own confirmation: the fields at the left, the exact object at the right, always in view, read only, in YAML, with Copy. The object is the body of the request and nothing else                                                                                                                                                                                             | U1, U4, D1         |
 | **P3**  | The fields, their order and what fills them: the table "The fields". A field with no value leaves its member out, and a part with no member is left out too (F1)                                                                                                                                                                                                                           | U1, U4, D1         |
-| **P4**  | A class that is not reconciled as F9 says creates nothing: the form says why, with the message of `VariablesReady`, and the button is off. Whether it is comes from the status model ("Changes to the approved specs"). When the class changes while the form is open, its fields are made again, what was written stays by its name, and the check goes again                             | U2, U4, D3         |
+| **P4**  | A class that is not reconciled as F9 says creates nothing: the form says why, with the message of `VariablesReady`, and the button is off. Whether it is comes from the status model ("Changes to the approved specs"). When the class changes while the form is open, its fields are made again, what was written stays by its name and its value, and the check goes again               | U2, U4, D3         |
 | **P5**  | A variable is drawn by the table "The variables": the closed list of what a schema may hold to be drawn as fields; any other schema gets a field that takes JSON, with the reason. No variable of a class is left unsaid                                                                                                                                                                   | U2, U4, D2, R1     |
 | **P6**  | A variable that is not set is not sent, and its field says what the class then does: its default, or nothing. Set and empty are never confused (F11)                                                                                                                                                                                                                                       | U2, D2, R1         |
 | **P7**  | What the form refuses by itself, at the field and with its words: the table "What the form refuses". What it cannot judge as the project does (F12) it shows, and leaves to the check                                                                                                                                                                                                      | U1, U2, U4, D1     |
@@ -293,8 +293,14 @@ what the form does not know. Copy is that of the host.
 
 A selector with expressions, or an empty one, has no box: its text is shown, by
 `selectorText`. Whether a set takes the Cluster is `selectorSelects`, as in
-SPEC-0014. When the class or the namespace changes, what was typed stays where
-it still has a place, and what the form filled is filled again.
+SPEC-0014, over every label of the form, so a box can say the contrary of what
+its set does. A line under it says so, and refuses nothing: under one that is
+ticked "It does not take the Cluster: it needs cni=calico, and the Cluster has
+cni=cilium.", with each pair that differs, and under one that is clear "The
+labels of the Cluster make this set take it too."
+
+When the class or the namespace changes, what was typed stays where it still has
+a place, and what the form filled is filled again.
 
 ### The variables
 
@@ -307,7 +313,7 @@ once some are. Each has its name as the class writes it, its description, and
 
 | Its schema                                                                                                             | Its field                                                                                                       | Not set                                                           |
 | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `string`                                                                                                               | A text                                                                                                          | Empty                                                             |
+| `string`                                                                                                               | A text of one line                                                                                              | Empty                                                             |
 | `integer`, `number`                                                                                                    | A number                                                                                                        | Empty                                                             |
 | `boolean`                                                                                                              | A choice: Not set, true, false                                                                                  | "Not set"                                                         |
 | Any of them with an `enum`                                                                                             | A choice of "Not set" and its entries                                                                           | "Not set"                                                         |
@@ -324,6 +330,20 @@ once some are. Each has its name as the class writes it, its description, and
 - Each drawn variable has a small "as JSON", which turns its field into the last
   one of the table and keeps its value. There the form checks alone that it is
   JSON: the way to an empty text, and out of a check of the form that is wrong.
+- **A text of several lines**, pasted in a field of one line or dropped on it,
+  turns the variable into JSON as "as JSON" does, with the whole text in it; one
+  for a member turns its whole object. The browser would take the line ends away
+  without a word. The field that takes JSON has the focus and says "It has more
+  than one line, so it is written as JSON." Line ends after the last line are
+  left out, as the browser does.
+- **Another class** can have another field for the same name. What was typed is
+  then read by its value: the entry `"eu"` of a choice is the text eu, and back;
+  the text 12 is `"12"` in JSON; an object drawn as fields is its JSON, and back.
+  What has no place in the new field is not sent, and the field reads as not set:
+  a list or an object in a text, a number or a choice; a word in a number; an
+  empty text, or one of several lines, in a field of one; anything but an object
+  in the fields of an object. It is not lost: the class that it was typed for
+  finds it again, until something else is typed under that name.
 - **Not set** says, by the default of the variable or of the member: "Left
   empty: 1500", or "Left empty: an empty text" for `""`; with no default "Left
   empty: not set". A long one is cut, whole in its tooltip.
@@ -570,8 +590,8 @@ click in it.
 
 | Check | File                                                                          | Rules                | Cases                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ----- | ----------------------------------------------------------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| U1    | `src/common/views/cluster-creation.test.ts`, `yaml-text.test.ts`              | P2, P3, P7, P9       | The body whole, for the least form and for the full one; no empty part; what fills each field, with and without `kubernetesVersions`, for kubeadm and for another provider, for an autoscaler; each row of the refusals; the path of each field; the causes of F15 as recorded, each at its field, by name and by index, equal ones once; the text of the YAML itself, with `yes`, `on`, `010`, `1.10`, `1e3`, `~` and `""` between quotes; a version with a suffix                                                                                                                 |
-| U2    | `src/common/views/variable-schemas.test.ts`                                   | P4 to P7, P10        | With 2: the three states of F11; a field of JSON with its reason; the order; a variable of the status alone; what an answer adds; an answer that was not checked. With 3: each of the 30 keywords, alone and in a member, a field or JSON; a keyword that nobody knows; the three states for each type; the limits, with characters beyond 16 bits                                                                                                                                                                                                                                  |
+| U1    | `src/common/views/cluster-creation.test.ts`, `yaml-text.test.ts`              | P2, P3, P7, P9       | The body whole, for the least form and for the full one; no empty part; what fills each field, with and without `kubernetesVersions`, for kubeadm and for another provider, for an autoscaler; each row of the refusals; a box that says the contrary of what its set does; the path of each field; the causes of F15 as recorded, each at its field, by name and by index, equal ones once; the text of the YAML itself, with `yes`, `on`, `010`, `1.10`, `1e3`, `~` and `""` between quotes; a version with a suffix                                                              |
+| U2    | `src/common/views/variable-schemas.test.ts`                                   | P4 to P7, P10        | With 2: the three states of F11; a field of JSON with its reason; the order; a variable of the status alone; what an answer adds; an answer that was not checked. With 3: each of the 30 keywords, alone and in a member, a field or JSON; a keyword that nobody knows; the three states for each type; the limits, with characters beyond 16 bits; what was typed in each kind of field, read in each other; a text of several lines; a number with a no-break space                                                                                                               |
 | U3    | `src/renderer/writes/cluster-writes.test.ts`                                  | P8, P10, P11, G1, G8 | The two POSTs, their path, query and body; each answer of the table, with each result of the look; no warning, one, two, one with a comma and a quote; a body off its target, with a finalizer or a status, throws and sends nothing                                                                                                                                                                                                                                                                                                                                                |
 | U4    | `src/renderer/details/create-cluster-form.test.tsx`, `action-dialog.test.tsx` | P1 to P12, P14       | The states of "The confirmation" and their order; no review and no "Not allowed" with no namespace, one for each namespace; no dry run while the class is not ready; an earlier answer dropped; "Not known" kept over a new name, with the look before the next send; each notification; the details not opened after a close in flight, nor after a change of the address; a class that changes, with what was typed kept; the closed variables opened by a cause; "Still to fill in" and its buttons; Enter, Escape once and twice; each row of "What a restricted identity sees" |
 | U5    | `src/renderer/read-only.test.ts`                                              | P13, G8, G9          | The rules of "Safety", each with a planted line that fails it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -795,7 +815,7 @@ by the maintainer:
   before the words of its limits: "From 10 to 250." alone does not say why 12.5 is
   refused.
 - **Words that the tables do not have.** "Choose one of its values." is said of
-  what was typed for a class that had another field of that name, "It stays JSON:
+  what was chosen for a class that had another choice of that name, "It stays JSON:
   its fields cannot hold this value." when "as JSON" cannot be taken back. A field
   that must be filled has no "Left empty", since the form refuses it empty. An
   entry of an enum that reads as another value, as `"1"` or `"true"`, has its
@@ -892,3 +912,23 @@ by the maintainer:
   2026-12-30, a Cluster that was deleted a second after its create reached no store,
   another was created from the same class at once, and the details of the first
   opened in the place of those of the second.
+- **What the form did without a word** (P3, P4, P6). Corrected on 2026-12-31,
+  after a review of its code:
+  - a text of several lines lost its line ends in the field that it was pasted in,
+    so a certificate would reach the Machines as one line. The field stays of one
+    line: a field of more would also send the line end that a copied value often
+    ends with. A text that is dropped goes where the selection of the field is, as a
+    paste does;
+  - what was typed for a class was sent as its field had written it: an entry with
+    its quotes, when the next class had a text of that name, and the text 12 as a
+    number, when it took JSON. Now each text has the form of its field beside it,
+    and is converted where it is read and not where a class is chosen, since a class
+    can also be edited under the open form, or be chosen by the form. A choice is
+    not converted for another choice: one that is none of its entries is refused, as
+    before;
+  - a ticked box did not say that its set does not take the Cluster, when another
+    box or a label gave its key another value, nor a clear one that its set takes it
+    all the same;
+  - a number with a blank that JSON does not know, as the no-break space of a copied
+    text, left the body with no value. The blanks around a number are taken off
+    where it is read, and by "as JSON".

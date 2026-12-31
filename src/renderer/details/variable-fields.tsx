@@ -9,13 +9,21 @@
 
 import { Renderer } from "@freelensapp/extensions";
 import { useId, useState } from "react";
-import { FIELD } from "../../common/views/cluster-creation";
-import { isVariableSet, NOT_SET, withJson } from "../../common/views/variable-schemas";
+import { elementIdOf, FIELD } from "../../common/views/cluster-creation";
+import {
+  inputFor,
+  isVariableSet,
+  NOT_SET,
+  severalLinesOf,
+  textFor,
+  withJson,
+  withText,
+} from "../../common/views/variable-schemas";
 import { CREATION_WORDS } from "../../common/views/words";
-import { CREATION_IDS, CreationField, Described } from "./creation-field";
+import { CREATION_IDS, CreationField, Described, useFocusAfter } from "./creation-field";
 import styles from "./variable-fields.module.scss";
 
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement, ReactNode, SyntheticEvent } from "react";
 
 import type { FieldId } from "../../common/views/cluster-creation";
 import type { ValueField, VariableField, VariableInput, VariableInputs } from "../../common/views/variable-schemas";
@@ -91,11 +99,21 @@ interface VariableRowProps extends Pick<VariableFieldsProps, "saysOf" | "onLeave
 function VariableRow({ field, input, change, saysOf, onLeave }: VariableRowProps): ReactElement {
   const { name, members = [] } = field;
   const id = FIELD.variable(name);
-  // The input that the fields could not hold when it was last asked: it is said until something else is typed.
-  const [stays, setStays] = useState<VariableInput>();
-  const own = input.asJson ? field.json : field.value;
+  // Why an input is JSON: said until something else is typed.
+  const [said, setSaid] = useState<{ readonly input: VariableInput; readonly words: string }>();
+  const focusLater = useFocusAfter(elementIdOf(id));
+  const read = inputFor(field, input);
+  const own = read.asJson ? field.json : field.value;
   const turns = field.value?.form !== "json";
-  const words = input.asJson ? CREATION_WORDS.asFields : CREATION_WORDS.asJson;
+  const words = read.asJson ? CREATION_WORDS.asFields : CREATION_WORDS.asJson;
+  // A field of one line cannot hold a text of several: the variable turns into JSON, whose field has the focus then.
+  const takeLines = (typed: VariableInput) => {
+    const next = withJson(field, typed, true);
+
+    setSaid({ input: next, words: CREATION_WORDS.severalLines });
+    focusLater();
+    change(next);
+  };
 
   return (
     <>
@@ -115,8 +133,9 @@ function VariableRow({ field, input, change, saysOf, onLeave }: VariableRowProps
                   <ValueControl
                     field={own}
                     control={control}
-                    text={input.text}
-                    change={(text) => change({ ...input, text })}
+                    text={read.text}
+                    change={(text) => change(withText(read, own, text))}
+                    takeLines={(text) => takeLines(withText(read, own, text))}
                   />
                 ) : field.needed ? (
                   // It has no box, since the class requires it: its members are always there.
@@ -125,8 +144,8 @@ function VariableRow({ field, input, change, saysOf, onLeave }: VariableRowProps
                   <Checkbox
                     {...control}
                     label={CREATION_WORDS.setObject(name)}
-                    value={input.isSet}
-                    onChange={(isSet: boolean) => change({ ...input, isSet })}
+                    value={read.isSet}
+                    onChange={(isSet: boolean) => change({ ...read, isSet })}
                   />
                 )}
               </div>
@@ -138,7 +157,7 @@ function VariableRow({ field, input, change, saysOf, onLeave }: VariableRowProps
                   onClick={() => {
                     const next = withJson(field, input, !input.asJson);
 
-                    if (next === input) setStays(input);
+                    if (next === input) setSaid({ input, words: STAYS_JSON });
                     else change(next);
                   }}
                 >
@@ -146,7 +165,7 @@ function VariableRow({ field, input, change, saysOf, onLeave }: VariableRowProps
                 </button>
               ) : null}
             </div>
-            <div role="status">{stays !== undefined && stays === input ? STAYS_JSON : null}</div>
+            <div role="status">{said?.input === input ? said.words : null}</div>
           </>
         )}
       </CreationField>
@@ -166,8 +185,9 @@ function VariableRow({ field, input, change, saysOf, onLeave }: VariableRowProps
                 <ValueControl
                   field={member}
                   control={control}
-                  text={input.members.get(member.name) ?? ""}
-                  change={(text) => change({ ...input, members: new Map([...input.members, [member.name, text]]) })}
+                  text={textFor(member, read.members.get(member.name))}
+                  change={(text) => change(withText(read, member, text, member.name))}
+                  takeLines={(text) => takeLines(withText(read, member, text, member.name))}
                 />
               )}
             </CreationField>
@@ -185,9 +205,11 @@ interface ValueControlProps {
   readonly control: Parameters<CreationFieldProps["children"]>[0];
   readonly text: string;
   readonly change: (text: string) => void;
+  /** Takes what a field of one line would hold with a text of several lines, pasted in it or dropped on it. */
+  readonly takeLines: (text: string) => void;
 }
 
-function ValueControl({ field, control, text, change }: ValueControlProps): ReactElement {
+function ValueControl({ field, control, text, change, takeLines }: ValueControlProps): ReactElement {
   if (field.form === "json") {
     // The host's own field of more lines does not grow with what it holds, nor show that there is more.
     return (
@@ -215,8 +237,30 @@ function ValueControl({ field, control, text, change }: ValueControlProps): Reac
       </Described>
     );
   }
+
+  // The browser would take the line ends away without a word. Any other text it puts there itself.
+  const take = (event: SyntheticEvent<HTMLInputElement | HTMLTextAreaElement>, given: DataTransfer) => {
+    const lines = field.form === "text" ? severalLinesOf(given.getData("text/plain")) : undefined;
+
+    if (lines === undefined) return;
+
+    const { value, selectionStart, selectionEnd } = event.currentTarget;
+
+    event.preventDefault();
+    takeLines([value.slice(0, selectionStart ?? undefined), lines, value.slice(selectionEnd ?? value.length)].join(""));
+  };
+
   // A number is typed as a text: a field of numbers of the browser gives nothing for what is none.
-  return <Input {...control} value={text} onChange={(typed: string) => change(typed)} blurOnEnter={false} />;
+  return (
+    <Input
+      {...control}
+      value={text}
+      onChange={(typed: string) => change(typed)}
+      onPaste={(event) => take(event, event.clipboardData)}
+      onDrop={(event) => take(event, event.dataTransfer)}
+      blurOnEnter={false}
+    />
+  );
 }
 
 // What stands under a field. A description is text of the class, with its line ends, and never markup (P5).

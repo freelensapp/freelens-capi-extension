@@ -30,7 +30,7 @@ import {
 } from "../integration/__tests__/creation-objects";
 import { statusOf } from "../src/common/status/index";
 import { clusterBodyOf, filledOf } from "../src/common/views/cluster-creation";
-import { NOT_SET, topologyVariablesOf, variableFieldsOf } from "../src/common/views/variable-schemas";
+import { NOT_SET, topologyVariablesOf, variableFieldsOf, withText } from "../src/common/views/variable-schemas";
 import { ofKind } from "./fixture-sets";
 import { contextOf } from "./status-objects";
 
@@ -59,11 +59,13 @@ function typed(name: string, value: unknown): VariableInput {
 
   if (field === undefined) throw new Error(`No variable ${name}`);
   if (field.value === undefined) {
-    const members = new Map(Object.entries(value as Fields).map(([key, own]) => [key, String(own)]));
+    const own = value as Fields;
 
-    return { ...NOT_SET, isSet: true, members };
+    return (field.members ?? [])
+      .filter((member) => member.name in own)
+      .reduce((input, member) => withText(input, member, String(own[member.name]), member.name), NOT_SET);
   }
-  return { ...NOT_SET, text: field.value.form === "text" ? String(value) : JSON.stringify(value) };
+  return withText(NOT_SET, field.value, field.value.form === "text" ? String(value) : JSON.stringify(value));
 }
 
 const inputsOf = (values: readonly { readonly name: string; readonly [key: string]: unknown }[]): VariableInputs =>
@@ -234,7 +236,7 @@ describe("what the steps of the creation do with the real project (SPEC-0024, R1
   it("types one wrong value for each variable of the class, which the form takes as JSON", () => {
     expect(WRONG_VALUES.map(({ variable }) => variable)).toEqual(creationVariables().map(({ name }) => name));
     for (const { variable, json, member } of WRONG_VALUES) {
-      const inputs = new Map([[variable, { ...NOT_SET, asJson: true, text: json }]]);
+      const inputs: VariableInputs = new Map([[variable, { ...NOT_SET, asJson: true, form: "json", text: json }]]);
       const field = fields.find(({ name }) => name === variable);
 
       expect(topologyVariablesOf(fields, inputs).variables, variable).toEqual([

@@ -46,7 +46,7 @@ import { CreationReads } from "../reads/creation-reads";
 import { openedAction } from "../writes/action-state";
 import detailsStyles from "./cluster-details.module.scss";
 import styles from "./create-cluster-form.module.scss";
-import { CREATION_IDS, CreationField, Described } from "./creation-field";
+import { CREATION_IDS, CreationField, Described, useFocusAfter } from "./creation-field";
 import { VariableFields } from "./variable-fields";
 
 import type { ReactElement, ReactNode } from "react";
@@ -694,21 +694,6 @@ function RemoveButton({ label, onPress }: { label: string; onPress: () => void }
   );
 }
 
-// A row that leaves held the focus: the control that adds one takes it, once the row is gone.
-function useFocusAfter(id: string): () => void {
-  const isDue = useRef(false);
-
-  useEffect(() => {
-    if (!isDue.current) return;
-    isDue.current = false;
-    document.getElementById(id)?.focus();
-  });
-
-  return () => {
-    isDue.current = true;
-  };
-}
-
 function LabelFields({ view, hintsAt, saysOf, onLeave, set }: RowsProps) {
   const { facts, filled } = view;
   const { namespace, sets, labels } = filled;
@@ -728,13 +713,17 @@ function LabelFields({ view, hintsAt, saysOf, onLeave, set }: RowsProps) {
           {words}
         </div>
       ))}
-      {choices.map(({ name, labels: pairs, selector }) =>
-        pairs === undefined ? (
-          // Its selector has no box to tick: its text says what to write.
-          <Notes key={name} lines={[`${name}: ${selector}`]} />
-        ) : (
+      {choices.map(({ name, labels: pairs, selector }) => {
+        // Its selector has no box to tick: its text says what to write.
+        if (pairs === undefined) return <Notes key={name} lines={[`${name}: ${selector}`]} />;
+
+        const hints = hintsAt(FIELD.set(name));
+        const hintsId = `${elementIdOf(FIELD.set(name))}-hints`;
+
+        return (
           <div key={name} className={styles.control}>
             <Checkbox
+              aria-describedby={hints.length === 0 ? undefined : hintsId}
               label={`${name}: ${Object.entries(pairs)
                 .map(([key, value]) => `${key}=${value}`)
                 .join(", ")}`}
@@ -743,9 +732,14 @@ function LabelFields({ view, hintsAt, saysOf, onLeave, set }: RowsProps) {
                 set({ sets: isOn ? [...sets, name] : sets.filter((other) => other !== name) })
               }
             />
+            {hints.length === 0 ? null : (
+              <div id={hintsId} className={styles.hints}>
+                <Notes lines={hints} />
+              </div>
+            )}
           </div>
-        ),
-      )}
+        );
+      })}
       {labels.map(({ id, key, value }) => (
         <fieldset key={id} className={styles.item} aria-label={`${ROW_WORDS.labelKey} ${key}`}>
           <CreationField {...row(FIELD.label(id, "key"))} label={ROW_WORDS.labelKey}>

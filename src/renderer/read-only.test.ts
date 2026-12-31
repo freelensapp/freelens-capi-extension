@@ -680,8 +680,8 @@ const SCHEMA_WORDS: ReadonlySet<string> = new Set([
 ]);
 const SCHEMA_LANGUAGE: ReadonlySet<string> = new Set([
   ...["at", "entries", "every", "filter", "find", "flatMap", "fromEntries", "get", "has", "includes", "isArray"],
-  ...["isFinite", "isInteger", "isSafeInteger", "join", "keys", "length", "map", "parse", "push", "set", "some"],
-  ...["stringify", "test", "trim"],
+  ...["isFinite", "isInteger", "isSafeInteger", "join", "keys", "length", "map", "parse", "push", "replace", "set"],
+  ...["some", "stringify", "test", "trim"],
 ]);
 
 // The members that a code reads, those among them whose name is no word of the language, as `x-kubernetes-validations`,

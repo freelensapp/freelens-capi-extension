@@ -965,16 +965,17 @@ whose one `broadcast` has no argument.
   `src/renderer/details/create-cluster-form.tsx` makes for the two buttons that
   open it, on the page of the Clusters and in the drawer of a ClusterClass, with
   the reads of `src/renderer/reads/creation-reads.ts`. Its input holds what the
-  user typed and nothing else: what the form fills, what it refuses, the body,
-  the path of each field in it and the place of each refusal are pure functions
-  of that input and of what was read, in `src/common/views/cluster-creation.ts`,
-  so that a class or a namespace that changes needs no copy of anything. What a
-  variable is, how it is drawn, checked and sent, and whether the cluster looked
-  at it, is `src/common/views/variable-schemas.ts`, the one module that reads the
-  schemas of a class, from `unknown`: no model gains a field. The object that the
-  form shows is the body of the request, written as text by
-  `src/common/views/yaml-text.ts`, the one import of `js-yaml` in the frame, which
-  takes the writer alone from it. A row of the form is
+  user typed and nothing else, what was typed for a variable with the form of its
+  field: what the form fills, what it refuses, the body, the path of each field in
+  it and the place of each refusal are pure functions of that input and of what
+  was read, in `src/common/views/cluster-creation.ts`, so that a class or a
+  namespace that changes needs no copy of anything. What a variable is, how it is
+  drawn, checked and sent, also when it was typed for another class, and whether
+  the cluster looked at it, is `src/common/views/variable-schemas.ts`, the one
+  module that reads the schemas of a class, from `unknown`: no model gains a
+  field. The object that the form shows is the body of the request, written as
+  text by `src/common/views/yaml-text.ts`, the one import of `js-yaml` in the
+  frame, which takes the writer alone from it. A row of the form is
   `CreationField` of `src/renderer/details/creation-field.tsx`, for the fields of
   the form and for those of the variables, which
   `src/renderer/details/variable-fields.tsx` draws; the button of the drawer is
