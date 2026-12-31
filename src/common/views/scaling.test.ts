@@ -522,8 +522,7 @@ describe("the plan of a scaling", () => {
   const ROLLOUT = "A rollout is on, and goes on with the new number.";
   const FEWER = "This can leave fewer Machines available than maxUnavailable allows.";
   const OLDER = "Machines of its older MachineSets can go before these, whatever is marked.";
-  const WAITS =
-    "Its rollouts are paused, with Machines of more than one template: it may scale only once they are resumed.";
+  const WAITS = "Its rollouts are paused, with Machines of an older template: it may scale only once they are resumed.";
   const deletedWords = (count: string, order = "Random") =>
     `${count}: first those marked to go first, then those updating in place, then the unhealthy ones, then by the order ${order}.`;
 

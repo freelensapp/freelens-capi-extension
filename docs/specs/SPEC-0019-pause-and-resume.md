@@ -258,7 +258,7 @@ the toolbar and the text button, over the same `Action`. The function of
   "paused by spec.paused" and the words of today, with "Resume rollouts", and,
   while a rollout is paused with no current MachineSet, "No unhealthy Machine is
   replaced until the resume." (F12). Under `OnDelete`, while a number can wait for
-  the resume, "The rollouts stop, and with Machines of more than one template the
+  the resume, "The rollouts stop, and with Machines of an older template the
   object may not scale until the resume." takes the place of "The rollouts stop,
   and the object still scales." (F12). The button is off, with "It is being
   deleted.", while the MachineDeployment or its Cluster is.

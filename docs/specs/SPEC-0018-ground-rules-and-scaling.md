@@ -590,7 +590,7 @@ in the singular.
 | The topology sets it, and the Cluster alone is paused, by its annotation          | "The topology of the Cluster is paused: the <kind> gets the number when the pause ends." (F13)                                                                                                  |
 | A rollout is on                                                                   | "A rollout is on, and goes on with the new number."                                                                                                                                             |
 | The rollout of a MachineDeployment is paused                                      | "Its rollout is paused. Its scaling is not."                                                                                                                                                    |
-| The same under `OnDelete`, with Machines of more than one template                | First of all: "Its rollouts are paused, with Machines of more than one template: it may scale only once they are resumed." (F13)                                                                |
+| The same under `OnDelete`, with Machines of an older template                     | First of all: "Its rollouts are paused, with Machines of an older template: it may scale only once they are resumed." (F13)                                                                     |
 | The topology sets it, and the Cluster is upgrading                                | "The Cluster is upgrading: the topology can hold the number until the turn of this <kind>."                                                                                                     |
 | The same, and that Upgrading is Blocked by a deferred reason                      | "An upgrade of the Cluster is deferred: a <kind> that waits for it gets the number only when somebody lets it go on." (F8)                                                                      |
 | The topology sets it, and `TopologyReconciled` is False with `ReconcileFailed`    | "The topology of the Cluster is failing, so the number may wait: see its condition TopologyReconciled."                                                                                         |
@@ -608,7 +608,7 @@ Rolling out, by Rollout paused, or by the note of the model that its Machines
 differ from its spec, which it gives under `OnDelete`. The pause of the rollouts
 under `OnDelete` is no activity of the model: the function of the row Rollouts
 (SPEC-0019, F12) asks the field, the strategy and the counters. Counters that are
-not written, or older than the spec, count as Machines of more than one template,
+not written, or older than the spec, count as Machines of an older template,
 since the words say "may".
 
 The notification: "Asked for 5 Machines for MachineDeployment md-md-0-x7k2p. Its

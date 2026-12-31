@@ -32,7 +32,7 @@ const WHOLE =
   "The MachineDeployment is paused as a whole too: until that pause ends it neither rolls out nor scales, and its deletion waits.";
 const STILL_SCALES = "The rollouts stop, and the object still scales.";
 const MAY_NOT_SCALE =
-  "The rollouts stop, and with Machines of more than one template the object may not scale until the resume.";
+  "The rollouts stop, and with Machines of an older template the object may not scale until the resume.";
 const NONE_REPAIRED = "No unhealthy Machine is replaced until the resume.";
 const DELETED = "2025-12-31T23:59:50Z";
 const CREATED = "2025-12-31T23:00:00Z";
@@ -136,7 +136,7 @@ const resumeSays = (given: Case = {}) => planOf("resume", { paused: true, ...giv
 const OWNED = { labels: { "topology.cluster.x-k8s.io/owned": "" } };
 const DELETE_ALONE = { rollout: { strategy: { type: "OnDelete" } } };
 
-// The MachineSets of one of revision "2": those of its cases of more than one template.
+// The MachineSets of one of revision "2", in its cases with Machines of an older template.
 const TWO = [setOf("2", 1), setOf("1", 2)];
 const OLDER_ALONE = [setOf("2", 0), setOf("1", 3)];
 
@@ -222,7 +222,7 @@ describe("the row Rollouts (SPEC-0019, P7, Where the actions are)", () => {
     });
   });
 
-  it("says under OnDelete that it may not scale, with Machines of more than one template (F12)", () => {
+  it("says under OnDelete that it may not scale, with Machines of an older template (F12)", () => {
     const remarksOf = (sets: Sets, given: Case = {}) =>
       rolloutsRowOf(deployment({ paused: true, spec: DELETE_ALONE, revision: "2", ...given }), statusOf([]), sets)
         .remarks;
@@ -319,7 +319,7 @@ describe("what Pause rollouts says (SPEC-0019, What the confirmation says)", () 
       [WAITS, GOES_ON_DELETE, ON_DELETE],
     ],
     [
-      "OnDelete, with Machines of more than one template already",
+      "OnDelete, with Machines of an older template already",
       { spec: DELETE_ALONE, revision: "2", sets: TWO, notes: ["machines-differ-from-spec"] },
       [WAITS, GOES_ON_DELETE, ON_DELETE],
     ],
@@ -427,7 +427,7 @@ describe("the number that waited for the resume (SPEC-0019, F12)", () => {
       ...given,
     });
 
-  it("is said under OnDelete with Machines of more than one template, more or fewer, before the strategy", () => {
+  it("is said under OnDelete with Machines of an older template, more or fewer, before the strategy", () => {
     expect(asks(5, 3)).toEqual([scaling("5 Machines", 3), ON_DELETE]);
     expect(asks(2, 3)).toEqual([scaling("2 Machines", 3), ON_DELETE]);
     expect(asks(1, 3)).toEqual([scaling("1 Machine", 3), ON_DELETE]);

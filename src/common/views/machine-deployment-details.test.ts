@@ -701,7 +701,7 @@ describe("Rollout: the instant, the pause and the revision (P9)", () => {
         ...options,
       }).rollout.rollouts.remarks;
     const MAY_NOT_SCALE =
-      "The rollouts stop, and with Machines of more than one template the object may not scale until the resume.";
+      "The rollouts stop, and with Machines of an older template the object may not scale until the resume.";
 
     expect(remarksOf(TWO_SETS)).toEqual([MAY_NOT_SCALE]);
     // The two Machines of an older MachineSet beside the current one, which has none.

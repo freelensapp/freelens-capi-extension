@@ -3721,7 +3721,7 @@ Cluster sets the date. The restart is then written in the entry of the topology,
 not on the MachineDeployment (SPEC-0020, P1, P2). The words of the row do not change.
 
 Corrected on 2026-12-31, and not by the maintainer, for fact 9, "Scope" and P9:
-under `OnDelete`, with Machines of more than one template, a number can wait until
+under `OnDelete`, with Machines of an older template, a number can wait until
 the rollouts are resumed, and the row Rollouts says so in the place of "The
 rollouts stop, and the object still scales." (SPEC-0018, F13; SPEC-0019, F12). The
 words beside the activity Rollout paused stay, since the model reads it under

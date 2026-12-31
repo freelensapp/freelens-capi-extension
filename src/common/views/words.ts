@@ -486,7 +486,7 @@ export const SCALE_WORDS = {
   rolloutPaused: "Its rollout is paused. Its scaling is not.",
   // Under OnDelete, before every other line, which holds from the resume on (F13).
   waitsForResume:
-    "Its rollouts are paused, with Machines of more than one template: it may scale only once they are resumed.",
+    "Its rollouts are paused, with Machines of an older template: it may scale only once they are resumed.",
   // Of a kubeadm control plane (F2, F11).
   kubeadmAdds: (count: number, unit: string) =>
     count === 1
@@ -627,8 +627,7 @@ export const ROLLOUT_PAUSE_WORDS = {
   notPaused: "not paused",
   noneRepaired: "No unhealthy Machine is replaced until the resume.",
   // Under OnDelete, in the place of `MACHINE_DEPLOYMENT_DETAIL_WORDS.stillScales` (SPEC-0018, F13).
-  mayNotScale:
-    "The rollouts stop, and with Machines of more than one template the object may not scale until the resume.",
+  mayNotScale: "The rollouts stop, and with Machines of an older template the object may not scale until the resume.",
   // Why the button is off, and what the confirmation says of an object that went.
   deleting: "It is being deleted.",
   gone: "The MachineDeployment is not there any more.",

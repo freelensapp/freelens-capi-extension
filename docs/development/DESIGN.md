@@ -700,7 +700,7 @@ variable (SPEC-0006, P4, P16).
   ends with the button "Pause rollouts" or "Resume rollouts" ("Actions";
   SPEC-0019, P7). Under a pause it adds "The rollouts stop, and the object still
   scales.", or, while a number can wait for the resume, which is under `OnDelete`
-  alone, "The rollouts stop, and with Machines of more than one template the object
+  alone, "The rollouts stop, and with Machines of an older template the object
   may not scale until the resume.". It says neither while it is paused as a whole
   too, when it does not scale. When it has read its MachineSets and none is the
   current one, it adds "No unhealthy Machine is replaced until the resume.".
@@ -3469,7 +3469,7 @@ MachinePool that counts them, and one is said in the singular.
 | The same                    | To 0                                                                                                 | "Nothing is left of this MachineDeployment: its workloads have no Node of it to run on."                                                                 |
 | The same                    | Paused, by itself or with its Cluster                                                                | "The MachineDeployment is paused, by itself or with its Cluster: the number is written, and nothing moves until the pause ends."                         |
 | The same                    | A MachineDeployment rolls out, or its rollout is paused                                              | "A rollout is on, and goes on with the new number.", "Its rollout is paused. Its scaling is not."                                                        |
-| The same, before the others | A MachineDeployment under `OnDelete`, its rollouts paused, with Machines of more than one template   | "Its rollouts are paused, with Machines of more than one template: it may scale only once they are resumed."                                             |
+| The same, before the others | A MachineDeployment under `OnDelete`, its rollouts paused, with Machines of an older template        | "Its rollouts are paused, with Machines of an older template: it may scale only once they are resumed."                                                  |
 | What is not undone          | Down                                                                                                 | "A higher number later makes new Machines: one that is being deleted does not come back."                                                                |
 | The notification            | Accepted                                                                                             | "Asked for 5 Machines for MachineDeployment md-md-0-x7k2p. Its details show how far it is."                                                              |
 | The same                    | Accepted, found by the read after the write                                                          | "The cluster has the number: 5 Machines are asked for MachineDeployment md-md-0-x7k2p."                                                                  |
