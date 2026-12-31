@@ -1454,9 +1454,14 @@ sources at both releases, and not by the maintainer:
 - **F12 gave the order of one MachineSet as that of a MachineDeployment.** With
   Machines of more than one, a line more says that those of the older ones can go
   first, as the confirmation of "Mark to go first" says already (SPEC-0021).
-- **Neither was seen on a cluster**: both rest on the sources. D6 opens the
-  confirmation of a MachineDeployment under `OnDelete` whose Machines are of an
-  older MachineSet, where no controller runs, and no session pauses its rollouts.
+- **Both were then seen on the real project**, at `v1.15.1` in Freelens 2.2.0 on the
+  same day, by a script that is not in the repository. Under `OnDelete`, with the
+  rollouts paused halfway, 3 to 5 left 3 Machines for the 45 seconds that were
+  watched. From 5 to 4, the rollouts resumed, the one Machine of the older MachineSet
+  went, and the marked one of the current MachineSet stayed. No session has these
+  states: D6 opens the confirmation of a MachineDeployment under `OnDelete` whose
+  Machines are of an older MachineSet, where no controller runs, and none pauses its
+  rollouts.
 
 Corrected on 2026-12-31 with SPEC-0021, under the delegation for milestone 3 and not by
 the maintainer, for F11, F12 and "What the confirmation says":

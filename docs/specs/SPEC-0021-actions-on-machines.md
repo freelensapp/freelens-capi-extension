@@ -1009,8 +1009,8 @@ maintainer, after the words of the confirmations were read against the sources a
   "Once it is gone, a new one is made" was, and nobody makes it before the resume (F5).
   Each has a line now, after the pauses of the Machine and of its MachineSet, and one
   pause alone is said. There is none where its own MachineSet makes the new one, which
-  goes on while its MachineDeployment is paused. Read in the sources, and seen on no
-  cluster.
+  goes on while its MachineDeployment is paused. Of the two pauses that of the
+  rollouts was tried on a cluster, below; the other is read in the sources.
 - **Provisioning** is what the check of the project reads, a control plane that reports
   no version yet (`internal/contract/controlplane.go:277-293`), and no more the
   activity of the status model. A KubeadmControlPlane has that one while any of its
@@ -1039,6 +1039,21 @@ maintainer, after the words of the confirmations were read against the sources a
   the flag of the controllers that turn a check off, for which the words say "can
   wait"; and an infrastructure machine that is gone or being deleted, with which neither
   the drain nor the volumes are waited for (`machine_controller.go:708-710,730-732`).
+
+Seen on the real project on the same day, at `v1.15.1` in Freelens 2.2.0, by a script
+that is not in the repository. It wrote down each confirmation, confirmed, and watched
+the Machines for 45 seconds:
+
+- **The rollouts paused halfway**, under `OnDelete`: the Machine of the older
+  MachineSet that was deleted went, and no new one came before the resume.
+- **Two versions that do not go together**, a MachineSet at v1.36.4 beside a control
+  plane at v1.37.0. After Force remediation the Machine stayed, with an
+  `OwnerRemediated` that is False and names two checks, `KubeadmVersionSkew` and
+  `ControlPlaneVersionSkew`. After Delete it went and no new one came: `ScalingUp` of
+  its MachineSet said "Blocked because", and the same two.
+- **An upgrade that the control plane waits for**, held by the annotation of a hook:
+  after Delete no new one came either, blocked by `ControlPlaneIsStable`, since the
+  KubeadmControlPlane "has a pending version upgrade to v1.37.0".
 
 Corrected on 2026-12-31, after a second reading of the changes of that day, by a
 decision of the implementation and not of the maintainer. Read in the sources at both

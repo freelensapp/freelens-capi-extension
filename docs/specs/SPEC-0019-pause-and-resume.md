@@ -745,8 +745,12 @@ the sources at both releases, and not by the maintainer:
   pause, until the controller looks at the object again, 10 minutes later at most
   by default: a higher number then waits for the resume, and neither the row nor
   the confirmation of Scale says it.
-- **None of it was seen on a cluster**, and no session has these states: the unit
-  cases hold them.
+- **No session has these states**: the unit cases hold them. A script that is not in
+  the repository opened two of them on the real project, at `v1.15.1` in Freelens 2.2.0
+  on the same day. Under `OnDelete` a Resume said "It asks for 5 Machines and has 2: the
+  scaling starts at once.", and the 5 were there 22 seconds later. Under
+  `RollingUpdate`, with a date that had passed during the pause, both Machines were
+  replaced 51 seconds after the resume.
 
 Corrected on 2027-01-01, after an independent reading of the corrections of the day
 before, by a decision of the implementation and not of the maintainer, for F12 and

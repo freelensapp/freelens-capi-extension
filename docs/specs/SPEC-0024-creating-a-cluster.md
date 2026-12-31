@@ -934,6 +934,11 @@ by the maintainer:
   - a number with a blank that JSON does not know, as the no-break space of a copied
     text, left the body with no value. The blanks around a number are taken off
     where it is read, and by "as JSON".
+
+  The first three were then seen in Freelens 2.2.0, on the real project: three lines
+  pasted from the clipboard reached the YAML as three, an entry chosen in one class
+  was a text of the next, and of two sets that ask one label for two values the first
+  said "It does not take the Cluster: it needs cni=one, and the Cluster has cni=two."
 - **What "as JSON" lost or changed** (P4, P7). Corrected on 2026-12-31, after a second
   reading of the changes of that day, by a decision of the implementation:
   - what had no place in the field of the class of now was gone once that field was
