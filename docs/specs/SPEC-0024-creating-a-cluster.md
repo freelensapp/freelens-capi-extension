@@ -329,7 +329,8 @@ once some are. Each has its name as the class writes it, its description, and
   never a field that ignores it.
 - Each drawn variable has a small "as JSON", which turns its field into the last
   one of the table and keeps its value. There the form checks alone that it is
-  JSON: the way to an empty text, and out of a check of the form that is wrong.
+  JSON, with no number that it would round: the way to an empty text, and out of
+  a check of the form that is wrong.
 - **A text of several lines**, pasted in a field of one line or dropped on it,
   turns the variable into JSON as "as JSON" does, with the whole text in it; one
   for a member turns its whole object. The browser would take the line ends away
@@ -343,7 +344,8 @@ once some are. Each has its name as the class writes it, its description, and
   a list or an object in a text, a number or a choice; a word in a number; an
   empty text, or one of several lines, in a field of one; anything but an object
   in the fields of an object. It is not lost: the class that it was typed for
-  finds it again, until something else is typed under that name.
+  finds it again, until something else is typed under that name, and "as JSON"
+  shows it in the new field, where any value has a place.
 - **Not set** says, by the default of the variable or of the member: "Left
   empty: 1500", or "Left empty: an empty text" for `""`; with no default "Left
   empty: not set". A long one is cut, whole in its tooltip.
@@ -932,3 +934,14 @@ by the maintainer:
   - a number with a blank that JSON does not know, as the no-break space of a copied
     text, left the body with no value. The blanks around a number are taken off
     where it is read, and by "as JSON".
+- **What "as JSON" lost or changed** (P4, P7). Corrected on 2026-12-31, after a second
+  reading of the changes of that day, by a decision of the implementation:
+  - what had no place in the field of the class of now was gone once that field was
+    turned into JSON, for the class that it was typed for too: the JSON was that of the
+    value that the field had, none or a part of it. The whole is there now, the members
+    of an object that the class of now does not have among them. The class refuses these
+    in the check, and they are in sight to take away;
+  - a member of an object with a number too large to be written exactly became a text in
+    the JSON, between quotes that nobody had typed, and nothing refused it any more. Its
+    digits stay as they were typed, and are refused there as in their field. A member
+    that is no number at all, as "1500 bytes", is still a text there.
