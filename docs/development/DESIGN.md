@@ -3463,16 +3463,17 @@ MachinePool that counts them, and one is said in the singular.
 | The same                    | The bounds of an autoscaler, and a number outside them                                               | "Autoscaler bounds: 1 to 5. An autoscaler that runs can change it again.", then "6 is outside its bounds."                                               |
 | What happens then           | Up; MachineDeployment, MachineSet                                                                    | "2 more Machines are created, all together."                                                                                                             |
 | The same                    | Down; MachineDeployment, MachineSet                                                                  | "2 Machines are deleted, all together: first those marked to go first, then those updating in place, then the unhealthy ones, then by the order Random." |
-| The same                    | The same; a MachineDeployment with Machines of more than one MachineSet                              | "Machines of its older MachineSets can go before these, whatever is marked."                                                                             |
+| The same                    | The same; a MachineDeployment that can have Machines of more than one MachineSet                     | "With Machines of more than one MachineSet, those of the older ones can go first, whatever is marked."                                                   |
 | The same                    | The same, for the drain                                                                              | "The Node of each is drained first, for 10 minutes at most.", or "with no limit of time."                                                                |
 | The same                    | Up, in the tree or in Parts; MachineDeployment, MachineSet; the control plane provisions or upgrades | "The control plane is upgrading: new Machines can wait until it is done."                                                                                |
 | The same, in its place      | The control plane waits for an upgrade of the topology                                               | "The control plane waits for its upgrade to v1.37.0: new Machines can wait until it is done."                                                            |
 | The same, with neither      | The versions of the two do not go together                                                           | "It is at v1.36.4 and the control plane at v1.37.0: new Machines can wait until they are the same."                                                      |
+| The same, in its place      | The rollouts of the MachineDeployment are paused, and a check refuses the version of its Machines    | "It has Machines at v1.36.4 and the control plane is at v1.37.0: new ones can wait until its rollouts are resumed."                                      |
 | The same                    | MachinePool, up and down                                                                             | "The infrastructure provider adds 2 Machines.", "The infrastructure provider removes 2 Machines, and chooses which."                                     |
 | The same                    | Down, while a MachineDeployment rolls out                                                            | "This can leave fewer Machines available than maxUnavailable allows."                                                                                    |
 | The same                    | To 0                                                                                                 | "Nothing is left of this MachineDeployment: its workloads have no Node of it to run on."                                                                 |
 | The same                    | Paused, by itself or with its Cluster                                                                | "The MachineDeployment is paused, by itself or with its Cluster: the number is written, and nothing moves until the pause ends."                         |
-| The same                    | A MachineDeployment rolls out, or its rollout is paused                                              | "A rollout is on, and goes on with the new number.", "Its rollout is paused. Its scaling is not."                                                        |
+| The same                    | A MachineDeployment rolls out, or its rollout is paused with no such line                            | "A rollout is on, and goes on with the new number.", "Its rollout is paused. Its scaling is not."                                                        |
 | The same, before the others | A MachineDeployment under `OnDelete`, its rollouts paused, with Machines of an older template        | "Its rollouts are paused, with Machines of an older template: it may scale only once they are resumed."                                                  |
 | What is not undone          | Down                                                                                                 | "A higher number later makes new Machines: one that is being deleted does not come back."                                                                |
 | The notification            | Accepted                                                                                             | "Asked for 5 Machines for MachineDeployment md-md-0-x7k2p. Its details show how far it is."                                                              |
@@ -3638,7 +3639,7 @@ notification say the same.
 | Name to type       | `typedName`, not matched yet                                                                             | "Type md-md-0-x7k2p to confirm."                                                                                                                                                        | Off               |
 | To acknowledge     | `acknowledge` is there, and its box is not ticked                                                        | "Tick the box to go on."                                                                                                                                                                | Off               |
 | Refused            | An outcome `refused`                                                                                     | "The API server refused this. Nothing was written." and the message as it came                                                                                                          | On                |
-| Moved              | An outcome `moved`                                                                                       | "The list in the topology changed meanwhile, and nothing was written. Send it again."                                                                                                   | On                |
+| Moved              | An outcome `moved`                                                                                       | "The list in the topology changed meanwhile, and nothing was written. Send it again, or open the page again if this comes back."                                                        | On                |
 | Not known          | An outcome `unknown`                                                                                     | "The cluster did not say whether it was written, and the object still has 3. The request may still arrive: look at the object before you send it again." and the message, if any        | On                |
 | Not checked        | G10                                                                                                      | "Not checked with the control plane:" and why. "If it refuses the number, the topology of the Cluster stops, its workers included."                                                     | On                |
 | Look again         | `notice` is there: something changed around the input                                                    | Those of the action, until the next change                                                                                                                                              | On                |
@@ -3666,9 +3667,8 @@ own way:
 - **A mark**, an annotation that is there or not (SPEC-0021). "Changed" reads
   "Somebody set this mark again meanwhile.", "Somebody marked it meanwhile." or
   "Somebody took the mark off meanwhile.", with the button "Use it", and with no
-  button when nothing is left to do. "Moved" reads "The Machine changed
-  meanwhile, and nothing was written. Send it again.", and "Not known" as that
-  of a deletion.
+  button when nothing is left to do. "Moved" begins with "The Machine" in the
+  place of the list, and "Not known" reads as that of a deletion.
 - **A deletion.** "Not known" reads "The cluster did not say whether it was
   done, and the Machine is as it was. The request may still arrive: look at it
   before you send it again." An object of the same name with another uid is
@@ -3986,8 +3986,8 @@ What can hold it:
 | It is drained, with a limit, and an annotation leaves out the wait for its volumes                | "After 10m it stops waiting for the Pods, and goes on."                                                                             |
 | Its volumes are waited for, and it is not drained, or with a limit                                | "The volumes of its Node have to be detached first, with no limit of time: a Pod that stays keeps its own."                         |
 | The same, with a limit for the volumes                                                            | "The volumes of its Node have to be detached first: it waits for 5m at most."                                                       |
-| Its Cluster has "Workload cluster unreachable", and one of the two waits has no limit             | "The workload cluster does not answer: the deletion can wait for as long as that lasts."                                            |
-| The same, and each wait that there is has a limit                                                 | "The workload cluster does not answer: the deletion can wait until these limits are over."                                          |
+| Its Cluster has "Workload cluster unreachable", and a wait, or its end, has no limit of time      | "The workload cluster does not answer: the deletion can wait for as long as that lasts."                                            |
+| The same, and each wait that there is has a limit, and nothing else needs that cluster            | "The workload cluster does not answer: the deletion can wait until these limits are over."                                          |
 | It has hooks that its control plane does not take off; one before the drain only if waited for    | "It waits until somebody takes off:" and the whole keys                                                                             |
 | It, or its Cluster, is paused                                                                     | "It is paused, by itself or with its Cluster: nothing moves until the pause ends."                                                  |
 | Its KubeadmControlPlane alone is paused                                                           | "Its control plane is paused: the deletion stops halfway, with the Pods already moved, until the pause ends."                       |
@@ -4000,6 +4000,10 @@ What can hold it:
 | Its KubeadmControlPlane makes the new one, and waits for an upgrade of the topology               | "Its control plane waits for its upgrade to v1.37.0: no new one is made until that begins."                                         |
 | Its control plane may refuse, by conditions that are not known                                    | "Its control plane may refuse to let it go, with its Pods already moved: whether demo-cp-2 and demo-cp-3 are healthy is not known." |
 | A KubeadmControlPlane owns it, manages etcd and is initialized, and its remediation can be forced | "Force remediation is safer here: the control plane checks its etcd before the Pods are moved, not after."                          |
+
+That its Pods have been moved is said, here and above, only of a Machine whose Node
+is drained first: the same words are there without it for one with no Node, or that is
+marked not to be drained.
 
 ### Marking a Machine
 

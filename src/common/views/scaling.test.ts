@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { CAPTURE, fixtureSet, STATES } from "../../../test/fixture-sets";
-import { withMetadata, withSpec } from "../../../test/status-objects";
+import { withMetadata, withSpec, withStatus } from "../../../test/status-objects";
 import { CONTROL_PLANE, ObjectSet } from "../../../test/status-views";
 import { hostObjects, RESOLVED, sourceOf } from "../../../test/view-sources";
 import { clusterStatusesOf } from "./action-facts";
 import { controlPlaneRowOf, listedControlPlanesOf, StatusMemo } from "./context";
 import { replicasSetBy as controlPlaneSetBy } from "./control-plane-cells";
 import { REPLICAS_MANAGED_BY, replicasSetBy } from "./machine-pool-cells";
-import { ownersOf } from "./objects";
+import { fieldsOf, ownersOf } from "./objects";
 import {
   AUTOSCALER_MAX,
   AUTOSCALER_MIN,
@@ -25,7 +25,15 @@ import type { NewMachineHold } from "./action-facts";
 import type { MachineClusterInput } from "./context";
 import type { ResolvedReference } from "./references";
 import type { ReplicasSetBy } from "./replica-cells";
-import type { OfferedScaling, ScaledControlPlane, ScaledKind, ScaledRow, ScaleFacts, Scaling } from "./scaling";
+import type {
+  OfferedScaling,
+  ScaledControlPlane,
+  ScaledKind,
+  ScaledRow,
+  ScaleFacts,
+  Scaling,
+  ScalingHold,
+} from "./scaling";
 
 // The cases of SPEC-0018, "Tests", U3: who may be scaled, on every object of the fixtures and on copies with one thing
 // changed, and each row of "What the form refuses" and of "What the confirmation says"; the kinds of the workers first,
@@ -108,6 +116,8 @@ function offeredIn(state: string, kind: ScaledKind, name: string, options: Optio
 }
 
 const answerOf = (scaling: Scaling) => (scaling.state === "off" ? scaling.why : scaling.state);
+/** Who else writes the number, as the confirmation says it. */
+const othersOf = (scaling: Scaling) => scalePlanOf(scaling, "7").others;
 /** The same, which tells a number that is written in the topology of the Cluster. */
 const placeOf = (scaling: Scaling) =>
   scaling.state === "offered" && scaling.target.kind === "Cluster" ? "in the topology" : answerOf(scaling);
@@ -144,6 +154,7 @@ const LEFT_UNSET = [
 // What can hold a new Machine back, beside a control plane that is provisioning or upgrading.
 const UPGRADE = { state: "upgrade-waits", to: "v1.37.0" } as const;
 const BEHIND = { state: "versions", own: "v1.36.4", plane: "v1.37.0" } as const;
+const OLDER_VERSION = { ...BEHIND, state: "older-version" } as const;
 
 const REVISIONS_OF = "freelens-capi-without-topology-md-0";
 const controlledSet = SETS.get("without-topology")
@@ -412,13 +423,19 @@ describe("the facts of the confirmation (P7)", () => {
   });
 
   it("say that the number may wait for the resume of the rollouts, as their row does by the counters (F13)", () => {
-    const factsWith = (paused: boolean, of: readonly [string, ScaledKind, string], status: object = {}) =>
+    const factsWith = (
+      paused: boolean,
+      of: readonly [string, ScaledKind, string],
+      status: object = {},
+      metadata: object = {},
+    ) =>
       offeredIn(...of, {
         change: (object) => ({
-          ...withSpec(object, { paused, rollout: { strategy: { type: "OnDelete" } } }),
+          ...withMetadata(withSpec(object, { paused, rollout: { strategy: { type: "OnDelete" } } }), { ...metadata }),
           status: { ...(object as { readonly status?: object }).status, ...status },
         }),
       }).facts;
+    const whole = { annotations: { "cluster.x-k8s.io/paused": "" } };
 
     // None of its 2 Machines is up to date.
     expect(factsWith(true, OFFERED_ON_DELETE)).toEqual({ ...PLAIN, machinesDiffer: true, waitsForResume: true });
@@ -427,6 +444,17 @@ describe("the facts of the confirmation (P7)", () => {
     expect(factsWith(true, OFFERED.MachineDeployment)).toEqual(PLAIN);
     expect(factsWith(true, OFFERED.MachineDeployment, { upToDateReplicas: undefined })).toEqual({
       ...PLAIN,
+      waitsForResume: true,
+    });
+    // Paused whole it does not write them, and they say nothing of its Machines then, as the note does.
+    expect(factsWith(true, OFFERED.MachineDeployment, { upToDateReplicas: undefined }, whole)).toEqual({
+      ...PLAIN,
+      paused: true,
+    });
+    expect(factsWith(true, OFFERED_ON_DELETE, {}, whole)).toEqual({
+      ...PLAIN,
+      paused: true,
+      machinesDiffer: true,
       waitsForResume: true,
     });
   });
@@ -446,6 +474,40 @@ describe("the facts of the confirmation (P7)", () => {
     expect(offeredIn(state, kind, name, { row: { controlPlane } }).facts.controlPlane).toEqual(hold);
     // Nothing in a view that does not read it.
     expect(offeredIn(state, kind, name).facts.controlPlane).toBeUndefined();
+  });
+
+  // The control plane of the fixture is at v1.37.0. None is reported before Cluster API v1.14.
+  it.each<[template: string, reported: readonly string[] | undefined, hold: ScalingHold | undefined]>([
+    ["v1.37.0", ["v1.37.0"], undefined],
+    ["v1.37.0", ["v1.36.4"], OLDER_VERSION],
+    ["v1.37.0", ["v1.36.4", "v1.37.0"], OLDER_VERSION],
+    ["v1.38.0", ["v1.37.0"], undefined],
+    ["v1.38.0", undefined, undefined],
+    // The resume alone brings none.
+    ["v1.36.4", ["v1.36.4"], BEHIND],
+    ["v1.36.4", ["v1.36.4", "v1.37.0"], BEHIND],
+  ])("compare, while its rollouts are paused, no template at %s but its Machines at %j (F12)", (version, of, hold) => {
+    const [state, name] = ["rollout-states", "freelens-capi-rollout-states-paused"];
+    const set = SETS.get(state) as ObjectSet;
+    const [plane] = set.ofKind("KubeadmControlPlane", CONTROL_PLANE);
+    const controlPlane = { object: plane as unknown as KubeObjectData, status: set.statusOf(plane, CAPTURE) };
+    const offered = (spec: object) =>
+      offeredIn(state, "MachineDeployment", name, {
+        change: (object) => {
+          const template = fieldsOf(fieldsOf(object.spec)?.template);
+
+          return withStatus(
+            withSpec(object, { ...spec, template: { ...template, spec: { ...fieldsOf(template?.spec), version } } }),
+            { versions: of?.map((each) => ({ version: each, replicas: 1 })) },
+          );
+        },
+        row: { controlPlane },
+      });
+    const others = { state: "versions", own: version, plane: "v1.37.0" };
+
+    expect(offered({}).facts).toMatchObject({ rolloutPaused: true, controlPlane: hold });
+    // From the resume on, the current MachineSet takes the version of the template.
+    expect(offered({ paused: false }).facts.controlPlane).toEqual(version === "v1.37.0" ? undefined : others);
   });
 
   it.each(Object.values(OFFERED))(
@@ -476,16 +538,19 @@ describe("the facts of the confirmation (P7)", () => {
   it("name every writer, the topology first, then what is outside, then the last manager (G3)", () => {
     const managedFields = [{ manager: "another-tool", time: DELETED, fieldsV1: { "f:spec": { "f:replicas": {} } } }];
     const LAST = "another-tool wrote this number last, and can write it again.";
+    const outside = offeredIn(...LEFT_UNSET[1], {
+      change: (object) => withMetadata(object, { managedFields, annotations: { [REPLICAS_MANAGED_BY]: "a-tool" } }),
+    });
+    const others = [UNSET, "It is marked as set outside Cluster API: a-tool, which can write it again."];
 
-    expect(
-      offeredIn(...LEFT_UNSET[1], {
-        change: (object) => withMetadata(object, { managedFields, annotations: { [REPLICAS_MANAGED_BY]: "a-tool" } }),
-      }).facts.writers,
-    ).toEqual([UNSET, "It is marked as set outside Cluster API: a-tool, which can write it again.", LAST]);
+    expect(othersOf(outside)).toEqual([...others, LAST]);
+    // Of a number that an answer gave, who wrote it is not known: all the others can write it as before.
+    expect(othersOf(scalingFrom(outside, 4))).toEqual(others);
     for (const of of Object.values(OFFERED)) {
-      expect(offeredIn(...of, { change: (object) => withMetadata(object, { managedFields }) }).facts.writers).toEqual([
-        LAST,
-      ]);
+      const offered = offeredIn(...of, { change: (object) => withMetadata(object, { managedFields }) });
+
+      expect(othersOf(offered)).toEqual([LAST]);
+      expect(othersOf(scalingFrom(offered, 4))).toEqual([]);
     }
   });
 
@@ -530,7 +595,7 @@ describe("the plan of a scaling", () => {
   const NOTHING_LEFT = (kind: string) => `Nothing is left of this ${kind}: its workloads have no Node of it to run on.`;
   const ROLLOUT = "A rollout is on, and goes on with the new number.";
   const FEWER = "This can leave fewer Machines available than maxUnavailable allows.";
-  const OLDER = "Machines of its older MachineSets can go before these, whatever is marked.";
+  const OLDER = "With Machines of more than one MachineSet, those of the older ones can go first, whatever is marked.";
   const WAITS = "Its rollouts are paused, with Machines of an older template: it may scale only once they are resumed.";
   const deletedWords = (count: string, order = "Random") =>
     `${count}: first those marked to go first, then those updating in place, then the unhealthy ones, then by the order ${order}.`;
@@ -665,6 +730,21 @@ describe("the plan of a scaling", () => {
     }
   });
 
+  it("says that new Machines wait for the resume in the place of a scaling that is not paused (F12)", () => {
+    const held = { rolloutPaused: true, controlPlane: OLDER_VERSION } as const;
+    const HELD =
+      "It has Machines at v1.36.4 and the control plane is at v1.37.0: new ones can wait until its rollouts are resumed.";
+    const NOT_PAUSED = "Its rollout is paused. Its scaling is not.";
+
+    expect(plan("MachineDeployment", 3, 5, held).then).toEqual(["2 more Machines are created, all together.", HELD]);
+    expect(plan("MachineDeployment", 3, 5, { ...held, controlPlane: BEHIND }).then.slice(2)).toEqual([NOT_PAUSED]);
+    // Going down no Machine is made, and the number waits for nothing.
+    expect(plan("MachineDeployment", 3, 2, held).then).toEqual(
+      plan("MachineDeployment", 3, 2, { rolloutPaused: true }).then,
+    );
+    expect(plan("MachineDeployment", 3, 2, held).then.at(-1)).toBe(NOT_PAUSED);
+  });
+
   it("says first that the number may wait for the resume of the rollouts, up and down, under OnDelete alone (F13)", () => {
     // The fixture with its rollouts paused, under the strategy of the case.
     const then = (type: string, to: number) =>
@@ -689,7 +769,7 @@ describe("the plan of a scaling", () => {
     ]);
   });
 
-  it("says after what is deleted that those of the older MachineSets can go first, while it has some (F12)", () => {
+  it("says after what is deleted that those of the older MachineSets can go first, while it can have some (F12)", () => {
     for (const some of [{ rollingOut: true }, { rolloutPaused: true }, { machinesDiffer: true }] as const) {
       expect(plan("MachineDeployment", 3, 2, some).then.slice(0, 3)).toEqual([
         deletedWords("1 Machine is deleted"),
@@ -958,13 +1038,15 @@ describe("a number that the topology sets (P3, 'Who owns the number')", () => {
       "f:topology": { "f:workers": { "f:machineDeployments": { [`k:{"name":"${name}"}`]: { "f:replicas": {} } } } },
     });
     const writersIn = (...managedFields: object[]) =>
-      offeredIn(...DEPLOYMENT, {
-        change: (object) =>
-          withMetadata(object, { managedFields: [wrote("of-the-object", { "f:replicas": {} })] as never }),
-        cluster: withWorkers("healthy", { machineDeployments: [{ ...MD, replicas: 3 }] }, {
-          managedFields,
-        } as Partial<KubeObject["metadata"]>),
-      }).facts.writers;
+      othersOf(
+        offeredIn(...DEPLOYMENT, {
+          change: (object) =>
+            withMetadata(object, { managedFields: [wrote("of-the-object", { "f:replicas": {} })] as never }),
+          cluster: withWorkers("healthy", { machineDeployments: [{ ...MD, replicas: 3 }] }, {
+            managedFields,
+          } as Partial<KubeObject["metadata"]>),
+        }),
+      );
 
     expect(writersIn(wrote("a-pipeline", entry("md-0")))).toEqual([
       SET("MachineDeployment"),
@@ -1331,13 +1413,13 @@ describe("a control plane (P1 to P8, F16)", () => {
           })
         : ofKubeadm((each) => withMetadata(each, { managedFields: wrote("a-tool", { "f:replicas": {} }) }))(object);
 
-    expect(offeredControlPlane("healthy", { change }).facts.writers).toEqual([
+    expect(othersOf(offeredControlPlane("healthy", { change }))).toEqual([
       SET("KubeadmControlPlane"),
       "a-pipeline wrote this number last, and can write it again.",
     ]);
-    expect(
-      offeredControlPlane("healthy", { change: (object) => change(asking(undefined)(object)) }).facts.writers,
-    ).toEqual([UNSET, "a-tool wrote this number last, and can write it again."]);
+    expect(othersOf(offeredControlPlane("healthy", { change: (object) => change(asking(undefined)(object)) }))).toEqual(
+      [UNSET, "a-tool wrote this number last, and can write it again."],
+    );
   });
 
   it("has the facts that the model gives, the health and the drain of a kubeadm one alone (P7)", () => {

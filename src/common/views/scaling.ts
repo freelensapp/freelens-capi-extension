@@ -15,6 +15,7 @@ import {
   isDoing,
   newMachineHoldOf,
   topologyFactsOf,
+  versionHoldOf,
   writeTargetOf,
 } from "./action-facts";
 import { countIn } from "./cluster-cells";
@@ -22,7 +23,13 @@ import { REPLICAS_MANAGED_BY } from "./machine-pool-cells";
 import { lastManagerOf, lastManagerOfEntry } from "./managed-fields";
 import { annotationOf, countOf, fieldsOf, labelOf, nameOf, namespaceOf, textOf } from "./objects";
 import { isKubeadmControlPlane } from "./references";
-import { AUTOSCALER_MAX, AUTOSCALER_MIN, MACHINE_DEPLOYMENT_WORKERS, MACHINE_POOL_WORKERS } from "./replica-cells";
+import {
+  AUTOSCALER_MAX,
+  AUTOSCALER_MIN,
+  MACHINE_DEPLOYMENT_WORKERS,
+  MACHINE_POOL_WORKERS,
+  reportedVersions,
+} from "./replica-cells";
 import { templateFieldsOf } from "./replica-sections";
 import { heldScalingOf } from "./rollout-pause";
 import { targetOf } from "./upgrading";
@@ -76,6 +83,12 @@ export interface ScaledObject {
   readonly cluster: string | undefined;
 }
 
+/** What holds the new Machines of a scaling back: a check that every one waits for, or that of an older version. */
+export type ScalingHold =
+  | NewMachineHold
+  /** While its rollouts are paused: `own` is of Machines that it has, and the version of its template would pass. */
+  | { readonly state: "older-version"; readonly own: string; readonly plane: string };
+
 /** What "What the confirmation says" reads, each as the model or the object gives it. */
 export interface ScaleFacts {
   readonly unit: CountedUnit;
@@ -88,7 +101,7 @@ export interface ScaleFacts {
   /** Under OnDelete, with its rollouts paused: the number may wait until they are resumed (F13). */
   readonly waitsForResume?: true;
   /** What of the control plane holds new Machines back (F12), of a KubeadmControlPlane its own (F11). */
-  readonly controlPlane: NewMachineHold | undefined;
+  readonly controlPlane: ScalingHold | undefined;
   /** Undefined and 0 are no limit (F14). */
   readonly nodeDrainSeconds: number | undefined;
   readonly deletionOrder: string;
@@ -96,6 +109,8 @@ export interface ScaleFacts {
   readonly bounds: { readonly text: string; readonly min?: number; readonly max?: number } | undefined;
   /** Who else writes the number, each a sentence (G3). */
   readonly writers: readonly string[];
+  /** Who wrote it last, a sentence too: of the number that the view has, and of none that an answer gave since. */
+  readonly lastManager?: string;
   /** Of an object whose number the topology sets, and of it alone. */
   readonly topology?: TopologyFacts;
   /** Of a KubeadmControlPlane: its health, when it is not Healthy. */
@@ -355,38 +370,44 @@ export function goneScaling(scaling: Scaling, kind = scaling.object.kind): Scali
 
 /**
  * The same scaling from the number that an answer of the API server gave, before the view has it (SPEC-0018, "The live
- * value"); `given` is undefined for none.
+ * value"); `given` is undefined for none. Who wrote that one is not known.
  */
 export function scalingFrom(scaling: Scaling, given: FieldPatch["from"] | undefined): Scaling {
   if (given === undefined || scaling.state !== "offered") return scaling;
 
   const { place, ...rest } = scaling;
+  const facts = { ...scaling.facts, lastManager: undefined };
   const from = countOf(given) ?? null;
 
   // A topology that has the number no more does not set it: that of the object is another write (P3).
-  return { ...rest, from, ...(place === undefined || from === null ? {} : { place }) };
+  return { ...rest, from, facts, ...(place === undefined || from === null ? {} : { place }) };
 }
 
 function factsOf(
   object: KubeObjectData,
   { status, setBy, unit, controlPlane }: Pick<ScaledRow, "status" | "setBy" | "unit" | "controlPlane">,
   cluster: KubeObjectData | undefined,
-  writers: readonly string[],
+  writers: Pick<ScaleFacts, "writers" | "lastManager">,
 ): ScaleFacts {
   const spec = fieldsOf(object.spec);
   const machinesDiffer = status.notes.some(({ code }) => code === "machines-differ-from-spec");
-  // By the counters alone: a scaled row does not have its MachineSets.
-  const waitsForResume = heldScalingOf(object, status) !== "no";
+  // Of the status model alone, never of a field read here (SPEC-0018, "What the confirmation says").
+  const paused = isDoing(status, "Paused");
+  const rolloutPaused = isDoing(status, "Rollout paused");
+  // By the counters alone: a scaled row does not have its MachineSets. An object that is paused whole does not write
+  // them, and those of before its last change say nothing of its Machines.
+  const waitsForResume = heldScalingOf(object, status) !== "no" && (machinesDiffer || !paused);
 
   return {
     unit,
-    // Of the status model alone, never of a field read here (SPEC-0018, "What the confirmation says").
-    paused: isDoing(status, "Paused"),
+    paused,
     rollingOut: isDoing(status, "Rolling out"),
-    rolloutPaused: isDoing(status, "Rollout paused"),
+    rolloutPaused,
     ...(machinesDiffer ? { machinesDiffer } : {}),
     ...(waitsForResume ? { waitsForResume } : {}),
-    controlPlane: newMachineHoldOf(cluster, controlPlane, object),
+    controlPlane: rolloutPaused
+      ? pausedHoldOf(cluster, controlPlane, object)
+      : newMachineHoldOf(cluster, controlPlane, object),
     nodeDrainSeconds: templateFieldsOf(spec?.template).nodeDrainTimeoutSeconds,
     deletionOrder: textOf(fieldsOf(spec?.deletion)?.order) || DEFAULT_ORDER,
     bounds:
@@ -397,12 +418,41 @@ function factsOf(
             min: numberIn(annotationOf(object, AUTOSCALER_MIN)),
             max: numberIn(annotationOf(object, AUTOSCALER_MAX)),
           },
-    writers,
+    ...writers,
   };
 }
 
+/**
+ * What holds back the new Machines of a MachineDeployment whose rollouts are paused with Machines of an older template.
+ * No MachineSet is made for the new one then, and the number goes to those that have Machines
+ * (core/reconcilers/machinedeployment/machinedeployment_sync.go:48, 115-221): the checks compare the versions of these,
+ * which its status reports, and not that of its template, which counts from the resume on.
+ */
+function pausedHoldOf(
+  cluster: KubeObjectData | undefined,
+  controlPlane: ReadControlPlane | undefined,
+  object: KubeObjectData,
+): ScalingHold | undefined {
+  const hold = newMachineHoldOf(cluster, controlPlane, object);
+
+  // The checks before that of the versions are the same for every one of them.
+  if (typeof hold === "string" || hold?.state === "upgrade-waits") return hold;
+
+  const older = reportedVersions(fieldsOf(object.status)?.versions)
+    .map(({ version }) => versionHoldOf(cluster, controlPlane, object, version))
+    .find((each) => each !== undefined);
+
+  // With that of the template refused too, the resume alone brings none.
+  return older === undefined ? undefined : (hold ?? { ...older, state: "older-version" });
+}
+
 /** Who else writes the number, the topology first, and `last`, the last manager of the field that is written (G3). */
-function writersOf(object: KubeObjectData, kind: string, setBy: ReplicasSetBy, last: string | undefined): string[] {
+function writersOf(
+  object: KubeObjectData,
+  kind: string,
+  setBy: ReplicasSetBy,
+  last: string | undefined,
+): Pick<ScaleFacts, "writers" | "lastManager"> {
   const writers: string[] = [];
   const outside = kind === "MachinePool" ? annotationOf(object, REPLICAS_MANAGED_BY) : undefined;
 
@@ -414,8 +464,7 @@ function writersOf(object: KubeObjectData, kind: string, setBy: ReplicasSetBy, l
   if (outside !== undefined && outside !== "false") {
     writers.push(outside === "" ? SCALE_WORDS.setOutsideUnnamed : SCALE_WORDS.setOutside(outside));
   }
-  if (last !== undefined) writers.push(SCALE_WORDS.lastManager(last));
-  return writers;
+  return { writers, ...(last === undefined ? {} : { lastManager: SCALE_WORDS.lastManager(last) }) };
 }
 
 /**
@@ -510,12 +559,13 @@ function thenOf(
   const count = Math.abs(more);
   const of = countIn(count, facts.unit);
   const unit = of.slice(`${count} `.length);
+  const hold = more > 0 ? facts.controlPlane : undefined;
   const lines: string[] = [];
 
   if (kind === "MachineDeployment" && facts.waitsForResume) lines.push(SCALE_WORDS.waitsForResume);
   if (controlPlane === "kubeadm") {
     if (more > 0) lines.push(SCALE_WORDS.kubeadmAdds(count, unit));
-    if (more > 0 && facts.controlPlane !== undefined) lines.push(holdLineOf(SCALE_WORDS, facts.controlPlane, kind));
+    if (hold !== undefined) lines.push(scalingHoldLineOf(hold, kind));
     if (more < 0) lines.push(SCALE_WORDS.kubeadmRemoves(count));
     // One that has 2 passes through no 2 on its way.
     if (more < 0 && to === 1) lines.push(count > 1 ? SCALE_WORDS.kubeadmToOne : SCALE_WORDS.kubeadmOneLeft);
@@ -535,7 +585,7 @@ function thenOf(
       if (kind === "MachineDeployment" && hasOlderSets(facts)) lines.push(SCALE_WORDS.olderSetsFirst);
       lines.push(drainWords(facts.nodeDrainSeconds));
     }
-    if (more > 0 && facts.controlPlane !== undefined) lines.push(holdLineOf(SCALE_WORDS, facts.controlPlane, kind));
+    if (hold !== undefined) lines.push(scalingHoldLineOf(hold, kind));
   }
   // The rollout is that of a MachineDeployment alone.
   if (kind === "MachineDeployment" && more < 0 && facts.rollingOut) lines.push(SCALE_WORDS.underMaxUnavailable);
@@ -544,7 +594,10 @@ function thenOf(
   if (facts.paused) lines.push(SCALE_WORDS.paused(kind));
   else {
     if (facts.topology?.paused === true) lines.push(SCALE_WORDS.topologyPaused(kind));
-    if (kind === "MachineDeployment" && facts.rolloutPaused) lines.push(SCALE_WORDS.rolloutPaused);
+    if (kind === "MachineDeployment" && facts.rolloutPaused) {
+      // "Its scaling is not" is no news to a reader who has just read that the new Machines wait for the resume.
+      if (!isOlderVersion(hold)) lines.push(SCALE_WORDS.rolloutPaused);
+    }
     // Of a kubeadm control plane too, whose rollout takes the new number (F11).
     else if ((kind === "MachineDeployment" || controlPlane === "kubeadm") && facts.rollingOut) {
       lines.push(SCALE_WORDS.rollingOut);
@@ -553,7 +606,19 @@ function thenOf(
   return [...lines, ...holdsOf(kind, facts)];
 }
 
-/** Whether it has Machines of more than one MachineSet, whose older ones a MachineDeployment lowers first (F12). */
+function isOlderVersion(
+  hold: ScalingHold | undefined,
+): hold is Extract<ScalingHold, { readonly state: "older-version" }> {
+  return typeof hold === "object" && hold.state === "older-version";
+}
+
+function scalingHoldLineOf(hold: ScalingHold, kind: string): string {
+  return isOlderVersion(hold)
+    ? SCALE_WORDS.olderVersionHolds(hold.own, hold.plane)
+    : holdLineOf(SCALE_WORDS, hold, kind);
+}
+
+/** Whether it can have Machines of more than one MachineSet, whose older ones a MachineDeployment lowers first (F12). */
 function hasOlderSets({ rollingOut, rolloutPaused, machinesDiffer }: ScaleFacts): boolean {
   return rollingOut || rolloutPaused || machinesDiffer === true;
 }
@@ -569,13 +634,15 @@ function holdsOf(kind: string, { topology, health }: ScaleFacts): string[] {
   ];
 }
 
-function othersOf({ writers, bounds }: ScaleFacts, to: number | undefined): string[] {
-  if (bounds === undefined) return [...writers];
+function othersOf({ writers, lastManager, bounds }: ScaleFacts, to: number | undefined): string[] {
+  const others = lastManager === undefined ? [...writers] : [...writers, lastManager];
+
+  if (bounds === undefined) return others;
 
   const words = SCALE_WORDS.autoscaler(bounds.text);
   const isOutside = to !== undefined && (to < (bounds.min ?? 0) || to > (bounds.max ?? MOST));
 
-  return [...writers, isOutside ? `${words} ${SCALE_WORDS.outsideBounds(to)}` : words];
+  return [...others, isOutside ? `${words} ${SCALE_WORDS.outsideBounds(to)}` : words];
 }
 
 /** The number that a text writes in digits alone. */

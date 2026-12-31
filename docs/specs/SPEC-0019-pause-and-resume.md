@@ -721,6 +721,10 @@ the sources at both releases, and not by the maintainer:
 - **Left as it was**: a MachineDeployment made with its rollouts paused has no
   MachineSet, and gets none before the resume under either strategy
   (`machinedeployment/machinedeployment_rollout_planner.go:184-187`). Under
-  `RollingUpdate` its row says all the same that it still scales.
+  `RollingUpdate` its row says all the same that it still scales. So does, under
+  `OnDelete`, the row of one whose `spec.rollout.after` has passed during the
+  pause, until the controller looks at the object again, 10 minutes later at most
+  by default: a higher number then waits for the resume, and neither the row nor
+  the confirmation of Scale says it.
 - **None of it was seen on a cluster**, and no session has these states: the unit
   cases hold them.

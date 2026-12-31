@@ -108,6 +108,8 @@ export interface RestartFacts {
   readonly nodeDrainSeconds: number | undefined;
   /** Who else writes the date, each a sentence (G3). */
   readonly writers: readonly string[];
+  /** Who wrote it last, a sentence too: of the date that the view has, and of none that an answer gave since. */
+  readonly lastManager?: string;
   /** Of an object whose date the topology sets, and of it alone. */
   readonly topology?: TopologyFacts;
 }
@@ -370,7 +372,7 @@ export function restartOf(
 /**
  * The same restart from the date that an answer of the API server gave, before the view has it (SPEC-0018, "The live
  * value"); `given` is undefined for none, and `now` is by the clock of the API server. One that is ahead turns the
- * button off (P4), and the Machines are counted by it (P5).
+ * button off (P4), and the Machines are counted by it (P5). Who wrote that one is not known.
  */
 export function restartFrom(restart: Restart, given: FieldPatch["from"] | undefined, now: number): Restart {
   if (given === undefined || restart.state === "off") return restart;
@@ -384,7 +386,7 @@ export function restartFrom(restart: Restart, given: FieldPatch["from"] | undefi
   }
 
   const own = place === undefined ? from : rest.own;
-  const facts = { ...rest.facts, ...countsOf(counted, own, from, now) };
+  const facts = { ...rest.facts, ...countsOf(counted, own, from, now), lastManager: undefined };
 
   // A topology that has the date no more does not set it: that of the object is another write (P2).
   return { ...rest, from, facts, own, ...(place === undefined || from === null ? {} : { place }) };
@@ -476,8 +478,8 @@ function factsOf(
     writers: [
       ...(setBy.by === "topology" ? [RESTART_WORDS.setByTopology(kind)] : []),
       ...(setBy.by === "unset-topology" ? [RESTART_WORDS.unsetByTopology] : []),
-      ...(last === undefined ? [] : [RESTART_WORDS.lastManager(last)]),
     ],
+    ...(last === undefined ? {} : { lastManager: RESTART_WORDS.lastManager(last) }),
   };
 }
 
@@ -580,7 +582,7 @@ export function restartPlanOf(restart: Restart, clock: "server" | "computer", op
       ...(facts.controlPlane === undefined ? [] : [holdLineOf(SCALE_WORDS, facts.controlPlane, kind)]),
       ...(facts.health === undefined ? [] : [RESTART_WORDS.controlPlaneHealth(facts.health)]),
     ],
-    others: facts.writers,
+    others: facts.lastManager === undefined ? facts.writers : [...facts.writers, facts.lastManager],
     othersTitle: RESTART_WORDS.writers,
     notUndone: [onDelete ? RESTART_WORDS.notUndoneOnDelete : RESTART_WORDS.notUndone],
     ...(isNameTyped(kind, facts) ? { typedName: name } : {}),

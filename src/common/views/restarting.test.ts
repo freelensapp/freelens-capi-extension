@@ -613,11 +613,18 @@ describe.each(KINDS)("the restart of a %s (P1, P2)", (kind) => {
       { manager: "clusterctl", time: DATE, fieldsV1: { "f:spec": { "f:rollout": { "f:after": {} } } } },
     ];
 
+    const unset = "The topology of the Cluster does not set this date, and does not put it back.";
+    const opened = restart(kind, {
+      spec: dated(DATE),
+      metadata: { managedFields },
+      row: { setBy: { by: "unset-topology" } },
+    });
+    const othersFrom = (given?: string | null) => restartPlanOf(restartFrom(opened, given, NOW), "server").others;
+
     expect(planOf(kind).others).toEqual([]);
-    expect(planOf(kind, { metadata: { managedFields }, row: { setBy: { by: "unset-topology" } } }).others).toEqual([
-      "The topology of the Cluster does not set this date, and does not put it back.",
-      "clusterctl wrote this date last, and can write it again.",
-    ]);
+    expect(othersFrom()).toEqual([unset, "clusterctl wrote this date last, and can write it again."]);
+    // Who wrote the date that an answer gave is not known: it is not the one of the date that the view has.
+    for (const given of [at(NOW - 30 * SECOND), null]) expect(othersFrom(given)).toEqual([unset]);
   });
 
   it("says what is not undone, and what was asked, with the Machines that are not deleting", () => {
@@ -873,15 +880,19 @@ describe.each(KINDS)("the restart of a %s whose date the topology sets (P2, G2)"
     const ofObject = [{ manager: "clusterctl", time: DATE, fieldsV1: { "f:spec": fields } }];
     const topology = `The topology of the Cluster sets this date, so it is written there, and the topology gives it to the ${kind}.`;
 
-    expect(
-      planOf(
-        kind,
-        owned(kind, {
-          cluster: topologyOf(kind, dated(DATE), { managedFields }),
-          metadata: { managedFields: ofObject },
-        }),
-      ).others,
-    ).toEqual([topology, "a-pipeline wrote this date last, and can write it again."]);
+    const opened = restart(
+      kind,
+      owned(kind, {
+        cluster: topologyOf(kind, dated(DATE), { managedFields }),
+        metadata: { managedFields: ofObject },
+      }),
+    );
+
+    expect(restartPlanOf(opened, "server").others).toEqual([
+      topology,
+      "a-pipeline wrote this date last, and can write it again.",
+    ]);
+    expect(restartPlanOf(restartFrom(opened, at(NOW - 30 * SECOND), NOW), "server").others).toEqual([topology]);
     expect(planOf(kind, owned(kind, { metadata: { managedFields: ofObject } })).others).toEqual([topology]);
   });
 

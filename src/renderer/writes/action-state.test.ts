@@ -226,7 +226,8 @@ describe("the state of the confirmation (SPEC-0018, the table of its states)", (
       known({ standing: MOVED }),
       {
         name: "moved",
-        words: "The list in the topology changed meanwhile, and nothing was written. Send it again.",
+        words:
+          "The list in the topology changed meanwhile, and nothing was written. Send it again, or open the page again if this comes back.",
         on: true,
       },
     ],

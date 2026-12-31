@@ -352,7 +352,7 @@ describe("a write (SPEC-0018, G1, G7)", () => {
     [
       "moved",
       { state: "moved" },
-      "The list in the topology changed meanwhile, and nothing was written. Send it again.",
+      "The list in the topology changed meanwhile, and nothing was written. Send it again, or open the page again if this comes back.",
     ],
     [
       "moved",
@@ -398,7 +398,7 @@ describe("a write (SPEC-0018, G1, G7)", () => {
     await sendFive({ state: "moved" });
     expect([stateName(), said().textContent, confirm().disabled]).toEqual([
       "moved",
-      "The list in the topology changed meanwhile, and nothing was written. Send it again.",
+      "The list in the topology changed meanwhile, and nothing was written. Send it again, or open the page again if this comes back.",
       false,
     ]);
     expect(host.notifications).toEqual([]);
@@ -771,7 +771,7 @@ describe("closed while the write is in flight (SPEC-0018, G7)", () => {
       "moved",
       { state: "moved" },
       "info",
-      "Scale MachineDeployment md-0: The list in the topology changed meanwhile, and nothing was written. Send it again.",
+      "Scale MachineDeployment md-0: The list in the topology changed meanwhile, and nothing was written. Send it again, or open the page again if this comes back.",
     ],
     ["gone", { state: "gone" }, "info", "Scale MachineDeployment md-0: The MachineDeployment is not there any more."],
     [

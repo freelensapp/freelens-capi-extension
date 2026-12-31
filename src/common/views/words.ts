@@ -92,7 +92,9 @@ export const MACHINE_ACTION_WORDS = {
   last: "It is the last control plane Machine: the workload cluster would be lost with it. To remove the cluster, delete the Cluster.",
   anotherGoing: (name: string) =>
     `${name}, of the same control plane, is being deleted. Wait until it is replaced: one at a time.`,
-  halfway: (why: string) => `The deletion would stop halfway, with its Pods already moved: ${why}`,
+  // `isDrained`, here and below: its Pods are moved first, so they have been by then.
+  halfway: (why: string, isDrained: boolean) =>
+    `The deletion would stop halfway${isDrained ? ", with its Pods already moved" : ""}: ${why}`,
   etcdWouldLack: (healthy: number, members: number, needed: number, names: string) =>
     `etcd, the database of the control plane, would have ${healthy} healthy of ${members} ${members === 1 ? "member" : "members"}, and needs ${needed}. Not healthy: ${names}.`,
   noOtherHealthy: (names: string) => `no other Machine of the control plane is healthy: ${names}.`,
@@ -133,8 +135,8 @@ export const MACHINE_ACTION_WORDS = {
   unreachableLimited: "The workload cluster does not answer: the deletion can wait until these limits are over.",
   hooks: (keys: string) => `It waits until somebody takes off: ${keys}.`,
   paused: "It is paused, by itself or with its Cluster: nothing moves until the pause ends.",
-  controlPlanePaused:
-    "Its control plane is paused: the deletion stops halfway, with the Pods already moved, until the pause ends.",
+  controlPlanePaused: (isDrained: boolean) =>
+    `Its control plane is paused: the deletion stops halfway${isDrained ? ", with the Pods already moved," : ""} until the pause ends.`,
   machineSetPaused: "Its MachineSet is paused: no new one is made until the pause ends.",
   // Of the MachineDeployment that makes the new one in the place of its MachineSet.
   deploymentPaused: "Its MachineDeployment is paused: no new one is made until the pause ends.",
@@ -146,8 +148,8 @@ export const MACHINE_ACTION_WORDS = {
     `Its ${kind} is at ${own} and the control plane at ${plane}: the new one can wait until they are the same.`,
   kubeadmWaits: (version: string) =>
     `Its control plane waits for its upgrade to ${version}: no new one is made until that begins.`,
-  mayRefuse: (names: string, count: number) =>
-    `Its control plane may refuse to let it go, with its Pods already moved: whether ${names} ${count === 1 ? "is" : "are"} healthy is not known.`,
+  mayRefuse: (names: string, count: number, isDrained: boolean) =>
+    `Its control plane may refuse to let it go${isDrained ? ", with its Pods already moved" : ""}: whether ${names} ${count === 1 ? "is" : "are"} healthy is not known.`,
   notUndone: "A deletion cannot be stopped once it has begun.",
   // The notification (G7).
   accepted: (name: string) => `Asked to delete Machine ${name}. Its details show how far it is.`,
@@ -495,7 +497,8 @@ export const SCALE_WORDS = {
   deleted: (count: number, unit: string, order: string) =>
     `${count === 1 ? `1 ${unit} is deleted` : `${count} ${unit} are deleted, all together`}: first those marked to go first, then those updating in place, then the unhealthy ones, then by the order ${order}.`,
   // That order is the one of a MachineSet: which of them loses its Machines comes before it (F12).
-  olderSetsFirst: "Machines of its older MachineSets can go before these, whatever is marked.",
+  olderSetsFirst:
+    "With Machines of more than one MachineSet, those of the older ones can go first, whatever is marked.",
   poolAdds: (of: string) => `The infrastructure provider adds ${of}.`,
   poolRemoves: (of: string) => `The infrastructure provider removes ${of}, and chooses which.`,
   drained: (limit: string) => `The Node of each is drained first, for ${limit} at most.`,
@@ -505,6 +508,9 @@ export const SCALE_WORDS = {
     `The control plane waits for its upgrade to ${version}: new Machines can wait until it is done.`,
   versionsHold: (own: string, plane: string) =>
     `It is at ${own} and the control plane at ${plane}: new Machines can wait until they are the same.`,
+  // In its place while its rollouts are paused, of the version that its Machines have and its template does not.
+  olderVersionHolds: (own: string, plane: string) =>
+    `It has Machines at ${own} and the control plane is at ${plane}: new ones can wait until its rollouts are resumed.`,
   underMaxUnavailable: "This can leave fewer Machines available than maxUnavailable allows.",
   nothingLeft: (kind: string) => `Nothing is left of this ${kind}: its workloads have no Node of it to run on.`,
   paused: (kind: string) =>
