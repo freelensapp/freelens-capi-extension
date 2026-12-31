@@ -2,17 +2,21 @@ import { describe, expect, it } from "vitest";
 import {
   addedValuesOf,
   areVariablesChecked,
+  inputFor,
   isVariableSet,
   NOT_SET,
+  severalLinesOf,
+  textFor,
   topologyVariablesOf,
   variableFieldsOf,
   variablePathOf,
   variableProblemsOf,
   withJson,
+  withText,
 } from "./variable-schemas";
 
 import type { KubeObjectData } from "../status/index";
-import type { VariableField, VariableInput } from "./variable-schemas";
+import type { ValueField, VariableField, VariableInput } from "./variable-schemas";
 
 // The variables of a class in the form that creates a Cluster (SPEC-0024, U2: P4 to P7, P10). A class here has what its
 // status says of each variable, as the project writes it: the definitions sorted by name, each with its schema.
@@ -50,12 +54,16 @@ function fieldOf(schema: unknown, required = false): VariableField {
   return variableFieldsOf(classWith([{ name: "one", required, schema }]))[0];
 }
 
-const typed = (text: string): VariableInput => ({ ...NOT_SET, text });
-const typedJson = (text: string): VariableInput => ({ ...NOT_SET, asJson: true, text });
+type Form = ValueField["form"];
+
+const typed = (text: string, form: Form = "text"): VariableInput => ({ ...NOT_SET, form, text });
+const typedJson = (text: string): VariableInput => ({ ...typed(text, "json"), asJson: true });
+// The members of `NETWORK`, each typed in the field that it has there.
+const FORMS: Readonly<Record<string, Form>> = { mtu: "number", debug: "choice" };
 const typedMembers = (members: Record<string, string>): VariableInput => ({
   ...NOT_SET,
   isSet: true,
-  members: new Map(Object.entries(members)),
+  members: new Map(Object.entries(members).map(([name, text]) => [name, { form: FORMS[name] ?? "text", text }])),
 });
 const wordsOf = (field: VariableField, input: VariableInput) =>
   variableProblemsOf([field], new Map([["one", input]])).map(({ words }) => words);
@@ -365,10 +373,10 @@ describe("not set, empty and the default (P6, F11)", () => {
       topologyVariablesOf(
         fields,
         new Map([
-          ["a", typed("1")],
-          ["gone", typed("9")],
-          ["b", typed(" ")],
-          ["c", typed("3")],
+          ["a", typed("1", "number")],
+          ["gone", typed("9", "number")],
+          ["b", typed(" ", "number")],
+          ["c", typed("3", "number")],
         ]),
       ),
     ).toEqual({
@@ -382,14 +390,27 @@ describe("not set, empty and the default (P6, F11)", () => {
   it("send each value with its type", () => {
     expect(sentOf(fieldOf(STRING), typed("7"))).toEqual(["7"]);
     expect(sentOf(fieldOf(STRING), typed(" "))).toEqual([" "]);
-    expect(sentOf(fieldOf(INTEGER), typed(" 7 "))).toEqual([7]);
-    expect(sentOf(fieldOf({ type: "boolean" }), typed("false"))).toEqual([false]);
-    expect(sentOf(fieldOf({ type: "string", enum: ["1"] }), typed('"1"'))).toEqual(["1"]);
-    expect(sentOf(fieldOf({ type: "string", enum: [1, null] }), typed("null"))).toEqual([null]);
-    expect(sentOf(fieldOf({ type: "array" }), typed('["a", 1]'))).toEqual([["a", 1]]);
-    expect(sentOf(fieldOf({ type: "array" }), typed("null"))).toEqual([null]);
+    expect(sentOf(fieldOf(INTEGER), typed(" 7 ", "number"))).toEqual([7]);
+    expect(sentOf(fieldOf({ type: "boolean" }), typed("false", "choice"))).toEqual([false]);
+    expect(sentOf(fieldOf({ type: "string", enum: ["1"] }), typed('"1"', "choice"))).toEqual(["1"]);
+    expect(sentOf(fieldOf({ type: "string", enum: [1, null] }), typed("null", "choice"))).toEqual([null]);
+    expect(sentOf(fieldOf({ type: "array" }), typed('["a", 1]', "json"))).toEqual([["a", 1]]);
+    expect(sentOf(fieldOf({ type: "array" }), typed("null", "json"))).toEqual([null]);
     expect(sentOf(fieldOf(STRING), typedJson('""'))).toEqual([""]);
     expect(sentOf(fieldOf(STRING), typedJson(" "))).toBeUndefined();
+  });
+
+  it.each([
+    ["a no-break space", "42\u00a0"],
+    ["a thin space", "\u200942"],
+    ["a byte order mark", "\ufeff42 "],
+  ])("send a number that was copied with %s, a blank that JSON does not know", (_what, text) => {
+    const field = fieldOf(INTEGER);
+
+    expect(sentOf(field, typed(text, "number"))).toEqual([42]);
+    expect(withJson(field, typed(text, "number"), true)).toEqual(typedJson("42"));
+    // Nothing else would tell of a member that the class does not require.
+    expect(sentOf(fieldOf(NETWORK), typedMembers({ mtu: text }))).toEqual([{ mtu: 42 }]);
   });
 
   it("send an object with the members that are set alone, {} with none, and nothing while its box is clear", () => {
@@ -403,16 +424,16 @@ describe("not set, empty and the default (P6, F11)", () => {
 
   it("give a 0 for a -0, at any depth, as the request writes it", () => {
     // `toEqual` tells one from the other.
-    expect(sentOf(fieldOf(INTEGER), typed("-0"))).toEqual([0]);
-    expect(sentOf(fieldOf({ type: "array" }), typed('[-0,{"a":-0.0}]'))).toEqual([[0, { a: 0 }]]);
+    expect(sentOf(fieldOf(INTEGER), typed("-0", "number"))).toEqual([0]);
+    expect(sentOf(fieldOf({ type: "array" }), typed('[-0,{"a":-0.0}]', "json"))).toEqual([[0, { a: 0 }]]);
   });
 
   it("give a value that the form refuses as it was typed, for the object beside the form", () => {
-    expect(sentOf(fieldOf(INTEGER), typed("ten"))).toEqual(["ten"]);
-    expect(sentOf(fieldOf(INTEGER), typed("9007199254740993"))).toEqual(["9007199254740993"]);
-    expect(sentOf(fieldOf({ type: "array" }), typed("[9007199254740993]"))).toEqual(["[9007199254740993]"]);
-    expect(sentOf(fieldOf({ type: "array" }), typed("[1,"))).toEqual(["[1,"]);
-    expect(sentOf(fieldOf({ type: "boolean" }), typed("yes"))).toEqual(["yes"]);
+    expect(sentOf(fieldOf(INTEGER), typed("ten", "number"))).toEqual(["ten"]);
+    expect(sentOf(fieldOf(INTEGER), typed("9007199254740993", "number"))).toEqual(["9007199254740993"]);
+    expect(sentOf(fieldOf({ type: "array" }), typed("[9007199254740993]", "json"))).toEqual(["[9007199254740993]"]);
+    expect(sentOf(fieldOf({ type: "array" }), typed("[1,", "json"))).toEqual(["[1,"]);
+    expect(sentOf(fieldOf({ type: "boolean" }), typed("yes", "choice"))).toEqual(["yes"]);
   });
 
   it("count a variable as set by what is sent of it", () => {
@@ -460,7 +481,7 @@ describe("what the form refuses in a variable (P7, F12)", () => {
     [INTEGER, "1e400", [TOO_LARGE]],
     [{ type: "number" }, "9007199254740993", [TOO_LARGE]],
   ])("is, of the number of %j typed as %s, %j", (schema, text, words) => {
-    expect(wordsOf(fieldOf(schema), typed(text))).toEqual(words);
+    expect(wordsOf(fieldOf(schema), typed(text, "number"))).toEqual(words);
   });
 
   it("is a length out of its limits, which counts a character beyond 16 bits once", () => {
@@ -492,7 +513,7 @@ describe("what the form refuses in a variable (P7, F12)", () => {
     ["[1e400]", [TOO_LARGE]],
     ['["9007199254740993", 1.5]', []],
   ])("is, of the JSON %s, %j", (text, words) => {
-    expect(wordsOf(fieldOf({ type: "array" }), typed(text))).toEqual(words);
+    expect(wordsOf(fieldOf({ type: "array" }), typed(text, "json"))).toEqual(words);
     expect(wordsOf(fieldOf(RANGE), typedJson(text))).toEqual(words);
   });
 
@@ -500,12 +521,14 @@ describe("what the form refuses in a variable (P7, F12)", () => {
     expect(wordsOf(fieldOf(RANGE), typedJson("5"))).toEqual([]);
   });
 
-  it("is a choice that is none of its entries, typed for a class that had another field of the name (P4)", () => {
+  it("is a choice that is none of its entries, chosen for a class that had another one of the name (P4)", () => {
     const field = fieldOf({ type: "string", enum: ["a"] });
 
-    expect(wordsOf(field, typed("a"))).toEqual(["Choose one of its values."]);
-    expect(wordsOf(field, typed('"a"'))).toEqual([]);
-    expect(wordsOf(fieldOf({ type: "integer", enum: [2 ** 53] }), typed("9007199254740992"))).toEqual([TOO_LARGE]);
+    expect(wordsOf(field, typed('"b"', "choice"))).toEqual(["Choose one of its values."]);
+    expect(wordsOf(field, typed('"a"', "choice"))).toEqual([]);
+    expect(wordsOf(fieldOf({ type: "integer", enum: [2 ** 53] }), typed("9007199254740992", "choice"))).toEqual([
+      TOO_LARGE,
+    ]);
   });
 
   it("is a member of an object that is set, each at its place", () => {
@@ -518,6 +541,9 @@ describe("what the form refuses in a variable (P7, F12)", () => {
       { variable: "one", member: "mtu", words: "At least 500.", isMissing: false },
     ]);
     expect(problemsOf(typedMembers({ cidr: "10.0.0.0/8" }))).toEqual([]);
+    expect(problemsOf(typedMembers({ cidr: "10.0.0.0/8", mtu: "ten" }))).toEqual([
+      { variable: "one", member: "mtu", words: "Write a whole number. At least 500.", isMissing: false },
+    ]);
     expect(variableProblemsOf([fieldOf(NETWORK, true)], new Map())).toMatchObject([
       { member: "cidr", isMissing: true },
     ]);
@@ -536,9 +562,9 @@ describe("what the form refuses in a variable (P7, F12)", () => {
       variableProblemsOf(
         fields,
         new Map([
-          ["max", typed("5")],
-          ["zones", typed("  ")],
-          ["gone", typed("[")],
+          ["max", typed("5", "number")],
+          ["zones", typed("  ", "json")],
+          ["gone", typed("[", "json")],
         ]),
       ),
     ).toEqual([
@@ -552,9 +578,9 @@ describe("what the form refuses in a variable (P7, F12)", () => {
 describe('"as JSON", there and back', () => {
   it.each([
     ["a text", STRING, typed('a "b"'), '"a \\"b\\""'],
-    ["a number", INTEGER, typed("12"), "12"],
-    ["true and false", { type: "boolean" }, typed("false"), "false"],
-    ["an entry", { type: "string", enum: ["1", "2"] }, typed('"2"'), '"2"'],
+    ["a number", INTEGER, typed("12", "number"), "12"],
+    ["true and false", { type: "boolean" }, typed("false", "choice"), "false"],
+    ["an entry", { type: "string", enum: ["1", "2"] }, typed('"2"', "choice"), '"2"'],
     ["an object", NETWORK, typedMembers({ cidr: "a", mtu: "9", debug: "true" }), undefined],
     ["an empty object", NETWORK, typedMembers({}), "{}"],
     ["what is not set", STRING, NOT_SET, ""],
@@ -569,8 +595,8 @@ describe('"as JSON", there and back', () => {
   });
 
   it("keeps what is no number yet, as it was typed", () => {
-    expect(withJson(fieldOf(INTEGER), typed("12a"), true).text).toBe("12a");
-    expect(withJson(fieldOf(INTEGER), typed("9007199254740993"), true).text).toBe("9007199254740993");
+    expect(withJson(fieldOf(INTEGER), typed("12a", "number"), true).text).toBe("12a");
+    expect(withJson(fieldOf(INTEGER), typed("9007199254740993", "number"), true).text).toBe("9007199254740993");
     expect(JSON.parse(withJson(fieldOf(NETWORK), typedMembers({ mtu: "9007199254740993" }), true).text)).toEqual({
       mtu: "9007199254740993",
     });
@@ -596,10 +622,169 @@ describe('"as JSON", there and back', () => {
   });
 
   it("changes nothing where it is so already, nor for a schema that takes JSON", () => {
-    const input = typed("[1]");
+    const input = typed("[1]", "json");
 
     expect(withJson(fieldOf(STRING), input, false)).toBe(input);
     expect(withJson(fieldOf({ type: "array" }), input, true)).toBe(input);
+  });
+});
+
+describe("what was typed for a class that had another field of the name (P4)", () => {
+  const CHOICE = { type: "string", enum: ["eu", "us"] };
+  const LIST = { type: "array" };
+  const MAP = { type: "object", additionalProperties: STRING };
+  // The same text, typed for a member of an object.
+  const inPart = (schema: unknown, own: { form: Form; text: string }) =>
+    sentOf(fieldOf({ type: "object", properties: { part: schema } }), {
+      ...NOT_SET,
+      isSet: true,
+      members: new Map([["part", own]]),
+    });
+
+  it.each<[string, Form, string, object, string, unknown]>([
+    ["an entry in a text", "choice", '"eu"', STRING, "eu", "eu"],
+    ["a number of a choice in a text", "choice", "3", STRING, "3", "3"],
+    ["true in a text", "choice", "true", STRING, "true", "true"],
+    ["an entry in a number", "choice", "3", INTEGER, "3", 3],
+    ["an entry in JSON", "choice", '"eu"', LIST, '"eu"', "eu"],
+    ["a text in a choice, by its value", "text", "eu", CHOICE, '"eu"', "eu"],
+    ["a text in a choice, by its JSON", "text", "3", { ...INTEGER, enum: [1, 3] }, "3", 3],
+    ["a text in a choice, by its value first", "text", "3", { ...STRING, enum: [3, "3"] }, '"3"', "3"],
+    ["a text in a choice of true and false", "text", "true", { type: "boolean" }, "true", true],
+    ["a text between quotes in a choice", "text", '"eu"', CHOICE, '"eu"', "eu"],
+    ["a text in JSON", "text", "12", LIST, '"12"', "12"],
+    ["a text of digits in a number", "text", " 12 ", INTEGER, "12", 12],
+    ["a number in a text, by its digits", "number", " 1.30 ", STRING, "1.30", "1.30"],
+    ["a number in JSON", "number", " 12 ", LIST, "12", 12],
+    ["a number in a choice", "number", "3", { ...INTEGER, enum: [1, 3] }, "3", 3],
+    ["a number in a choice of texts", "number", "3", { ...STRING, enum: ["1", "3"] }, '"3"', "3"],
+    ["a text of JSON in a text", "json", ' "a b" ', STRING, "a b", "a b"],
+    [
+      "a number of JSON in a text, by its digits",
+      "json",
+      " 9007199254740993 ",
+      STRING,
+      "9007199254740993",
+      "9007199254740993",
+    ],
+    ["a number of JSON in a number", "json", " 12 ", INTEGER, "12", 12],
+    ["a text of JSON in a choice", "json", '"eu"', CHOICE, '"eu"', "eu"],
+    ["null in a choice that has it", "json", "null", { ...STRING, enum: ["eu", null] }, "null", null],
+  ])("is kept by its value: %s", (_what, form, text, schema, shown, value) => {
+    const field = fieldOf(schema, true);
+    const input = typed(text, form);
+
+    expect(sentOf(field, input)).toEqual([value]);
+    expect(wordsOf(field, input)).toEqual([]);
+    expect(isVariableSet(field, input)).toBe(true);
+    expect(inputFor(field, input)).toEqual(typed(shown, field.value?.form));
+    expect(inPart(schema, { form, text })).toEqual([{ part: value }]);
+  });
+
+  it.each<[string, Form, string, object]>([
+    ["a list in a text", "json", '["eu"]', STRING],
+    ["a list in a number", "json", "[3]", INTEGER],
+    ["a list in a choice", "json", '["eu"]', CHOICE],
+    ["an object in a text", "json", '{"a": 1}', STRING],
+    ["null in a text", "json", "null", STRING],
+    ["what is no JSON in a text", "json", "[1,", STRING],
+    ["what is no JSON in a choice", "json", "eu", CHOICE],
+    ["an empty text in a field that is not set with it", "choice", '""', STRING],
+    ["a text of two lines in a field of one", "json", '"a\\nb"', STRING],
+    ["a word in a number", "text", "ten", INTEGER],
+    ["true in a number", "choice", "true", INTEGER],
+    ["a text that is no entry", "text", "mars", CHOICE],
+    ["a number that is no entry", "number", "3", CHOICE],
+  ])("is not filled where it has no place: %s", (_what, form, text, schema) => {
+    const field = fieldOf(schema, true);
+    const input = typed(text, form);
+
+    expect(sentOf(field, input)).toBeUndefined();
+    expect(wordsOf(field, input)).toEqual(["The class requires it."]);
+    expect(isVariableSet(field, input)).toBe(false);
+    expect(inputFor(field, input)).toEqual(typed("", field.value?.form));
+    expect(withJson(field, input, true)).toEqual(typedJson(""));
+    expect(inPart(schema, { form, text })).toEqual([{}]);
+  });
+
+  it("is the same input where nothing differs, and one that the user turned into JSON stays JSON", () => {
+    const inputs: [VariableField, VariableInput][] = [
+      [fieldOf(STRING), typed("a")],
+      [fieldOf(NETWORK), typedMembers({ mtu: "9" })],
+      [fieldOf(NETWORK), NOT_SET],
+      [fieldOf(INTEGER), typedJson('["a"]')],
+      [fieldOf(NETWORK), typedJson('{"mtu": 9}')],
+    ];
+
+    for (const [field, input] of inputs) expect(inputFor(field, input)).toBe(input);
+    expect(textFor(fieldOf(INTEGER).json, undefined)).toBe("");
+  });
+
+  it("is, of an object that was typed as fields, its JSON, and nothing in a field of one value", () => {
+    const input = typedMembers({ cidr: "10.0.0.0/8", mtu: "1400", debug: "", gone: "x" });
+
+    expect(sentOf(fieldOf(MAP), input)).toEqual([{ cidr: "10.0.0.0/8", mtu: 1400, gone: "x" }]);
+    expect(sentOf(fieldOf(MAP), typedMembers({}))).toEqual([{}]);
+    // Its box is clear.
+    expect(sentOf(fieldOf(MAP), { ...input, isSet: false })).toBeUndefined();
+    for (const schema of [STRING, INTEGER, CHOICE]) {
+      expect(isVariableSet(fieldOf(schema), input)).toBe(false);
+      expect(wordsOf(fieldOf(schema, true), input)).toEqual(["The class requires it."]);
+    }
+  });
+
+  it("is, of an object that was typed as JSON, the fields of its members, each where it has a place", () => {
+    const field = fieldOf(NETWORK);
+    const input = typed('{"cidr": "10.0.0.0/8", "mtu": "1400", "debug": "no", "vlan": 3}', "json");
+
+    expect(isVariableSet(field, input)).toBe(true);
+    expect(sentOf(field, input)).toEqual([{ cidr: "10.0.0.0/8", mtu: 1400 }]);
+    expect(wordsOf(field, input)).toEqual([]);
+    expect(wordsOf(field, typed('{"mtu": 9}', "json"))).toEqual(["The class requires it.", "At least 500."]);
+    expect(withJson(field, input, true).text).toBe('{\n  "cidr": "10.0.0.0/8",\n  "mtu": 1400\n}');
+  });
+
+  it.each<[string, Form]>([
+    ["[]", "json"],
+    ["{", "json"],
+    ['{"mtu": 9007199254740993}', "json"],
+    ['{"mtu": 9}', "text"],
+    ['"eu"', "choice"],
+    ["3", "number"],
+  ])("is no object from %s, typed as %s", (text, form) => {
+    expect(isVariableSet(fieldOf(NETWORK), typed(text, form))).toBe(false);
+    expect(sentOf(fieldOf(NETWORK, true), typed(text, form))).toEqual([{}]);
+  });
+
+  it("is there again for the first class, and so are the members that had no place in the other", () => {
+    const [list, network] = [fieldOf(LIST), fieldOf(NETWORK)];
+    const input = typed('{"cidr": "a", "vlan": 3, "debug": null}', "json");
+    const [cidr] = network.members ?? [];
+
+    expect(sentOf(network, input)).toEqual([{ cidr: "a" }]);
+    expect(sentOf(list, input)).toEqual([{ cidr: "a", vlan: 3, debug: null }]);
+
+    const next = withText(inputFor(network, input), cidr, "b", "cidr");
+
+    expect(sentOf(network, next)).toEqual([{ cidr: "b" }]);
+    expect(sentOf(list, next)).toEqual([{ cidr: "b", vlan: 3, debug: null }]);
+  });
+
+  it("gives its place to what is typed in the field of now", () => {
+    const field = fieldOf(STRING);
+    const own = field.value ?? field.json;
+
+    expect(withText(inputFor(field, typed('"eu"', "choice")), own, "mars")).toEqual(typed("mars"));
+    expect(withText(inputFor(field, typedMembers({ mtu: "9" })), own, "mars")).toEqual(typed("mars"));
+    expect(withText(typedJson("[]"), field.json, "[1]")).toEqual(typedJson("[1]"));
+  });
+});
+
+describe("a text that is given to a field of one line", () => {
+  it("has several lines by a line end that is left inside, each as a field of more lines writes it", () => {
+    expect(severalLinesOf("a\r\nb\rc\n\nd\r\n\n")).toBe("a\nb\nc\n\nd");
+    expect(severalLinesOf("\na")).toBe("\na");
+    expect(["a", "a\n", "a b\r\n\r", "\n", ""].map(severalLinesOf)).toEqual(Array(5).fill(undefined));
   });
 });
 

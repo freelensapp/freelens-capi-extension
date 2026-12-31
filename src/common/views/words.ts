@@ -2069,12 +2069,17 @@ export const CREATION_WORDS = {
   suchAs: (example: string) => `Such as ${example}`,
   asJson: "as JSON",
   asFields: "as fields",
+  severalLines: "It has more than one line, so it is written as JSON.",
   setObject: (name: string) => `Set ${name}`,
   leftEmpty: (value: string) => `Left empty: ${value}`,
   emptyText: "an empty text",
   notSetValue: "not set",
   setsApply: "Each ClusterResourceSet applies its objects, often the network add-on, to the Clusters with its labels.",
   noSetTakes: "No ClusterResourceSet takes this Cluster. Without a network add-on its Nodes do not become Ready.",
+  // Under the box of one that is on, and of one that is clear, when the labels do the contrary; pairs as `cni=calico`.
+  setTakesNot: (needed: string, found: string) =>
+    `It does not take the Cluster: it needs ${needed}, and the Cluster has ${found}.`,
+  setTakesToo: "The labels of the Cluster make this set take it too.",
   networkEmpty: "Left empty: the kubeadm defaults, or those of the provider.",
   // What a restricted identity sees.
   everyNamespace: "every namespace",

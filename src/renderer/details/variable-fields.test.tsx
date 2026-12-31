@@ -93,6 +93,12 @@ const pick = (control: HTMLElement, label: string) => {
 
   fireEvent.change(control, { target: { value: option.value } });
 };
+/** A text pasted in a field, or dropped on it: whether the browser is left to put it there, which jsdom does not do. */
+const give = (how: "paste" | "drop", control: HTMLElement, text: string) => {
+  const data = { getData: (format: string) => (format === "text/plain" ? text : "") };
+
+  return fireEvent[how](control, how === "paste" ? { clipboardData: data } : { dataTransfer: data });
+};
 
 describe("the variables of a class in the form (SPEC-0024, The variables)", () => {
   it("draws nothing for a class with none", () => {
@@ -265,5 +271,101 @@ describe("the field of a variable", () => {
 
     fireEvent.blur(controlOf("storage", "mtu"));
     expect(onLeave.mock.calls).toEqual([[FIELD.variable("storage", "mtu")]]);
+  });
+});
+
+describe("a text of several lines given to a field of one line (SPEC-0024, The variables)", () => {
+  const TEXT = { schema: { type: "string" } };
+  const TRUST = {
+    type: "object",
+    properties: { size: { type: "integer" }, ca: { type: "string" }, name: { type: "string" } },
+  };
+  const WHY = "It has more than one line, so it is written as JSON.";
+  // What a screen reader hears of the row, from the element that was there before the words.
+  const heardIn = (row: HTMLElement) =>
+    within(row)
+      .getAllByRole("status")
+      .map(({ textContent }) => textContent);
+
+  it.each(["paste", "drop"] as const)("is kept whole by a %s: the variable takes JSON, and the row says why", (how) => {
+    const { sent } = draw(classWith({ config: TEXT }));
+
+    controlOf("config").focus();
+    expect(give(how, controlOf("config"), "[plugins]\r\n  a = 1\r  b = 2\r\n")).toBe(false);
+    expect(sent()).toEqual([{ name: "config", value: "[plugins]\n  a = 1\n  b = 2" }]);
+    expect(controlOf("config").tagName).toBe("TEXTAREA");
+    expect(controlOf("config").value).toBe('"[plugins]\\n  a = 1\\n  b = 2"');
+    expect(document.activeElement).toBe(controlOf("config"));
+    expect(heardIn(rowOf("config"))).toContain(WHY);
+
+    type(controlOf("config"), '"one line"');
+    expect(heardIn(rowOf("config"))).not.toContain(WHY);
+    fireEvent.click(screen.getByRole("button", { name: "config as fields" }));
+    expect([controlOf("config").tagName, controlOf("config").value]).toEqual(["INPUT", "one line"]);
+  });
+
+  it("has no way back to the field of one line, which says so in the place of the first words", () => {
+    draw(classWith({ config: TEXT }));
+    give("paste", controlOf("config"), "a\nb");
+    fireEvent.click(screen.getByRole("button", { name: "config as fields" }));
+
+    expect(controlOf("config").value).toBe('"a\\nb"');
+    expect(heardIn(rowOf("config"))).toContain("It stays JSON: its fields cannot hold this value.");
+    expect(heardIn(rowOf("config"))).not.toContain(WHY);
+  });
+
+  it("takes the place of what is selected in the field, and leaves the rest around it", () => {
+    const { sent } = draw(classWith({ config: TEXT }));
+
+    type(controlOf("config"), "a-b-c");
+    controlOf("config").setSelectionRange(2, 3);
+    give("paste", controlOf("config"), "x\ny");
+    expect(sent()).toEqual([{ name: "config", value: "a-x\ny-c" }]);
+  });
+
+  it("is left to the browser when it has no line end but at its end", () => {
+    const { sent } = draw(classWith({ config: TEXT }));
+
+    for (const text of ["eu-west", "eu-west\n", "eu-west\r\n\r\n", ""]) {
+      expect(give("paste", controlOf("config"), text)).toBe(true);
+      expect(give("drop", controlOf("config"), text)).toBe(true);
+    }
+    expect(sent()).toBeUndefined();
+    expect(controlOf("config").tagName).toBe("INPUT");
+  });
+
+  it("turns the whole of an object into JSON for a member of it, with the others as they are", () => {
+    const { sent } = draw(classWith({ trust: { schema: TRUST } }));
+
+    fireEvent.click(screen.getByLabelText("Set trust"));
+    type(controlOf("trust", "name"), "own");
+    type(controlOf("trust", "size"), "12");
+    controlOf("trust", "ca").focus();
+    expect(give("paste", controlOf("trust", "ca"), "-----BEGIN-----\nAAA\n-----END-----\n")).toBe(false);
+    expect(sent()).toEqual([
+      { name: "trust", value: { size: 12, ca: "-----BEGIN-----\nAAA\n-----END-----", name: "own" } },
+    ]);
+    expect(screen.getAllByTestId(CREATION_IDS.field)).toHaveLength(1);
+    expect(controlOf("trust").tagName).toBe("TEXTAREA");
+    expect(document.activeElement).toBe(controlOf("trust"));
+    expect(heardIn(rowOf("trust"))).toContain(WHY);
+  });
+
+  it("sets an object that has no box, since the class requires it", () => {
+    const { sent } = draw(classWith({ trust: { required: true, schema: TRUST } }));
+
+    give("paste", controlOf("trust", "ca"), "a\nb");
+    expect(controlOf("trust").value).toBe('{\n  "ca": "a\\nb"\n}');
+    expect(sent()).toEqual([{ name: "trust", value: { ca: "a\nb" } }]);
+    expect(document.activeElement).toBe(controlOf("trust"));
+  });
+
+  it("is left to the browser in a field of a number and in one of JSON", () => {
+    draw(classWith({ mtu: MTU, zones: { schema: { type: "array" } } }));
+
+    for (const name of ["mtu", "zones"]) {
+      expect(give("paste", controlOf(name), "1\n2")).toBe(true);
+      expect(give("drop", controlOf(name), "1\n2")).toBe(true);
+    }
   });
 });

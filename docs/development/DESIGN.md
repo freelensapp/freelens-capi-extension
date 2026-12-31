@@ -4257,8 +4257,16 @@ object at the right. What it adds to the rules above (SPEC-0024, "The form"):
 - **A variable** (P5, P6) has the control of its schema, by a closed list: a
   text, a number, a choice, a box with a field for each member; any other schema
   takes JSON, and says why. "as JSON" turns any of them into that text, and back
-  only when the value can be kept. "Not set", an empty text and the default are
-  three things, each with its words, and only what was set is sent.
+  only when the value can be kept. A text of several lines, pasted in a field of
+  one, does it by itself, and the field says so: "It has more than one line, so it
+  is written as JSON." "Not set", an empty text and the default are three things,
+  each with its words, and only what was set is sent.
+- **The box of a ClusterResourceSet** (P3) adds the labels that the set looks for.
+  When the labels of the form do the contrary of what the box says, a line under
+  it says so, tied to the box for a screen reader. It is a hint: under a ticked
+  one "It does not take the Cluster: it needs cni=calico, and the Cluster has
+  cni=cilium.", with each pair that differs, and under a clear one "The labels of
+  the Cluster make this set take it too."
 - **The object** (P2) is YAML in a box that takes the focus and scrolls, read
   only, with the Copy of the host; a part with nothing in it is not there. Under
   it, "The cluster adds" lists the variables that the check answered with and the

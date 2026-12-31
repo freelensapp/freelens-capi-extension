@@ -191,7 +191,7 @@ describe("the body of the request", () => {
           row({ id: 1, kind: "MachinePool", class: "default-pool", name: "mp-0", replicas: "" }),
           row({ id: 2, name: "md-1", replicas: "0" }),
         ],
-        variableInputs: new Map([["region", inputOf({ text: '"us-east"' })]]),
+        variableInputs: new Map([["region", inputOf({ form: "choice", text: '"us-east"' })]]),
         sets: ["cni"],
         labels: [
           { id: 0, key: "tier", value: "two" },
@@ -712,6 +712,62 @@ describe("what stands beside a field", () => {
     expect(says(read([], { unread: ["default"] }))).toBe(false);
     expect(says(read(), { namespace: "" })).toBe(false);
     expect(hintAt(FIELD.labels, {})?.[0]).toMatch(/^Each ClusterResourceSet applies its objects/);
+  });
+
+  describe("under the box of a set that says the contrary of what the labels do", () => {
+    const labelled = (key: string, value: string) => ({ labels: [{ id: 0, key, value }] });
+    const linesOf = (sets: readonly KubeObjectData[], input: CreationInput) => {
+      const { hints } = formOf(input, factsOf({ clusterResourceSets: read(sets) }));
+
+      return Object.fromEntries([...hints].filter(([field]) => field.startsWith("set:")));
+    };
+    const networks = [
+      setOf("calico", { matchLabels: { cni: "calico" } }),
+      setOf("cilium", { matchLabels: { cni: "cilium" } }),
+    ];
+
+    it("says that one that is ticked does not take the Cluster, for another box or for a row, with each pair", () => {
+      expect(linesOf(networks, { sets: ["cilium", "calico"] })).toEqual({
+        "set:calico": ["It does not take the Cluster: it needs cni=calico, and the Cluster has cni=cilium."],
+      });
+      expect(linesOf(networks, { sets: ["calico"], ...labelled("cni", "") })).toEqual({
+        "set:calico": ["It does not take the Cluster: it needs cni=calico, and the Cluster has cni=."],
+      });
+
+      const both = [
+        setOf("large", { matchLabels: { cni: "a", size: "l", tier: "x" } }),
+        setOf("small", { matchLabels: { cni: "b", size: "s", tier: "x" } }),
+      ];
+
+      expect(linesOf(both, { sets: ["large", "small"] })).toEqual({
+        "set:large": ["It does not take the Cluster: it needs cni=a, size=l, and the Cluster has cni=b, size=s."],
+      });
+    });
+
+    it("says that one whose box is clear takes it too, for another box or for a row", () => {
+      const sets = [
+        setOf("a-net", { matchLabels: { net: "a", tier: "x" } }),
+        setOf("b-net", { matchLabels: { net: "b", tier: "x" } }),
+        setOf("tier", { matchLabels: { tier: "x" } }),
+      ];
+      const words = ["The labels of the Cluster make this set take it too."];
+
+      expect(linesOf(sets, { sets: ["a-net"] })).toEqual({ "set:tier": words });
+      expect(linesOf(sets, labelled("tier", "x"))).toEqual({ "set:tier": words });
+    });
+
+    it("says nothing where the box is right, nor of a set with no box, and refuses nothing", () => {
+      const byTier = setOf("by-tier", { matchExpressions: [{ key: "cni", operator: "Exists" }] });
+
+      expect(linesOf([...networks, byTier], {})).toEqual({});
+      expect(linesOf([...networks, byTier], { sets: ["calico"] })).toEqual({});
+      expect(
+        formOf(
+          { name: "demo", version: "v1.36.1", sets: ["calico", "cilium"] },
+          factsOf({ clusterResourceSets: read(networks) }),
+        ).problems,
+      ).toEqual([]);
+    });
   });
 });
 

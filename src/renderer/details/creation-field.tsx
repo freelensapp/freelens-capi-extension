@@ -7,7 +7,7 @@
 // what stands beside it, and under it the words of the form, then those of the project as they came. The fields of the
 // form and those of the variables are drawn with it.
 
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { elementIdOf } from "../../common/views/cluster-creation";
 import styles from "./create-cluster-form.module.scss";
 
@@ -68,6 +68,24 @@ export function Described({
       {children}
     </div>
   );
+}
+
+/**
+ * Gives the focus to the control of an id once the next change is drawn: the one that held it leaves with that change,
+ * a row that is taken away or a field in whose place another comes.
+ */
+export function useFocusAfter(id: string): () => void {
+  const isDue = useRef(false);
+
+  useEffect(() => {
+    if (!isDue.current) return;
+    isDue.current = false;
+    document.getElementById(id)?.focus();
+  });
+
+  return () => {
+    isDue.current = true;
+  };
 }
 
 export function CreationField({
