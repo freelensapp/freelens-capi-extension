@@ -260,7 +260,8 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
     IPAddress of `status.addressRef`, and, in the list of the IP addresses,
     whose column Address shows it, why the claim waits, or N/A ("Words"); for an
     object of a provider that writes no condition that sums it up and is ready by
-    the field of its contract, in the tree, "Ready by its contract", with the
+    the field of its contract, in the tree, in the list of the control planes and
+    in the row "Rests on" of their details, "Ready by its contract", with the
     field in the tooltip, as `status.initialization.provisioned: true`
     (SPEC-0003, P15); for a ClusterResourceSet, in the tree, the headline of
     `ResourcesApplied`, and, in the list of its kind, the first that holds of

@@ -1096,8 +1096,11 @@ status yet (SPEC-0004, P27; DESIGN.md, "Words"): it is the one fact that the
 contract asks of every control plane (fact 15), so it is the one sign of
 readiness of a control plane of a provider while it writes no condition that
 sums it up, and the model reads its health from it: Unknown until the field is
-true, and Healthy then (SPEC-0003, P15); and for a KubeadmControlPlane it
-repeats in one word what the Status cell says in a sentence.
+true, and also after while something else in its status says that it is not
+ready, as fewer replicas available than it asks for; else Healthy, or Degraded
+when another condition of positive polarity is `False` (SPEC-0003, P15); and for
+a KubeadmControlPlane it repeats in one word what the Status cell says in a
+sentence.
 
 A control plane of another provider that the view reads at the contract
 `v1beta1` (P1) is read by the fields of that contract, as the approved specs

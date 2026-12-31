@@ -23,11 +23,13 @@
 // - The objects of a provider (P15): `Ready` sums them up, `Available` else `Ready` for a control plane, and every
 //   other condition of positive polarity makes them Degraded. The contracts ask for no condition: with none that sums
 //   the object up, the field of its contract that says that it is ready stands for one once it is `true`, as it does
-//   for Cluster API, and the object is Unknown until then. A remediation request is Unknown, since no contract of the
-//   book names a condition of it, and a template of a provider has no status (P16).
+//   for Cluster API, unless something else in its status says that it is not, and the object is Unknown otherwise. A
+//   remediation request is Unknown, since no contract of the book names a condition of it, and a template of a
+//   provider has no status (P16).
 
-import { conditionOf, upgradeSettled } from "./conditions";
+import { conditionOf, upgradeSettled, weighConditions } from "./conditions";
 import { readContractReady, readyFieldsOf } from "./contract";
+import { fieldOf, readCount, readFields, readFlag, readText, UNREADABLE } from "./fields";
 import {
   conditionIssues,
   everyOtherCondition,
@@ -39,7 +41,8 @@ import {
 } from "./health";
 import { claimAddress } from "./ip-address-claim";
 
-import type { WeightedCondition } from "./conditions";
+import type { WeighingRules, WeightedCondition } from "./conditions";
+import type { Unreadable } from "./fields";
 import type { Health, HealthInput, HealthOutcome, Issue, KindRule, Note, PauseRequest } from "./health";
 import type { OperatorKind, ProviderRole } from "./types";
 
@@ -172,7 +175,7 @@ export const PROVIDER_ROLES: readonly ProviderRole[] = [
 // Cluster API do (P19; docs/book/src/developer/providers/contracts/bootstrap-config.md:474-476), and have a field that
 // says that the object is ready (P17; contract.ts), which Cluster API takes in the place of the condition that the
 // object does not write (cluster-api-v1.15.1:core/reconcilers/cluster/cluster_controller_status.go:367-374, 468-475;
-// core/reconcilers/machine/machine_controller_status.go:89-96, 160-167).
+// cluster-api-v1.15.1:core/reconcilers/machine/machine_controller_status.go:89-96, 160-167).
 const ROLES_OF_A_CLUSTER: readonly ProviderRole[] = [
   "infrastructure-cluster",
   "infrastructure-machine",
@@ -188,30 +191,98 @@ function providerHealth(rule: KindRule): (input: HealthInput) => HealthOutcome {
     }
 
     const summary = summaryTypeOf(rule, input.conditions) ?? "Ready";
-    const field = conditionOf(input.conditions, summary) === undefined ? contractFieldOf(rule, input) : undefined;
+    const written = conditionOf(input.conditions, summary) !== undefined;
+    const { field, notes } = written ? NO_STAND_IN : standInOf(rule, input);
 
     if (field === undefined) {
-      return { health: summaryHealth(input.conditions, summary, everyOtherCondition), notes: [] };
+      return { health: summaryHealth(input.conditions, summary, everyOtherCondition), notes };
     }
 
     const issues = conditionIssues(input.conditions, undefined, everyOtherCondition);
 
     return {
       health: { health: issues.length > 0 ? "Degraded" : "Healthy", restsOn: { form: "contract", field }, issues },
-      notes: [],
+      notes,
     };
   };
 }
 
-// The field of its contract that says that the object is ready, once it is `true`; undefined until then, and for a role
-// whose contract has none. With no contract given, the fields are those of `v1beta2`, as for the fact "Ready by its
-// contract" of the details, so that the two agree: a field that is `true` answers whatever the contract.
-function contractFieldOf({ role }: KindRule, { status, context }: HealthInput): string | undefined {
-  if (role === undefined || !ROLES_OF_A_CLUSTER.includes(role)) return undefined;
+// What stands for the condition that an object does not write: the field of its contract that says that it is ready,
+// undefined when nothing does, with the notes of what could not be read.
+interface StandIn {
+  readonly field: string | undefined;
+  readonly notes: readonly Note[];
+}
 
+const NO_STAND_IN: StandIn = { field: undefined, notes: [] };
+
+// The weights of a list that is read for the status of one condition alone.
+const UNGATED: WeighingRules = { kind: undefined, gates: new Map(), upgradeSettled: false };
+
+// The field once it is `true`, for a role whose contract has one, while the object says nothing else. With no contract
+// given, the fields are those of `v1beta2`, as for the fact "Ready by its contract" of the details, so that the two
+// agree: a field that is `true` answers whatever the contract.
+function standInOf(rule: KindRule, input: HealthInput): StandIn {
+  const { role } = rule;
+
+  if (role === undefined || !ROLES_OF_A_CLUSTER.includes(role)) return NO_STAND_IN;
+
+  const { status, context } = input;
   const { answer, field } = readContractReady({ status }, readyFieldsOf(role, context.contract ?? "v1beta2"));
 
-  return answer === "ready" ? field : undefined;
+  if (answer !== "ready") return NO_STAND_IN;
+
+  const { denied, notes } = denialOf(rule, input);
+
+  return { field: denied ? undefined : field, notes };
+}
+
+// Whether the object says elsewhere that it is not ready. The field of its contract orchestrates its first provisioning
+// (docs/book/src/developer/providers/contracts/control-plane.md:680-687): it says that the object was ready once, so
+// what says that it is not ready now comes first. That is the condition that sums it up, other than `True`, in a list
+// of conditions that `readConditions` left aside, since the one that it read has none; the terminal failure of the
+// contract `v1beta1`; and, for a control plane, fewer replicas available than it asks for, as the project counts them
+// at each contract (core/reconcilers/cluster/cluster_controller_status.go:150-164), and at `v1beta1` a `status.ready`
+// that is `false`, since the field is another there. What cannot be read may say so too, and is noted.
+function denialOf(rule: KindRule, { spec, status, context }: HealthInput): { denied: boolean; notes: Note[] } {
+  const notes: Note[] = [];
+  const says = <T>(field: string, value: T | undefined | Unreadable, denies: (value: T) => boolean): boolean => {
+    if (value === UNREADABLE) notes.push({ code: "field-unreadable", field });
+    return value === UNREADABLE || (value !== undefined && denies(value as T));
+  };
+  const summaryIn = (field: string, value: unknown) =>
+    says(field, weighConditions(value, undefined, UNGATED), (conditions) => {
+      const summary = rule.summary.map((type) => conditionOf(conditions, type)).find((found) => found !== undefined);
+
+      return summary !== undefined && summary.status !== "True";
+    });
+  const failure = (field: "failureReason" | "failureMessage") =>
+    says(`status.${field}`, readText(fieldOf(status, field)), (text) => text !== "");
+  const deprecated = readFields(fieldOf(readFields(fieldOf(status, "deprecated")), "v1beta1"));
+  const denials = [
+    summaryIn("status.conditions", fieldOf(status, "conditions")),
+    summaryIn("status.deprecated.v1beta1.conditions", fieldOf(deprecated, "conditions")),
+    failure("failureReason"),
+    failure("failureMessage"),
+  ];
+
+  if (rule.role === "control-plane") {
+    const desired = readCount(fieldOf(spec, "replicas"));
+    const wanted = typeof desired === "number" ? desired : 0;
+    const counter = (field: string, denies: (count: number) => boolean) =>
+      says(`status.${field}`, readCount(fieldOf(status, field)), denies);
+
+    denials.push(says("spec.replicas", desired, () => false));
+    if (context.contract === "v1beta1") {
+      denials.push(
+        counter("unavailableReplicas", (count) => count > 0 && wanted > 0),
+        says("status.ready", readFlag(fieldOf(status, "ready")), (ready) => !ready),
+      );
+    } else {
+      denials.push(counter("availableReplicas", (count) => count < wanted));
+    }
+  }
+  return { denied: denials.includes(true), notes };
 }
 
 // The rule of an object of a provider, from its role. Its conditions are read as those of an object of a provider
