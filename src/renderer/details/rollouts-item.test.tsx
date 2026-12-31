@@ -40,6 +40,8 @@ const PAUSE: OfferedRollouts = {
     upgradeWaits: false,
     onDelete: false,
     pausedWhole: false,
+    datePassed: false,
+    waiting: undefined,
     manager: "another-tool",
   },
 };

@@ -325,7 +325,6 @@ function rolloutSection(
   const setBy = dateSetByOf(deployment, kind, cluster);
   const machines = machinesOfSets(sets, deployment);
   const { cluster: clusterStatus, controlPlane } = clusterStatusesOf(input, cluster);
-  const rows = setsOf(input, sets);
 
   return {
     strategy: strategyOf(deployment, sets),
@@ -337,10 +336,10 @@ function rolloutSection(
       machines,
       now + ahead,
     ),
-    rollouts: rolloutsRowOf(deployment, status, rows.state === "rows" && !rows.hasCurrent),
-    pausing: rolloutsPauseOf(deployment, { status, clusterStatus }, cluster),
+    rollouts: rolloutsRowOf(deployment, status, sets),
+    pausing: rolloutsPauseOf(deployment, { status, clusterStatus, sets, now: now + ahead }, cluster),
     revision: revisionOf(deployment) || undefined,
-    sets: rows,
+    sets: setsOf(input, sets),
   };
 }
 

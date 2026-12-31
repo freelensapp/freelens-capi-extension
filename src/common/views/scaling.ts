@@ -22,6 +22,7 @@ import { annotationOf, countOf, fieldsOf, labelOf, nameOf, namespaceOf, textOf }
 import { isKubeadmControlPlane } from "./references";
 import { AUTOSCALER_MAX, AUTOSCALER_MIN, MACHINE_DEPLOYMENT_WORKERS, MACHINE_POOL_WORKERS } from "./replica-cells";
 import { templateFieldsOf } from "./replica-sections";
+import { heldScalingOf } from "./rollout-pause";
 import { targetOf } from "./upgrading";
 import { REPLICA_WORDS, SCALE_WORDS } from "./words";
 
@@ -80,6 +81,10 @@ export interface ScaleFacts {
   /** Never under the strategy OnDelete, for which the model reports no rollout (SPEC-0003, P4). */
   readonly rollingOut: boolean;
   readonly rolloutPaused: boolean;
+  /** Under OnDelete, where the model says in a note alone that its Machines differ from its spec. */
+  readonly machinesDiffer?: true;
+  /** Under OnDelete, with its rollouts paused: the number may wait until they are resumed (F13). */
+  readonly waitsForResume?: true;
   /** The word of the control plane that holds new Machines back (F12). */
   readonly controlPlane: "provisioning" | "upgrading" | undefined;
   /** Undefined and 0 are no limit (F14). */
@@ -361,6 +366,9 @@ function factsOf(
   writers: readonly string[],
 ): ScaleFacts {
   const spec = fieldsOf(object.spec);
+  const machinesDiffer = status.notes.some(({ code }) => code === "machines-differ-from-spec");
+  // By the counters alone: a scaled row does not have its MachineSets.
+  const waitsForResume = heldScalingOf(object, status) !== "no";
 
   return {
     unit,
@@ -368,6 +376,8 @@ function factsOf(
     paused: isDoing(status, "Paused"),
     rollingOut: isDoing(status, "Rolling out"),
     rolloutPaused: isDoing(status, "Rollout paused"),
+    ...(machinesDiffer ? { machinesDiffer } : {}),
+    ...(waitsForResume ? { waitsForResume } : {}),
     controlPlane: isDoing(controlPlane, "Provisioning")
       ? "provisioning"
       : isDoing(controlPlane, "Upgrading")
@@ -498,6 +508,7 @@ function thenOf(
   const unit = of.slice(`${count} `.length);
   const lines: string[] = [];
 
+  if (kind === "MachineDeployment" && facts.waitsForResume) lines.push(SCALE_WORDS.waitsForResume);
   if (controlPlane === "kubeadm") {
     if (more > 0) lines.push(SCALE_WORDS.kubeadmAdds(count, unit));
     if (more < 0) lines.push(SCALE_WORDS.kubeadmRemoves(count));
@@ -514,7 +525,11 @@ function thenOf(
   } else {
     if (more > 0) lines.push(SCALE_WORDS.created(count, unit));
     // The core drains the Node of a Machine that goes; what a MachinePool loses is up to its provider (F14, F15).
-    if (more < 0) lines.push(SCALE_WORDS.deleted(count, unit, facts.deletionOrder), drainWords(facts.nodeDrainSeconds));
+    if (more < 0) {
+      lines.push(SCALE_WORDS.deleted(count, unit, facts.deletionOrder));
+      if (kind === "MachineDeployment" && hasOlderSets(facts)) lines.push(SCALE_WORDS.olderSetsFirst);
+      lines.push(drainWords(facts.nodeDrainSeconds));
+    }
     if (more > 0 && facts.controlPlane !== undefined) lines.push(SCALE_WORDS.controlPlaneHolds(facts.controlPlane));
   }
   // The rollout is that of a MachineDeployment alone.
@@ -531,6 +546,11 @@ function thenOf(
     }
   }
   return [...lines, ...holdsOf(kind, facts)];
+}
+
+/** Whether it has Machines of more than one MachineSet, whose older ones a MachineDeployment lowers first (F12). */
+function hasOlderSets({ rollingOut, rolloutPaused, machinesDiffer }: ScaleFacts): boolean {
+  return rollingOut || rolloutPaused || machinesDiffer === true;
 }
 
 /** What holds the number after the pauses and the rollout: the topology, then the health of a kubeadm control plane. */

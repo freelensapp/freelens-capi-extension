@@ -484,6 +484,22 @@ function isFromBefore(date: string | null, now: number): (machine: RestartedMach
   return ({ created }) => passed !== undefined && created !== undefined && created < passed;
 }
 
+/**
+ * Whether the date of an object has passed over Machines from before it, which the pause of its rollouts holds back
+ * (F2); undefined where it has passed and they were not read.
+ */
+export function isDatePassedOver(
+  object: KubeObjectData,
+  machines: RestartedMachines,
+  now: number,
+): boolean | undefined {
+  const date = afterOf(object.spec);
+  const start = startOf(date);
+
+  if (start?.instant === undefined || isAhead(start, now)) return false;
+  return typeof machines === "string" ? undefined : standing(machines).some(isFromBefore(date, now));
+}
+
 /** The last manager of the date where it is written: of the object, or of its place in the topology (G3). */
 function lastWriterOf(
   object: KubeObjectData,

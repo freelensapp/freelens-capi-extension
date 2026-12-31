@@ -425,9 +425,9 @@ the sources where this spec needs more than SPEC-0001 holds:
    core/reconcilers/machinedeployment/machinedeployment_controller.go:178-180;
    core/reconcilers/machineset/machineset_controller.go:211-213). `spec.paused`
    of a MachineDeployment is another thing: it stops the rollouts, no new
-   MachineSet being created, while the object still scales and still writes its
-   status, and the `Paused` condition does not follow it (SPEC-0001, R2.65,
-   R4.44;
+   MachineSet being created, while the object still writes its status and still
+   scales, but for a number that waits under `OnDelete` (SPEC-0018, F13), and the
+   `Paused` condition does not follow it (SPEC-0001, R2.65, R4.44;
    core/reconcilers/machinedeployment/machinedeployment_controller.go:331-333;
    core/reconcilers/machinedeployment/machinedeployment_sync.go:40-81). The
    types of the two kinds have no field that says who set a pause
@@ -560,7 +560,8 @@ resource and what `clusterctl describe cluster` shows of the two kinds (fact
    report when they differ (fact 2, fact 4).
 7. **The pause, in its two forms**, said apart: the pause of the object, with
    what set it, and the pause of the rollouts of a MachineDeployment, which
-   leaves it scaling (fact 9). The host shows the `Paused` condition alone.
+   leaves it scaling but in one case (fact 9). The host shows the `Paused`
+   condition alone.
 8. **The template of the Machines**: the references as links, the limits of the
    deletion, the readiness gates and the taints (fact 2).
 9. **The remediation**: the bound of the remediations in flight, and that only
@@ -1148,10 +1149,10 @@ order:
   host, with the word "passed" once it is in the past, hidden when unset (fact
   5; SPEC-0001, R4.67).
 - **Rollouts**: "paused by spec.paused", shown only while `spec.paused` is true,
-  with the words that the object still scales (fact 9); it shows also while no
-  rollout is pending, when the model reads no Rollout paused (SPEC-0003,
-  "Activity"), and the same words find the object in the search of its list
-  (P6).
+  with the words that the object still scales or, under `OnDelete`, that it may
+  not (fact 9; SPEC-0019, F12); it shows also while no rollout is pending, when
+  the model reads no Rollout paused (SPEC-0003, "Activity"), and the same words
+  find the object in the search of its list (P6).
 - **Revision**: the number of the annotation of the MachineDeployment, hidden
   when it has none or an empty one.
 - **MachineSets**: a nested table of the host, one row for each MachineSet that
@@ -3718,3 +3719,10 @@ Amended by SPEC-0020, in its second pull request, for P9: the row Rollout after 
 MachineDeployment ends with the button Restart rollout also where the topology of the
 Cluster sets the date. The restart is then written in the entry of the topology, and
 not on the MachineDeployment (SPEC-0020, P1, P2). The words of the row do not change.
+
+Corrected on 2026-12-31, and not by the maintainer, for fact 9, "Scope" and P9:
+under `OnDelete`, with Machines of an older template, a number can wait until
+the rollouts are resumed, and the row Rollouts says so in the place of "The
+rollouts stop, and the object still scales." (SPEC-0018, F13; SPEC-0019, F12). The
+words beside the activity Rollout paused stay, since the model reads it under
+`RollingUpdate` alone (SPEC-0003, P4).

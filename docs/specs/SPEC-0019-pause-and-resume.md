@@ -126,9 +126,12 @@ Paths that begin with the name of a kind are under `core/reconcilers/`, and
   (`api/controlplane/kubeadm/v1beta2/kubeadm_control_plane_types.go:62-66`;
   `controlplane/kubeadm/reconcilers/kubeadmcontrolplane/kubeadmcontrolplane_controller.go:517-521`).
 - **F12. `MachineDeployment.spec.paused`** is another thing: the project makes
-  no new MachineSet and moves no Machine between two, while scaling and the
-  deletion go on (`machinedeployment/machinedeployment_controller.go:226,355`;
-  `machinedeployment/machinedeployment_sync.go:44-61,114-165`). `Paused` stays
+  no new MachineSet and moves no Machine between two, while the deletion goes on,
+  and so does the scaling, but under `OnDelete`
+  (`machinedeployment/machinedeployment_controller.go:226,355`;
+  `machinedeployment/machinedeployment_sync.go:44-61,114-225`). There a number
+  waits for the resume with Machines of more than one MachineSet, and a higher
+  one also with those of an older one alone (SPEC-0018, F13). `Paused` stays
   `False`; a scale down went on, and a change that asked for a rollout made no
   MachineSet (measured). Repairs go on only in the MachineSet whose revision is
   that of the MachineDeployment
@@ -254,7 +257,10 @@ the toolbar and the text button, over the same `Action`. The function of
   three places. It is there always now: "not paused", with "Pause rollouts", or
   "paused by spec.paused" and the words of today, with "Resume rollouts", and,
   while a rollout is paused with no current MachineSet, "No unhealthy Machine is
-  replaced until the resume." (F12). The button is off, with "It is being
+  replaced until the resume." (F12). Under `OnDelete`, while a number can wait for
+  the resume, "The rollouts stop, and with Machines of an older template the
+  object may not scale until the resume." takes the place of "The rollouts stop,
+  and the object still scales." (F12). The button is off, with "It is being
   deleted.", while the MachineDeployment or its Cluster is.
 
 ### What the confirmation says
@@ -306,10 +312,13 @@ is a line of "What happens then" that is said only while the field is there.
 | Action | Case                                          | Words                                                                                                                                                                                                 |
 | ------ | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Pause  | Always                                        | "A change of its template waits: no Machine is replaced for it. Scaling and deletions go on. Unhealthy Machines are replaced only until such a change waits: from then on none is, until the resume." |
+| Pause  | The same, under `OnDelete`                    | "Scaling and deletions go on, but with Machines of an older template a new number may wait until the resume.", in the place of "Scaling and deletions go on." (F12)                                   |
 | Pause  | Rolling out                                   | "The rollout stops halfway, with Machines of two kinds. Those of the old one are not repaired."                                                                                                       |
 | Pause  | Its Cluster is Upgrading                      | "The upgrade of the Cluster waits for it."                                                                                                                                                            |
 | Resume | Not all its Machines are up to date           | "Its rollout starts at once: 1 of its 3 Machines is up to date."                                                                                                                                      |
 | Resume | All are                                       | "All its Machines are as its template asks."                                                                                                                                                          |
+| Resume | The same, and its date for a rollout passed   | "Its date for a rollout has passed: its Machines are replaced once it is resumed.", in the place of that sentence (F7)                                                                                |
+| Resume | A number waits, under `OnDelete` (F12)        | "It asks for 5 Machines and has 3: the scaling starts at once."                                                                                                                                       |
 | Both   | Its strategy is `OnDelete`                    | "Its strategy is OnDelete: a Machine is replaced only when somebody deletes it.", in the place of "The rollout stops halfway" and of "Its rollout starts at once"                                     |
 | Both   | Its Cluster, or its own annotation, pauses it | "The MachineDeployment is paused as a whole too, so nothing rolls out until that pause ends."                                                                                                         |
 
@@ -597,11 +606,14 @@ milestone 3 and not by the maintainer:
   `rollouts-item.test.tsx`.
 - **How many are up to date** is read from the counters of the status,
   `upToDateReplicas` of `replicas`, those of the section Replicas beside the row,
-  and not from the Machines, which a view may not read.
+  and not from the Machines, which a view may not read. That a date for a rollout
+  has passed over them is the one thing that the counters do not tell in time (the
+  last of these notes).
 - **When that is not known** the table of the words has a sentence more: "Its
   rollout starts at once if a change of its template waits: how many of its
   Machines are up to date is not known here." It is said when a counter is not
-  written, when the status is older than the spec, and when the counters are equal
+  written, when the status is older than the spec, when a date for a rollout has
+  passed and the Machines were not read, and when the counters are equal
   while the model says that a change waits, by Rollout paused or, under
   `OnDelete`, by its note that Machines differ from the spec: `RollingOut` and the
   counters do not agree for about a second after a change (measured on a real
@@ -640,10 +652,11 @@ milestone 3 and not by the maintainer:
   replaced until its template is changed during the pause: from then on none is,
   until the resume.", and not "until such a change waits": in a rollout that the
   pause stops halfway a change waits already, and the Machines of the new
-  MachineSet are still repaired (F12).
+  MachineSet are still repaired (F12). Under `OnDelete` its first sentence is that
+  of the table.
 - **Under `OnDelete`** its line is always said, for both actions, and "All its
   Machines are as its template asks." beside it on a Resume when that holds. That
-  the number is not known is not said there: nothing starts at once.
+  the number is not known is not said there: no rollout starts at once.
 - **What turns the button off** is a deletion alone, and an object that is gone.
   A Cluster that is loading or was not read does not, since no topology sets the
   field (F10): what is not known of it is then not said.
@@ -669,7 +682,8 @@ milestone 3 and not by the maintainer:
   rollouts go on.
 - **The order of the lines**: a Pause says what waits, then why no rollout goes on
   by itself, or else that the rollout stops halfway, then the upgrade; a Resume
-  that all is as the template asks, when it holds, before the same reasons.
+  that all is as the template asks, when it holds, then the number that waited,
+  before the same reasons.
 - **"No unhealthy Machine is replaced until the resume."** is said once the
   MachineSets of the MachineDeployment were read and none is the current one: with
   none of them, or while they load or could not be read, the row does not say it.
@@ -679,3 +693,34 @@ milestone 3 and not by the maintainer:
   rolling out.
 - **D4 has a case more**: another tool that wrote the field last is named, and a
   field that goes while the confirmation of Resume is open leaves nothing to do.
+
+Corrected on 2026-12-31, when the words of the two confirmations were read against
+the sources at both releases, and not by the maintainer:
+
+- **F12 said that the scaling goes on, with no exception.** Under `OnDelete` a
+  number can wait for the resume, and the row Rollouts, a Pause and a Resume say
+  so. Under `RollingUpdate` its MachineSets share a number during the pause, so a
+  Resume says nothing of one there.
+- **Whether a number waits** is one question for this spec and for the scaling,
+  `heldScalingOf` of `rollout-pause.ts`. It does with more than one MachineSet
+  whose `spec.replicas` is above 0. It may with an older one that alone has
+  Machines, or with none that is current: a lower number is then carried out during
+  the pause, and a Resume says a higher one alone. Where the MachineSets were not
+  read the counters answer, with "may" at most, since they do not tell the two
+  apart.
+- **The number** is that of the spec beside `status.replicas`, and is not said while
+  the status is older than the spec, or while the MachineDeployment is paused as a
+  whole too: nothing starts then.
+- **"All its Machines are as its template asks."** was said also of Machines that
+  the resume replaces, once `spec.rollout.after` had passed during the pause: the
+  counters stay those of before until the controller looks at the object again, 10
+  minutes later at most by default (SPEC-0020, F4). The date is compared now with
+  the creation of the MachineSets, as for a restart (SPEC-0020, F2), by the clock
+  of the API server. Counters that say that some are not up to date come first, and
+  the line of `OnDelete` stays as it was.
+- **Left as it was**: a MachineDeployment made with its rollouts paused has no
+  MachineSet, and gets none before the resume under either strategy
+  (`machinedeployment/machinedeployment_rollout_planner.go:184-187`). Under
+  `RollingUpdate` its row says all the same that it still scales.
+- **None of it was seen on a cluster**, and no session has these states: the unit
+  cases hold them.

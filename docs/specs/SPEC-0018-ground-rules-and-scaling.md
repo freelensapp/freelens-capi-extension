@@ -207,14 +207,31 @@ frame sent by hand. Paths of the project are at `v1.15.1`; `freelens:` is the ho
   Measured: `ScalingUp` holds only until the Machine objects exist, about three
   seconds, and for the minute that follows the counters and `Available` alone
   say that a Machine is missing; `ScalingDown` holds until the Machine is gone.
-- **F13.** `spec.paused` of a MachineDeployment stops its rollout and not its
-  scaling (`machinedeployment_sync.go:114-225`). `spec.paused` of the Cluster, or
-  the annotation `cluster.x-k8s.io/paused` on the object, stops both: the write
-  is accepted, and waits. That annotation on the Cluster stops its topology
+  The order above is that inside one MachineSet. When a MachineDeployment has
+  Machines of more than one, which of them loses some is decided before it, and
+  no mark counts there: the older ones, the oldest before the others
+  (`machinedeployment_rollout_rollingupdate.go:367-508`;
+  `machinedeployment_rollout_ondelete.go:82-147`), or each by its size while the
+  rollouts are paused under `RollingUpdate`
+  (`machinedeployment_sync.go:152-222`).
+- **F13.** `spec.paused` of a MachineDeployment stops its rollout, and its
+  scaling under `OnDelete` alone. A MachineSet that alone has Machines gets the
+  number whole, and under `RollingUpdate` several get a share each
+  (`machinedeployment_sync.go:114-225`). Under `OnDelete` several get nothing:
+  the number waits for the resume, unless the current one has it already, with
+  all its Machines available (`:141-150`). There an older MachineSet makes no
+  Machine either: when it alone has Machines a lower number is carried out at
+  once, and a higher one waits too
+  (`machinedeployment_rollout_planner.go:246-254`;
+  `mdutil/rollout_planner.go:73-84`). The resume then lowers the older ones, or
+  raises the current one (`machinedeployment_rollout_ondelete.go:70-147`).
+  `spec.paused` of the Cluster, or the annotation `cluster.x-k8s.io/paused` on
+  the object, stops both the rollout and the scaling, whatever the strategy: the
+  write is accepted, and waits. That annotation on the Cluster stops its topology
   alone, not the objects (`util/paused/paused.go:94-115`;
   `core/reconcilers/topology/cluster/cluster_controller.go:315`). Measured: a
-  number written while `spec.paused` holds stays without effect, and goes on by
-  itself one second after the end of the pause.
+  number written while `spec.paused` of the Cluster holds stays without effect,
+  and goes on by itself one second after the end of the pause.
 - **F14.** The Node of a Machine that goes is drained first, with no limit of
   time unless `spec.deletion.nodeDrainTimeoutSeconds` sets one
   (`api/core/v1beta2/machine_types.go:534-545`).
@@ -560,6 +577,7 @@ in the singular.
 | The same, to 1                                                                    | "On the way it has 2 members, and with an etcd of its own the loss of either stops the control plane. Then one is left, and the control plane does not survive its loss."                       |
 | MachineDeployment, MachineSet, up                                                 | "n more Machines are created, all together."                                                                                                                                                    |
 | MachineDeployment, MachineSet, down                                               | "n Machines are deleted, all together: first those marked to go first, then those updating in place, then the unhealthy ones, then by the order <spec.deletion.order, or its default, Random>." |
+| The same, of a MachineDeployment with Machines of more than one MachineSet        | After it: "Machines of its older MachineSets can go before these, whatever is marked." (F12)                                                                                                    |
 | The control plane is Provisioning or Upgrading; MachineDeployment, MachineSet, up | "The control plane is <upgrading>: new Machines can wait until it is done." (F12)                                                                                                               |
 | A rollout is on; MachineDeployment, down                                          | "This can leave fewer Machines available than maxUnavailable allows."                                                                                                                           |
 | Any of the above, down                                                            | "The Node of each is drained first, for 10 minutes at most.", or "with no limit of time.", by the limit that the section Template shows                                                         |
@@ -572,6 +590,7 @@ in the singular.
 | The topology sets it, and the Cluster alone is paused, by its annotation          | "The topology of the Cluster is paused: the <kind> gets the number when the pause ends." (F13)                                                                                                  |
 | A rollout is on                                                                   | "A rollout is on, and goes on with the new number."                                                                                                                                             |
 | The rollout of a MachineDeployment is paused                                      | "Its rollout is paused. Its scaling is not."                                                                                                                                                    |
+| The same under `OnDelete`, with Machines of an older template                     | First of all: "Its rollouts are paused, with Machines of an older template: it may scale only once they are resumed." (F13)                                                                     |
 | The topology sets it, and the Cluster is upgrading                                | "The Cluster is upgrading: the topology can hold the number until the turn of this <kind>."                                                                                                     |
 | The same, and that Upgrading is Blocked by a deferred reason                      | "An upgrade of the Cluster is deferred: a <kind> that waits for it gets the number only when somebody lets it go on." (F8)                                                                      |
 | The topology sets it, and `TopologyReconciled` is False with `ReconcileFailed`    | "The topology of the Cluster is failing, so the number may wait: see its condition TopologyReconciled."                                                                                         |
@@ -583,6 +602,14 @@ Paused, the rollout, the upgrade and the health come from the status model
 that the model already gives is never read by its message. A MachinePool and
 another control plane say nothing of a drain, which the core does not decide for
 them.
+
+That a MachineDeployment has Machines of more than one MachineSet is told by
+Rolling out, by Rollout paused, or by the note of the model that its Machines
+differ from its spec, which it gives under `OnDelete`. The pause of the rollouts
+under `OnDelete` is no activity of the model: the function of the row Rollouts
+(SPEC-0019, F12) asks the field, the strategy and the counters. Counters that are
+not written, or older than the spec, count as Machines of an older template,
+since the words say "may".
 
 The notification: "Asked for 5 Machines for MachineDeployment md-md-0-x7k2p. Its
 details show how far it is."; late: "The cluster has the number: 5 Machines are
@@ -942,8 +969,8 @@ by the maintainer:
   "What happens then"; "Who else writes this number" has the writers alone.
 - **The lines of a rollout** are for the MachineDeployment alone. The strategy
   OnDelete, which has no `maxUnavailable`, gives none: the status model reports no
-  rollout under it (SPEC-0003, P4), and nothing here reads the strategy. A
-  MachinePool says nothing of a drain.
+  rollout under it (SPEC-0003, P4). The two lines that it has came later, with the
+  last of these notes. A MachinePool says nothing of a drain.
 - **Paused, and a rollout on or paused**: the table of "What the confirmation
   says" has a row for each and does not say what holds when both do. The pause of
   the object or of its Cluster silences "A rollout is on, and goes on with the new
@@ -1363,3 +1390,22 @@ of the implementation and not of the maintainer:
 - **An outcome `changed` after no answer** is `unanswered`: the write can have arrived
   before the value changed again. The notification of an action whose "Changed" has its
   own words then leaves out "Nothing was written.", which it said after any end (G7).
+
+Corrected on 2026-12-31, when the words of the confirmation were read against the
+sources at both releases, and not by the maintainer:
+
+- **F13 said that a pause of the rollouts never stops the scaling.** Under
+  `OnDelete` it can, and the confirmation promised Machines, or a deletion, that
+  wait for the resume. It says so first now. The lines of before follow, since they
+  hold from the resume on.
+- **That line goes by the counters alone**, since the row of a scaling does not have
+  the MachineSets, and no read is added for it. So it is also said of an older
+  MachineSet that alone has Machines, where a lower number does not wait; and it is
+  not said while the counters are equal and an older MachineSet still asks for a
+  Machine that somebody deleted, which the row Rollouts sees (SPEC-0019).
+- **F12 gave the order of one MachineSet as that of a MachineDeployment.** With
+  Machines of more than one, a line more says that those of the older ones can go
+  first, as the confirmation of "Mark to go first" says already (SPEC-0021).
+- **Neither was seen on a cluster**: both rest on the sources. D6 opens the
+  confirmation of a MachineDeployment under `OnDelete` whose Machines are of an
+  older MachineSet, where no controller runs, and no session pauses its rollouts.

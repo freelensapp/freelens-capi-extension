@@ -8,6 +8,7 @@ import { indexContext, machineDeploymentRowOf, StatusMemo } from "./context";
 import { deploymentSubjectTarget, machineDeploymentDetailsOf } from "./machine-deployment-details";
 import { nodeDetailsOf } from "./node-details";
 import { templateRows } from "./replica-sections";
+import { rolloutsPlanOf } from "./rollout-pause";
 import { addressOf } from "./tree-address";
 
 import type { TreeSourceOptions } from "../../../test/tree-sources";
@@ -58,6 +59,8 @@ const NO_STATUS: Which = ["no-status"];
 const ON_DELETE: Which = ["rollout-states", "-on-delete"];
 const PAUSED_ROLLOUTS: Which = ["rollout-states", "-paused"];
 const PERCENTAGES: Which = ["rollout-states", "-percentages"];
+// Two MachineSets with a Machine each, the current one among them.
+const TWO_SETS: Which = ["topology-states", "-md-0-rz8kw"];
 // The one set of the fixtures with a field in every row of the template.
 const CLASS: Which = ["topology-shared-class"];
 
@@ -91,6 +94,7 @@ function setOf([state, end]: Which, change: Change = () => undefined): Writable[
 interface Options extends TreeSourceOptions {
   readonly change?: Change;
   readonly now?: number;
+  readonly ahead?: number;
 }
 
 // The reads that a case gives, with the Deployments of the providers read and none not available.
@@ -111,6 +115,7 @@ function onPage(which: Which, options: Options = {}): MachineDeploymentDetails {
     index,
     row: machineDeploymentRowOf(index, deployment, now, memo),
     now,
+    ahead: options.ahead,
     memo,
     kinds: source.objects.tree?.providers,
   });
@@ -682,6 +687,80 @@ describe("Rollout: the instant, the pause and the revision (P9)", () => {
   ])("does not say that nothing repairs while the MachineSets are %s", (_what, options) => {
     expect(onPage(PAUSED_ROLLOUTS, options).rollout.rollouts.remarks).toEqual([
       "The rollouts stop, and the object still scales.",
+    ]);
+  });
+
+  it("says under OnDelete that it may not scale while they are paused, by its MachineSets (SPEC-0019, F12)", () => {
+    const remarksOf = (which: Which, { change, ...options }: Options = {}) =>
+      onPage(which, {
+        change: (deployment, objects) => {
+          deployment.spec.paused = true;
+          deployment.spec.rollout.strategy = { type: "OnDelete" };
+          change?.(deployment, objects);
+        },
+        ...options,
+      }).rollout.rollouts.remarks;
+    const MAY_NOT_SCALE =
+      "The rollouts stop, and with Machines of an older template the object may not scale until the resume.";
+
+    expect(remarksOf(TWO_SETS)).toEqual([MAY_NOT_SCALE]);
+    // The two Machines of an older MachineSet beside the current one, which has none.
+    expect(remarksOf(ON_DELETE)).toEqual([MAY_NOT_SCALE]);
+    expect(remarksOf(HEALTHY)).toEqual(["The rollouts stop, and the object still scales."]);
+    // The current MachineSet alone says it, with a counter that is not written.
+    expect(
+      remarksOf(HEALTHY, {
+        change: (deployment) => {
+          deployment.status.upToDateReplicas = undefined;
+        },
+      }),
+    ).toEqual(["The rollouts stop, and the object still scales."]);
+    // By its counters, 1 of 2 up to date and 2 of 2.
+    expect(remarksOf(TWO_SETS, { pending: [MACHINE_SET] })).toEqual([MAY_NOT_SCALE]);
+    expect(remarksOf(HEALTHY, { failures: { [MACHINE_SET]: [FORBIDDEN] } })).toEqual([
+      "The rollouts stop, and the object still scales.",
+    ]);
+  });
+
+  it("gives a Resume the date that has passed over its Machines, by the clock of the API server (SPEC-0019, F12)", () => {
+    // Its MachineSet was created at 23:58:43, and both its Machines are up to date by the counters.
+    const resumes = (after: string, options?: Options) =>
+      rolloutsPlanOf(
+        "resume",
+        onPage(["without-topology"], {
+          change: (deployment) => {
+            deployment.spec.paused = true;
+            deployment.spec.rollout.after = after;
+          },
+          ...options,
+        }).rollout.pausing,
+      ).then;
+    const PASSED = "Its date for a rollout has passed: its Machines are replaced once it is resumed.";
+    const ALL = "All its Machines are as its template asks.";
+
+    expect(resumes("2025-12-31T23:59:00Z")).toEqual([PASSED]);
+    expect(resumes("2025-12-31T23:58:43Z")).toEqual([ALL]);
+    expect(resumes("2025-12-31T23:59:00Z", { pending: [MACHINE] })).toEqual([
+      "Its rollout starts at once if a change of its template waits: how many of its Machines are up to date is not known here.",
+    ]);
+    // By the clock of the API server, 10 minutes ahead of that of the computer.
+    expect(resumes(new Date(CAPTURE + 60_000).toISOString())).toEqual([ALL]);
+    expect(resumes(new Date(CAPTURE + 60_000).toISOString(), { ahead: 600_000 })).toEqual([PASSED]);
+  });
+
+  it("gives a Resume the number that waited under OnDelete, by its MachineSets (SPEC-0019, F12)", () => {
+    const { pausing } = onPage(TWO_SETS, {
+      change: (deployment) => {
+        deployment.spec.paused = true;
+        // By its counters alone nothing would be said of a lower number.
+        deployment.spec.replicas = 1;
+        deployment.spec.rollout.strategy = { type: "OnDelete" };
+      },
+    }).rollout;
+
+    expect(rolloutsPlanOf("resume", pausing).then).toEqual([
+      "It asks for 1 Machine and has 2: the scaling starts at once.",
+      "Its strategy is OnDelete: a Machine is replaced only when somebody deletes it.",
     ]);
   });
 

@@ -471,6 +471,8 @@ export const SCALE_WORDS = {
     count === 1 ? `1 more ${unit} is created.` : `${count} more ${unit} are created, all together.`,
   deleted: (count: number, unit: string, order: string) =>
     `${count === 1 ? `1 ${unit} is deleted` : `${count} ${unit} are deleted, all together`}: first those marked to go first, then those updating in place, then the unhealthy ones, then by the order ${order}.`,
+  // That order is the one of a MachineSet: which of them loses its Machines comes before it (F12).
+  olderSetsFirst: "Machines of its older MachineSets can go before these, whatever is marked.",
   poolAdds: (of: string) => `The infrastructure provider adds ${of}.`,
   poolRemoves: (of: string) => `The infrastructure provider removes ${of}, and chooses which.`,
   drained: (limit: string) => `The Node of each is drained first, for ${limit} at most.`,
@@ -482,6 +484,9 @@ export const SCALE_WORDS = {
     `The ${kind} is paused, by itself or with its Cluster: the number is written, and nothing moves until the pause ends.`,
   rollingOut: "A rollout is on, and goes on with the new number.",
   rolloutPaused: "Its rollout is paused. Its scaling is not.",
+  // Under OnDelete, before every other line, which holds from the resume on (F13).
+  waitsForResume:
+    "Its rollouts are paused, with Machines of an older template: it may scale only once they are resumed.",
   // Of a kubeadm control plane (F2, F11).
   kubeadmAdds: (count: number, unit: string) =>
     count === 1
@@ -621,6 +626,8 @@ export const ROLLOUT_PAUSE_WORDS = {
   // The row, where nothing pauses them; `MACHINE_DEPLOYMENT_WORDS.rolloutPaused` is its other value.
   notPaused: "not paused",
   noneRepaired: "No unhealthy Machine is replaced until the resume.",
+  // Under OnDelete, in the place of `MACHINE_DEPLOYMENT_DETAIL_WORDS.stillScales` (SPEC-0018, F13).
+  mayNotScale: "The rollouts stop, and with Machines of an older template the object may not scale until the resume.",
   // Why the button is off, and what the confirmation says of an object that went.
   deleting: "It is being deleted.",
   gone: "The MachineDeployment is not there any more.",
@@ -632,6 +639,9 @@ export const ROLLOUT_PAUSE_WORDS = {
   // Never while it is paused as a whole, which stops these too (SPEC-0019, F1, F5).
   restGoesOn:
     "Scaling and deletions go on. Unhealthy Machines are replaced until its template is changed during the pause: from then on none is, until the resume.",
+  // In its place under OnDelete.
+  restMayWait:
+    "Scaling and deletions go on, but with Machines of an older template a new number may wait until the resume. Unhealthy Machines are replaced until its template is changed during the pause: from then on none is, until the resume.",
   stopsHalfway: "The rollout stops halfway, with Machines of two kinds. Those of the old one are not repaired.",
   upgradeWaits: "The upgrade of the Cluster waits for it.",
   resumeStarts: (upToDate: number, all: number) =>
@@ -640,6 +650,11 @@ export const ROLLOUT_PAUSE_WORDS = {
   resumeNotKnown:
     "Its rollout starts at once if a change of its template waits: how many of its Machines are up to date is not known here.",
   allUpToDate: "All its Machines are as its template asks.",
+  // The counters can be still those of before the date (SPEC-0020, F4).
+  dateHasPassed: "Its date for a rollout has passed: its Machines are replaced once it is resumed.",
+  // Under OnDelete alone, the one strategy whose scaling can wait (F12).
+  scalingStarts: (wanted: number, has: number) =>
+    `It asks for ${wanted} ${wanted === 1 ? "Machine" : "Machines"} and has ${has}: the scaling starts at once.`,
   onDelete: "Its strategy is OnDelete: a Machine is replaced only when somebody deletes it.",
   pausedWhole:
     "The MachineDeployment is paused as a whole too: until that pause ends it neither rolls out nor scales, and its deletion waits.",

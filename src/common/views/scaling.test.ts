@@ -123,6 +123,13 @@ const OFFERED: Readonly<Record<ScaledKind, readonly [state: string, kind: Scaled
   MachinePool: ["no-status", "MachinePool", "freelens-capi-no-status-mp-0"],
 };
 
+// The one under OnDelete that is offered, whose 2 Machines are of an older template.
+const OFFERED_ON_DELETE: readonly [state: string, kind: ScaledKind, name: string] = [
+  "rollout-states",
+  "MachineDeployment",
+  "freelens-capi-rollout-states-on-delete",
+];
+
 // One object of each kind of a topology whose number it sets, and one whose number it leaves unset.
 const SET_BY_TOPOLOGY = [
   ["healthy", "MachineDeployment", "freelens-capi-healthy-md-0-m9x7h"],
@@ -370,8 +377,11 @@ describe("the facts of the confirmation (P7)", () => {
       ...PLAIN,
       rolloutPaused: true,
     });
-    // Its `RollingOut` is True, and the model reports no rollout under OnDelete.
-    expect(factsIn(rollouts, "MachineDeployment", "freelens-capi-rollout-states-on-delete")).toEqual(PLAIN);
+    // Its `RollingOut` is True, and the model reports no rollout under OnDelete, but a note.
+    expect(factsIn(rollouts, "MachineDeployment", "freelens-capi-rollout-states-on-delete")).toEqual({
+      ...PLAIN,
+      machinesDiffer: true,
+    });
     expect(factsIn(rollouts, "MachineDeployment", "freelens-capi-rollout-states-percentages")).toEqual({
       ...PLAIN,
       bounds: { text: "Autoscaler bounds: 1 to 5", min: 1, max: 5 },
@@ -396,6 +406,26 @@ describe("the facts of the confirmation (P7)", () => {
         change: (object) => withMetadata(object, { labels: {} }),
       }).rollingOut,
     ).toBe(true);
+  });
+
+  it("say that the number may wait for the resume of the rollouts, as their row does by the counters (F13)", () => {
+    const factsWith = (paused: boolean, of: readonly [string, ScaledKind, string], status: object = {}) =>
+      offeredIn(...of, {
+        change: (object) => ({
+          ...withSpec(object, { paused, rollout: { strategy: { type: "OnDelete" } } }),
+          status: { ...(object as { readonly status?: object }).status, ...status },
+        }),
+      }).facts;
+
+    // None of its 2 Machines is up to date.
+    expect(factsWith(true, OFFERED_ON_DELETE)).toEqual({ ...PLAIN, machinesDiffer: true, waitsForResume: true });
+    expect(factsWith(false, OFFERED_ON_DELETE)).toEqual({ ...PLAIN, machinesDiffer: true });
+    // Both are, of this one, until its counter does not say it.
+    expect(factsWith(true, OFFERED.MachineDeployment)).toEqual(PLAIN);
+    expect(factsWith(true, OFFERED.MachineDeployment, { upToDateReplicas: undefined })).toEqual({
+      ...PLAIN,
+      waitsForResume: true,
+    });
   });
 
   it.each([
@@ -491,6 +521,8 @@ describe("the plan of a scaling", () => {
   const NOTHING_LEFT = (kind: string) => `Nothing is left of this ${kind}: its workloads have no Node of it to run on.`;
   const ROLLOUT = "A rollout is on, and goes on with the new number.";
   const FEWER = "This can leave fewer Machines available than maxUnavailable allows.";
+  const OLDER = "Machines of its older MachineSets can go before these, whatever is marked.";
+  const WAITS = "Its rollouts are paused, with Machines of an older template: it may scale only once they are resumed.";
   const deletedWords = (count: string, order = "Random") =>
     `${count}: first those marked to go first, then those updating in place, then the unhealthy ones, then by the order ${order}.`;
 
@@ -609,13 +641,59 @@ describe("the plan of a scaling", () => {
 
   it("says what a rollout has to do with it, for a MachineDeployment alone", () => {
     expect(plan("MachineDeployment", 1, 2, { rollingOut: true }).then).toEqual(["1 more Machine is created.", ROLLOUT]);
-    expect(plan("MachineDeployment", 2, 1, { rollingOut: true }).then.slice(2)).toEqual([FEWER, ROLLOUT]);
+    expect(plan("MachineDeployment", 2, 1, { rollingOut: true }).then.slice(3)).toEqual([FEWER, ROLLOUT]);
     expect(plan("MachineDeployment", 1, 2, { rolloutPaused: true }).then.slice(1)).toEqual([
       "Its rollout is paused. Its scaling is not.",
     ]);
     for (const kind of ["MachineSet", "MachinePool"] as const) {
-      expect(plan(kind, 2, 1, { rollingOut: true, rolloutPaused: true }).then).toEqual(plan(kind, 2, 1).then);
+      const all = { rollingOut: true, rolloutPaused: true, machinesDiffer: true, waitsForResume: true } as const;
+
+      expect(plan(kind, 2, 1, all).then).toEqual(plan(kind, 2, 1).then);
     }
+  });
+
+  it("says first that the number may wait for the resume of the rollouts, up and down, under OnDelete alone (F13)", () => {
+    // The fixture with its rollouts paused, under the strategy of the case.
+    const then = (type: string, to: number) =>
+      scalePlanOf(
+        offeredIn(...OFFERED_ON_DELETE, {
+          change: (object) => withSpec(object, { paused: true, rollout: { strategy: { type } } }),
+        }),
+        String(to),
+      ).then;
+
+    expect(then("OnDelete", 5)).toEqual([WAITS, "3 more Machines are created, all together."]);
+    expect(then("OnDelete", 1)).toEqual([WAITS, deletedWords("1 Machine is deleted"), OLDER, NO_LIMIT]);
+    expect(then("RollingUpdate", 5)).toEqual([
+      "3 more Machines are created, all together.",
+      "Its rollout is paused. Its scaling is not.",
+    ]);
+    // The pause of the whole holds the number too, and is said last, as ever.
+    expect(plan("MachineDeployment", 1, 2, { waitsForResume: true, paused: true }).then).toEqual([
+      WAITS,
+      "1 more Machine is created.",
+      PAUSED("MachineDeployment"),
+    ]);
+  });
+
+  it("says after what is deleted that those of the older MachineSets can go first, while it has some (F12)", () => {
+    for (const some of [{ rollingOut: true }, { rolloutPaused: true }, { machinesDiffer: true }] as const) {
+      expect(plan("MachineDeployment", 3, 2, some).then.slice(0, 3)).toEqual([
+        deletedWords("1 Machine is deleted"),
+        OLDER,
+        NO_LIMIT,
+      ]);
+      expect(plan("MachineDeployment", 2, 3, some).then).not.toContain(OLDER);
+    }
+    expect(plan("MachineDeployment", 3, 2).then).not.toContain(OLDER);
+
+    // The fixtures with a rollout that is paused, one under OnDelete, and none.
+    const then = (name: string) =>
+      scalePlanOf(offeredIn("rollout-states", "MachineDeployment", `freelens-capi-rollout-states-${name}`), "0").then;
+
+    expect(then("paused")).toContain(OLDER);
+    expect(then("on-delete")).toContain(OLDER);
+    expect(then("percentages")).not.toContain(OLDER);
   });
 
   it.each(KINDS)("says of a %s that goes to 0 what is left, and asks for its name (P8)", (kind) => {
@@ -651,6 +729,7 @@ describe("the plan of a scaling", () => {
 
     expect(plan("MachineDeployment", 2, 0, all).then).toEqual([
       deletedWords("2 Machines are deleted, all together"),
+      OLDER,
       "The Node of each is drained first, for 2 minutes at most.",
       FEWER,
       NOTHING_LEFT("MachineDeployment"),

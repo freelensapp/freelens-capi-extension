@@ -2159,7 +2159,8 @@ MachineSets, and the MachineSet controller creates or deletes Machines
 **R4.44** A MachineDeployment with `spec.paused: true` still scales,
 through its `sync`, and only its rollouts stop
 (`core/reconcilers/machinedeployment/machinedeployment_controller.go:331-343`;
-`core/reconcilers/machinedeployment/machinedeployment_sync.go:40-42`).
+`core/reconcilers/machinedeployment/machinedeployment_sync.go:40-42`). Under
+`OnDelete` its scaling can stop too ("Notes and deviations").
 
 **R4.45** A MachineSet scales down by deleting first the Machines already
 deleting, then those with the annotation `cluster.x-k8s.io/delete-machine`,
@@ -4205,3 +4206,11 @@ healthy and rolling out, or unhealthy and provisioning.
   and one for the actions. Where a spec says that a pull request changed
   "Permissions" of the README, that text is in `docs/permissions.md` now, but
   for the table.
+- Corrected on 2026-12-31, and not by the maintainer, for R4.44, and with it R4.65
+  and C19: `spec.paused` of a MachineDeployment can stop its scaling too, under
+  `OnDelete`. With Machines of more than one MachineSet a new number waits for the
+  resume, since only `RollingUpdate` shares it among them
+  (`core/reconcilers/machinedeployment/machinedeployment_sync.go:115-221`), and an
+  older one makes no Machine
+  (`core/reconcilers/machinedeployment/machinedeployment_rollout_planner.go:207-208`).
+  The same at `v1.15.1` (SPEC-0018, F13).
