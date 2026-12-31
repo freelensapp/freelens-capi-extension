@@ -256,9 +256,10 @@ frame of each second before it is attached.
 C2 to C12 stand before each version, C1 and the others before `1.0.0` too.
 
 - **C1.** `git grep -L 'Status:\*\* Verified' -- 'docs/specs/SPEC-*.md'` prints
-  SPEC-0001, which stays Approved, and this one: on 2026-12-30 it prints 20, since
-  the maintainer has reviewed M1 alone. The other rows of ROADMAP.md are Done, and
-  it records the reviews of M1 to M3.
+  SPEC-0001, which stays Approved, and this one. On 2026-12-30 it prints 20: the
+  maintainer approved M2 on 2026-12-28 by their word, and the specs of M2 and of M3
+  close after the review of the two in the application ("The order", step 6). The
+  other rows of ROADMAP.md are Done, and it records the reviews of M1 to M3.
 - **C2.** `pnpm test:long definitions` and `pnpm test:long real-project`, on a
   workstation, on the commit of `main` that the version is made from: green, with
   the table of their steps in the pull request of the version (F13). They hold for

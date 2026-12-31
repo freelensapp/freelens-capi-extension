@@ -430,7 +430,9 @@ Kubeconfig Syncs, for the cluster `kind-freelens-capi-management`. In its
 namespace `default`, `freelens-capi-md` is Healthy and `freelens-capi-mp` is
 Degraded. Steps 3 and 4 say why: its Nodes are not ready, with "cni plugin not
 initialized" in the message, since the demo gives that Cluster no network
-add-on. [TRY-IT.md](docs/development/TRY-IT.md) walks through each view of the
+add-on. `pnpm demo:fleet` adds five more Clusters, each in a state of its own: in
+the namespace `data`, `data-prod` is Unhealthy for a Node whose container runtime
+is down. [TRY-IT.md](docs/development/TRY-IT.md) walks through each view of the
 demo, and `pnpm demo:down` deletes it.
 
 ## Features
@@ -445,7 +447,9 @@ with the worst first:
   should or is Blocked.
 - **Condition**: Healthy, Degraded, Unhealthy or Unknown, with the word "stale"
   when it can be out of date, as while the controller of the object does not
-  run.
+  run. The color says how urgent it is: an Unhealthy object is blue while Cluster
+  API works on it, orange once that work is late, and red when nothing is in
+  progress.
 - **Status**: the headline of the message of Cluster API, whole in its tooltip.
 
 Conditions, reasons and messages show as Cluster API writes them. The details of
@@ -466,9 +470,10 @@ the reason, never shown as an empty list.
   time after which each is late;
 - "Providers": the version of each, whether its controller runs, and the
   Clusters that it serves;
-- the list of the Clusters that need a look, with where, kind by kind. Its
-  buttons show those of one health, those that are changing, or every Cluster,
-  and a click on a card or on a count above shows its Clusters there.
+- the list of the Clusters that need a look, with where, kind by kind: one that is
+  Healthy is there while one of its objects is not. Its buttons show those of one
+  health, those that are changing, or every Cluster, and a click on a card or on a
+  count above shows its Clusters there.
 
 ### Clusters
 

@@ -5786,15 +5786,15 @@ itself: quit Freelens dev first ("The command of the pass").
 ### What the steps take
 
 The seconds of each step in the whole runs of 2026-12-28 and 2026-12-29 on the
-hosted runners, and in that of 2026-12-30 on a workstation, which the suite left
-after them: the fastest and the slowest, the runs of a step where a case failed
-left out, beside its limit. The same steps take up to twice as long from one
-machine to the next.
+hosted runners, and in those of 2026-12-30 and 2026-12-31 on a workstation, which
+the suite left after them: the fastest and the slowest, the runs of a step where a
+case failed left out, beside its limit. The same steps take up to twice as long
+from one machine to the next.
 
 | Step                    | Fastest | Slowest | Limit |
 | ----------------------- | ------: | ------: | ----: |
 | `views`                 |     328 |     560 |  1500 |
-| `walk`                  |     928 |    1577 |  2520 |
+| `walk`                  |     921 |    1577 |  2520 |
 | `machines`              |      47 |      86 |   900 |
 | `machine-deployments`   |      74 |     132 |   600 |
 | `machine-pools`         |      32 |      61 |   600 |
@@ -5806,7 +5806,7 @@ machine to the next.
 | `ip-addresses`          |      29 |      59 |   480 |
 | `cluster-resource-sets` |      28 |      51 |   300 |
 | `health-checks`         |      91 |     189 |   600 |
-| `actions`               |     674 |     891 |  1800 |
+| `actions`               |     674 |     919 |  1800 |
 | `large`                 |     140 |     300 |  2100 |
 | `tests`                 |     263 |     279 |   900 |
 | `sessions`              |    2846 |    2846 |  9000 |

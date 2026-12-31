@@ -128,9 +128,10 @@ pnpm demo:fleet
 
 In Freelens open `kind-freelens-capi-management`, whose kubeconfig is that of
 "Bring the demo up", and select `payments`, `data`, `web` and `platform` in the
-namespace filter, the last for the ClusterClasses of the five. Each step goes on
-from the one before. A write is asked first, in a confirmation that says what is
-sent; Cancel sends nothing.
+namespace filter, holding Control, or Command on macOS, so that each adds to
+those before it; the last is for the ClusterClasses of the five. Each step goes
+on from the one before. A write is asked first, in a confirmation that says what
+is sent; Cancel sends nothing.
 
 1. **The overview.** In the sidebar of the cluster, "Cluster API", then
    "Management Cluster". The numbers count the objects of each kind by health;
@@ -233,9 +234,9 @@ Upgrade in step 6 of that of the ClusterClasses. What each part shows is in
    - the version and the ClusterClass, `quick-start`;
    - the activities, each one in flight with its duration while it is
      provisioning: `freelens-capi-md` Idle once it has settled;
-     `freelens-capi-mp` never Idle, Provisioning, and Remediating Blocked too
-     from about four minutes after `pnpm demo:up` ends, since its control
-     plane of one replica cannot be remediated;
+     `freelens-capi-mp` never Idle: Provisioning for its first half hour, and
+     Remediating Blocked from about four minutes after `pnpm demo:up` ends,
+     since its control plane of one replica cannot be remediated;
    - the health: `freelens-capi-md` Healthy; `freelens-capi-mp` Degraded,
      while the project writes its `Available` as `True`: its MachinePool has no
      network add-on, so its Nodes never become ready;
@@ -257,7 +258,8 @@ Upgrade in step 6 of that of the ClusterClasses. What each part shows is in
    the version of its contract, over those of the extension, while the control
    plane, each part, the ClusterClass and the names of the objects of Cluster
    API in the lines of a message open the tree of the Cluster at their object,
-   with its details; the topology, the network and the conditions, each with
+   with its details, but the name of a Machine, which opens its details on the
+   page of the Machines; the topology, the network and the conditions, each with
    its weight; and last the events about the Cluster, the newest first, with a
    first line in the details that names the newest Warning when there is one.
    Escape, the close icon, or a click outside closes them. The toolbar has
@@ -271,11 +273,11 @@ Upgrade in step 6 of that of the ClusterClasses. What each part shows is in
 <!-- pre-review: host-details demo-md -->
 <!-- pre-review: host-details demo-mp -->
 3. **The details of Freelens.** Freelens keeps its own list and details of the
-   Clusters, which open from the definition `clusters.cluster.x-k8s.io`, under
-   "Custom Resources", "Definitions", or from the command palette. In its
-   details of a Cluster, the panel of the extension follows the metadata of
-   Freelens, before its own section of the resource and the events, with the
-   same content but for the events, which Freelens lists there itself.
+   Clusters, which open from "Custom Resources", "Definitions", in the row of the
+   Resource `Cluster` and the Group `cluster.x-k8s.io`, or from the command
+   palette. In its details of a Cluster, the panel of the extension follows the
+   metadata of Freelens, before its own section of the resource and the events,
+   with the same content but for the events, which Freelens lists there itself.
 <!-- pre-review: none, clusterctl -->
 4. **The same Clusters from the tool of the project.** The clusterctl of the
    release is in the cache of the scripts, which checked it against its pin,
@@ -390,10 +392,11 @@ this Cluster". What each part shows is in [DESIGN.md](DESIGN.md).
      `infrastructure-docker`, `ipam-in-cluster` and
      `runtime-extension-test-extension`, each at the version that
      `clusterctl init` installed, with its controller Available, whatever
-     namespaces the filter selects; the kinds of the first four with their
-     contracts and the Clusters that they serve. No Cluster names the last two,
-     whose Clusters read N/A; the definitions of `ipam-in-cluster` declare no
-     contract, and `runtime-extension-test-extension` has none;
+     namespaces the filter selects; the kinds of the first four, with the
+     Clusters that they serve and their contracts, N/A for `cluster-api`, whose
+     definitions carry no contract label. No Cluster names the last two, whose
+     Clusters read N/A; the definitions of `ipam-in-cluster` declare no contract,
+     and `runtime-extension-test-extension` has none;
    - the list, with `freelens-capi-mp` among the Clusters that need a look, and
      where, kind by kind.
 <!-- pre-review: overview demo -->
@@ -501,17 +504,18 @@ confirm it: the walks of those pages have the steps. What each part shows is in
 <!-- pre-review: node-details bootstrap-content -->
 6. **Every state.** On the cluster of the definitions, the tree of the Cluster
    of each state shows what that state holds: the objects not found of
-   `deleting`, the Paused of `paused`, the remediation of `remediation`, and,
-   in `no-status`, an IPAddressClaim of the Cluster and its address under Other
+   `deleting`, the Paused of `paused`, the remediation of `remediation`, and, in
+   `no-status`, an IPAddressClaim of the Cluster and its address under Other
    objects. The details of that claim show its pool, a link to the details of
-   Freelens whose tooltip says that the tree does not read the pool, and its
-   address, a button that selects the node of the IPAddress. In
-   `bootstrap-content`, the details of the KubeadmConfigs whose data were not
-   made say why, "The data could not be built from this configuration" for one
-   and "The certificates of the Cluster could not be read or made" for another;
-   the Machine of the first says "Failed to prepare spec.files: (the rest is not
-   shown: it can quote a file)" in its conditions; and no word that starts with
-   `never-shown-` shows anywhere.
+   Freelens whose tooltip says that the tree does not read the pool, and "No
+   address yet", since it has no status; in those of the claim `fulfilled`, in
+   the tree of `ip-addresses`, a button under the address selects the node of
+   its IPAddress. In `bootstrap-content`, the details of the KubeadmConfigs
+   whose data were not made say why, "The data could not be built from this
+   configuration" for one and "The certificates of the Cluster could not be read
+   or made" for another; the Machine of the first says "Failed to prepare
+   spec.files: (the rest is not shown: it can quote a file)" in its conditions;
+   and no word that starts with `never-shown-` shows anywhere.
 
 ## Walk through the Machines
 
@@ -540,27 +544,27 @@ is in [DESIGN.md](DESIGN.md).
      the status, the headline of the message of `Ready`, each whole in its
      tooltip;
    - the search, which finds a Machine by its name, its Cluster, its Node or a
-     word of its state, such as Healthy or Provisioning.
+     word of its state, such as Unhealthy or Provisioning.
 <!-- pre-review: machine-details demo-md -->
 <!-- pre-review: machine-details demo-mp -->
-2. **The details.** A click on a row, or Enter on a name that Tab reaches,
-   opens the details of the extension, "Machine: `<name>`". Look at the status;
-   the place, its Cluster, a button to its details, and its owner: the
+2. **The details.** A click on a row, or Enter on a name that Tab reaches, opens
+   the details of the extension, "Machine: `<name>`". Look at the status; the
+   place, its Cluster, a button to its details, and its owner: the
    KubeadmControlPlane of the control plane Machine, a button to its details on
    the page of the control planes, the MachinePool of the Machine of
    `freelens-capi-mp`, a button to its details on the page of the MachinePools,
    and the MachineSet of a worker of `freelens-capi-md`, a button to its details
    on the page of the MachineSets; the Node, its addresses and what it reports,
-   "More" for the rest, and the copy of the provider ID;
-   the versions, wanted and reported; the certificates of the control plane
-   Machine, the time left before they expire and the threshold of its
-   KubeadmControlPlane; the bootstrap object, whose KubeadmConfig is a button
-   to its node in the tree of the Cluster, never the details of Freelens; the
-   infrastructure machine, whose DevMachine is a link to the details of
-   Freelens at the version of its contract, over those of the extension; the
-   readiness gates of the control plane Machine and the conditions; and last
-   the events about the Machine, as in the details of a Cluster. Escape, the
-   close icon, or a click outside closes them, with the focus back on the name.
+   "More" for the rest, and the copy of the provider ID; the versions, wanted
+   and reported; the certificates of the control plane Machine, when they expire
+   and the time left, with a tooltip that says that its control plane sets no
+   threshold; the bootstrap object, whose KubeadmConfig is a button to its node
+   in the tree of the Cluster, never the details of Freelens; the infrastructure
+   machine, whose DevMachine is a link to the details of Freelens at the version
+   of its contract, over those of the extension; the readiness gates of the
+   control plane Machine and the conditions; and last the events about the
+   Machine, as in the details of a Cluster. Escape, the close icon, or a click
+   outside closes them, with the focus back on the name.
 <!-- pre-review: machines demo-md -->
 3. **The Machines of a Cluster.** In the details of `freelens-capi-md`, on the
    page of the Clusters, the row List of the workers opens the page of the
@@ -572,12 +576,12 @@ is in [DESIGN.md](DESIGN.md).
    Back brings it back.
 <!-- pre-review: host-details demo-md -->
 4. **The details of Freelens.** Freelens keeps its own list and details of the
-   Machines, which open from the definition `machines.cluster.x-k8s.io`, under
-   "Custom Resources", "Definitions", or from the command palette. In its
-   details of a Machine, the panel of the extension follows the metadata of
-   Freelens, before its own section of the resource and the events, with the
-   sections of the details of the extension but for the events, which Freelens
-   lists there itself.
+   Machines, which open from "Custom Resources", "Definitions", in the row of
+   the Resource `Machine` and the Group `cluster.x-k8s.io`, or from the command
+   palette. In its details of a Machine, the panel of the extension follows the
+   metadata of Freelens, before its own section of the resource and the events,
+   with the sections of the details of the extension but for the events, which
+   Freelens lists there itself.
 <!-- pre-review: none, kubectl -->
 5. **The same Machines from kubectl.** With the kubeconfig of the demo:
 
@@ -595,10 +599,11 @@ is in [DESIGN.md](DESIGN.md).
    of the Clusters, with the namespaces of the states selected: the Machines of
    every state, and in `freelens-capi-machine-states` five Machines in states
    that the demo does not reach: two control plane Machines whose certificates
-   expire inside the threshold of their KubeadmControlPlane or have expired,
-   Not up to date; a worker whose kubelet reports the version before the one
-   wanted, Updating; a worker whose Node is gone; and a worker whose drain is
-   in progress, held by two Pods, with the stages of its deletion.
+   expire inside the threshold of their KubeadmControlPlane, which their details
+   show, or have expired, Not up to date; a worker whose kubelet reports the
+   version before the one wanted, Updating; a worker whose Node is gone; and a
+   worker whose drain is in progress, held by two Pods, with the stages of its
+   deletion.
 <!-- write: annotate machines.cluster.x-k8s.io cluster.x-k8s.io/delete-machine -->
 <!-- write: annotate machines.cluster.x-k8s.io cluster.x-k8s.io/skip-remediation -->
 <!-- pre-review: machine-details demo-md -->
@@ -861,15 +866,16 @@ itself, step 7. What each part shows is in [DESIGN.md](DESIGN.md).
    opens the details of the extension, "MachinePool: `<name>`". Look at the
    status, with the issue of its Machine, whose name is a button to the details
    of that Machine; the place, its Cluster and its name in the topology; the
-   replicas, each counter with what it counts in its tooltip; the Nodes, whose
-   names are text, since they are objects of the workload cluster, each with
-   its copy; the Machines, a button to the page of the Machines with those of
-   this MachinePool alone, under a chip that removes the filter; the versions,
-   wanted and reported; the bootstrap config, a button to its node in the tree
-   of the Cluster; the infrastructure pool, a link to the details of Freelens;
-   the template of its Machines; the provider IDs, closed until "Show the
-   provider IDs"; the conditions; and last the events about the MachinePool, as
-   in the details of a Cluster. Escape, the close icon, or a click outside
+   replicas, each counter with what it counts in its tooltip; the Nodes, each
+   with its copy and a button that looks for it in the connected clusters of
+   Freelens: none of them has it until you add `freelens-capi-mp` to Freelens,
+   and the details say so; the Machines, a button to the page of the Machines
+   with those of this MachinePool alone, under a chip that removes the filter;
+   the versions, wanted and reported; the bootstrap config, a button to its node
+   in the tree of the Cluster; the infrastructure pool, a link to the details of
+   Freelens; the template of its Machines; the provider IDs, closed until "Show
+   the provider IDs"; the conditions; and last the events about the MachinePool,
+   as in the details of a Cluster. Escape, the close icon, or a click outside
    closes them, with the focus back on the name.
 <!-- pre-review: none, the page with the filter by Cluster, which the walk opens on the cluster of the definitions -->
 3. **The MachinePools of a Cluster.** In the details of `freelens-capi-mp`, on
@@ -1013,16 +1019,16 @@ nothing.
    `alpha rollout restart` and `kubeadmcontrolplane/<name>`. Keep the details
    open for the minutes that it takes. In the section Rollout the row "Rollout
    after", which read "not set", reads the instant of the restart with "passed:
-   0 of 1 Machine created since", and the section gains "Not up to date", the
-   Machine to replace with the reason; the activities say Rolling out; the
-   Members gain a second Machine, whose etcd and components come up one after
-   the other, and then lose the first. What holds a step is in the messages of
-   the Status, while the control plane scales up or down, and as written: the
-   view adds no sentence of its own, also while the control plane has exactly
-   the Machines asked. After it the Machine and its Node have new names, and the
-   certificates of the new Machine an expiry of their own. The row "Rollout
-   after" keeps the instant, as the spec of the control plane does, and ends in
-   "1 of 1 Machine created since".
+   0 of 1 Machine created since", which is 1 of 1 a moment later, as soon as the
+   new Machine is there, and the section gains "Not up to date", the Machine to
+   replace with the reason; the activities say Rolling out; the Members gain a
+   second Machine, whose etcd and components come up one after the other, and
+   then lose the first. What holds a step is in the messages of the Status,
+   while the control plane scales up or down, and as written: the view adds no
+   sentence of its own, also while the control plane has exactly the Machines
+   asked. After it the Machine and its Node have new names, and the certificates
+   of the new Machine an expiry of their own. The row "Rollout after" keeps the
+   instant, as the spec of the control plane does.
 <!-- write: patch clusters.cluster.x-k8s.io /spec/topology/controlPlane/replicas -->
 <!-- pre-review: none, a scale of the control plane of the demo -->
 6. **A scale, through the topology.** In the same details press "Scale" in the
@@ -1094,15 +1100,17 @@ shows is in [DESIGN.md](DESIGN.md).
 2. **The details.** A click on the row, or Enter on the name that Tab reaches,
    opens the details of the extension, "ClusterClass: `<name>`", with "Create
    Cluster" beside the title, whose form has this class chosen: Cancel creates
-   nothing. Look at the status; the Clusters that use the class, with the
-   version that each asks; the versions of Kubernetes that the class allows; the
-   templates of the infrastructure, of the control plane and of each class of
-   workers, with the Clusters that use it; the variables, with their schema and
-   whether they are required; the patches, with the templates that each applies
-   to; the conditions; and last the events about the ClusterClass, as in the
-   details of a Cluster. The tables of the variables and of the patches scroll
-   sideways in a box of their own when the drawer is narrow. Escape, the close
-   icon, or a click outside closes the details, with the focus back on the name.
+   nothing. Look at the status; how many Clusters use the class, by health, a
+   button to the page of the Clusters with those alone, and the versions that
+   they ask, each with how many ask it; the versions of Kubernetes that the
+   class allows; the templates of the infrastructure, of the control plane and
+   of each class of workers, with the Clusters that use it; the variables, each
+   with its type and whether it is required, and what is not read of them; the
+   patches, with the templates that each applies to; the conditions; and last
+   the events about the ClusterClass, as in the details of a Cluster. The tables
+   of the variables and of the patches scroll sideways in a box of their own
+   when the drawer is narrow. Escape, the close icon, or a click outside closes
+   the details, with the focus back on the name.
 <!-- pre-review: cluster-details demo-md -->
 <!-- pre-review: cluster-details demo-mp -->
 3. **The topology of a Cluster.** In the details of `freelens-capi-md`, on the
@@ -1124,8 +1132,8 @@ shows is in [DESIGN.md](DESIGN.md).
    ```
 
    The age is that of the list, whose Condition is Healthy while Variables Ready
-   is True; the Clusters of the class and the version that each asks are those of
-   its details.
+   is True; the Clusters of the class are those that the button of its details
+   opens, and the versions that they ask those that the details count.
 <!-- pre-review: cluster-classes every-state -->
 <!-- pre-review: cluster-class-details topology-states -->
 <!-- pre-review: cluster-details topology-states -->
@@ -1168,8 +1176,8 @@ shows is in [DESIGN.md](DESIGN.md).
    The section Topology then says that the upgrade is on, with the stage of each
    part: the control plane in progress, then done; the MachineDeployment not
    yet, with the mark `defer-upgrade`. Then remove the annotation, follow the
-   MachineDeployment in progress and then done, with Reconciled back to Yes, and
-   remove the cluster:
+   MachineDeployment in progress, until the stages go and Reconciled is back to
+   Yes, and remove the cluster:
 
    ```sh
    pnpm e2e:upgrade resume
@@ -1198,8 +1206,7 @@ each part shows is in [DESIGN.md](DESIGN.md).
      the Unhealthy, whose tooltip names the Machines: the check of the control
      plane of `freelens-capi-mp` counts its Machine there some minutes after the
      demo is up, since that Cluster has no network add-on;
-   - the Remediation, `Allowed`, whose tooltip ends with the condition of the
-     check;
+   - the Remediation, `Allowed`;
    - the Condition, the health of the check, and the activity;
    - the search, which finds a check by its name, by the name of a Machine that
      it watches or by a word of its state.
@@ -1280,11 +1287,12 @@ part shows is in [DESIGN.md](DESIGN.md).
    the name that Tab reaches, opens the details of the extension, titled with
    that name. Look at the summary; the Deployment of its controller, a link to
    its details in Freelens; its entry in the inventory; its kinds, with the
-   versions that each serves, where a kind that has a page in the extension
-   opens it; and the two Clusters that it serves, each a link to its details.
-   There is no section "Install and upgrade", which is for an object of the
-   operator, and no events, since a provider is no one object. Escape, the close
-   icon, or a click outside closes the details, with the focus back on the name.
+   versions that each serves, none of which has a page in the extension, while
+   in the details of `cluster-api` each kind that has one opens it; and the two
+   Clusters that it serves, each a link to its details. There is no section
+   "Install and upgrade", which is for an object of the operator, and no events,
+   since a provider is no one object. Escape, the close icon, or a click outside
+   closes the details, with the focus back on the name.
 
 ## Walk through the ClusterResourceSets
 
@@ -1379,8 +1387,9 @@ there makes a claim until you do, in step 4; what each part shows is in
      says why each still waits;
    - `fulfilled`: its Machine, its pool, a link to the details of Freelens, and
      its address, a button that opens the details of the IPAddress;
-   - over the list, the addresses with no claim, `orphan` and `other`, each with
-     why;
+   - over the list, the two addresses with no claim, each with why:
+     `10.10.0.13/24`, whose claim is not found, and `10.10.0.14/24`, whose claim
+     has another address. A click on one opens the details of its IPAddress;
    - the search, which finds a claim by its address, by its pool or by a word of
      its state.
 <!-- pre-review: none, the claims are made by hand, and the session of the IP addresses on the real project makes its own -->
@@ -1454,7 +1463,9 @@ you do, in step 4.
      path, a user or a query;
    - `not-discovered`: why its discovery fails, and in its details the handlers
      of the last discovery that worked;
-   - `ca-pending`, with the mark CA not injected, which `paused` does not have;
+   - `ca-pending` and `paused`, both Unknown and stale: the tooltip of the
+     Condition says "CA not injected" for the first, and "Paused" for the
+     second;
    - `selected`, with the count of the namespaces that its selector matches;
    - in the details of `with-settings` the keys of its settings, and never a
      value;
@@ -1497,10 +1508,10 @@ you do, in step 4.
    Secret that its CA comes from, and the key `team` without its value.
 
    To see a discovery that fails, apply it again with the name `try-gone` and
-   another `name` in its service: it is Unhealthy, and the message gives the host
-   and the port that did not answer. Delete that one as soon as you have seen it:
-   while it is there, the manager of the core, when it starts again, waits 60
-   seconds for it and ends, and nothing reconciles the Clusters of the demo.
+   another `name` in its service: it is Unhealthy, and the message gives the
+   host that was not found. Delete that one as soon as you have seen it: while
+   it is there, the manager of the core, when it starts again, waits 60 seconds
+   for it and ends, and nothing reconciles the Clusters of the demo.
 
    ```sh
    kubectl delete extensionconfigs.runtime.cluster.x-k8s.io try-gone try-extension --ignore-not-found
@@ -1531,8 +1542,9 @@ controller runs there, and the sets hold no Secret.
    - the activity, Unknown on every Cluster but the one that is deleting: its
      tooltip says why, the control plane has none of the conditions
      `RollingOut`, `ScalingUp` and `ScalingDown`, so whether it rolls out or
-     scales cannot be read; next to it, Provisioning, Upgrading or Paused where
-     the project says so;
+     scales cannot be read; next to it, Provisioning or Paused where the project
+     says so, and on the page Control Planes the Upgrading of `kamaji-upgrading`
+     and of `kamaji-version-refused`;
    - the counters of the control plane, in replicas in their tooltip, since
      such a control plane counts no Machines: `1/1` on `kamaji-healthy`, `1/3`
      on `kamaji-scaling`, `0/0` on `kamaji-sleeping`, `N/A/1` on
@@ -1541,7 +1553,8 @@ controller runs there, and the sets hold no Secret.
      reports in `status.version`, a field that the contract deprecates, as the
      tooltip says; N/A on `kamaji-provisioning`, which has written none yet;
    - the health, as the project reports it: Unhealthy while the tenant scales
-     up, sleeps or has no replica ready, Degraded on `kamaji-version-refused`.
+     up, sleeps or has no replica ready. `kamaji-version-refused` is Healthy
+     here, and its control plane is Degraded on the page Control Planes.
 <!-- pre-review: cluster-details kamaji-healthy -->
 3. **The details.** Of `kamaji-healthy`: in the section Control plane, the
    KamajiControlPlane is a link to the details of Freelens, at `v1alpha2`; its
@@ -1608,19 +1621,19 @@ prompt comes back, while the command ends a moment later, about a second in
 the tries, prints the path of the report and its first lines, and exits with
 3.
 
-It prints the path of the report, `report.md`, in a folder of its own beside
-the private state of the scripts, with a folder of screenshots for each theme.
-Read first its first lines: "Every automated check passed", "FAILED" with the
-checks that failed, "The environment failed" with what failed, or "Incomplete"
-with what was not run. Then the checks, one for each view and each rule; "Not
+It prints the path of the report, `report.md`, in a folder of its own beside the
+private state of the scripts, with a folder of screenshots for each theme. Read
+first its first lines: "Every automated check passed", "FAILED" with the checks
+that failed, "The environment failed" with what failed, or "Incomplete" with
+what was not run. Then the checks, one for each view and each rule; "Not
 opened", the states that no walk reaches, with the test that proves each;
-"Measured", what a run measured and does not judge, such as the contrast of
-the marks; "For human judgment", what the review looks at; and "Decisions
-under the delegation", the decisions of every spec approved under the delegation
-that no review confirmed yet, each with the link to its spec, for the maintainer
-to confirm. The pass runs on a workstation, and its report and its screenshots go
-to the maintainer on a private page: the review then follows the walks above with
-the report in hand.
+"Screenshots", the file of each; "For human judgment", what the review looks at;
+"Measured", what a run measured and does not judge, such as the contrast of the
+marks; and "Decisions under the delegation", the decisions of every spec
+approved under the delegation that no review confirmed yet, each with the link
+to its spec, for the maintainer to confirm. The pass runs on a workstation, and
+its report and its screenshots go to the maintainer on a private page: the
+review then follows the walks above with the report in hand.
 
 Before a release the pass runs on the official Freelens with the package of the
 extension ([SPEC-0027](../specs/SPEC-0027-the-release.md), P10). The command does
