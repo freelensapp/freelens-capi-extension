@@ -367,8 +367,8 @@ Decided under the maintainer's delegation of 2026-12-28, each as proposed to the
 7. **Who reads a new Cluster API.** Whoever merges its pull request of Renovate,
    by the watch of the kit; the maintainer names somebody if they prefer.
 
-Not verified: a publication with a token and `--provenance`; what `latest` names
-before `1.0.0`; the cut of a README at 64K.
+Not verified: the cut of a README at 64K. What a publication with a token does,
+and what `latest` names before `1.0.0`, are in "Notes and deviations".
 
 ## Notes and deviations
 
@@ -379,6 +379,16 @@ the next version by itself (F4), and `X.Y.Z-0` gets no tag (F1).
 4 and 5 were on `main` before `1.0.0-1`. So `1.0.0-2` has all that `1.0.0` will
 have but the pictures, and takes the place of `1.0.0-3` in steps 6 and 7: the
 review and the pass are on it. `1.0.0-3` goes out only with what they find.
+
+Seen with `1.0.0-1`, published on 2026-12-31:
+
+- A token publishes with `--provenance`, and `npm audit signatures` verifies the
+  attestation as it does that of a trusted publisher.
+- `latest` names `1.0.0-1` too: npm gives it to the first version of a package,
+  with whatever tag that is published. `1.0.0` takes it.
+- npm named the tags at once, but answered 404 for the package until six minutes
+  after the publication, and for its archive until seven, so an install fails
+  meanwhile. Its placeholder, `0.0.0-stage`, stays among the versions (F6).
 
 Of the README and of `docs/permissions.md`, decided while implementing pull
 request 3 and not by the maintainer:

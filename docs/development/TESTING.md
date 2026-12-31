@@ -2522,11 +2522,9 @@ Freelens"; SPEC-0018, "Tests").
   waits until they are gone, two minutes at most for each ("The writes of the
   sessions of the actions"). The configuration of the tier runs it last, since
   the sessions before it count the MachineDeployments and the Machines of that
-  Cluster. With the steps of the other actions, which join it, its 25 cases took
-  1452 seconds in CI on 2026-12-29, half of the step of these sessions; the walk
-  of the demo took 657. The cases of the marks of a Machine, of the scaling through
-  a topology and of the pause of the rollouts came after that, and are not measured
-  yet.
+  Cluster. With the steps of the other actions, which join it, its 36 cases took
+  2314 seconds on a workstation on 2026-12-31, two thirds of the step of these
+  sessions; the walk of the demo took 466.
 
 The development provider makes each Machine of a workload cluster a container
 of the machine that runs the session. The deletion of a worker and the creation
@@ -4159,7 +4157,9 @@ kubeconfig of the scripts for that cluster alone:
   its own kinds, `*.projectsveltos.io`, from the frame of that cluster, never one
   to a group that this view reads (`expectThrottling` of the session of the
   app). Its end removes the label, uninstalls the Sveltos extension and deletes
-  the definitions by their names, also when a step failed.
+  the definitions by their names, also when a step failed. It gives them six
+  minutes to go: when the first try of the API server to empty a definition fails,
+  the next one can come five minutes later.
 - `cluster-tree-real.tests.ts` compares the tree of `freelens-capi-md` and of
   `freelens-capi-mp`, every node expanded, with what `clusterctl describe
   cluster` prints with every object on a row of its own (`TREE_FLAGS` of
@@ -5788,8 +5788,8 @@ itself: quit Freelens dev first ("The command of the pass").
 The seconds of each step in the whole runs of 2026-12-28 and 2026-12-29 on the
 hosted runners, and in those of 2026-12-30 and 2026-12-31 on a workstation, which
 the suite left after them: the fastest and the slowest, the runs of a step where a
-case failed left out, beside its limit. The same steps take up to twice as long
-from one machine to the next.
+case failed left out, beside its limit. The slowest of `sessions` is a run of that
+step alone. The same steps take up to twice as long from one machine to the next.
 
 | Step                    | Fastest | Slowest | Limit |
 | ----------------------- | ------: | ------: | ----: |
@@ -5809,12 +5809,12 @@ from one machine to the next.
 | `actions`               |     674 |     919 |  1800 |
 | `large`                 |     140 |     300 |  2100 |
 | `tests`                 |     263 |     279 |   900 |
-| `sessions`              |    2846 |    2846 |  9000 |
+| `sessions`              |    2846 |    3315 |  9000 |
 
 The apply of the fixtures of every state, four states at a time, took 61 seconds
 the first time, when nothing is there yet, and 151 the second, on a workstation
 that ran other suites meanwhile; that of `ip-addresses` alone 9 to 15, and the
-first `up` of the real project 169 to 175. One state after another they took 74
+first `up` of the real project 169 to 220. One state after another they took 74
 to 118 and 294 to 364.
 
 Who adds cases to a session writes here what the next whole run gives when it is
