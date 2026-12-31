@@ -87,7 +87,7 @@ import {
   PENDING_RANK,
   StatusView,
 } from "./clusters-page-v1beta2";
-import { head as columnHead, replaceCount } from "./kind-list";
+import { head as columnHead, replaceCount, SEARCH } from "./kind-list";
 import styles from "./overview-page.module.scss";
 import { PROVIDERS_PAGE } from "./page-ids";
 import {
@@ -1353,6 +1353,13 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
 
     names.find((name) => name.dataset.capiCluster === value)?.focus();
   };
+  // Whether the search of the list has the focus. The list mounts again once the reads name more kinds (P3): the host
+  // draws the new header while the search of before is still on the page.
+  const isSearching = () => {
+    const search = list.current?.querySelector(SEARCH);
+
+    return search !== null && search !== undefined && search === document.activeElement;
+  };
   const openPart = (row: ChangeRow) => {
     if (row.through.state !== "part") return;
 
@@ -1514,10 +1521,13 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
             addRemoveButtons={{ onRemove: undefined }}
             onDetails={(cluster: Cluster) => openDetails(cluster.getNs() ?? "", cluster.getName())}
             renderHeaderTitle={shownTitle}
-            // The header holds no namespace filter: the header of the page holds it once for every part (P6, P14).
-            customizeHeader={({ info, filters: _filters, ...placeholders }) => ({
+            // The header holds no namespace filter: the header of the page holds it once for every part (P6, P14). Its
+            // search takes no focus as the list mounts, or the browser scrolls the page down to it; one that has the
+            // focus keeps it (P14).
+            customizeHeader={({ info, filters: _filters, searchProps, ...placeholders }) => ({
               ...placeholders,
               filters: null,
+              searchProps: { ...searchProps, autoFocus: isSearching() },
               info:
                 header === "count"
                   ? info

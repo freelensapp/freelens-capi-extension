@@ -833,6 +833,8 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
 
         expect(lists.length, `the lists of ${clusters} since the choice`).toBeGreaterThan(0);
         await expectEveryCluster(overview, states.length);
+        // The list, the last part of the page, has mounted again by now: its search has not brought it into view (P14).
+        expect(await overview.evaluate((page) => page.scrollTop), "how far the page is scrolled").toBe(0);
         await shot("top-charts");
         // No row of the list drawn while the counts of the filter waited, checked once the filter holds every state.
         expect(draws.filter((draw) => draw.rows > 0 && draw.spinner)).toEqual([]);
