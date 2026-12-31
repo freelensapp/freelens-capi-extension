@@ -3952,15 +3952,17 @@ below are those of an example.
   once it has begun." What was not read is said as not known for its Pods and
   its Node and for the new Machine. "What can hold it" has only what was read: a
   pause or an upgrade of an object that the view did not read has no line there.
-  Its lines on a paused MachineSet or MachineDeployment, on a rollout whose new
-  Machines are not all available, and on what holds the new Machine back are
-  there only when one is made, one pause alone and, of the last, only the first
-  that holds. A kubeadm control plane that has more Machines than it wants makes
-  none, but for one that is Rolling out or Upgrading: "Its control plane is
-  replacing its Machines, and can still make a new one." Nor is one made in the
-  place of the last old Machines of a rollout, whose MachineDeployment has the new
-  ones already: "No new one is made: its MachineDeployment has more Machines than
-  it wants."
+  Its lines on a paused MachineSet or MachineDeployment, on others that are being
+  deleted already, on a rollout whose new Machines are not all available, on what
+  holds the new Machine back and on the other members of its control plane are
+  there only when one is made, one pause alone and, of what holds it back, only the
+  first that holds. An owner with more Machines than it wants, those that are being
+  deleted left out, makes none: "No new one is made: its MachineSet has more
+  Machines than it wants." A kubeadm control plane that is Rolling out or Upgrading
+  is the exception: "Its control plane is replacing its Machines, and can still make
+  a new one." Nor is one made in the place of the last old Machines of a rollout,
+  once the current MachineSet has the new ones: "No new one is made: its
+  MachineDeployment has more Machines than it wants."
 - **The name is typed**, always (G4). The notification says "Asked to delete
   Machine demo-cp-1. Its details show how far it is.", or, for an answer that
   came late, "Machine demo-cp-1 is being deleted, or is gone already."
@@ -3997,11 +3999,14 @@ What can hold it:
 | Its MachineSet alone is paused                                                                    | "Its MachineSet is paused: no new one is made until the pause ends."                                                                |
 | Its MachineSet makes no new one and its MachineDeployment does, which is paused as a whole        | "Its MachineDeployment is paused: no new one is made until the pause ends."                                                         |
 | The same, and its rollouts alone are paused                                                       | "The rollouts of its MachineDeployment are paused: no new one is made until they are resumed."                                      |
-| The same, by a rollout, while the new Machines that it has made are not all available             | "The new Machines of its MachineDeployment are not all available: the new one can wait until they are."                             |
+| The same, and its current MachineSet alone is paused                                              | "The current MachineSet of its MachineDeployment is paused: no new one is made until the pause ends."                               |
+| Its MachineSet has more Machines than it wants only with those that are being deleted             | "Other Machines of its MachineSet are being deleted already: the new one can wait until they are gone too."                         |
+| Its MachineDeployment makes the new one by a rollout, whose new Machines are not all available    | "The new Machines of its MachineDeployment are not all available: the new one can wait until they are."                             |
 | A MachineSet makes the new one, and the control plane waits for an upgrade of the topology        | "The control plane waits for its upgrade to v1.37.0: the new one can wait until it is done."                                        |
 | The same; else, the control plane is provisioning or upgrading                                    | "The control plane is upgrading: the new one can wait until it is done."                                                            |
 | The same; else, the versions of the two do not go together                                        | "Its MachineSet is at v1.36.4 and the control plane at v1.37.0: the new one can wait until they are the same."                      |
 | Its KubeadmControlPlane makes the new one, and waits for an upgrade of the topology               | "Its control plane waits for its upgrade to v1.37.0: no new one is made until that begins."                                         |
+| The same, and another of its Machines has no Node, or is not healthy or not known to be           | "Its control plane makes a new one only once its other Machines are healthy. Not healthy, or not known: demo-cp-2."                 |
 | Its control plane may refuse, by conditions that are not known                                    | "Its control plane may refuse to let it go, with its Pods already moved: whether demo-cp-2 and demo-cp-3 are healthy is not known." |
 | A KubeadmControlPlane owns it, manages etcd and is initialized, and its remediation can be forced | "Force remediation is safer here: the control plane checks its etcd before the Pods are moved, not after."                          |
 
@@ -4057,23 +4062,24 @@ an example.
 
 Why an item is off:
 
-| Item                            | When                                                                                      | Its words                                                                                                                                             |
-| ------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| All three                       | The Machine is being deleted                                                              | "It is already being deleted."                                                                                                                        |
-| All three                       | The Machine went, or cannot be read again, while its details or its confirmation are open | The words of the icon Delete for the same                                                                                                             |
-| Force remediation               | Its Cluster, the Machines of it, its owner or the health checks are loading               | "Still loading what this rests on."                                                                                                                   |
-| Force remediation               | Its remediation is skipped                                                                | "Remediation is skipped for this Machine. Stop skipping it first."                                                                                    |
-| Force remediation               | The health checks were not read                                                           | "The health checks were not read, so who would act on it is not known."                                                                               |
-| Force remediation               | No health check watches it                                                                | "No health check watches this Machine, so nothing would act on it."                                                                                   |
-| Force remediation, by its owner | No controller owns it                                                                     | "Nothing owns this Machine, so nothing remediates it."                                                                                                |
-| Force remediation, by its owner | Its owner is being deleted                                                                | "Its KubeadmControlPlane is being deleted, and all its Machines with it."                                                                             |
-| Force remediation, by its owner | A MachinePool or a control plane of another kind owns it                                  | "Its MachinePool does not remediate its Machines."                                                                                                    |
-| Force remediation, by its owner | It is the only Machine of a kubeadm control plane that has started                        | "It is the only Machine of its control plane, which cannot replace it."                                                                               |
-| Force remediation, by its owner | Its MachineSet is not the current one                                                     | "Its MachineDeployment is replacing it already, or will when its rollouts are resumed."                                                               |
-| Force remediation, by its owner | The conditions of the other members prove that etcd or the components would not hold      | "Its control plane would refuse: no other Machine of the control plane is healthy: demo-cp-2 and demo-cp-3.", or the words on etcd of the icon Delete |
-| Mark to go first                | No controller owns it                                                                     | "Nothing scales it down."                                                                                                                             |
-| Mark to go first                | A kubeadm control plane owns it, and that, its Cluster or the Machines of it are loading  | "Still loading what this rests on."                                                                                                                   |
-| Mark to go first                | Its owner is being deleted                                                                | "Its KubeadmControlPlane is being deleted, and all its Machines with it."                                                                             |
+| Item                            | When                                                                                      | Its words                                                                                                                                                             |
+| ------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| All three                       | The Machine is being deleted                                                              | "It is already being deleted."                                                                                                                                        |
+| All three                       | The Machine went, or cannot be read again, while its details or its confirmation are open | The words of the icon Delete for the same                                                                                                                             |
+| Force remediation               | Its Cluster, the Machines of it, its owner or the health checks are loading               | "Still loading what this rests on."                                                                                                                                   |
+| Force remediation               | Its remediation is skipped                                                                | "Remediation is skipped for this Machine. Stop skipping it first."                                                                                                    |
+| Force remediation               | The health checks were not read                                                           | "The health checks were not read, so who would act on it is not known."                                                                                               |
+| Force remediation               | No health check watches it                                                                | "No health check watches this Machine, so nothing would act on it."                                                                                                   |
+| Force remediation, by its owner | No controller owns it                                                                     | "Nothing owns this Machine, so nothing remediates it."                                                                                                                |
+| Force remediation, by its owner | Its owner is being deleted                                                                | "Its KubeadmControlPlane is being deleted, and all its Machines with it."                                                                                             |
+| Force remediation, by its owner | A MachinePool or a control plane of another kind owns it                                  | "Its MachinePool does not remediate its Machines."                                                                                                                    |
+| Force remediation, by its owner | It is the only Machine of a kubeadm control plane that has started                        | "It is the only Machine of its control plane, which cannot replace it."                                                                                               |
+| Force remediation, by its owner | Its MachineSet is not the current one                                                     | "Its MachineDeployment is replacing it already, or will when its rollouts are resumed."                                                                               |
+| Force remediation, by its owner | The same, and the strategy of its MachineDeployment is `OnDelete`                         | "Its MachineSet is not the current one, and remediates none. The strategy of its MachineDeployment is OnDelete: a Machine is replaced only when somebody deletes it." |
+| Force remediation, by its owner | The conditions of the other members prove that etcd or the components would not hold      | "Its control plane would refuse: no other Machine of the control plane is healthy: demo-cp-2 and demo-cp-3.", or the words on etcd of the icon Delete                 |
+| Mark to go first                | No controller owns it                                                                     | "Nothing scales it down."                                                                                                                                             |
+| Mark to go first                | A kubeadm control plane owns it, and that, its Cluster or the Machines of it are loading  | "Still loading what this rests on."                                                                                                                                   |
+| Mark to go first                | Its owner is being deleted                                                                | "Its KubeadmControlPlane is being deleted, and all its Machines with it."                                                                                             |
 
 What the confirmations say:
 
@@ -4124,7 +4130,11 @@ nothing until it is done.", "The control plane is upgrading: its MachineSet can
 delete nothing until it is done.", "Its MachineSet is at v1.36.4 and the control
 plane at v1.37.0: it can delete nothing until they are the same." and "Its
 control plane waits for its upgrade to v1.37.0: it deletes nothing until that
-begins." When the owner is not the one to act, the line of Delete on a pause of
+begins." That the other members of its control plane are not healthy has no line: in
+the place of one that it remediated a control plane makes the new one all the same.
+With a workload cluster that does not answer the line is always the one with no limit,
+since the health check judges nothing before it answers. When the owner is not the one
+to act, the line of Delete on a pause of
 the Machine or of its Cluster stays, since that pause stops the health check too.
 Under "What is not undone": "Until the deletion begins you can withdraw it. After
 that it cannot be stopped."

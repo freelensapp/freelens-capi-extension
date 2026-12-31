@@ -21,6 +21,7 @@ import { namesInWords } from "./member-removal";
 import { annotationOf, compareText, fieldsOf, labelOf, metadataOf, nameOf, namespaceOf, ownersOf } from "./objects";
 import { lookup } from "./reference-sections";
 import { isKubeadmControlPlane } from "./references";
+import { strategyOf } from "./restarting";
 import { isCurrent } from "./revisions";
 import { HEALTH_CHECK_WORDS, MACHINE_ACTION_WORDS, MACHINE_MARK_WORDS } from "./words";
 
@@ -41,6 +42,8 @@ export type MarkOwner =
       readonly kind: string;
       readonly inDeployment: boolean;
       readonly current: boolean | undefined;
+      /** It is not the current one, and its MachineDeployment replaces none of its Machines by itself. */
+      readonly onDelete?: true;
     }
   /**
    * `removing`: Upgrading, Rolling out or Scaling down; undefined: not known. `only`: its one Machine, once it is
@@ -212,7 +215,7 @@ function placeInDeployment(
   machine: MachineObject,
   set: MachineSetObject | undefined,
   namespace: string,
-): Pick<Extract<MarkOwner, { state: "machine-set" }>, "inDeployment" | "current"> {
+): Omit<Extract<MarkOwner, { state: "machine-set" }>, "state" | "kind"> {
   // Of a MachineSet that was not read, the label that its MachineDeployment gives its Machines tells whether it has one.
   if (set === undefined) {
     return labelOf(machine, DEPLOYMENT_NAME_LABEL)
@@ -223,9 +226,12 @@ function placeInDeployment(
   const deployment = machineSetOwnerOf(index, set, namespace);
 
   if (deployment.state === "stand-alone") return { inDeployment: false, current: true };
+  if (deployment.state !== "given") return { inDeployment: true, current: undefined };
+  if (isCurrent(set, deployment.object)) return { inDeployment: true, current: true };
   return {
     inDeployment: true,
-    current: deployment.state === "given" ? isCurrent(set, deployment.object) : undefined,
+    current: false,
+    ...(strategyOf(deployment.object, "MachineDeployment").type === "on-delete" ? { onDelete: true } : {}),
   };
 }
 
@@ -381,7 +387,8 @@ function ownerRefusalOf(facts: MarkFacts): string | undefined {
     case "other-control-plane":
       return words.ownerRemediatesNone(owner.kind);
     case "machine-set":
-      return owner.current === false ? words.replacedAlready : undefined;
+      if (owner.current !== false) return undefined;
+      return owner.onDelete ? words.replacedOnDelete : words.replacedAlready;
     case "kubeadm-control-plane":
       if (owner.only) return words.onlyMember;
       if (typeof removal !== "object") return undefined;
@@ -569,13 +576,24 @@ function ownerLinesOf(
 
 // What can hold the deletion of a forced remediation: as for Delete, but for the pause of the owner, for the checks
 // that come before a new Machine and for a member that is not known. The owner asks all three before it deletes, and
-// Delete says what they hold once it has begun.
+// Delete says what they hold once it has begun. Nor does it begin before the workload cluster answers, whatever limits
+// its waits have: the health check needs its client before it judges any target, this one included
+// (core/reconcilers/machinehealthcheck/machinehealthcheck_controller.go:248-260). And for one that it remediated a
+// KubeadmControlPlane makes the new one though another member is not healthy
+// (controlplane/kubeadm/reconcilers/kubeadmcontrolplane/preflight.go:135-141).
 function holdsOfForced({ deletion, owner }: MarkFacts, duration: DurationText): readonly string[] {
   const words = MACHINE_MARK_WORDS;
   const { paused, controlPlane, removal } = deletion;
   const lines = [
     ...deletionHoldsOf(
-      { ...deletion, paused: paused === "machine" ? paused : undefined, controlPlane: undefined, removal: undefined },
+      {
+        ...deletion,
+        needsCluster: true,
+        paused: paused === "machine" ? paused : undefined,
+        controlPlane: undefined,
+        othersNotHealthy: [],
+        removal: undefined,
+      },
       duration,
     ),
   ];

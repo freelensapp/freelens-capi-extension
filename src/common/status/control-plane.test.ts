@@ -22,7 +22,14 @@ import {
   withStatus,
   withThirdPartyCondition,
 } from "../../../test/status-objects";
-import { heldByControlPlane, KCP_CLEANUP_HOOK, managesEtcd, memberRemovalOf, statusOf } from "./index";
+import {
+  heldByControlPlane,
+  KCP_CLEANUP_HOOK,
+  managesEtcd,
+  memberRemovalOf,
+  notReadyForAnother,
+  statusOf,
+} from "./index";
 
 import type { ClusterObject, Health, KubeObjectData, MachineObject, MemberInput, MemberRemoval } from "./index";
 
@@ -473,6 +480,35 @@ describe("the removal of a member of a control plane (SPEC-0021, P5)", () => {
       notHealthy: ["b"],
       notKnown: ["b"],
     });
+  });
+});
+
+describe("the others that a control plane waits for before it makes a new member (SPEC-0021, F12)", () => {
+  const waitsFor = (...others: readonly MachineObject[]) =>
+    notReadyForAnother(member("a"), CONTROL_PLANE, [member("a", says("False", ...MEMBER_CONDITIONS)), ...others]);
+
+  it("are none while each has its Node, its Pods and its member of etcd healthy, whatever the one that goes has", () => {
+    expect(waitsFor(member("b"), member("c"))).toEqual([]);
+    expect(waitsFor()).toEqual([]);
+  });
+
+  it.each(MEMBER_CONDITIONS)("are those whose %s is not True, or is not there", (type) => {
+    const others = [member("d", lacks(type)), member("c", says("Unknown", type)), member("b", says("False", type))];
+
+    expect(waitsFor(...others, member("e"))).toEqual(["b", "c", "d"]);
+  });
+
+  it("are those with no Node, whatever their conditions say", () => {
+    expect(waitsFor(member("b", joining), member("c"))).toEqual(["b"]);
+  });
+
+  it("have nothing of etcd where the control plane does not manage it", () => {
+    const owned = [member("a", external), member("b", external)];
+
+    expect(notReadyForAnother(owned[0], CONTROL_PLANE, owned)).toEqual([]);
+    expect(
+      notReadyForAnother(owned[0], CONTROL_PLANE, [owned[0], says("Unknown", "SchedulerPodHealthy")(owned[1])]),
+    ).toEqual(["b"]);
   });
 });
 

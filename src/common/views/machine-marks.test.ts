@@ -47,6 +47,8 @@ const NO_CHECK = "No health check watches this Machine, so nothing would act on 
 const NO_OWNER = "Nothing owns this Machine, so nothing remediates it.";
 const ONLY = "It is the only Machine of its control plane, which cannot replace it.";
 const REPLACED = "Its MachineDeployment is replacing it already, or will when its rollouts are resumed.";
+const ON_DELETE =
+  "Its MachineSet is not the current one, and remediates none. The strategy of its MachineDeployment is OnDelete: a Machine is replaced only when somebody deletes it.";
 const ETCD = `Its control plane would refuse: etcd, the database of the control plane, would have 1 healthy of 2 members, and needs 2. Not healthy: ${MEMBER}.`;
 const GONE = "The Machine is not there any more.";
 
@@ -151,6 +153,9 @@ const old = on("MachineSet", (set) =>
     annotations: { ...set.metadata.annotations, "machinedeployment.clusters.x-k8s.io/revision": "0" },
   }),
 );
+const onDelete = on("MachineDeployment", (deployment) =>
+  withSpec(deployment, { rollout: { strategy: { type: "OnDelete" } } }),
+);
 const externally = on("MachineHealthCheck", (check) =>
   withSpec(check, {
     remediation: { templateRef: { apiVersion: "example.com/v1", kind: "ExampleRemediationTemplate", name: "some" } },
@@ -244,6 +249,14 @@ describe("the owner of a Machine", () => {
     expect(ownerIn(HEALTHY, WORKER)).toEqual({ ...set, inDeployment: true, current: true });
     expect(ownerIn(HEALTHY, WORKER, { changes: [old] })).toEqual({ ...set, inDeployment: true, current: false });
     expect(ownerIn(CHECKED, checkedWorker("bk4zt"))).toEqual({ ...set, inDeployment: false, current: true });
+    // Whose strategy is said of one that is not the current one alone.
+    expect(ownerIn(HEALTHY, WORKER, { changes: [onDelete] })).toEqual({ ...set, inDeployment: true, current: true });
+    expect(ownerIn(HEALTHY, WORKER, { changes: [old, onDelete] })).toEqual({
+      ...set,
+      inDeployment: true,
+      current: false,
+      onDelete: true,
+    });
   });
 
   it("is a MachineSet that is not known to be current while it or its MachineDeployment is not read", () => {
@@ -467,6 +480,9 @@ describe("when a mark is off (P4)", () => {
       expect(why({}, "rolling-out", "freelens-capi-rolling-out-md-0-t96dp-k525t-b5t8n")).toBe("offered");
       expect(why({ changes: [old] })).toBe(REPLACED);
       expect(why({ changes: [old], refreshes: { machineDeployments: REFUSED } })).toBe("offered");
+      // Under OnDelete nothing replaces it by itself.
+      expect(why({ changes: [old, onDelete] })).toBe(ON_DELETE);
+      expect(why({ changes: [onDelete] })).toBe("offered");
     });
 
     it("is off where its control plane would refuse, by what is proven alone", () => {
@@ -716,8 +732,12 @@ describe("the confirmation of Force remediation (P6)", () => {
       "Its MachineSet was not read, so whether a new one is made is not known.",
       NOT_READY,
     ]);
-    expect(force("scaling-down", "freelens-capi-scaling-down-md-0-97cl7-8p6v4-p7958").then).toContain(
-      "No new one is made: its MachineSet has more Machines than it wants.",
+    // The one that stays of a scale down is made again, once the one that it took is gone too.
+    const staying = "freelens-capi-scaling-down-md-0-97cl7-8p6v4-p7958";
+
+    expect(force("scaling-down", staying).then[0]).toBe(andMade("freelens-capi-scaling-down-md-0-97cl7", "MachineSet"));
+    expect(force("scaling-down", staying).others).toContain(
+      "Other Machines of its MachineSet are being deleted already: the new one can wait until they are gone too.",
     );
   });
 
@@ -902,6 +922,28 @@ describe("the confirmation of Force remediation (P6)", () => {
       "After <600000> it stops waiting for the Pods.",
       "The volumes of its Node have to be detached first, with no limit of time: a Pod that stays keeps its own.",
     ]);
+  });
+
+  // The health check judges nothing before it has a client of that cluster, so no limit is of any use there.
+  it("waits for a workload cluster that does not answer with no limit, whatever the waits have", () => {
+    const probeFails = on("Cluster", (cluster) => withCondition(cluster, "RemoteConnectionProbe", { status: "False" }));
+    const NO_ANSWER = "The workload cluster does not answer: the deletion can wait for as long as that lasts.";
+    const deletion = {
+      nodeDrainTimeoutSeconds: 10,
+      nodeVolumeDetachTimeoutSeconds: 10,
+      nodeDeletionTimeoutSeconds: 10,
+    };
+    const limited = on("Machine", (machine) => withSpec(machine, { deletion }), WORKER);
+    const noNode = on("Machine", (machine) => withStatus(machine, { nodeRef: undefined }), WORKER);
+
+    expect(force(HEALTHY, WORKER, { changes: [probeFails, limited] }).others).toEqual([
+      BEHIND,
+      heldBack(WORKER_CHECK, "The workload cluster cannot be reached: no target is judged"),
+      "After <10000> it stops waiting for the Pods.",
+      "The volumes of its Node have to be detached first: it waits for <10000> at most.",
+      NO_ANSWER,
+    ]);
+    expect(force(HEALTHY, WORKER, { changes: [probeFails, limited, noNode] }).others.at(-1)).toBe(NO_ANSWER);
   });
 
   it("says that a member is not known, before any Pod is moved", () => {
