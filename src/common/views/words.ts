@@ -132,7 +132,8 @@ export const MACHINE_ACTION_WORDS = {
     "The volumes of its Node have to be detached first, with no limit of time: a Pod that stays keeps its own.",
   volumesLimit: (limit: string) => `The volumes of its Node have to be detached first: it waits for ${limit} at most.`,
   unreachable: "The workload cluster does not answer: the deletion can wait for as long as that lasts.",
-  unreachableLimited: "The workload cluster does not answer: the deletion can wait until these limits are over.",
+  unreachableLimited:
+    "The workload cluster does not answer: the deletion can wait well past these limits, then it goes on by itself.",
   hooks: (keys: string) => `It waits until somebody takes off: ${keys}.`,
   paused: "It is paused, by itself or with its Cluster: nothing moves until the pause ends.",
   controlPlanePaused: (isDrained: boolean) =>
@@ -141,6 +142,8 @@ export const MACHINE_ACTION_WORDS = {
   // Of the MachineDeployment that makes the new one in the place of its MachineSet.
   deploymentPaused: "Its MachineDeployment is paused: no new one is made until the pause ends.",
   rolloutsPaused: "The rollouts of its MachineDeployment are paused: no new one is made until they are resumed.",
+  newNotAvailable:
+    "The new Machines of its MachineDeployment are not all available: the new one can wait until they are.",
   controlPlaneHolds: (activity: string) => `The control plane is ${activity}: the new one can wait until it is done.`,
   upgradeHolds: (version: string) =>
     `The control plane waits for its upgrade to ${version}: the new one can wait until it is done.`,
