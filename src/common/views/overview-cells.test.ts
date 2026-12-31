@@ -14,7 +14,7 @@ import { rowCells } from "./cluster-cells";
 import { UNREAD_WORDS } from "./cluster-details";
 import { clusterObjectsOf, clusterRowOf, indexContext, StatusMemo } from "./context";
 import { NONE_TOOLTIP, NONE_WORDS, objectsOfCluster, overviewClusterOf, whereCell } from "./overview-cells";
-import { OVERVIEW_GROUPS, panelOf } from "./overview-counts";
+import { needsLook, OVERVIEW_GROUPS, panelOf } from "./overview-counts";
 import { COUNT_ORDER } from "./tree-rows";
 
 import type * as Status from "../status/index";
@@ -188,6 +188,24 @@ describe("the objects of a Cluster (P4, P6)", () => {
     expect(healthy.roles.healthChecks).toHaveLength(2);
     expect(healthy.roles.healthChecks.map((object) => object.name)).not.toContain("other-check");
     expect(other?.roles.healthChecks.map((object) => object.name)).toEqual(["other-check"]);
+  });
+
+  it("need no look, all of a healthy Cluster whose infrastructure cluster writes no Ready and is ready by its contract", () => {
+    const { clusters } = clustersOf(["healthy"], {}, (objects) => {
+      const infrastructure = objects.find((object) => object.kind === "DevCluster") as Fields;
+
+      infrastructure.status = {
+        conditions: infrastructure.status.conditions.filter(({ type }: Fields) => type === "Paused"),
+        initialization: { provisioned: true },
+      };
+    });
+    const healthy = named(clusters, "healthy");
+
+    expect(healthy.roles.infrastructure.map(({ read }) => read)).toMatchObject([
+      { state: "read", status: { health: { health: "Healthy", restsOn: { form: "contract" } } } },
+    ]);
+    expect(objectsOfCluster(healthy).filter(needsLook)).toEqual([]);
+    expect(whereCell(healthy).text).toBe(NONE_WORDS);
   });
 
   it("wait while the Machines of the namespace load, so that what counts them waits", () => {

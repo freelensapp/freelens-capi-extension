@@ -258,8 +258,12 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
     Targets says it, has no Status column (SPEC-0013, P2, P6); for an
     IPAddressClaim that writes no `Ready`, in the tree, the name of the
     IPAddress of `status.addressRef`, and, in the list of the IP addresses,
-    whose column Address shows it, why the claim waits, or N/A ("Words"); for a
-    ClusterResourceSet, in the tree, the headline of
+    whose column Address shows it, why the claim waits, or N/A ("Words"); for an
+    object of a provider that writes no condition that sums it up and is ready by
+    the field of its contract, in the tree, in the list of the control planes and
+    in the row "Rests on" of their details, "Ready by its contract", with the
+    field in the tooltip, as `status.initialization.provisioned: true`
+    (SPEC-0003, P15); for a ClusterResourceSet, in the tree, the headline of
     `ResourcesApplied`, and, in the list of its kind, the first that holds of
     what "Words" says; and N/A, with the tooltip that the kind has no status,
     for a template, a binding and an IPAddress (SPEC-0005, P10).

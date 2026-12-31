@@ -2,7 +2,8 @@
 // IPAM and providers, and Objects of a provider; P13, P14, P15, P16; SPEC-0001, R2.86 to R2.88 and H1): an
 // IPAddressClaim with and without `Ready`; the kinds of the operator, the wait for the core provider, an upgrade that
 // failed or whose manifests cannot be fetched, and a `ProviderUpgraded` that is stale; the objects of a provider by
-// their role; and the kinds of the group with no status. The fixtures of SPEC-0002 have objects of the development
+// their role, by their condition and, with none, by the field of their contract unless something else that they write
+// says that they are not ready; and the kinds of the group with no status. The fixtures of SPEC-0002 have objects of the development
 // provider, which the cases read in each role, and no captured IPAddressClaim with a status nor any object of the
 // operator, since the IPAM provider of the test environment writes no condition on a claim (SPEC-0015, P16) and
 // clusterctl installs its providers: those are written from the schemas of
@@ -502,6 +503,238 @@ describe("an object of a provider (P15)", () => {
 
   it("reads Unknown an object of a provider with no status yet", () => {
     expect(healthOf(noStatus.devCluster, as("infrastructure-cluster")).health).toBe("Unknown");
+  });
+
+  // The contracts ask for no condition, and Cluster API reads their field in its place: the `InfrastructureReady` of
+  // the Clusters of the fleet of the demo is `True`, with a DevCluster in memory that writes `Paused` alone.
+  describe("with no condition that sums it up", () => {
+    const paused = condition("Paused", "False", "NotPaused");
+    const provisioned = { initialization: { provisioned: true } };
+    const V1BETA1 = { contract: "v1beta1" } as const;
+    const V1BETA2 = { contract: "v1beta2" } as const;
+    // The whole status, with nothing of that of the fixture.
+    const writing = (status: Record<string, unknown>): KubeObjectData => ({ ...healthy.devCluster, status });
+
+    it.each<[ProviderRole, Record<string, unknown>, Partial<StatusContext>, string]>([
+      ["infrastructure-cluster", provisioned, V1BETA2, "status.initialization.provisioned"],
+      ["infrastructure-cluster", { ready: true }, V1BETA1, "status.ready"],
+      ["infrastructure-machine", provisioned, V1BETA2, "status.initialization.provisioned"],
+      ["infrastructure-machine", { ready: true }, V1BETA1, "status.ready"],
+      ["infrastructure-machine-pool", provisioned, V1BETA2, "status.initialization.provisioned"],
+      ["infrastructure-machine-pool", { ready: true }, V1BETA2, "status.ready"],
+      ["infrastructure-machine-pool", { ready: true }, V1BETA1, "status.ready"],
+      [
+        "bootstrap-config",
+        { initialization: { dataSecretCreated: true } },
+        V1BETA2,
+        "status.initialization.dataSecretCreated",
+      ],
+      [
+        "control-plane",
+        { initialization: { controlPlaneInitialized: true } },
+        V1BETA2,
+        "status.initialization.controlPlaneInitialized",
+      ],
+      ["control-plane", { initialized: true }, V1BETA1, "status.initialized"],
+      ["bootstrap-config", { ready: true }, V1BETA1, "status.ready"],
+      // With no contract given, as the fact "Ready by its contract" of the details reads it.
+      ["infrastructure-cluster", provisioned, {}, "status.initialization.provisioned"],
+    ])("reads as %s, with %j and %j, Healthy by the field of its contract", (role, status, context, field) => {
+      for (const conditions of [undefined, [], [paused]]) {
+        expect(healthOf(writing({ ...status, conditions }), { ...as(role), ...context })).toEqual({
+          health: "Healthy",
+          restsOn: { form: "contract", field },
+          issues: [],
+        });
+      }
+    });
+
+    it.each([
+      ["not set", {}],
+      ["false", { initialization: { provisioned: false } }],
+      ["of the wrong type", { initialization: { provisioned: "true" } }],
+      ["that of the other contract", { ready: true }],
+    ])("reads Unknown while the field of its contract is %s", (_title, status) => {
+      expect(healthOf(writing({ ...status, conditions: [paused] }), as("infrastructure-cluster"))).toEqual({
+        health: "Unknown",
+        restsOn: { form: "condition", type: "Ready", condition: undefined },
+        issues: [],
+      });
+    });
+
+    it.each([
+      ["is no list", "Ready"],
+      ["holds an entry that is no condition", [paused, "Ready"]],
+    ])(
+      "reads Unknown when the list of its conditions %s, which may hold the one that sums it up",
+      (_title, conditions) => {
+        const status = statusOf(writing({ ...provisioned, conditions }), contextOf(as("infrastructure-cluster")));
+
+        expect(status.health).toEqual({ health: "Unknown", restsOn: { form: "none" }, issues: [] });
+        expect(status.notes).toContainEqual({ code: "field-unreadable", field: "status.conditions" });
+      },
+    );
+
+    it("reads Degraded when another condition of positive polarity is False", () => {
+      const balancer = condition("LoadBalancerAvailable", "False", "NotAvailable");
+      const object = writing({ ...provisioned, conditions: [paused, balancer] });
+
+      expect(healthOf(object, as("infrastructure-cluster"))).toMatchObject({
+        health: "Degraded",
+        restsOn: { form: "contract", field: "status.initialization.provisioned" },
+        issues: [{ form: "condition", type: "LoadBalancerAvailable" }],
+      });
+    });
+
+    it("gives way to the condition as soon as the object writes it, whatever the field says", () => {
+      for (const [status, word] of [
+        ["False", "Unhealthy"],
+        ["Unknown", "Unknown"],
+      ] as const) {
+        const object = writing({ ...provisioned, conditions: [condition("Ready", status, "X")] });
+
+        expect(healthOf(object, as("infrastructure-cluster"))).toMatchObject({
+          health: word,
+          restsOn: { form: "condition", type: "Ready" },
+        });
+      }
+    });
+
+    // The field says that the object was ready once: what says that it is not now comes first.
+    describe("while the object says something else", () => {
+      const initialized = { initialization: { controlPlaneInitialized: true } };
+      const ready = (status: string) => condition("Ready", status, "X");
+      // A control plane, whose spec says how many replicas it wants.
+      const plane = (status: Record<string, unknown>, replicas?: unknown): KubeObjectData => ({
+        ...writing(status),
+        spec: replicas === undefined ? {} : { replicas },
+      });
+      const unknownBy = (type: string) => ({
+        health: "Unknown",
+        restsOn: { form: "condition", type, condition: undefined },
+        issues: [],
+      });
+
+      it.each([
+        ["status.conditions", (old: unknown[]) => ({ conditions: old, v1beta2: { conditions: [paused] } })],
+        [
+          "status.deprecated.v1beta1.conditions",
+          (old: unknown[]) => ({ conditions: [paused], deprecated: { v1beta1: { conditions: old } } }),
+        ],
+      ])("reads Unknown when its Ready is only in %s, which is left aside, and is not True", (_field, lists) => {
+        for (const status of ["False", "Unknown"]) {
+          const object = writing({ ...provisioned, ...lists([ready(status)]) });
+
+          expect(healthOf(object, as("infrastructure-cluster"))).toEqual(unknownBy("Ready"));
+        }
+        for (const old of [[ready("True")], [condition("LoadBalancerAvailable", "False", "X")], []]) {
+          expect(healthOf(writing({ ...provisioned, ...lists(old) }), as("infrastructure-cluster"))).toMatchObject({
+            health: "Healthy",
+            restsOn: { form: "contract" },
+          });
+        }
+      });
+
+      it("reads the Available of a control plane there before its Ready", () => {
+        const aside = (available: string, other: string) =>
+          plane({
+            ...initialized,
+            conditions: [ready(other), condition("Available", available, "X")],
+            v1beta2: { conditions: [paused] },
+          });
+
+        expect(healthOf(aside("False", "True"), as("control-plane"))).toEqual(unknownBy("Available"));
+        expect(healthOf(aside("True", "False"), as("control-plane")).health).toBe("Healthy");
+      });
+
+      it.each(["failureReason", "failureMessage"])(
+        "reads Unknown with a %s, the terminal failure of v1beta1",
+        (field) => {
+          const failed = (text: string) => writing({ ready: true, [field]: text });
+          const context = { ...as("infrastructure-machine"), ...V1BETA1 };
+
+          expect(healthOf(failed("UpdateError"), context)).toEqual(unknownBy("Ready"));
+          expect(healthOf(failed(""), context).health).toBe("Healthy");
+        },
+      );
+
+      it("reads Unknown a control plane with fewer replicas available than it asks for", () => {
+        const at = (available: number | undefined, replicas?: number) =>
+          healthOf(plane({ ...initialized, availableReplicas: available }, replicas), {
+            ...as("control-plane"),
+            ...V1BETA2,
+          });
+
+        expect(at(0, 3)).toEqual(unknownBy("Available"));
+        expect(at(2, 3)).toEqual(unknownBy("Available"));
+        // As many as it asks for or more, a counter that its provider does not write, and no replicas in its spec.
+        for (const [available, replicas] of [
+          [3, 3],
+          [4, 3],
+          [undefined, 3],
+          [0, 0],
+          [0, undefined],
+        ] as const) {
+          expect(at(available, replicas).health).toBe("Healthy");
+        }
+      });
+
+      it("reads Unknown a control plane of the contract v1beta1 with replicas unavailable, or whose ready is false", () => {
+        const at = (status: Record<string, unknown>, contract: "v1beta1" | "v1beta2" = "v1beta1", replicas = 3) =>
+          healthOf(plane({ initialized: true, ...initialized, ...status }, replicas), {
+            ...as("control-plane"),
+            contract,
+          });
+
+        expect(at({ unavailableReplicas: 1 })).toEqual(unknownBy("Available"));
+        expect(at({ ready: false })).toEqual(unknownBy("Available"));
+        expect(at({ ready: true, unavailableReplicas: 0 }).health).toBe("Healthy");
+        // The available ones are the desired less the unavailable ones, none below 0.
+        expect(at({ unavailableReplicas: 1 }, "v1beta1", 0).health).toBe("Healthy");
+        // The fields of one contract say nothing at the other.
+        expect(at({ availableReplicas: 0 }).health).toBe("Healthy");
+        expect(at({ ready: false, unavailableReplicas: 3 }, "v1beta2").health).toBe("Healthy");
+      });
+
+      it("asks no counter of an object of another role", () => {
+        const object = plane({ ...provisioned, availableReplicas: 0 }, 3);
+
+        expect(healthOf(object, as("infrastructure-machine-pool")).health).toBe("Healthy");
+      });
+
+      it.each<[string, KubeObjectData, Partial<StatusContext>]>([
+        [
+          "status.conditions",
+          plane({ ...initialized, conditions: "Ready", v1beta2: { conditions: [paused] } }),
+          V1BETA2,
+        ],
+        [
+          "status.deprecated.v1beta1.conditions",
+          plane({ ...initialized, deprecated: { v1beta1: { conditions: [1] } } }),
+          V1BETA2,
+        ],
+        ["status.failureReason", plane({ ...initialized, failureReason: 1 }), V1BETA2],
+        ["status.failureMessage", plane({ ...initialized, failureMessage: {} }), V1BETA2],
+        ["spec.replicas", plane({ ...initialized, availableReplicas: 3 }, "3"), V1BETA2],
+        ["status.availableReplicas", plane({ ...initialized, availableReplicas: "3" }, 3), V1BETA2],
+        ["status.unavailableReplicas", plane({ initialized: true, unavailableReplicas: -1 }, 3), V1BETA1],
+        ["status.ready", plane({ initialized: true, ready: "true" }), V1BETA1],
+      ])("reads Unknown, and notes it, a %s of the wrong type, which may say so", (field, object, context) => {
+        const status = statusOf(object, contextOf({ ...as("control-plane"), ...context }));
+
+        expect(status.health).toEqual(unknownBy("Available"));
+        expect(status.notes).toContainEqual({ code: "field-unreadable", field });
+      });
+    });
+
+    it("stays Unknown as an IPAM pool, whose contract has no such field", () => {
+      const object = writing({ ...provisioned, ready: true, conditions: [paused] });
+
+      expect(healthOf(object, as("ipam-pool"))).toMatchObject({
+        health: "Unknown",
+        restsOn: { form: "condition", type: "Ready", condition: undefined },
+      });
+    });
   });
 });
 

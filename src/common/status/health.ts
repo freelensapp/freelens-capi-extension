@@ -53,6 +53,9 @@ export type HealthBasis =
     }
   // The address of an IPAddressClaim that writes no `Ready` (P13).
   | { readonly form: "address"; readonly address: string | undefined }
+  // The field of its contract that says that an object of a provider is ready, which is `true`, for an object that
+  // writes no condition that sums it up (P15).
+  | { readonly form: "contract"; readonly field: string }
   // `ResourcesApplied` of a ClusterResourceSet with what each binding records, Cluster by Cluster (P12); undefined
   // when the view gave no bindings.
   | {

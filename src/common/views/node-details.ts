@@ -75,6 +75,7 @@ import { nameText, objectText, placeReasonWords, poolInfrastructureOf, treeCells
 import { VIRTUAL_NAMES } from "./tree-rows";
 import {
   ADD_ON_DETAIL_WORDS,
+  CONTRACT_BASIS_WORDS,
   CONTROL_PLANE_DETAIL_WORDS,
   EXTENSION_CONFIG_WORDS,
   IP_ADDRESS_WORDS,
@@ -585,11 +586,18 @@ function statusSection(
 }
 
 // What the health of an object rests on that a condition sums up, as the details of a Cluster say it: the condition
-// that the model names, with its status; N/A for a deleting object, to which the model gives no health.
+// that the model names, with its status; that it is ready by its contract, with the field in the tooltip, for a control
+// plane of another provider that writes none (SPEC-0003, P15); N/A for a deleting object, to which the model gives no
+// health.
 function conditionBasis(status: ObjectStatus): WordsCell {
   const { health } = status;
   const basis = health.health === "none" ? undefined : health.restsOn;
 
+  if (basis?.form === "contract") {
+    const tooltip = CONTRACT_BASIS_WORDS.why(basis.field).map((text) => ({ text, indentation: 0 }));
+
+    return { text: CONTRACT_BASIS_WORDS.ready, tooltip };
+  }
   // The health of a ClusterResourceSet rests on `ResourcesApplied` with its bindings (SPEC-0003, P12).
   if (basis?.form !== "condition" && basis?.form !== "bindings") return { text: "N/A", tooltip: [] };
 

@@ -2123,7 +2123,7 @@ describe("the Status section of a control plane, from its row (SPEC-0011, The de
     ]);
   });
 
-  it("sums a KamajiControlPlane up by Available, and by Ready where it writes that one alone", () => {
+  it("sums a KamajiControlPlane up by Available, by Ready where it writes that one alone, and by its contract where it writes neither", () => {
     const objects = setOf("kamaji-healthy");
     const available = controlPlaneStatusSection(rowOf(objects));
 
@@ -2137,6 +2137,27 @@ describe("the Status section of a control plane, from its row (SPEC-0011, The de
 
     expect(ready.restsOn.text).toBe("Ready: True");
     expect(ready.summary).toMatchObject({ type: "Ready", status: "True" });
+
+    // With neither, by the field of its contract, whose condition no section repeats.
+    const written = named(objects, "KamajiControlPlane").status.conditions;
+
+    Object.assign(named(objects, "KamajiControlPlane").status, {
+      conditions: [],
+      initialization: { controlPlaneInitialized: true },
+    });
+
+    const byContract = controlPlaneStatusSection(rowOf(objects));
+
+    expect(byContract.health.mark).toMatchObject({ word: "Healthy" });
+    expect(byContract.restsOn).toEqual({
+      text: "Ready by its contract",
+      tooltip: [
+        { text: "status.initialization.controlPlaneInitialized: true", indentation: 0 },
+        { text: "It writes no condition that sums it up.", indentation: 0 },
+      ],
+    });
+    expect(byContract.summary).toBeUndefined();
+    named(objects, "KamajiControlPlane").status.conditions = written;
 
     // Deleting, with no health to take the condition from.
     named(objects, "KamajiControlPlane").metadata = {
