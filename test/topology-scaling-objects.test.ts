@@ -74,6 +74,7 @@ const WORKERS = { MachineDeployment: [HEALTHY, "deployment-name"], MachinePool: 
 const STATUS = {
   health: { health: "Healthy" },
   activities: { state: "read", activities: [] },
+  notes: [],
 } as unknown as ObjectStatus;
 
 // The object of the entry of the workers of a Cluster, and what the views say of it.

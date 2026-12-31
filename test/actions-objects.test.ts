@@ -85,7 +85,7 @@ function scalingOfTarget(target: ScaledTarget): Scaling {
       ),
     MachinePool: () => replicasSetBy(object, cluster),
   }[target.kind]();
-  const status = { activities: { state: "read", activities: [] } } as unknown as ObjectStatus;
+  const status = { activities: { state: "read", activities: [] }, notes: [] } as unknown as ObjectStatus;
 
   return scalingOf(
     object,
