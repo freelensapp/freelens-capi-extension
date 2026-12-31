@@ -242,8 +242,9 @@ function standInOf(rule: KindRule, input: HealthInput): StandIn {
 // what says that it is not ready now comes first. That is the condition that sums it up, other than `True`, in a list
 // of conditions that `readConditions` left aside, since the one that it read has none; the terminal failure of the
 // contract `v1beta1`; and, for a control plane, fewer replicas available than it asks for, as the project counts them
-// at each contract (core/reconcilers/cluster/cluster_controller_status.go:150-164), and at `v1beta1` a `status.ready`
-// that is `false`, since the field is another there. What cannot be read may say so too, and is noted.
+// at each contract (core/reconcilers/cluster/cluster_controller_status.go:150-164), or fewer ready, since one that is
+// not ready is not available and its provider may not write that counter; and at `v1beta1` a `status.ready` that is
+// `false`, since the field is another there. What cannot be read may say so too, and is noted.
 function denialOf(rule: KindRule, { spec, status, context }: HealthInput): { denied: boolean; notes: Note[] } {
   const notes: Note[] = [];
   const says = <T>(field: string, value: T | undefined | Unreadable, denies: (value: T) => boolean): boolean => {
@@ -272,7 +273,10 @@ function denialOf(rule: KindRule, { spec, status, context }: HealthInput): { den
     const counter = (field: string, denies: (count: number) => boolean) =>
       says(`status.${field}`, readCount(fieldOf(status, field)), denies);
 
-    denials.push(says("spec.replicas", desired, () => false));
+    denials.push(
+      says("spec.replicas", desired, () => false),
+      counter("readyReplicas", (count) => count < wanted),
+    );
     if (context.contract === "v1beta1") {
       denials.push(
         counter("unavailableReplicas", (count) => count > 0 && wanted > 0),
