@@ -256,9 +256,10 @@ frame of each second before it is attached.
 C2 to C12 stand before each version, C1 and the others before `1.0.0` too.
 
 - **C1.** `git grep -L 'Status:\*\* Verified' -- 'docs/specs/SPEC-*.md'` prints
-  SPEC-0001, which stays Approved, and this one: on 2026-12-30 it prints 20, since
-  the maintainer has reviewed M1 alone. The other rows of ROADMAP.md are Done, and
-  it records the reviews of M1 to M3.
+  SPEC-0001, which stays Approved, and this one. On 2026-12-30 it prints 20: the
+  maintainer approved M2 on 2026-12-28 by their word, and the specs of M2 and of M3
+  close after the review of the two in the application ("The order", step 6). The
+  other rows of ROADMAP.md are Done, and it records the reviews of M1 to M3.
 - **C2.** `pnpm test:long definitions` and `pnpm test:long real-project`, on a
   workstation, on the commit of `main` that the version is made from: green, with
   the table of their steps in the pull request of the version (F13). They hold for
@@ -366,8 +367,8 @@ Decided under the maintainer's delegation of 2026-12-28, each as proposed to the
 7. **Who reads a new Cluster API.** Whoever merges its pull request of Renovate,
    by the watch of the kit; the maintainer names somebody if they prefer.
 
-Not verified: a publication with a token and `--provenance`; what `latest` names
-before `1.0.0`; the cut of a README at 64K.
+Not verified: the cut of a README at 64K. What a publication with a token does,
+and what `latest` names before `1.0.0`, are in "Notes and deviations".
 
 ## Notes and deviations
 
@@ -378,6 +379,16 @@ the next version by itself (F4), and `X.Y.Z-0` gets no tag (F1).
 4 and 5 were on `main` before `1.0.0-1`. So `1.0.0-2` has all that `1.0.0` will
 have but the pictures, and takes the place of `1.0.0-3` in steps 6 and 7: the
 review and the pass are on it. `1.0.0-3` goes out only with what they find.
+
+Seen with `1.0.0-1`, published on 2026-12-31:
+
+- A token publishes with `--provenance`, and `npm audit signatures` verifies the
+  attestation as it does that of a trusted publisher.
+- `latest` names `1.0.0-1` too: npm gives it to the first version of a package,
+  with whatever tag that is published. `1.0.0` takes it.
+- npm named the tags at once, but answered 404 for the package until six minutes
+  after the publication, and for its archive until seven, so an install fails
+  meanwhile. Its placeholder, `0.0.0-stage`, stays among the versions (F6).
 
 Of the README and of `docs/permissions.md`, decided while implementing pull
 request 3 and not by the maintainer:

@@ -70,6 +70,13 @@ const FOLLOW_ATTEMPTS = 3;
 const SVELTOS = "@freelensapp/sveltos-extension";
 // The resource of the definitions, which the session deletes by their names.
 const DEFINITIONS = "customresourcedefinitions.apiextensions.k8s.io";
+// The time within which they go. The API server deletes the objects of a definition before the definition itself. When its
+// first try fails, or finds that the definition changed meanwhile, the next one can come only when its controller goes
+// through every definition again, which it does every five minutes (`crd_finalizer.go:135-139` and `apiserver.go:172` of
+// apiextensions-apiserver, at Kubernetes v1.37.0).
+const DEFINITIONS_GONE_SECONDS = 6 * 60;
+// The end of the session, with that time in it.
+const endTimeout = (DEFINITIONS_GONE_SECONDS + 240) * 1000;
 const NAMESPACE = "default";
 const MD = "freelens-capi-md";
 const MP = "freelens-capi-mp";
@@ -286,9 +293,13 @@ describe.skipIf(project === undefined)("S6: the Clusters with the Sveltos extens
     if (definitions.length > 0) {
       await attempt(
         () =>
-          real.kubectl(["delete", DEFINITIONS, ...definitions, "--ignore-not-found", "--wait", "--timeout", "180s"], {
-            timeout: 4 * 60 * 1000,
-          }),
+          real.kubectl(
+            [
+              ...["delete", DEFINITIONS, ...definitions, "--ignore-not-found"],
+              ...["--wait", "--timeout", `${DEFINITIONS_GONE_SECONDS}s`],
+            ],
+            { timeout: (DEFINITIONS_GONE_SECONDS + 60) * 1000 },
+          ),
         "",
       );
     }
@@ -315,7 +326,7 @@ describe.skipIf(project === undefined)("S6: the Clusters with the Sveltos extens
     if (failed.length > 0) {
       throw new Error(`${failed.length} checks at the end of the session failed:\n\n${failed.join("\n\n")}`);
     }
-  }, 300 * 1000);
+  }, endTimeout);
 
   it("installs the Sveltos extension next to this one, and applies the definitions of Sveltos, with no error (1)", async () => {
     const { session } = opened();

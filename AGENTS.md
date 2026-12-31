@@ -245,9 +245,10 @@ Rules that hold on top of the process:
 - Several buttons of one kind can be in one view, as Scale in the table Parts: a
   step or a test finds one by its accessible name, never by its test id alone.
 - What an action asks of its object, the target of the request, whether it is
-  being deleted, an activity and the words of the drain, comes from
-  `src/common/views/action-facts.ts`, and so does its field in the topology, with
-  the Cluster as the target: `fieldOfEntry` and `fieldOfControlPlane`.
+  being deleted, an activity, what holds a new Machine back and the words of the
+  drain, comes from `src/common/views/action-facts.ts`, and so does its field in
+  the topology, with the Cluster as the target: `fieldOfEntry` and
+  `fieldOfControlPlane`.
 - A write of the time of now has `SERVER_NOW` as its `to`, never a date of
   `Date.now()`: `sendWrite` makes the date, by the clock of the API server
   (`src/renderer/writes/server-clock.ts`; SPEC-0020, P3). A sentence that holds the
