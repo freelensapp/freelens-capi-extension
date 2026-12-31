@@ -60,9 +60,11 @@ finalizer of R4.78.
 
 - **F1.** R4.69 to R4.76 hold: one DELETE of the Cluster is the whole request,
   and its controller then deletes the workers, the control plane and the
-  infrastructure, each step when the one before is gone (`cluster:349-521`). It
-  has no limit of time. Measured: these stages, in this order, 18 seconds for
-  one control plane Machine and one worker, with no drain.
+  infrastructure, each step when the one before is gone (`cluster:349-521`). The
+  control plane Machines of a Cluster that names no control plane go with the
+  workers, in one pass (R4.73; `cluster:383-403,694-708`). It has no limit of
+  time. Measured: these stages, in this order, 18 seconds for one control plane
+  Machine and one worker, with no drain.
 - **F2.** The webhook of the Cluster refuses no deletion
   (`core/webhooks/admission/cluster.go:156-159`), but it is asked, and with its
   policy `Fail` no Cluster can be deleted while it does not answer
@@ -318,9 +320,11 @@ is there, one of a kind in the singular:
 No Secret is read for this (A3). A part that is named and not found has no line.
 
 **What stays**: the ClusterClass is named only for a managed topology, with its
-namespace when it is another one. **What happens then**, for a Cluster without
-the finalizer of F4, is one line instead: "Nothing holds this Cluster: it goes
-at once, and what it owns after it."
+namespace when it is another one. **What happens then**, for a Cluster that
+names no control plane and has the Machines of one, begins with "The workers and
+the control plane Machines go together, then the infrastructure." (F1). For one
+without the finalizer of F4 it is one line instead: "Nothing holds this Cluster:
+it goes at once, and what it owns after it."
 
 **What can hold it**, and what can bring the Cluster back, each line only while
 it is true, from the status model where it is a state; three names at most, then
@@ -652,3 +656,11 @@ the maintainer:
 - **One stage more than F1** has: on the real project a Cluster with a topology
   first says `WaitingForBeforeDeleteHook` (R4.72), for an instant, though no
   extension serves the hook. The details show it as they show the others.
+
+Corrected on 2026-12-31, under the delegation for milestone 3 and not by the
+maintainer, for F1 and "What happens then":
+
+- **The order of a Cluster that names no control plane** was that of the others also
+  where it has the Machines of one. Its controller deletes these with the workers, so
+  the first line says that they go together. A Cluster that names a control plane
+  keeps its line, that object there or not.

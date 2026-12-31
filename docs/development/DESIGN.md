@@ -3464,6 +3464,8 @@ MachinePool that counts them, and one is said in the singular.
 | The same                    | The same; a MachineDeployment with Machines of more than one MachineSet                              | "Machines of its older MachineSets can go before these, whatever is marked."                                                                             |
 | The same                    | The same, for the drain                                                                              | "The Node of each is drained first, for 10 minutes at most.", or "with no limit of time."                                                                |
 | The same                    | Up, in the tree or in Parts; MachineDeployment, MachineSet; the control plane provisions or upgrades | "The control plane is upgrading: new Machines can wait until it is done."                                                                                |
+| The same, in its place      | The control plane waits for an upgrade of the topology                                               | "The control plane waits for its upgrade to v1.37.0: new Machines can wait until it is done."                                                            |
+| The same, with neither      | The versions of the two do not go together                                                           | "It is at v1.36.4 and the control plane at v1.37.0: new Machines can wait until they are the same."                                                      |
 | The same                    | MachinePool, up and down                                                                             | "The infrastructure provider adds 2 Machines.", "The infrastructure provider removes 2 Machines, and chooses which."                                     |
 | The same                    | Down, while a MachineDeployment rolls out                                                            | "This can leave fewer Machines available than maxUnavailable allows."                                                                                    |
 | The same                    | To 0                                                                                                 | "Nothing is left of this MachineDeployment: its workloads have no Node of it to run on."                                                                 |
@@ -3485,6 +3487,7 @@ Those of a control plane, and of an object whose number the topology sets:
 | The state Gone                        | The Cluster went while the confirmation of an object of its topology was open    | "The Cluster is not there any more."                                                                                                                                          |
 | Who else writes this number           | The topology sets it                                                             | "The topology of the Cluster sets it, so it is written there, and the topology gives it to the MachineDeployment."                                                            |
 | What happens then                     | KubeadmControlPlane, up                                                          | "2 more Machines are created, one at a time, each once the others are healthy.", or "1 more Machine is created, once the others are healthy."                                 |
+| The same                              | KubeadmControlPlane, up, while it waits for an upgrade                           | "It waits for its upgrade to v1.37.0: no new Machine is made until that begins."                                                                                              |
 | The same                              | KubeadmControlPlane, down                                                        | "2 members of the control plane are deleted, one at a time, while the others are healthy: first one marked to go first, else the oldest of the failure domain that has most." |
 | The same                              | KubeadmControlPlane, to 1 from more than 2                                       | "On the way it has 2 members, and with an etcd of its own the loss of either stops the control plane. Then one is left, and the control plane does not survive its loss."     |
 | The same                              | KubeadmControlPlane, to 1 from 2                                                 | "Then one is left, and the control plane does not survive its loss."                                                                                                          |
@@ -3682,8 +3685,9 @@ own way:
 ### Restarting a rollout
 
 The rules are P1 to P8 of [SPEC-0020](../specs/SPEC-0020-restarting-a-rollout.md).
-Every word is in `RESTART_WORDS` of `src/common/views/words.ts`. A
-KubeadmControlPlaneTemplate has no such button.
+Every word is in `RESTART_WORDS` of `src/common/views/words.ts`, but for those of the
+scaling on the drain and on what holds new Machines back. A KubeadmControlPlaneTemplate
+has no such button.
 
 A restart, which writes the date of now, has words of its own in two of these
 states (SPEC-0020, P8). "Changed" reads "This date changed while you were here: it
@@ -3946,11 +3950,11 @@ below are those of an example.
   once it has begun." What was not read is said as not known for its Pods and
   its Node and for the new Machine. "What can hold it" has only what was read: a
   pause or an upgrade of an object that the view did not read has no line there.
-  Its lines on a paused MachineSet and on a busy control plane are there only
-  when a MachineSet makes a new one. A kubeadm control plane that has more
-  Machines than it wants makes none, but for one that is Rolling out or
-  Upgrading: "Its control plane is replacing its Machines, and can still make a
-  new one."
+  Its lines on a paused MachineSet and on what holds the new Machine back are
+  there only when one is made, and of the latter only the first that holds. A
+  kubeadm control plane that has more Machines than it wants makes none, but for
+  one that is Rolling out or Upgrading: "Its control plane is replacing its
+  Machines, and can still make a new one."
 - **The name is typed**, always (G4). The notification says "Asked to delete
   Machine demo-cp-1. Its details show how far it is.", or, for an answer that
   came late, "Machine demo-cp-1 is being deleted, or is gone already."
@@ -3975,13 +3979,20 @@ What can hold it:
 | When                                                                                              | Its words                                                                                                                           |
 | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | It is drained, with no limit                                                                      | "Moving the Pods has no limit of time: one that may not be moved holds it."                                                         |
-| It is drained, with a limit                                                                       | "After 10m it stops waiting for the Pods, and goes on."                                                                             |
-| It is drained, and its Cluster has "Workload cluster unreachable"                                 | "The workload cluster does not answer: the deletion can wait for as long as that lasts."                                            |
-| It has hooks that its control plane does not take off                                             | "It waits until somebody takes off:" and the whole keys                                                                             |
+| It is drained, with a limit, and its volumes are waited for next                                  | "After 10m it stops waiting for the Pods."                                                                                          |
+| It is drained, with a limit, and an annotation leaves out the wait for its volumes                | "After 10m it stops waiting for the Pods, and goes on."                                                                             |
+| Its volumes are waited for, and it is not drained, or with a limit                                | "The volumes of its Node have to be detached first, with no limit of time: a Pod that stays keeps its own."                         |
+| The same, with a limit for the volumes                                                            | "The volumes of its Node have to be detached first: it waits for 5m at most."                                                       |
+| Its Cluster has "Workload cluster unreachable", and one of the two waits has no limit             | "The workload cluster does not answer: the deletion can wait for as long as that lasts."                                            |
+| The same, and each wait that there is has a limit                                                 | "The workload cluster does not answer: the deletion can wait until these limits are over."                                          |
+| It has hooks that its control plane does not take off; one before the drain only if waited for    | "It waits until somebody takes off:" and the whole keys                                                                             |
 | It, or its Cluster, is paused                                                                     | "It is paused, by itself or with its Cluster: nothing moves until the pause ends."                                                  |
 | Its KubeadmControlPlane alone is paused                                                           | "Its control plane is paused: the deletion stops halfway, with the Pods already moved, until the pause ends."                       |
 | Its MachineSet alone is paused                                                                    | "Its MachineSet is paused: no new one is made until the pause ends."                                                                |
-| A MachineSet owns it, and the control plane is Provisioning or Upgrading                          | "The control plane is upgrading: the new one can wait until it is done."                                                            |
+| A MachineSet makes the new one, and the control plane waits for an upgrade of the topology        | "The control plane waits for its upgrade to v1.37.0: the new one can wait until it is done."                                        |
+| The same; else, the control plane is provisioning or upgrading                                    | "The control plane is upgrading: the new one can wait until it is done."                                                            |
+| The same; else, the versions of the two do not go together                                        | "Its MachineSet is at v1.36.4 and the control plane at v1.37.0: the new one can wait until they are the same."                      |
+| Its KubeadmControlPlane makes the new one, and waits for an upgrade of the topology               | "Its control plane waits for its upgrade to v1.37.0: no new one is made until that begins."                                         |
 | Its control plane may refuse, by conditions that are not known                                    | "Its control plane may refuse to let it go, with its Pods already moved: whether demo-cp-2 and demo-cp-3 are healthy is not known." |
 | A KubeadmControlPlane owns it, manages etcd and is initialized, and its remediation can be forced | "Force remediation is safer here: the control plane checks its etcd before the Pods are moved, not after."                          |
 
@@ -4089,15 +4100,21 @@ is the one to act: "It can wait behind other remediations: the details say so.";
 for each health check that is held back, the words of its row Held back, after
 "The health check demo-md-0 is held back."; "With this one too many Machines are
 unhealthy: demo-md-0 then starts no remediation at all, this one included, until
-fewer are."; and the lines of Delete, but for three that are not true of a
-remediation, where the control plane is asked before the Pods are moved, and a
-paused owner deletes nothing: "Its control plane may refuse to delete it:
-whether demo-cp-2 is healthy is not known.", "Its control plane is paused: it
-deletes nothing until the pause ends." and "Its MachineSet is paused: it deletes
-nothing until the pause ends." When the owner is not the one to act, the line of
-Delete on a pause of the Machine or of its Cluster stays, since that pause stops
-the health check too. Under "What is not undone": "Until the deletion begins you
-can withdraw it. After that it cannot be stopped."
+fewer are."; and the lines of Delete, but for those that are not true of a
+remediation, where the control plane is asked before the Pods are moved, and an
+owner that is paused, or whose new Machine is held back, deletes nothing: "Its
+control plane may refuse to delete it: whether demo-cp-2 is healthy is not
+known.", "Its control plane is paused: it deletes nothing until the pause ends.",
+"Its MachineSet is paused: it deletes nothing until the pause ends.", "The
+control plane waits for its upgrade to v1.37.0: its MachineSet can delete
+nothing until it is done.", "The control plane is upgrading: its MachineSet can
+delete nothing until it is done.", "Its MachineSet is at v1.36.4 and the control
+plane at v1.37.0: it can delete nothing until they are the same." and "Its
+control plane waits for its upgrade to v1.37.0: it deletes nothing until that
+begins." When the owner is not the one to act, the line of Delete on a pause of
+the Machine or of its Cluster stays, since that pause stops the health check too.
+Under "What is not undone": "Until the deletion begins you can withdraw it. After
+that it cannot be stopped."
 
 ### The kubeconfig of a workload cluster
 

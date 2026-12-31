@@ -11,6 +11,7 @@ import {
   machineActionsOf,
   machineIn,
 } from "./machine-actions";
+import { fieldsOf } from "./objects";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { SourceOptions } from "../../../test/view-sources";
@@ -24,6 +25,7 @@ import type { MachineActions, MachineFacts } from "./machine-actions";
 const PLANE = "freelens-capi-control-plane-remediating-r8m2q";
 const REMEDIATING = "control-plane-remediating";
 const WORKER = "freelens-capi-without-topology-md-0-rpwxk-hghvs";
+const ON_DELETE = "freelens-capi-rollout-states-on-delete-wrd8d-44cgs";
 const REFUSED = { refused: true, message: "it is forbidden" };
 const DRAIN_NO_LIMIT = "Moving the Pods has no limit of time: one that may not be moved holds it.";
 const DRAINED = "Its Pods are moved to other Nodes. Then its Node and its machine go away.";
@@ -91,6 +93,14 @@ const controlledBy =
     withMetadata(object, { ownerReferences: [{ apiVersion, kind, name: "owner", controller: true }] });
 const member = (suffix: string, type: string, status: string): Change =>
   on("Machine", (machine) => withCondition(machine, type, { status }), `${PLANE}-${suffix}`);
+const replicas =
+  (count: number | undefined): Change =>
+  (object) =>
+    withSpec(object, { replicas: count });
+const rollingOut =
+  (status: "True" | "False"): Change =>
+  (plane) =>
+    withCondition(plane, "RollingOut", { status, reason: status === "True" ? "RollingOut" : "NotRollingOut" });
 
 describe("the Machine of a drawer", () => {
   const NAMESPACE = "freelens-capi-without-topology";
@@ -385,17 +395,7 @@ describe("what happens then, to its Node", () => {
 });
 
 describe("what happens then, in its place", () => {
-  const rollingOut =
-    (status: "True" | "False"): Change =>
-    (plane) =>
-      withCondition(plane, "RollingOut", { status, reason: status === "True" ? "RollingOut" : "NotRollingOut" });
   const successorIn = (state: string, name: string, setup: Setup = {}) => thenIn(state, name, setup).slice(1);
-  const ON_DELETE = "freelens-capi-rollout-states-on-delete-wrd8d-44cgs";
-  const replicas =
-    (count: number | undefined): Change =>
-    (object) =>
-      withSpec(object, { replicas: count });
-
   it("is a new one of its MachineSet, of its MachineDeployment under OnDelete, or none past the number (F5)", () => {
     const surplus = ["No new one is made: its MachineSet has more Machines than it wants."];
 
@@ -499,23 +499,43 @@ describe("what can hold it", () => {
   const PAUSED = "It is paused, by itself or with its Cluster: nothing moves until the pause ends.";
   const PRE_DRAIN = "pre-drain.delete.hook.machine.cluster.x-k8s.io";
   const PRE_TERMINATE = "pre-terminate.delete.hook.machine.cluster.x-k8s.io";
-  const drainLimit = (seconds: number) =>
-    on("Machine", (machine) => withSpec(machine, { deletion: { nodeDrainTimeoutSeconds: seconds } }), WORKER);
+  const limits = (nodeDrainTimeoutSeconds?: number, nodeVolumeDetachTimeoutSeconds?: number) =>
+    on(
+      "Machine",
+      (machine) => withSpec(machine, { deletion: { nodeDrainTimeoutSeconds, nodeVolumeDetachTimeoutSeconds } }),
+      WORKER,
+    );
+  const notDrained = on("Machine", annotated("machine.cluster.x-k8s.io/exclude-node-draining"), WORKER);
+  const noVolumes = on("Machine", annotated("machine.cluster.x-k8s.io/exclude-wait-for-node-volume-detach"), WORKER);
   const noNode = on("Machine", (machine) => withStatus(machine, { nodeRef: undefined }), WORKER);
   const probeFails = on("Cluster", (cluster) => withCondition(cluster, "RemoteConnectionProbe", { status: "False" }));
+  const DRAIN_LIMIT = "After <600000> it stops waiting for the Pods.";
+  const DRAIN_ALONE = "After <600000> it stops waiting for the Pods, and goes on.";
+  const VOLUMES_NO_LIMIT =
+    "The volumes of its Node have to be detached first, with no limit of time: a Pod that stays keeps its own.";
+  const VOLUMES_LIMIT = "The volumes of its Node have to be detached first: it waits for <300000> at most.";
   const UNREACHABLE = "The workload cluster does not answer: the deletion can wait for as long as that lasts.";
+  const UNREACHABLE_LIMIT = "The workload cluster does not answer: the deletion can wait until these limits are over.";
 
-  it("is the drain, with its limit or none, 0 being none, and not of a Machine that is not drained", () => {
-    expect(holdsIn("without-topology", WORKER, { changes: [drainLimit(600)] })).toEqual([
-      "After <600000> it stops waiting for the Pods, and goes on.",
+  // A limit of 0 is none. `unreachable`: the line of a workload cluster that does not answer.
+  it.each<[of: string, changes: readonly Change[], waits: readonly string[], unreachable: string | undefined]>([
+    ["drained with no limit", [], [DRAIN_NO_LIMIT], UNREACHABLE],
+    ["drained with a limit of 0", [limits(0)], [DRAIN_NO_LIMIT], UNREACHABLE],
+    ["drained with no limit, its volumes with one", [limits(0, 300)], [DRAIN_NO_LIMIT], UNREACHABLE],
+    ["drained with a limit, its volumes with none", [limits(600)], [DRAIN_LIMIT, VOLUMES_NO_LIMIT], UNREACHABLE],
+    ["drained with a limit, its volumes with 0", [limits(600, 0)], [DRAIN_LIMIT, VOLUMES_NO_LIMIT], UNREACHABLE],
+    ["drained with both", [limits(600, 300)], [DRAIN_LIMIT, VOLUMES_LIMIT], UNREACHABLE_LIMIT],
+    ["drained with a limit, its volumes left out", [limits(600), noVolumes], [DRAIN_ALONE], UNREACHABLE_LIMIT],
+    ["not drained", [limits(600), notDrained], [VOLUMES_NO_LIMIT], UNREACHABLE],
+    ["not drained, its volumes with a limit", [limits(0, 300), notDrained], [VOLUMES_LIMIT], UNREACHABLE_LIMIT],
+    ["neither drained nor waited for", [notDrained, noVolumes], [], undefined],
+    ["with no Node", [limits(600), noNode], [], undefined],
+  ])("is the drain, then the volumes, of a Machine %s", (_, changes, waits, unreachable) => {
+    expect(holdsIn("without-topology", WORKER, { changes })).toEqual(waits);
+    expect(holdsIn("without-topology", WORKER, { changes: [...changes, probeFails] })).toEqual([
+      ...waits,
+      ...(unreachable === undefined ? [] : [unreachable]),
     ]);
-    expect(holdsIn("without-topology", WORKER, { changes: [drainLimit(0)] })).toEqual([DRAIN_NO_LIMIT]);
-    expect(holdsIn("without-topology", WORKER, { changes: [drainLimit(600), noNode] })).toEqual([]);
-  });
-
-  it("is a workload cluster that does not answer, while it is drained", () => {
-    expect(holdsIn("without-topology", WORKER, { changes: [probeFails] })).toEqual([DRAIN_NO_LIMIT, UNREACHABLE]);
-    expect(holdsIn("without-topology", WORKER, { changes: [probeFails, noNode] })).toEqual([]);
   });
 
   it("is each hook but that of its control plane, in their order", () => {
@@ -527,6 +547,32 @@ describe("what can hold it", () => {
     expect(holdsIn("without-topology", WORKER, { changes: [on("Machine", hooks)] })).toEqual([
       DRAIN_NO_LIMIT,
       `It waits until somebody takes off: ${PRE_DRAIN}/c, ${PRE_TERMINATE}/b and ${PRE_TERMINATE}/kcp-cleanup.`,
+    ]);
+  });
+
+  it.each<[of: string, setup: Setup, waited: boolean]>([
+    ["whose Cluster is deleting", { changes: [on("Cluster", going)] }, false],
+    ["whose control plane is deleting", { changes: [on("KubeadmControlPlane", going)] }, false],
+    [
+      "with no other control plane Machine",
+      { changes: [on("Machine", going, "freelens-capi-without-topology-control-plane-jxdks")] },
+      false,
+    ],
+    [
+      "with no Node and no providerID",
+      { changes: [noNode, on("Machine", (machine) => withSpec(machine, { providerID: undefined }))] },
+      false,
+    ],
+    // By its providerID the controller looks for the Node once more, unless the Cluster is deleting.
+    ["with no Node and a providerID", { changes: [noNode] }, true],
+    ["with no Node and a providerID, whose Cluster is deleting", { changes: [noNode, on("Cluster", going)] }, false],
+    ["whose Cluster was not read", { failures: { clusters: [REFUSED] } }, true],
+  ])("is a hook before the drain only where the Node can be drained: of a Machine %s", (_, setup, waited) => {
+    const hooks = on("Machine", annotated(`${PRE_DRAIN}/c`, `${PRE_TERMINATE}/b`), WORKER);
+    const names = waited ? `${PRE_DRAIN}/c and ${PRE_TERMINATE}/b` : `${PRE_TERMINATE}/b`;
+
+    expect(holdsIn("without-topology", WORKER, { ...setup, changes: [...(setup.changes ?? []), hooks] })).toEqual([
+      `It waits until somebody takes off: ${names}.`,
     ]);
   });
 
@@ -552,19 +598,93 @@ describe("what can hold it", () => {
 
   it("is a control plane that is busy, for a Machine of a MachineSet alone", () => {
     const words = (activity: string) => `The control plane is ${activity}: the new one can wait until it is done.`;
+    const PROVISIONING = "freelens-capi-provisioning-md-0-5cs96-hbvpm-c26hp";
+    const unstarted = on("KubeadmControlPlane", (plane) =>
+      withStatus(plane, { version: undefined, versions: undefined }),
+    );
 
     expect(holdsIn("kamaji-upgrading", "freelens-capi-kamaji-upgrading-md-0-s75j7-bv944")).toEqual([
       DRAIN_NO_LIMIT,
       words("upgrading"),
     ]);
-    expect(holdsIn("provisioning", "freelens-capi-provisioning-md-0-5cs96-hbvpm-c26hp")).toEqual([
-      words("provisioning"),
-    ]);
+    // Until it reports a version, which its first Machine gives it, whatever that one does.
+    expect(holdsIn("provisioning", PROVISIONING)).toEqual([]);
+    expect(holdsIn("provisioning", PROVISIONING, { changes: [unstarted] })).toEqual([words("provisioning")]);
     expect(
       holdsIn("kamaji-upgrading", "freelens-capi-kamaji-upgrading-md-0-s75j7-bv944", {
         changes: [on("Machine", (machine) => withMetadata(machine, { ownerReferences: [] }))],
       }),
     ).toEqual([DRAIN_NO_LIMIT]);
+  });
+
+  it("is an upgrade that the control plane waits for, or two versions, for a Machine of a MachineSet", () => {
+    const DEFERRED = "freelens-capi-topology-deferred-md-1-h4dxw-z6rqk-s8nlc";
+    const skipping = on("MachineSet", (set) =>
+      withMetadata(set, {
+        annotations: { ...set.metadata.annotations, "machineset.cluster.x-k8s.io/skip-preflight-checks": "All" },
+      }),
+    );
+
+    expect(holdsIn("topology-hook-blocked", "freelens-capi-topology-hook-blocked-md-0-5z68p-lg7kt-9bxlj")).toEqual([
+      DRAIN_NO_LIMIT,
+      "The control plane waits for its upgrade to v1.37.0: the new one can wait until it is done.",
+    ]);
+    expect(holdsIn("topology-deferred", DEFERRED)).toEqual([
+      DRAIN_NO_LIMIT,
+      "Its MachineSet is at v1.36.4 and the control plane at v1.37.0: the new one can wait until they are the same.",
+    ]);
+    expect(holdsIn("topology-deferred", DEFERRED, { changes: [skipping] })).toEqual([DRAIN_NO_LIMIT]);
+    expect(holdsIn("topology-deferred", "freelens-capi-topology-deferred-md-0-t5lqx-gw8nd-f2kzr")).toEqual([
+      DRAIN_NO_LIMIT,
+    ]);
+  });
+
+  it("takes the version of the MachineSet that makes the new one, where its own makes none (F5)", () => {
+    const versioned = (name: string, version: string) =>
+      on(
+        "MachineSet",
+        (set) => {
+          const template = fieldsOf(set.spec?.template);
+
+          return withSpec(set, { template: { ...template, spec: { ...fieldsOf(template?.spec), version } } });
+        },
+        `freelens-capi-rollout-states-on-delete-${name}`,
+      );
+    const newer = versioned("9tgkt", "v1.38.0");
+
+    expect(holdsIn("rollout-states", ON_DELETE, { changes: [versioned("wrd8d", "v1.36.4")] })).toEqual([
+      DRAIN_NO_LIMIT,
+    ]);
+    expect(holdsIn("rollout-states", ON_DELETE, { changes: [newer] })).toEqual([
+      DRAIN_NO_LIMIT,
+      "Its MachineDeployment is at v1.38.0 and the control plane at v1.37.0: the new one can wait until they are the same.",
+    ]);
+    // Which one makes it is not known then.
+    for (const kind of ["machineDeployments", "machineSets"] as const) {
+      expect(holdsIn("rollout-states", ON_DELETE, { changes: [newer], failures: { [kind]: [REFUSED] } })).toEqual([
+        DRAIN_NO_LIMIT,
+      ]);
+    }
+  });
+
+  it("is an upgrade that its KubeadmControlPlane waits for, while it is to make a new one (F6)", () => {
+    const WAITS = "Its control plane waits for its upgrade to v1.38.0: no new one is made until that begins.";
+    const asked = on("Cluster", (cluster) =>
+      withSpec(cluster, { topology: { ...fieldsOf(cluster.spec?.topology), version: "v1.38.0" } }),
+    );
+    const holdsWith = (...changes: readonly Change[]) =>
+      holdsIn(REMEDIATING, `${PLANE}-v5j8k`, { changes: [asked, ...changes] });
+    const past = on("KubeadmControlPlane", replicas(1));
+
+    expect(holdsWith()).toEqual([DRAIN_NO_LIMIT, WAITS]);
+    expect(holdsWith(on("KubeadmControlPlane", (plane) => withSpec(plane, { version: "v1.38.0" })))).toEqual([
+      DRAIN_NO_LIMIT,
+    ]);
+    expect(holdsWith(past, on("KubeadmControlPlane", rollingOut("False")))).toEqual([DRAIN_NO_LIMIT]);
+    // Each step of a rollout waits as the new one does.
+    expect(holdsWith(past, on("KubeadmControlPlane", rollingOut("True")))).toEqual([DRAIN_NO_LIMIT, WAITS]);
+    // The first Machine of a control plane, made with no check, is made again with none.
+    expect(holdsIn("provisioning", "freelens-capi-provisioning-5cqww-6fcc7", { changes: [asked] })).toEqual([]);
   });
 
   it("has nothing on the new one of a MachineSet that makes none, or of which it is not known", () => {
@@ -590,7 +710,8 @@ describe("what can hold it", () => {
 
   it("says each that holds in the order of the table", () => {
     const facts: MachineFacts = {
-      node: { state: "drained", limitSeconds: undefined },
+      node: { state: "drained", limitSeconds: 600 },
+      volumes: { limitSeconds: undefined },
       successor: { state: "machine-set" },
       etcdMember: false,
       unreachable: true,
@@ -601,7 +722,8 @@ describe("what can hold it", () => {
     };
 
     expect(deletionHoldsOf(facts, duration)).toEqual([
-      DRAIN_NO_LIMIT,
+      DRAIN_LIMIT,
+      VOLUMES_NO_LIMIT,
       UNREACHABLE,
       "It waits until somebody takes off: a.",
       "Its MachineSet is paused: no new one is made until the pause ends.",

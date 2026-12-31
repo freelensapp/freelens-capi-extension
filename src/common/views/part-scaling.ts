@@ -127,7 +127,7 @@ function workersOf(
       kind,
       setBy: replicasSetByTopology(object, read, MACHINE_DEPLOYMENT_WORKERS),
       unit: "Machines",
-      controlPlane: typeof controlPlane === "object" ? controlPlane.status : undefined,
+      controlPlane: typeof controlPlane === "object" ? controlPlane : undefined,
     },
     read,
   );

@@ -1187,20 +1187,6 @@ function thenOf(typed: string): readonly string[] | undefined {
   return openedAction()?.action.plan(typed).then;
 }
 
-// The same view, whose tree computed one activity for the control plane of the Cluster.
-function withControlPlane(view: View, name: "Provisioning" | "Upgrading"): View {
-  const statuses = [...view.statuses].map(([node, result]): [string, NodeStatus] => {
-    if (!node.includes("/KubeadmControlPlane/")) return [node, result];
-
-    const activities = { state: "read", activities: [{ name }] } as unknown as NodeStatus["status"]["activities"];
-
-    return [node, { ...result, status: { ...result.status, activities } }];
-  });
-
-  expect(statuses).not.toEqual([...view.statuses]);
-  return { ...view, statuses: new Map(statuses) };
-}
-
 describe("the button Scale (SPEC-0018, P1, P2, P4)", () => {
   const FREE = "freelens-capi-without-topology-md-0";
   const free = (change?: Change) => viewOf("without-topology", change);
@@ -1334,17 +1320,32 @@ describe("the button Scale (SPEC-0018, P1, P2, P4)", () => {
     expect(thenOf("9")).not.toContain(held);
   });
 
-  it("says in the tree alone, which reads the control plane, that new Machines can wait for it", () => {
-    const view = withControlPlane(free(), "Upgrading");
-    const waits = "The control plane is upgrading: new Machines can wait until it is done.";
-    const { unmount } = inTree(view);
+  it.each<[state: string, change: Change | undefined, waits: string]>([
+    [
+      "without-topology",
+      (objects) => {
+        named(objects, "KubeadmControlPlane").status.versions = [{ version: "v1.36.4", replicas: 1 }];
+      },
+      "The control plane is upgrading: new Machines can wait until it is done.",
+    ],
+    [
+      "topology-hook-blocked",
+      undefined,
+      "The control plane waits for its upgrade to v1.37.0: new Machines can wait until it is done.",
+    ],
+  ])(
+    "says in the tree alone, which reads the control plane, that new Machines can wait for it, in %s",
+    (state, change, waits) => {
+      const view = viewOf(state, change);
+      const { unmount } = inTree(view);
 
-    expect(thenOf("9")).toContain(waits);
-    unmount();
-    page(view);
-    expect(thenOf("9")).not.toContain(waits);
-    expect(thenOf("9")).not.toEqual([]);
-  });
+      expect(thenOf("9")).toContain(waits);
+      unmount();
+      page(view);
+      expect(thenOf("9")).not.toContain(waits);
+      expect(thenOf("9")).not.toEqual([]);
+    },
+  );
 });
 
 describe("whose reads a view of one MachineDeployment takes (SPEC-0009, P13)", () => {

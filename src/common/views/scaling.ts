@@ -10,8 +10,10 @@ import {
   drainWords,
   fieldOfControlPlane,
   fieldOfEntry,
+  holdLineOf,
   isDeleting,
   isDoing,
+  newMachineHoldOf,
   topologyFactsOf,
   writeTargetOf,
 } from "./action-facts";
@@ -27,7 +29,7 @@ import { targetOf } from "./upgrading";
 import { REPLICA_WORDS, SCALE_WORDS } from "./words";
 
 import type { KubeObjectData, ObjectStatus } from "../status/index";
-import type { FieldOfTopology, TopologyFacts, TopologyPlace } from "./action-facts";
+import type { FieldOfTopology, NewMachineHold, ReadControlPlane, TopologyFacts, TopologyPlace } from "./action-facts";
 import type { CountedUnit } from "./cluster-cells";
 import type { ControlPlaneRow, MachineClusterInput } from "./context";
 import type { ResolvedReference } from "./references";
@@ -45,8 +47,8 @@ export interface ScaledRow {
   readonly setBy: ReplicasSetBy;
   /** What the counters of the object count; `replicas` while that is not known. */
   readonly unit: CountedUnit;
-  /** What the model computed for the control plane of its Cluster; undefined in a view that does not read it. */
-  readonly controlPlane: ObjectStatus | undefined;
+  /** The control plane of its Cluster; undefined in a view that does not read it. */
+  readonly controlPlane: ReadControlPlane | undefined;
   /** What the model computed for its Cluster; undefined in a view that does not have it. */
   readonly clusterStatus?: ObjectStatus;
   /** The view keeps showing an object that its store no longer holds. */
@@ -85,8 +87,8 @@ export interface ScaleFacts {
   readonly machinesDiffer?: true;
   /** Under OnDelete, with its rollouts paused: the number may wait until they are resumed (F13). */
   readonly waitsForResume?: true;
-  /** The word of the control plane that holds new Machines back (F12). */
-  readonly controlPlane: "provisioning" | "upgrading" | undefined;
+  /** What of the control plane holds new Machines back (F12), of a KubeadmControlPlane its own (F11). */
+  readonly controlPlane: NewMachineHold | undefined;
   /** Undefined and 0 are no limit (F14). */
   readonly nodeDrainSeconds: number | undefined;
   readonly deletionOrder: string;
@@ -205,7 +207,7 @@ export function scalingOf(object: KubeObjectData, row: ScaledRow, cluster: Machi
       object: scaled,
       target: writeTargetOf(object, kind, RESOURCES[kind]),
       from: countOf(fieldsOf(object.spec)?.replicas) ?? null,
-      facts: factsOf(object, row, writersOf(object, kind, setBy, lastManagerOf(object, "replicas"))),
+      facts: factsOf(object, row, read, writersOf(object, kind, setBy, lastManagerOf(object, "replicas"))),
     };
   }
 
@@ -221,7 +223,7 @@ export function scalingOf(object: KubeObjectData, row: ScaledRow, cluster: Machi
     target: entry.target,
     from: entry.from,
     facts: {
-      ...factsOf(object, row, writersOf(object, kind, setBy, entry.last)),
+      ...factsOf(object, row, read, writersOf(object, kind, setBy, entry.last)),
       topology: topologyFactsOf(read, row.clusterStatus),
     },
     place: entry.place,
@@ -292,7 +294,12 @@ export function controlPlaneScalingOf(row: ScaledControlPlaneRow, known: ScaledC
   const asked = read !== undefined && isSetByTopology(setBy) ? controlPlaneNumberOf(read) : undefined;
   const last = asked === undefined ? lastManagerOf(object, "replicas") : asked.last;
   const facts: ScaleFacts = {
-    ...factsOf(object, { status, setBy, unit, controlPlane: undefined }, writersOf(object, kind, setBy, last)),
+    ...factsOf(
+      object,
+      { status, setBy, unit, controlPlane: isKubeadm ? { object, status } : undefined },
+      read,
+      writersOf(object, kind, setBy, last),
+    ),
     // What another provider does with the Node of a member is its own (F16).
     nodeDrainSeconds: isKubeadm
       ? templateFieldsOf(fieldsOf(object.spec)?.machineTemplate).nodeDrainTimeoutSeconds
@@ -363,6 +370,7 @@ export function scalingFrom(scaling: Scaling, given: FieldPatch["from"] | undefi
 function factsOf(
   object: KubeObjectData,
   { status, setBy, unit, controlPlane }: Pick<ScaledRow, "status" | "setBy" | "unit" | "controlPlane">,
+  cluster: KubeObjectData | undefined,
   writers: readonly string[],
 ): ScaleFacts {
   const spec = fieldsOf(object.spec);
@@ -378,11 +386,7 @@ function factsOf(
     rolloutPaused: isDoing(status, "Rollout paused"),
     ...(machinesDiffer ? { machinesDiffer } : {}),
     ...(waitsForResume ? { waitsForResume } : {}),
-    controlPlane: isDoing(controlPlane, "Provisioning")
-      ? "provisioning"
-      : isDoing(controlPlane, "Upgrading")
-        ? "upgrading"
-        : undefined,
+    controlPlane: newMachineHoldOf(cluster, controlPlane, object),
     nodeDrainSeconds: templateFieldsOf(spec?.template).nodeDrainTimeoutSeconds,
     deletionOrder: textOf(fieldsOf(spec?.deletion)?.order) || DEFAULT_ORDER,
     bounds:
@@ -511,6 +515,7 @@ function thenOf(
   if (kind === "MachineDeployment" && facts.waitsForResume) lines.push(SCALE_WORDS.waitsForResume);
   if (controlPlane === "kubeadm") {
     if (more > 0) lines.push(SCALE_WORDS.kubeadmAdds(count, unit));
+    if (more > 0 && facts.controlPlane !== undefined) lines.push(holdLineOf(SCALE_WORDS, facts.controlPlane, kind));
     if (more < 0) lines.push(SCALE_WORDS.kubeadmRemoves(count));
     // One that has 2 passes through no 2 on its way.
     if (more < 0 && to === 1) lines.push(count > 1 ? SCALE_WORDS.kubeadmToOne : SCALE_WORDS.kubeadmOneLeft);
@@ -530,7 +535,7 @@ function thenOf(
       if (kind === "MachineDeployment" && hasOlderSets(facts)) lines.push(SCALE_WORDS.olderSetsFirst);
       lines.push(drainWords(facts.nodeDrainSeconds));
     }
-    if (more > 0 && facts.controlPlane !== undefined) lines.push(SCALE_WORDS.controlPlaneHolds(facts.controlPlane));
+    if (more > 0 && facts.controlPlane !== undefined) lines.push(holdLineOf(SCALE_WORDS, facts.controlPlane, kind));
   }
   // The rollout is that of a MachineDeployment alone.
   if (kind === "MachineDeployment" && more < 0 && facts.rollingOut) lines.push(SCALE_WORDS.underMaxUnavailable);

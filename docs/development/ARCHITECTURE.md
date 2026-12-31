@@ -843,8 +843,9 @@ whose one `broadcast` has no argument.
   both. When the place changes while the confirmation is open, the plan has a problem
   and no write (P2, P4). What it has in common with
   any action on an object with Machines, those two functions, the target of the
-  request, the deletion, an activity of the status model and the words of the drain, is in
-  `src/common/views/action-facts.ts`. The row is `RolloutAfterItem` of
+  request, the deletion, an activity of the status model, what holds a new Machine
+  back (`newMachineHoldOf`), each action with its own words, and those of the drain,
+  is in `src/common/views/action-facts.ts`. The row is `RolloutAfterItem` of
   `src/renderer/details/rollout-after.tsx`, the same for both kinds, and its button
   is `RestartButton` of `src/renderer/details/restart-button.tsx` over
   `ActionButton` of `src/renderer/details/action-button.tsx`, the button of any
@@ -890,9 +891,10 @@ whose one `broadcast` has no argument.
   a Machine have already. Over them `src/common/views/machine-actions.ts`, pure,
   says whether Delete is offered or why it is off (`machineActionsOf`), and
   gives the one DELETE with every word of its confirmation (`deletionPlanOf`);
-  why the Node is left as it is comes from the function that tells the stages of
-  a deletion, `nodeCauseOf` of `src/common/views/machine-details.ts`, so that
-  the confirmation and the stages after it do not disagree. The icon is
+  why the Node is left as it is, and how long its Pods and its volumes are waited
+  for, come from the functions that tell the stages of a deletion, `nodeCauseOf`
+  and `nodeWaitOf` of `src/common/views/machine-details.ts`, so that the
+  confirmation and the stages after it do not disagree. The icon is
   `MachineToolbar` of `src/renderer/details/machine-toolbar.tsx`, given to the
   `toolbar` of the drawer; like every icon of a toolbar it is drawn by
   `ToolbarIcon` of `src/renderer/details/toolbar-icon.tsx`. The drawer over the tree holds the `ClusterSource` of
@@ -1292,8 +1294,8 @@ src/
                                  #   says, and the row Rollout after in restarting.ts (SPEC-0020, P1 to P8), the same of
                                  #   the upgrade of a Cluster in upgrading.ts, with the steps of its plan in
                                  #   upgrade-plan.ts (SPEC-0025, P1 to P9), what the actions share in action-facts.ts, the
-                                 #   field of a part in the topology of its Cluster among it (SPEC-0018, G2), the
-                                 #   section Topology of a Cluster with the
+                                 #   field of a part in the topology of its Cluster and what holds a new Machine back
+                                 #   among it (SPEC-0018, G2, F11, F12), the section Topology of a Cluster with the
                                  #   stages of its upgrade in
                                  #   cluster-topology.ts (SPEC-0012, P11, P12), what a Machine, a MachinePool, a
                                  #   MachineDeployment, a MachineSet, a KubeadmControlPlane and a ClusterClass share in
@@ -2724,9 +2726,10 @@ never the reverse (SPEC-0021, P2). Four things there fail silently:
   the menu from the value of `annotationOf`, where only null is not set;
 - what was not read of a control plane is not "no": `removing` of its owner is
   undefined then, and Mark to go first asks for the name as while it is true;
-- the lines of Delete on a member not known, on a paused control plane and on a
-  paused MachineSet are false for a forced remediation, where the owner is asked
-  before the Pods are moved: it has its own in `MACHINE_MARK_WORDS`;
+- the lines of Delete on a member not known, on a paused control plane, on a
+  paused MachineSet and on what holds the new Machine back are false for a forced
+  remediation, where the owner is asked before the Pods are moved: it has its own
+  in `MACHINE_MARK_WORDS`;
 - a `MenuItem` is a direct child of `MenuActions`, or the arrows of the host
   skip it, and one that is off has `aria-disabled` and a handler that prevents
   the default of the click, never `disabled`, which hides its reason from the

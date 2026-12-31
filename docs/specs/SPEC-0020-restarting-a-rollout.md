@@ -97,11 +97,12 @@ Read in the sources at `v1.15.1`; "inference" marks what no line says, and
   reverse
   (`controlplane/kubeadm/reconcilers/kubeadmcontrolplane/update.go:110-192`;
   `controlplane/kubeadm/webhooks/admission/kubeadmcontrolplane.go:356-376`).
-  Each step waits, with no limit, until no Machine is deleting and the
-  components and etcd are healthy (`preflight.go:62-151`). With one Machine one
-  request to the API server of the workload cluster failed, while `Available` of
-  the control plane and of the Cluster was `False` for most of 47 seconds
-  (measured with the development provider: other machines take their own time).
+  Each step waits, with no limit, while the control plane waits for an upgrade
+  (SPEC-0018, F11), while a Machine is deleting, and until the components and
+  etcd are healthy (`preflight.go:62-151`). With one Machine one request to the
+  API server of the workload cluster failed, while `Available` of the control
+  plane and of the Cluster was `False` for most of 47 seconds (measured with the
+  development provider: other machines take their own time).
 - **F10.** A MachineDeployment under `RollingUpdate`, by default `maxSurge` 1
   and `maxUnavailable` 0, keeps at least the replicas less `maxUnavailable`
   available (`machinedeployment_rollout_rollingupdate.go:369-470`). Of a
@@ -276,7 +277,7 @@ and no number. One is said in the singular.
 | The topology sets the date, and the Cluster is Upgrading                                    | "The Cluster is upgrading: the topology can hold the date until the turn of this <kind>, and the restart starts by itself then."                                                                                                                                                                                           |
 | The same, and that Upgrading is Blocked by a deferred reason                                | "An upgrade of the Cluster is deferred: a <kind> that waits for it gets the date only when somebody lets it go on, and the restart starts by itself then."                                                                                                                                                                 |
 | The topology sets the date, and `TopologyReconciled` is False with `ReconcileFailed`        | "The topology of the Cluster is failing, so the date may wait until that is repaired, and the restart starts by itself then: see its condition TopologyReconciled."                                                                                                                                                        |
-| The control plane is not Healthy; or is Provisioning or Upgrading, for a MachineDeployment  | The words of SPEC-0018 for the same case                                                                                                                                                                                                                                                                                   |
+| The control plane is not Healthy; or what holds new Machines back (SPEC-0018, F11, F12)     | The words of SPEC-0018 for the same case                                                                                                                                                                                                                                                                                   |
 | The topology sets the date                                                                  | "The topology of the Cluster sets this date, so it is written there, and the topology gives it to the <kind>."                                                                                                                                                                                                             |
 | The topology sets no date                                                                   | "The topology of the Cluster does not set this date, and does not put it back."                                                                                                                                                                                                                                            |
 | Another manager wrote the date last (G3)                                                    | "<manager> wrote this date last, and can write it again."                                                                                                                                                                                                                                                                  |
@@ -671,3 +672,13 @@ whole confirmation starts from. "Go on" left the lines of P5 as they were, by th
 the view, and the button on over a date ahead. Now the Machines are counted from that
 date, and one that is ahead turns the button off, as P4 has it. In that state alone the
 clock is read at each render of the confirmation, and not at the tick of the view.
+
+Corrected on 2026-12-31 with SPEC-0018 and SPEC-0021, under the delegation for
+milestone 3 and not by the maintainer, for F9 and "What the confirmation says":
+
+- **What holds new Machines back** was said of a control plane that is Provisioning or
+  Upgrading alone. It comes from `newMachineHoldOf` of
+  `src/common/views/action-facts.ts` now, with the words of the scaling: also an upgrade
+  that the control plane waits for, and two versions that do not go together.
+- **A KubeadmControlPlane that waits for its upgrade** has the line of the scaling too,
+  before that of its health: each step of its rollout makes the same check.

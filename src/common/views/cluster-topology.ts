@@ -171,7 +171,7 @@ export interface TopologySection {
 // The annotations of a Cluster that say the step of its upgrade and how many of its workers upgrade at once
 // (api/core/v1beta2/common_types.go:39-41, 63-65), and the two of an entry of the workers that keep it, or it and those
 // after it, at their version (SPEC-0012, facts 12 and 13).
-const UPGRADE_STEP = "topology.internal.cluster.x-k8s.io/upgrade-step";
+export const UPGRADE_STEP = "topology.internal.cluster.x-k8s.io/upgrade-step";
 const UPGRADE_CONCURRENCY = "topology.cluster.x-k8s.io/upgrade-concurrency";
 const DEFER_UPGRADE = "topology.cluster.x-k8s.io/defer-upgrade";
 const HOLD_SEQUENCE = "topology.cluster.x-k8s.io/hold-upgrade-sequence";

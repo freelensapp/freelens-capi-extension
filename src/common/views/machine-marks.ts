@@ -9,12 +9,12 @@
 // and rests on comes from `machine-actions.ts`; of the status, only what the status model returns is read.
 
 import { MACHINE_MARKS, managesEtcd } from "../status/index";
-import { isDoing } from "./action-facts";
+import { holdLineOf, isDoing } from "./action-facts";
 import { controlledMachinesOf, healthCheckRowOf, inputStateOf, machineRowOf, machineSetOwnerOf } from "./context";
 import { remediationCell } from "./health-check-cells";
 import { heldBackOf, templateOf } from "./health-check-details";
 import { watchOf } from "./health-check-targets";
-import { controlPlaneStatusOf, coreObject, deletionHoldsOf, deletionThenOf } from "./machine-actions";
+import { coreObject, deletionHoldsOf, deletionThenOf, readControlPlaneOf } from "./machine-actions";
 import { DEPLOYMENT_NAME_LABEL } from "./machine-set-cells";
 import { writerOfMark } from "./managed-fields";
 import { namesInWords } from "./member-removal";
@@ -190,12 +190,11 @@ function markOwnerOf(
 
   const reference = { apiGroup: group, kind, name };
   const found = lookup(index.objects.reads, index.objects.controlPlanes, reference, namespace);
-  const status = controlPlaneStatusOf(index, reference, namespace, now, memo);
 
   return {
     state: "kubeadm-control-plane",
     kind,
-    removing: isRemovingMachines(status),
+    removing: isRemovingMachines(readControlPlaneOf(index, reference, namespace, now, memo)?.status),
     ...(found.state === "found"
       ? remediationOf(index, found.object, group, namespace)
       : { only: false, checks: undefined }),
@@ -568,20 +567,22 @@ function ownerLinesOf(
   ];
 }
 
-// What can hold the deletion of a forced remediation: as for Delete, but for the pause of the owner and for a member that
-// is not known. The owner asks both before it deletes, and Delete says that the Pods are moved by then.
+// What can hold the deletion of a forced remediation: as for Delete, but for the pause of the owner, for the checks
+// that come before a new Machine and for a member that is not known. The owner asks all three before it deletes, and
+// Delete says what they hold once it has begun.
 function holdsOfForced({ deletion, owner }: MarkFacts, duration: DurationText): readonly string[] {
   const words = MACHINE_MARK_WORDS;
-  const { paused, removal } = deletion;
+  const { paused, controlPlane, removal } = deletion;
   const lines = [
     ...deletionHoldsOf(
-      { ...deletion, paused: paused === "machine" ? paused : undefined, removal: undefined },
+      { ...deletion, paused: paused === "machine" ? paused : undefined, controlPlane: undefined, removal: undefined },
       duration,
     ),
   ];
 
   if (paused === "control-plane") lines.push(words.controlPlanePaused);
   if (paused === "machine-set") lines.push(words.machineSetPaused);
+  if (controlPlane !== undefined && owner.state !== "none") lines.push(holdLineOf(words, controlPlane, owner.kind));
   if (
     owner.state === "kubeadm-control-plane" &&
     typeof removal === "object" &&

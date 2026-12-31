@@ -193,17 +193,27 @@ frame sent by hand. Paths of the project are at `v1.15.1`; `freelens:` is the ho
   it takes a Machine marked to go first, else the oldest in the failure domain
   that has most
   (`controlplane/kubeadm/reconcilers/kubeadmcontrolplane/kubeadmcontrolplane_controller.go:512-610`,
-  `preflight.go:62-207`, `scale.go:225-243`).
+  `preflight.go:62-207`, `scale.go:225-243`). It does neither, but for its first
+  Machine, while it waits for an upgrade: the topology asks for a version that it
+  has not got, and that of the step in the annotation
+  `topology.internal.cluster.x-k8s.io/upgrade-step` of the Cluster, if any, is
+  another one too (`preflight.go:69-98`).
 - **F12.** A MachineSet creates or deletes all the missing or exceeding Machines
   together, and a MachineDeployment that scales down does not look at
   `maxUnavailable`; a rollout goes on with the new number
   (`core/reconcilers/machineset/machineset_controller.go:1076-1200`;
   `machinedeployment_rollout_rollingupdate.go:294-365`). The order: marked to go
   first, updating in place, unhealthy, then `spec.deletion.order`
-  (`machineset_deletion_order.go:47-191`). While the control plane is
-  provisioning or upgrading, or the versions do not match, a MachineSet creates
-  none, tries again, and says why in its own `ScalingUp` alone
-  (`machineset_controller.go:1052-1075`, `machineset_preflight.go:48-235`).
+  (`machineset_deletion_order.go:47-191`). While one of its checks fails, a
+  MachineSet creates none, tries again, and says why in its own `ScalingUp` alone
+  (`machineset_controller.go:1052-1075`, `machineset_preflight.go:48-285`). They
+  fail while the control plane that its Cluster names waits for an upgrade, as in
+  F11; while that is provisioning, which is to report no version yet, or
+  upgrading; and for its own version beside that of the control plane: any other
+  one with a topology; with one or without, one of another minor with a
+  `KubeadmConfigTemplate`, one of a higher minor, and one more than 3 minors
+  behind. The annotation `machineset.cluster.x-k8s.io/skip-preflight-checks`, on
+  it or else on its bootstrap template, turns off those that it names, or `All`.
   Measured: `ScalingUp` holds only until the Machine objects exist, about three
   seconds, and for the minute that follows the counters and `Available` alone
   say that a Machine is missing; `ScalingDown` holds until the Machine is gone.
@@ -579,6 +589,9 @@ in the singular.
 | MachineDeployment, MachineSet, down                                               | "n Machines are deleted, all together: first those marked to go first, then those updating in place, then the unhealthy ones, then by the order <spec.deletion.order, or its default, Random>." |
 | The same, of a MachineDeployment with Machines of more than one MachineSet        | After it: "Machines of its older MachineSets can go before these, whatever is marked." (F12)                                                                                                    |
 | The control plane is Provisioning or Upgrading; MachineDeployment, MachineSet, up | "The control plane is <upgrading>: new Machines can wait until it is done." (F12)                                                                                                               |
+| In its place, while the control plane waits for an upgrade of the topology        | "The control plane waits for its upgrade to <version>: new Machines can wait until it is done." (F12)                                                                                           |
+| With neither, while the versions of the two do not go together                    | "It is at <version> and the control plane at <version>: new Machines can wait until they are the same." (F12)                                                                                   |
+| KubeadmControlPlane, up, while it waits for an upgrade of the topology            | "It waits for its upgrade to <version>: no new Machine is made until that begins." (F11)                                                                                                        |
 | A rollout is on; MachineDeployment, down                                          | "This can leave fewer Machines available than maxUnavailable allows."                                                                                                                           |
 | Any of the above, down                                                            | "The Node of each is drained first, for 10 minutes at most.", or "with no limit of time.", by the limit that the section Template shows                                                         |
 | MachinePool                                                                       | "The infrastructure provider adds n Machines.", or "removes n Machines, and chooses which."                                                                                                     |
@@ -599,9 +612,10 @@ in the singular.
 Paused, the rollout, the upgrade and the health come from the status model
 (SPEC-0003), never from a field read here: the pause of the object, which counts
 `spec.paused` of its Cluster, is asked before that of the Cluster. A condition
-that the model already gives is never read by its message. A MachinePool and
-another control plane say nothing of a drain, which the core does not decide for
-them.
+that the model already gives is never read by its message. What holds a new
+Machine back comes from the fields that the checks of the project read, but for
+Upgrading, which is that of the model. A MachinePool and another control plane
+say nothing of a drain, which the core does not decide for them.
 
 That a MachineDeployment has Machines of more than one MachineSet is told by
 Rolling out, by Rollout paused, or by the note of the model that its Machines
@@ -1409,3 +1423,25 @@ sources at both releases, and not by the maintainer:
 - **Neither was seen on a cluster**: both rest on the sources. D6 opens the
   confirmation of a MachineDeployment under `OnDelete` whose Machines are of an
   older MachineSet, where no controller runs, and no session pauses its rollouts.
+
+Corrected on 2026-12-31 with SPEC-0021, under the delegation for milestone 3 and not by
+the maintainer, for F11, F12 and "What the confirmation says":
+
+- **What holds new Machines back** was said of a control plane that is Provisioning or
+  Upgrading alone. A MachineSet makes none either while the topology asks for a version
+  that its control plane has not got, nor while a check refuses its own version, and a
+  KubeadmControlPlane none while it waits for its upgrade. `newMachineHoldOf` of
+  `src/common/views/action-facts.ts` gives the first of these that holds, for the
+  scaling, the restart (SPEC-0020) and the actions on a Machine (SPEC-0021).
+- **The version of a MachineDeployment** is that of its template, which its current
+  MachineSet has too.
+- **Provisioning** is what the check of the project reads, a control plane that reports
+  no version yet, and no more the activity of the status model, which a
+  KubeadmControlPlane has while any of its Machines comes up.
+- **Where it is said** does not change for the workers: in the tree and in Parts, which
+  read the control plane. A KubeadmControlPlane says it of itself wherever its Cluster
+  was read.
+- **What has no line**: the annotation of a bootstrap template, the gate and the flag of
+  the controllers that turn a check off, for which the words say "can wait"; and the
+  scaling down of a KubeadmControlPlane, which waits for the upgrade too
+  (`scale.go:164`).

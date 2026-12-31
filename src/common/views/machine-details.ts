@@ -799,6 +799,22 @@ const NODE_STAGES: readonly StageId[] = ["pre-drain", "drain", "volumes", "node"
 // (api/core/v1beta2/machine_types.go:37; machine_controller.go:688-728).
 const EXCLUDE_VOLUMES = "machine.cluster.x-k8s.io/exclude-wait-for-node-volume-detach";
 
+// A wait of a deletion for its Node: the annotation that excludes it, while the Machine has it, and its limit,
+// undefined for none, as unset and 0 are (api/core/v1beta2/machine_types.go:513-525).
+export function nodeWaitOf(
+  machine: MachineObject,
+  id: "drain" | "volumes",
+): { readonly excludedBy: string | undefined; readonly limitSeconds: number | undefined } {
+  const annotation = id === "drain" ? EXCLUDE_DRAIN : EXCLUDE_VOLUMES;
+  const limits = fieldsOf(fieldsOf(machine.spec)?.deletion);
+  const seconds = countOf(limits?.[id === "drain" ? "nodeDrainTimeoutSeconds" : "nodeVolumeDetachTimeoutSeconds"]);
+
+  return {
+    excludedBy: Object.hasOwn(fieldsOf(metadataOf(machine)?.annotations) ?? {}, annotation) ? annotation : undefined,
+    limitSeconds: seconds === 0 ? undefined : seconds,
+  };
+}
+
 export interface StageView {
   readonly id: StageId;
   readonly label: string;
@@ -1021,7 +1037,6 @@ function deletionSection(
   const fromTimes = named === undefined && reason !== DELETION_COMPLETED;
   const current = reason === DELETION_COMPLETED ? STAGES.length : (named ?? latestStarted(starts));
   const cause = nodeCauseOf(index, row);
-  const annotations = fieldsOf(metadata?.annotations) ?? {};
   const infrastructure = contractReferenceOf(spec?.infrastructureRef);
   const machineOfProvider =
     infrastructure === undefined ? undefined : lookup(index.objects.reads, kinds, infrastructure, namespace);
@@ -1047,10 +1062,9 @@ function deletionSection(
 
   const limitOf = (id: StageId): StageView["limit"] => {
     if (id === "drain" || id === "volumes") {
-      const seconds = countOf(limits?.[id === "drain" ? "nodeDrainTimeoutSeconds" : "nodeVolumeDetachTimeoutSeconds"]);
+      const { limitSeconds: seconds } = nodeWaitOf(machine, id);
 
-      // Unset or 0 for no limit (api/core/v1beta2/machine_types.go:513-525).
-      return seconds === undefined || seconds === 0 ? "none" : { seconds };
+      return seconds === undefined ? "none" : { seconds };
     }
     if (id === "node") {
       const seconds = countOf(limits?.nodeDeletionTimeoutSeconds);
@@ -1079,9 +1093,9 @@ function deletionSection(
     if (NODE_STAGES.includes(id) && cause.state === "denied") return cause.why;
     if (id !== "drain" && id !== "volumes") return undefined;
 
-    const annotation = id === "drain" ? EXCLUDE_DRAIN : EXCLUDE_VOLUMES;
+    const { excludedBy } = nodeWaitOf(machine, id);
 
-    if (Object.hasOwn(annotations, annotation)) return `The annotation ${annotation} excludes it.`;
+    if (excludedBy !== undefined) return `The annotation ${excludedBy} excludes it.`;
     if (starts[STAGES.indexOf("pre-terminate")] !== undefined) {
       return "The wait for the pre-terminate hooks has started, after which the controller does not go back to it.";
     }

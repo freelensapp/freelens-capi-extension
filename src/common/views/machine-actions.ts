@@ -8,9 +8,18 @@
 // (P4). `machine-toolbar.tsx` draws what they give. Of the status, only what the status model returns is read.
 
 import { KCP_CLEANUP_HOOK, managesEtcd, memberRemovalOf, PRE_DRAIN_HOOK, PRE_TERMINATE_HOOK } from "../status/index";
-import { controlledMachinesOf, controlPlaneRowOf, inputStateOf, machineRowOf, machineSetRowOf } from "./context";
+import { holdLineOf, isDoing, newMachineHoldOf } from "./action-facts";
+import {
+  controlledMachinesOf,
+  controlledSetsOf,
+  controlPlaneRowOf,
+  inputStateOf,
+  machineRowOf,
+  machineSetOwnerOf,
+  machineSetRowOf,
+} from "./context";
 import { roleOf } from "./machine-cells";
-import { nodeCauseOf } from "./machine-details";
+import { nodeCauseOf, nodeWaitOf } from "./machine-details";
 import { memberInputOf, namesInWords } from "./member-removal";
 import {
   annotationOf,
@@ -25,11 +34,14 @@ import {
 } from "./objects";
 import { lookup } from "./reference-sections";
 import { contractReferenceOf, isKubeadmControlPlane } from "./references";
+import { isCurrent } from "./revisions";
 import { MACHINE_ACTION_WORDS, MACHINE_WORDS } from "./words";
 
-import type { ActivityName, KubeObjectData, MachineObject, MemberRemoval, ObjectStatus } from "../status/index";
+import type { KubeObjectData, MachineObject, MachineSetObject, MemberRemoval } from "../status/index";
+import type { NewMachineHold, ReadControlPlane } from "./action-facts";
 import type { ContextIndex, KindObjects, MachineRow, StatusMemo } from "./context";
 import type { DurationText } from "./health-check-forms";
+import type { NodeCause } from "./machine-details";
 import type { Owner } from "./objects";
 import type { ContractReference } from "./references";
 import type { DeleteRequest, WriteTarget } from "./write-requests";
@@ -72,7 +84,8 @@ export type Successor =
   | { readonly state: "machine-set" }
   /** Its MachineSet makes none, and the current one of the MachineDeployment does. */
   | { readonly state: "machine-deployment" }
-  | { readonly state: "kubeadm-control-plane" }
+  /** `first`: with this one it loses its only Machine, and it makes the first of a control plane with no check. */
+  | { readonly state: "kubeadm-control-plane"; readonly first?: boolean }
   | { readonly state: "surplus"; readonly kind: string }
   /** A KubeadmControlPlane past its number while it replaces its Machines. */
   | { readonly state: "replacing" }
@@ -84,17 +97,19 @@ export type Successor =
 /** What the words of every action that ends in a deletion rest on: that of Delete, and of a forced remediation. */
 export interface MachineFacts {
   readonly node: NodeFate;
+  /** The wait for the volumes of its Node, after the drain or in its place; undefined where there is none. */
+  readonly volumes: { readonly limitSeconds: number | undefined } | undefined;
   readonly successor: Successor;
   /** The KubeadmControlPlane that owns it removes its member of etcd. */
   readonly etcdMember: boolean;
   /** The mark of the model "Workload cluster unreachable". */
   readonly unreachable: boolean;
-  /** The hooks of a deletion on it but that of its control plane, each key as written. */
+  /** The hooks that its deletion waits for but that of its control plane, each key as written. */
   readonly hooks: readonly string[];
   /** The Machine, or its Cluster, is paused; else its KubeadmControlPlane alone, or its MachineSet alone. */
   readonly paused: "machine" | "control-plane" | "machine-set" | undefined;
-  /** The word of the control plane that holds a new worker of a MachineSet back. */
-  readonly controlPlane: "provisioning" | "upgrading" | undefined;
+  /** What holds back a new Machine of its MachineSet or of its KubeadmControlPlane, and a remediation by either. */
+  readonly controlPlane: NewMachineHold | undefined;
   /** Of a control plane Machine alone. */
   readonly removal: MemberRemoval | "pending" | undefined;
 }
@@ -144,9 +159,6 @@ export function machineIn(index: ContextIndex, namespace: string, name: string):
   if (machine !== undefined) return { state: "found", machine };
   return { state: state === "given" ? "gone" : "not-read" };
 }
-
-// The annotation that excludes the drain, by its presence (SPEC-0008, fact 9).
-const EXCLUDE_DRAIN = "machine.cluster.x-k8s.io/exclude-node-draining";
 
 // On an old MachineSet under OnDelete, which makes no Machine (SPEC-0021, F5).
 const MAKES_NONE = "cluster.x-k8s.io/disable-machine-create";
@@ -228,23 +240,29 @@ function factsOf(index: ContextIndex, machine: MachineObject, now: number, memo:
   const owner = ownersOf(machine).find(({ controller }) => controller);
   const kubeadm = owner !== undefined && isKubeadmControlPlane(owner.group, owner.kind);
   const plane = kubeadm
-    ? controlPlaneStatusOf(
+    ? readControlPlaneOf(
         index,
         { apiGroup: owner.group, kind: owner.kind, name: owner.name },
         namespaceOf(machine) ?? "",
         now,
         memo,
-      )
+      )?.status
     : undefined;
-  const replacing = plane !== undefined && (isDoing(plane, "Rolling out") || isDoing(plane, "Upgrading"));
+  const replacing = isDoing(plane, "Rolling out") || isDoing(plane, "Upgrading");
   const input = roleOf(machine) === MACHINE_WORDS.controlPlane ? memberInputOf(index, machine) : undefined;
+  const nodeCause = nodeCauseOf(index, row, true);
+  const node = nodeFateOf(row, nodeCause);
 
   return {
-    node: nodeFateOf(index, row),
+    node,
+    volumes: volumesOf(machine, node),
     ...successorOf(index, machine, owner, replacing),
     unreachable: row.status.freshness.some(({ cause }) => cause === "Workload cluster unreachable"),
     hooks: Object.keys(fieldsOf(metadataOf(machine)?.annotations) ?? {})
-      .filter((key) => key.startsWith(PRE_DRAIN_HOOK) || key.startsWith(PRE_TERMINATE_HOOK))
+      .filter(
+        (key) =>
+          (key.startsWith(PRE_DRAIN_HOOK) && isDrainTried(machine, nodeCause)) || key.startsWith(PRE_TERMINATE_HOOK),
+      )
       // The control plane takes off its own by itself (F8).
       .filter((key) => !(kubeadm && key === KCP_CLEANUP_HOOK))
       .sort(compareText),
@@ -264,13 +282,10 @@ function hasNode(machine: MachineObject): boolean {
 }
 
 // "Delete, what happens then", its first six lines, in their order.
-function nodeFateOf(index: ContextIndex, row: MachineRow): NodeFate {
+function nodeFateOf(row: MachineRow, cause: NodeCause): NodeFate {
   const { machine } = row;
 
   if (!hasNode(machine)) return { state: "no-node" };
-
-  const cause = nodeCauseOf(index, row, true);
-
   if (cause.state === "unknown") {
     return { state: "not-known", what: UNREAD_INPUT[cause.what], pending: cause.pending };
   }
@@ -286,12 +301,24 @@ function nodeFateOf(index: ContextIndex, row: MachineRow): NodeFate {
         return { state: "no-other-member" };
     }
   }
-  if (annotationOf(machine, EXCLUDE_DRAIN) !== undefined) return { state: "excluded" };
 
-  const seconds = countOf(fieldsOf(fieldsOf(machine.spec)?.deletion)?.nodeDrainTimeoutSeconds);
+  const { excludedBy, limitSeconds } = nodeWaitOf(machine, "drain");
 
-  // Unset and 0 are no limit (F3).
-  return { state: "drained", limitSeconds: seconds === 0 ? undefined : seconds };
+  return excludedBy === undefined ? { state: "drained", limitSeconds } : { state: "excluded" };
+}
+
+// The wait for the volumes follows the drain, or takes its place where the Machine is excluded from it (F3).
+function volumesOf(machine: MachineObject, { state }: NodeFate): MachineFacts["volumes"] {
+  const { excludedBy, limitSeconds } = nodeWaitOf(machine, "volumes");
+
+  return (state === "drained" || state === "excluded") && excludedBy === undefined ? { limitSeconds } : undefined;
+}
+
+// Whether the controller can come to the drain, and to the hooks before it: never where it leaves the Node as it is.
+// By a providerID it looks once more for the Node of a Machine that names none (machine_controller.go:774-804).
+function isDrainTried(machine: MachineObject, cause: NodeCause): boolean {
+  if (cause.state !== "denied") return true;
+  return cause.cause === "no-node" && Boolean(textOf(fieldsOf(machine.spec)?.providerID));
 }
 
 function namedControlPlaneOf({ cluster }: Pick<MachineRow, "cluster">): ContractReference | undefined {
@@ -358,19 +385,25 @@ function successorOf(
   }
 
   const machines = object === undefined ? [] : controlledMachinesOf(index, object, group, namespace);
+  const hasOthers = typeof machines !== "string" && machines.some((each) => nameOf(each) !== nameOf(machine));
   const successor = replacedBy(index, object, owner, namespace, "kubeadm-control-plane");
 
   return {
     // Past its number it still makes one, once the deletion leaves it with no more than that number and one of them is
     // not up to date (kcp/update.go:131-179).
-    successor: replacing && successor.state === "surplus" ? { state: "replacing" } : successor,
+    successor:
+      replacing && successor.state === "surplus"
+        ? { state: "replacing" }
+        : successor.state === "kubeadm-control-plane"
+          ? { ...successor, first: !hasOthers }
+          : successor,
     // One that is deleting removes no member (F2), nor is one removed for a Machine with no Node or for the only one.
     etcdMember:
       object !== undefined &&
       !isDeleting(object) &&
       hasNode(machine) &&
       typeof machines !== "string" &&
-      machines.some((each) => nameOf(each) !== nameOf(machine)) &&
+      hasOthers &&
       managesEtcd(object, machines),
   };
 }
@@ -394,27 +427,41 @@ function replacedBy(
   return machines.length > wanted ? { state: "surplus", kind } : { state };
 }
 
-function isDoing({ activities }: ObjectStatus, name: ActivityName): boolean {
-  return activities.state === "read" && activities.activities.some((each) => each.name === name);
-}
-
-// The status of the control plane that a reference names, while it is read; undefined otherwise.
-export function controlPlaneStatusOf(
+// The control plane that a reference names, with its status, while it is read; undefined otherwise.
+export function readControlPlaneOf(
   index: ContextIndex,
   reference: ContractReference,
   namespace: string,
   now: number,
   memo: StatusMemo,
-): ObjectStatus | undefined {
+): ReadControlPlane | undefined {
   const { apiGroup: group, kind } = reference;
   const found = lookup(index.objects.reads, index.objects.controlPlanes, reference, namespace);
 
   return found.state === "found"
-    ? controlPlaneRowOf(index, { id: `${group}/${kind}`, group, kind, object: found.object }, now, memo).status
+    ? controlPlaneRowOf(index, { id: `${group}/${kind}`, group, kind, object: found.object }, now, memo)
     : undefined;
 }
 
-// The pauses and the activities that hold a deletion or its successor back, each of the status model alone.
+// The MachineSet that makes the new one, whose version its checks compare: its own, or the current one of its
+// MachineDeployment where its own makes none (F5); undefined while that is not known.
+function makerOf(
+  index: ContextIndex,
+  set: MachineSetObject | undefined,
+  namespace: string,
+): MachineSetObject | undefined {
+  if (set === undefined || annotationOf(set, MAKES_NONE) !== "true") return set;
+
+  const deployment = machineSetOwnerOf(index, set, namespace);
+
+  if (deployment.state !== "given") return undefined;
+
+  const { machineSets } = controlledSetsOf(index, deployment.object, namespace);
+
+  return typeof machineSets === "string" ? undefined : machineSets.find((each) => isCurrent(each, deployment.object));
+}
+
+// The pauses that hold a deletion, and what holds its successor back.
 function heldBackOf(
   index: ContextIndex,
   row: MachineRow,
@@ -423,17 +470,18 @@ function heldBackOf(
   memo: StatusMemo,
 ): Pick<MachineFacts, "paused" | "controlPlane"> {
   const namespace = namespaceOf(row.machine) ?? "";
-  const statusOfPlane = (reference: ContractReference | undefined) =>
-    reference && controlPlaneStatusOf(index, reference, namespace, now, memo);
+  const cluster = typeof row.cluster === "object" ? row.cluster.object : undefined;
+  const planeOf = (reference: ContractReference | undefined) =>
+    reference && readControlPlaneOf(index, reference, namespace, now, memo);
   // The rule of a Machine takes the pause of its Cluster too, and so do those of its owners.
   const paused = isDoing(row.status, "Paused");
 
   if (owner !== undefined && isKubeadmControlPlane(owner.group, owner.kind)) {
-    const status = statusOfPlane({ apiGroup: owner.group, kind: owner.kind, name: owner.name });
+    const plane = planeOf({ apiGroup: owner.group, kind: owner.kind, name: owner.name });
 
     return {
-      paused: paused ? "machine" : status && isDoing(status, "Paused") ? "control-plane" : undefined,
-      controlPlane: undefined,
+      paused: paused ? "machine" : isDoing(plane?.status, "Paused") ? "control-plane" : undefined,
+      controlPlane: newMachineHoldOf(cluster, plane, plane?.object),
     };
   }
   if (owner?.group !== CORE || owner.kind !== "MachineSet") {
@@ -442,18 +490,10 @@ function heldBackOf(
 
   const set = coreObject(index, index.objects.machineSets, namespace, owner.name);
   const setPaused = set !== undefined && isDoing(machineSetRowOf(index, set, now, memo).status, "Paused");
-  const plane = statusOfPlane(namedControlPlaneOf(row));
 
   return {
     paused: paused ? "machine" : setPaused ? "machine-set" : undefined,
-    controlPlane:
-      plane === undefined
-        ? undefined
-        : isDoing(plane, "Provisioning")
-          ? "provisioning"
-          : isDoing(plane, "Upgrading")
-            ? "upgrading"
-            : undefined,
+    controlPlane: newMachineHoldOf(cluster, planeOf(namedControlPlaneOf(row)), makerOf(index, set, namespace)),
   };
 }
 
@@ -529,23 +569,63 @@ const PAUSED_LINES = {
   "machine-set": MACHINE_ACTION_WORDS.machineSetPaused,
 } as const;
 
-/** "What can hold it" of a deletion, each line only while its case holds. */
-export function deletionHoldsOf(facts: MachineFacts, duration: DurationText): readonly string[] {
-  const { node, successor, unreachable, hooks, paused, controlPlane, removal } = facts;
-  // What holds a new one back is said only where one is made.
-  const madeAgain = successor.state === "machine-set" || successor.state === "machine-deployment";
+// The kind of what makes the new one, where a check of it can hold that back.
+function makerKindOf(successor: Successor): string | undefined {
+  switch (successor.state) {
+    case "machine-set":
+      return "MachineSet";
+    case "machine-deployment":
+      return "MachineDeployment";
+    case "kubeadm-control-plane":
+      return successor.first ? undefined : "KubeadmControlPlane";
+    // Each step of a rollout makes the same check.
+    case "replacing":
+      return "KubeadmControlPlane";
+    default:
+      return undefined;
+  }
+}
+
+// The waits for its Node: for the Pods, for the volumes, and with either for a workload cluster that does not answer.
+function nodeWaitLines({ node, volumes, unreachable }: MachineFacts, duration: DurationText): readonly string[] {
   const words = MACHINE_ACTION_WORDS;
+  const drain = node.state === "drained" ? node : undefined;
+  const waits = [drain, volumes].filter((wait) => wait !== undefined);
+  const limitOf = (seconds: number) => duration(seconds * 1000);
   const lines: string[] = [];
 
-  if (node.state === "drained") {
-    lines.push(
-      node.limitSeconds === undefined ? words.drainNoLimit : words.drainLimit(duration(node.limitSeconds * 1000)),
-    );
-    if (unreachable) lines.push(words.unreachable);
+  if (drain?.limitSeconds !== undefined) {
+    const limit = limitOf(drain.limitSeconds);
+
+    lines.push(volumes === undefined ? words.drainLimitAlone(limit) : words.drainLimit(limit));
+  } else if (drain !== undefined) {
+    lines.push(words.drainNoLimit);
   }
+  // A drain with no limit leaves no Pod behind, and so no volume of one.
+  if (volumes !== undefined && (drain === undefined || drain.limitSeconds !== undefined)) {
+    lines.push(
+      volumes.limitSeconds === undefined ? words.volumesNoLimit : words.volumesLimit(limitOf(volumes.limitSeconds)),
+    );
+  }
+  if (unreachable && waits.length > 0) {
+    lines.push(
+      waits.some(({ limitSeconds }) => limitSeconds === undefined) ? words.unreachable : words.unreachableLimited,
+    );
+  }
+  return lines;
+}
+
+/** "What can hold it" of a deletion, each line only while its case holds. */
+export function deletionHoldsOf(facts: MachineFacts, duration: DurationText): readonly string[] {
+  const { successor, hooks, paused, controlPlane, removal } = facts;
+  // What holds a new one back is said only where one is made.
+  const maker = makerKindOf(successor);
+  const words = MACHINE_ACTION_WORDS;
+  const lines = [...nodeWaitLines(facts, duration)];
+
   if (hooks.length > 0) lines.push(words.hooks(namesInWords(hooks)));
-  if (paused !== undefined && (paused !== "machine-set" || madeAgain)) lines.push(PAUSED_LINES[paused]);
-  if (controlPlane !== undefined && madeAgain) lines.push(words.controlPlaneBusy(controlPlane));
+  if (paused !== undefined && (paused !== "machine-set" || maker !== undefined)) lines.push(PAUSED_LINES[paused]);
+  if (controlPlane !== undefined && maker !== undefined) lines.push(holdLineOf(words, controlPlane, maker));
   if (typeof removal === "object" && (removal.answer === "etcd" || removal.answer === "components")) {
     // One that is proven turns the action off, and has its words there.
     if (!removal.proven) lines.push(words.mayRefuse(namesInWords(removal.notKnown), removal.notKnown.length));
