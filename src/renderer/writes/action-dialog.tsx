@@ -38,6 +38,7 @@ import {
   openedAction,
   PLACE_TITLE,
   WRITES_TITLE,
+  withFrom,
   writeKeyOf,
   writesToSend,
 } from "./action-state";
@@ -178,6 +179,23 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
 
     return answer !== undefined && answer.stored === storedOf(request) ? answer.value : storedOf(request);
   };
+  // What the action says for the input. A value that an answer gave is the one that its words start from, as that of the
+  // store is; the write keeps the value of the store, by which the answer is seen to be over. One value is of one write,
+  // and an answer refutes a plan with a `basis` as a whole.
+  const planOf = (): { readonly plan: ActionPlan; readonly given?: FieldValue } => {
+    const plan = action.plan(input);
+    const [write, another] = plan.writes;
+
+    if (write === undefined || another !== undefined || plan.basis !== undefined) return { plan };
+
+    const given = liveOf(write);
+
+    if (given === storedOf(write)) return { plan };
+
+    const { writes, ...said } = action.plan(input, given);
+
+    return { plan: { ...said, writes: writes.map((each) => withFrom(each, storedOf(write))) }, given };
+  };
   // An action that asks for itself asks one question, whose answer is that of its writes and of its check.
   const question = action.asks?.(input);
   const asked =
@@ -225,7 +243,7 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
     leaving: guard.leaving,
   });
 
-  const plan = action.plan(input);
+  const { plan, given } = planOf();
   const known = knownOf(plan);
   const state = confirmationOf(known);
   const drawn = basis === undefined || plan.basis === basis ? plan : (kept.current ?? plan);
@@ -443,11 +461,11 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
     if (inFlight.current || !isOpen()) return;
 
     // The store can have moved since the last render.
-    const now = knownOf(action.plan(input));
+    const latest = knownOf(planOf().plan);
 
-    if (!confirmationOf(now).on) return;
+    if (!confirmationOf(latest).on) return;
     // `sendWrite` throws on a write that is not on its list: a defect of the action, and nothing was sent.
-    send(now.plan, writesToSend(now.writes)).catch(logDefect);
+    send(latest.plan, writesToSend(latest.writes)).catch(logDefect);
   };
 
   const change = (next: unknown) => {
@@ -481,6 +499,7 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
           problem={plan.problem}
           hint={plan.hint}
           causes={causesOf(known.check?.outcome) ?? causesOf(standing?.outcome)}
+          now={given}
         />
       </fieldset>
     );
@@ -546,7 +565,7 @@ const Confirmation = observer(({ opened }: { opened: OpenedAction }) => {
             {Preview === undefined ? null : (
               <div data-testid="capi-action-preview">
                 <ErrorBoundary resetKey={`${object.kind} ${object.namespace}/${object.name}`}>
-                  <Preview />
+                  <Preview now={given} />
                 </ErrorBoundary>
               </div>
             )}
@@ -716,7 +735,9 @@ function endWordsOf(
 ): readonly (string | undefined)[] {
   if (quiet === true && outcome.state === "refused") return [quietRefusalOf(request)];
 
-  if (outcome.state === "changed" && changed !== undefined) return [`${title}:`, changed.words, "Nothing was written."];
+  if (outcome.state === "changed" && changed !== undefined) {
+    return [`${title}:`, changed.words, outcome.unanswered === true ? undefined : "Nothing was written."];
+  }
 
   const { words, message } = outcomeWordsOf(outcome, shownOf(request));
 

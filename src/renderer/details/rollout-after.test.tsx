@@ -56,6 +56,8 @@ const IN_TOPOLOGY: Restart = {
     topology: { paused: false, upgrading: false, deferred: false, failing: false },
   },
   place: { guards: [], path: "/spec/topology/controlPlane/rollout/after", label: "a label" },
+  own: null,
+  counted: undefined,
 };
 
 function show(row: RolloutAfterRow, restart: Restart = OFF) {

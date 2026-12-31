@@ -15,7 +15,7 @@ import {
   replicasSetByOwner,
   replicasSetByTopology,
 } from "./replica-cells";
-import { controlPlaneScalingOf, goneScaling, numberOfNow, scalePlanOf, scalingOf } from "./scaling";
+import { controlPlaneScalingOf, goneScaling, numberOfNow, scalePlanOf, scalingFrom, scalingOf } from "./scaling";
 import { controlPlaneNodeUnit } from "./tree-cells";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
@@ -852,6 +852,14 @@ describe("a number that the topology sets (P3, 'Who owns the number')", () => {
     expect(scalePlanOf(unset, "5", unset)).not.toHaveProperty("problem");
   });
 
+  it("goes on from the number that an answer gave as it does once the view has it (G2)", () => {
+    const at = (replicas?: number) => offeredIn(...DEPLOYMENT, deployments({ ...MD, replicas }));
+    const opened = at(3);
+
+    for (const given of [0, 9]) expect(scalingFrom(opened, given)).toEqual(at(given));
+    expect(scalePlanOf(scalingFrom(opened, null), "5", opened)).toEqual(scalePlanOf(at(), "5", opened));
+  });
+
   it("names who wrote the number of that entry last, read on the Cluster, and no manager of the object", () => {
     const wrote = (manager: string, fields: object) => ({ manager, time: DELETED, fieldsV1: { "f:spec": fields } });
     const entry = (name: string) => ({
@@ -1404,6 +1412,17 @@ describe("a control plane (P1 to P8, F16)", () => {
       });
     });
   });
+});
+
+it("goes on from the number that an answer gave as it does once the view has it, and no other (G2)", () => {
+  const at = (replicas: number | undefined) =>
+    offeredIn(...OFFERED.MachineDeployment, { change: (object) => withSpec(object, { replicas }) });
+  const gone = goneScaling(at(3));
+
+  for (const given of [0, 9]) expect(scalingFrom(at(3), given)).toEqual(at(given));
+  expect(scalingFrom(at(3), null)).toEqual(at(undefined));
+  expect(scalingFrom(at(3), undefined)).toEqual(at(3));
+  expect(scalingFrom(gone, 9)).toBe(gone);
 });
 
 it("turns the button of an object that is gone off, and gives none to one that has none", () => {

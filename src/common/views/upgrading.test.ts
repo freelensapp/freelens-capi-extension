@@ -10,6 +10,7 @@ import {
   upgradeClassOf,
   upgradeFormOf,
   upgradePreviewOf,
+  upgradingFrom,
   upgradingOf,
   versionAskedIn,
 } from "./upgrading";
@@ -916,7 +917,7 @@ describe("the confirmation of the mock of the spec", () => {
         {
           verb: "patch",
           target: CLUSTER,
-          guards: [{ path: "/spec/paused", value: null }],
+          guards: [{ path: "/spec/paused", value: null, toEnter: true }],
           path: "/spec/topology/version",
           label: "spec.topology.version",
           from: "v1.35.2",
@@ -1386,9 +1387,38 @@ describe("the action of a Cluster that is not offered, and of a class that is re
     });
   });
 
+  it("goes on from the version that an answer gave as it does once the view has it (SPEC-0018, G2)", () => {
+    const DEFER = { "topology.cluster.x-k8s.io/defer-upgrade": "" };
+    const HOLD = { "topology.cluster.x-k8s.io/hold-upgrade-sequence": "" };
+    const annotations: readonly Record<string, Record<string, string>>[] = [
+      { "md-0": {}, "md-1": {} },
+      { "md-0": DEFER, "md-1": HOLD, "md-2": {} },
+    ];
+
+    for (const annotated of annotations) {
+      const at = (version: string) =>
+        upgradingIn("healthy", (found) => {
+          found.entriesOf(annotated);
+          found.topology.version = version;
+        });
+
+      const opened = at(NOW);
+      const after = at("v1.37.4");
+
+      expect([opened.state, answerOf(after)]).toEqual(["offered", expect.stringMatching(/^The upgrade to v1\.37\.4 /)]);
+      // The set gives its objects other uids at each read.
+      expect({ ...upgradingFrom(opened, "v1.37.4"), target: undefined }).toEqual({ ...after, target: undefined });
+      expect(upgradingFrom(opened, undefined)).toBe(opened);
+      expect(upgradingFrom(after, "v1.37.5")).toBe(after);
+    }
+    expect(upgradingFrom(offeredIn("healthy"), null)).toMatchObject({ state: "off", why: NOT_COMPARABLE, from: null });
+    // With no part that was read at another version, nothing says that the upgrade is on.
+    expect(upgradingFrom(offeredWith({ parts: [] }), "v1.36.4")).toEqual(offeredWith({ parts: [] }, "v1.36.4"));
+  });
+
   it("has the guard of the pause as the Cluster has it", () => {
     expect(upgradeActionOf({ ...offeredWith(), paused: false }, LISTED, "v1.36.4").writes[0].guards).toEqual([
-      { path: "/spec/paused", value: false },
+      { path: "/spec/paused", value: false, toEnter: true },
     ]);
   });
 });

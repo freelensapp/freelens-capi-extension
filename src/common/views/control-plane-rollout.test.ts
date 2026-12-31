@@ -631,6 +631,7 @@ describe("the members that the view did not read (States, Restricted)", () => {
       after: { ...read.rollout.after, count: undefined },
       restarting: {
         ...read.rollout.restarting,
+        counted: undefined,
         facts: expect.objectContaining({ machines: undefined, made: undefined }),
       },
       notUpToDate: said,

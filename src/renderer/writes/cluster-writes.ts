@@ -462,13 +462,23 @@ async function outcomeOf(request: FieldPatch): Promise<WriteOutcome> {
     const now = item === undefined || index === undefined ? request : atIndex(request, item, index);
 
     if (isWritten(now, read.object)) return { state: "accepted", late: true };
-    if (!isAsBefore(now, read.object)) return { state: "changed", now: valueAt(read.object, now.path) };
-    // The value is that of before: the 422 is of the test of the name.
-    if (isRefusal(failure) && index !== item?.index) return { state: "moved" };
+    if (!isAsBefore(now, read.object)) return changedTo(valueAt(read.object, now.path), failure);
+    if (isRefusal(failure)) {
+      const beside = keptOutBy(now, read.object);
+
+      if (beside !== undefined) return { state: "moved", beside };
+      // The value is that of before: the 422 is of the test of the name.
+      if (index !== item?.index) return { state: "moved" };
+    }
   }
   return isRefusal(failure)
     ? { state: "refused", ...failure }
     : { state: "unknown", message: failure.message, read: read !== "not-read" };
+}
+
+// Another value than the one shown and the one asked. After no answer the write can have arrived before it.
+function changedTo(now: unknown, failure: Failure): WriteOutcome {
+  return { state: "changed", now, ...(isRefusal(failure) ? {} : { unanswered: true }) };
 }
 
 async function checkOf(request: FieldPatch, signal: AbortSignal): Promise<WriteOutcome> {
@@ -499,7 +509,7 @@ async function outcomeOfMark(request: AnnotationPatch): Promise<WriteOutcome> {
     const value = textOf(annotations?.[key]) ?? null;
 
     if (changesNothing(request, value)) return { state: "accepted", late: true };
-    if (to === null && value !== from) return { state: "changed", now: value };
+    if (to === null && value !== from) return changedTo(value, failure);
     // The annotations came or went as a whole, so that the 422 is of the operations and not of the mark.
     if (isRefusal(failure) && (annotations === undefined) !== bare) return { state: "moved" };
   }
@@ -731,9 +741,17 @@ async function readAgain({ target }: FieldPatch): Promise<"gone" | "not-read" | 
   return object === "none" || uidOf(object) !== target.uid ? "gone" : { object };
 }
 
-// The guards of a field beside the one written; one with a text is the name of an item of a list, by which it was found.
+// The guards of a field that is a part of what is written; one with a text is the name of an item of a list, by which it
+// was found, and one `toEnter` says nothing of a write that arrived.
 function fieldGuardsOf({ guards }: FieldPatch) {
-  return guards.filter(({ value }) => typeof value !== "string");
+  return guards.filter(({ value, toEnter }) => typeof value !== "string" && toEnter !== true);
+}
+
+// The field beside the one written that is not as its guard tested it, for which the API server kept the write out.
+function keptOutBy({ guards }: FieldPatch, object: unknown): { path: string; now: unknown } | undefined {
+  const guard = guards.find(({ path, value, toEnter }) => toEnter === true && valueAt(object, path) !== value);
+
+  return guard === undefined ? undefined : { path: guard.path, now: valueAt(object, guard.path) };
 }
 
 // Whether every field has the value that was asked and every guard still holds: a `false` counts as a field that was

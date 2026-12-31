@@ -16,8 +16,9 @@
 //    sets the number, which the steps of `topology-scaling-steps.ts` press (D2);
 // 3. a number that a policy of the session refuses, with the sentence of the policy, then another from the same
 //    confirmation (D3);
-// 4. a number that changes while the confirmation is open, and while the request is on its way; a 500 after the write was
-//    applied; and an object made again under its name while the request is on its way (D4);
+// 4. a number that changes while the confirmation is open, and while the request is on its way, once more with the watch
+//    of the view held, so that the answer alone gives the new one; a 500 after the write was applied; and an object made
+//    again under its name while the request is on its way (D4);
 // 5. a MachineDeployment to 0, whose name must be typed (D6);
 // 6. the restart of a rollout (SPEC-0020, "Tests", D1 to D4), whose cases are those of `actions-restart.ts`;
 // 7. the pause and the resume of a Cluster (SPEC-0019, "Tests"), whose cases are those of `pause-steps.ts`, in a namespace
@@ -60,6 +61,7 @@ import {
   EMPTIED,
   LONE_POOL,
   LONE_SET,
+  listPathOf,
   madeAgain,
   managersOfReplicas,
   namedWrites,
@@ -131,6 +133,7 @@ import { pauseCases } from "./pause-steps";
 import { requestLines, requestsBetween, scaleRequests, secretRequests, v1beta1Requests } from "./request-checks";
 import { restartTopologySteps } from "./restart-topology-steps";
 import { rolloutPauseCases } from "./rollout-pause-steps";
+import { openRuntimeExtensionsPage } from "./runtime-extensions-page";
 import { topologyScalingSteps } from "./topology-scaling-steps";
 import { detailsOf, openTree, titleOf, until } from "./tree-page";
 import { upgradeSteps } from "./upgrade-steps";
@@ -790,6 +793,68 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
   );
 
   it(
+    "D4: says everything from the number that the answer alone gave, while the watch of the view waits: a number asked as a higher one deletes Machines by then, and the write goes from the new one (scenario 6; G2, G4)",
+    async () => {
+      const { session, frame } = opened();
+      const before = read(DEPLOYMENT);
+
+      expect(numberOf(before), "the number that the step before left").toBe(6);
+      // Another page first, which reads no MachineDeployment: the next one lists them again, and starts another watch.
+      await openRuntimeExtensionsPage(frame);
+
+      const watch = await holdRequest(session, frame, {
+        method: "GET",
+        path: listPathOf(DEPLOYMENT),
+        at: "sent",
+        when: (query) => query.has("watch"),
+      });
+
+      try {
+        await step(async () => {
+          const view = await onItsPage(DEPLOYMENT);
+          const dialog = await openScale(frame, view);
+
+          await watch.arrived();
+          setApart(DEPLOYMENT, 9);
+          await type(dialog, 7);
+          await untilState(dialog, "ready");
+          expect(await wordsOf(dialog)).toContain("1 more Machine is created");
+          await confirm(dialog, "Scale to 7");
+          expect(await untilState(dialog, "changed")).toContain("it was 6 and is now 9.");
+          expect(await desiredOf(view, DEPLOYMENT), "the number of the view, which the watch did not reach").toBe(
+            "6 Machines",
+          );
+          expect(await dialog.getByTestId(SCALE_NOW).textContent()).toBe("9 now");
+
+          await dialog.getByTestId(ACTION_USE).click(viewTimeout);
+          await untilState(dialog, "ready");
+
+          const said = await wordsOf(dialog);
+
+          expect(said).toContain("spec.replicas: 9 -> 7");
+          expect(said).toContain("2 Machines are deleted");
+          expect(said).toContain(NOT_UNDONE);
+          expect(said).not.toContain("created");
+          await confirm(dialog, "Scale to 7");
+          await gone(dialog);
+          await told([asked("7 Machines", DEPLOYMENT)]);
+          await watch.end();
+          await untilDesired(view, DEPLOYMENT, "7 Machines");
+          return [
+            reviewOf(DEPLOYMENT),
+            scaleOf(DEPLOYMENT, uidOf(before), 6, 7),
+            scaleOf(DEPLOYMENT, uidOf(before), 9, 7),
+          ];
+        }, [{ path: pathOf(DEPLOYMENT), status: "422" }]);
+      } finally {
+        await watch.end();
+      }
+      expect(specProblems(before, read(DEPLOYMENT), 7)).toEqual([]);
+    },
+    stepTimeout,
+  );
+
+  it(
     "D4: tells as accepted, late, a write that the cluster applied and whose answer was a 500, and sends it once (G7)",
     async () => {
       const { session, frame } = opened();
@@ -815,7 +880,7 @@ describe.skipIf(definitions === undefined)("the actions on the objects (SPEC-001
             text: `The cluster has the number: 3 Machines are asked for MachineDeployment ${DEPLOYMENT.name}.`,
           },
         ]);
-        return [reviewOf(DEPLOYMENT), scaleOf(DEPLOYMENT, uidOf(before), 6, 3)];
+        return [reviewOf(DEPLOYMENT), scaleOf(DEPLOYMENT, uidOf(before), 7, 3)];
       }, [{ path: pathOf(DEPLOYMENT), status: "500" }]);
       expect(specProblems(before, read(DEPLOYMENT), 3)).toEqual([]);
     },

@@ -3636,7 +3636,10 @@ notification say the same.
 "Refused", "Moved" and "Not known" go away at the next change of the input. While
 "Not known" stands, a live value equal to the one asked for is accepted, late,
 and not "Changed". "Use 4" takes the live value as the one shown, and keeps what
-was typed (SPEC-0018, "The confirmation").
+was typed (SPEC-0018, "The confirmation"). What the form and the whole
+confirmation say starts from the live value, the name to type included, also
+while an answer of the cluster alone gave it and the view behind has the one of
+before.
 
 What the table says of a number on a control plane, another action says in its
 own way:
@@ -3644,6 +3647,9 @@ own way:
 - **The check.** An action can give the words of "Checking", "Refused by a
   check" and "Not checked", as "Checking the version with the control plane.
   Nothing is written."
+- **An upgrade** that a pause kept out, before the view had that pause, is
+  "Moved" too, and reads "The Cluster was paused meanwhile, and nothing was
+  written." (SPEC-0025, P2).
 - **A mark**, an annotation that is there or not (SPEC-0021). "Changed" reads
   "Somebody set this mark again meanwhile.", "Somebody marked it meanwhile." or
   "Somebody took the mark off meanwhile.", with the button "Use it", and with no

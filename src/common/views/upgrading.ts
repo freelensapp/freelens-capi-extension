@@ -268,14 +268,13 @@ function whyOff(
     const isDone = section.parts.every(({ stage }) => stage?.state === "done");
 
     if (isDone && section.hooks?.some(({ name }) => name === AFTER_UPGRADE)) return UPGRADE_WORDS.hookPending(now);
-    return [
-      UPGRADE_WORDS.notFinished(now),
-      ...section.parts.flatMap(({ name, stage }, at) => {
-        const back = kept[at];
-
-        return back === undefined || stage?.state === "done" ? [] : [UPGRADE_WORDS.waits(name ?? "", whyKept(back))];
-      }),
-    ].join(" ");
+    return notFinishedOf(
+      now,
+      section.parts.map(({ name, stage }, at) => ({
+        name: name ?? "",
+        keptBack: stage?.state === "done" ? undefined : kept[at],
+      })),
+    );
   }
 
   const pinned = section.parts.filter((part) => part.pinned !== undefined);
@@ -325,8 +324,34 @@ function keptBackOf(parts: readonly TopologyPart[], at: number): UpgradePart["ke
   return holder === undefined ? undefined : { by: "hold", entry: holder.name ?? "" };
 }
 
+/** That the upgrade to a version is not finished, and which entries wait in it. */
+function notFinishedOf(version: string, parts: readonly Pick<UpgradePart, "name" | "keptBack">[]): string {
+  const waits = parts.flatMap(({ name, keptBack }) =>
+    keptBack === undefined ? [] : [UPGRADE_WORDS.waits(name, whyKept(keptBack))],
+  );
+
+  return [UPGRADE_WORDS.notFinished(version), ...waits].join(" ");
+}
+
 function whyKept(back: NonNullable<UpgradePart["keptBack"]>): string {
   return back.by === "defer" ? UPGRADE_WORDS.deferred : UPGRADE_WORDS.held(back.entry);
+}
+
+/**
+ * The same upgrade from the version that an answer of the API server gave, before the view has it (SPEC-0018, "The live
+ * value"); `given` is undefined for none. The upgrade to it is on while a part that was read is not there (P2).
+ */
+export function upgradingFrom(upgrading: Upgrading, given: FieldPatch["from"] | undefined): Upgrading {
+  if (given === undefined || upgrading.state !== "offered") return upgrading;
+
+  const { object, target, facts } = upgrading;
+
+  if (typeof given !== "string") {
+    return { state: "off", object, why: UPGRADE_WORDS.notComparable, target, from: null };
+  }
+  return facts.parts.some(({ now }) => now !== undefined && now !== given)
+    ? { state: "off", object, why: notFinishedOf(given, facts.parts), target, from: given }
+    : { ...upgrading, from: given };
 }
 
 /** The object of a request, at its own version. */
@@ -657,8 +682,8 @@ export function upgradeActionOf(upgrading: Upgrading, clusterClass: UpgradeClass
       {
         verb: "patch",
         target,
-        // A pause would lock the version in, and start nothing (F4).
-        guards: [{ path: "/spec/paused", value: paused }],
+        // A pause would lock the version in, and start nothing (F4). One that comes after it takes nothing back.
+        guards: [{ path: "/spec/paused", value: paused, toEnter: true }],
         path: "/spec/topology/version",
         label: "spec.topology.version",
         from,

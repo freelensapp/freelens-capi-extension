@@ -294,6 +294,19 @@ describe("the words of an outcome", () => {
     });
   });
 
+  it("says that the object was paused meanwhile, only when it is paused, and else that it changed", () => {
+    const beside = (path: string, now: unknown) =>
+      outcomeWordsOf({ state: "moved", beside: { path, now } }, shownOf(inTopology));
+    const other = { words: "The Cluster changed meanwhile, and nothing was written. Send it again." };
+
+    expect(beside("/spec/paused", true)).toEqual({
+      words: "The Cluster was paused meanwhile, and nothing was written.",
+    });
+    expect(beside("/spec/paused", false)).toEqual(other);
+    expect(beside("/spec/paused", null)).toEqual(other);
+    expect(beside("/spec/other", true)).toEqual(other);
+  });
+
   it("gives the message of a refusal as it came", () => {
     const message = 'admission webhook "policy.example" denied the request:\n  not on a Friday';
 

@@ -689,15 +689,15 @@ their steps to it. At the end of each step the requests of the frame that are no
 GET are exactly those that the step names, by method, path, query and body, and
 `kubectl` reads the object back. The writes go to TESTING.md, "Safety".
 
-| Check | Rules                                 | Scenario and evidence                                                                                                                                                                                                                                                                                                                                          |
-| ----- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1    | G1, G4, G7, G11, P1 to P3, P5, P7, P9 | Scenario 1 from the row Desired of the page, of the node of the tree and from Parts, by the keyboard alone once; scenario 2 on a MachineDeployment, a MachinePool, a MachineSet with no owner; one PATCH each, the field at its number, every other field of the spec as it was; one notification; "which asks for 5", which stays, since no controller runs   |
-| D2    | G3, P1, P3, P4, P7                    | The words of each owner: an autoscaler, a MachineSet of a MachineDeployment, a topology that leaves the number unset, a number written with `kubectl --field-manager=another-tool`; a KamajiControlPlane scaled to 0 with its name typed                                                                                                                       |
-| D3    | G2, G7, P10                           | Scenario 4: a `ValidatingAdmissionPolicy` of the session, bound to its namespace, refuses 7 with a sentence of its own; the sentence in the dialog, the number read back unchanged, no notification; then 6 is accepted from the same dialog                                                                                                                   |
-| D4    | G2, G7                                | Scenario 6 both ways: `kubectl` changes the number while the dialog is open, and while its PATCH is held on its way; the entry of the topology moved to another index meanwhile, which reads "Moved" and is written by the next click; a 500 of the proxy after the PATCH was applied, told as accepted, late; the object deleted and made again with its name |
-| D5    | G5, G6, P11                           | Scenario 5, in the restricted session, whose identity reads alone: the words, no PATCH sent; then the review itself held past 5 seconds, the PATCH refused with 403 and shown once                                                                                                                                                                             |
-| D6    | G4, P2, P8                            | A MachineDeployment to 0 and a KubeadmControlPlane to fewer: one wrong letter keeps the button off, read back unchanged; then the name                                                                                                                                                                                                                         |
-| D7    | G10, P6, P11                          | A topology control plane: the policy refuses the dry run, once with the reason Invalid and once with Forbidden, the Cluster is not written; an identity with `patch` on `clusters` alone reads "Not checked", and may confirm                                                                                                                                  |
+| Check | Rules                                 | Scenario and evidence                                                                                                                                                                                                                                                                                                                                                                                               |
+| ----- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1    | G1, G4, G7, G11, P1 to P3, P5, P7, P9 | Scenario 1 from the row Desired of the page, of the node of the tree and from Parts, by the keyboard alone once; scenario 2 on a MachineDeployment, a MachinePool, a MachineSet with no owner; one PATCH each, the field at its number, every other field of the spec as it was; one notification; "which asks for 5", which stays, since no controller runs                                                        |
+| D2    | G3, P1, P3, P4, P7                    | The words of each owner: an autoscaler, a MachineSet of a MachineDeployment, a topology that leaves the number unset, a number written with `kubectl --field-manager=another-tool`; a KamajiControlPlane scaled to 0 with its name typed                                                                                                                                                                            |
+| D3    | G2, G7, P10                           | Scenario 4: a `ValidatingAdmissionPolicy` of the session, bound to its namespace, refuses 7 with a sentence of its own; the sentence in the dialog, the number read back unchanged, no notification; then 6 is accepted from the same dialog                                                                                                                                                                        |
+| D4    | G2, G7                                | Scenario 6 both ways: `kubectl` changes the number while the dialog is open, and while its PATCH is held on its way, with the watch of the view held too the second time; the entry of the topology moved to another index meanwhile, which reads "Moved" and is written by the next click; a 500 of the proxy after the PATCH was applied, told as accepted, late; the object deleted and made again with its name |
+| D5    | G5, G6, P11                           | Scenario 5, in the restricted session, whose identity reads alone: the words, no PATCH sent; then the review itself held past 5 seconds, the PATCH refused with 403 and shown once                                                                                                                                                                                                                                  |
+| D6    | G4, P2, P8                            | A MachineDeployment to 0 and a KubeadmControlPlane to fewer: one wrong letter keeps the button off, read back unchanged; then the name                                                                                                                                                                                                                                                                              |
+| D7    | G10, P6, P11                          | A topology control plane: the policy refuses the dry run, once with the reason Invalid and once with Forbidden, the Cluster is not written; an identity with `patch` on `clusters` alone reads "Not checked", and may confirm                                                                                                                                                                                       |
 
 `expected-refusals.ts` takes an expectation by method, path and status for one
 step, since it leaves out only refused GETs today. `TEST_PLANT_WRITE` gains a
@@ -1064,8 +1064,9 @@ says:
   is not in the list.
 - **The read after a 422 or after no answer** looks at every field of a request:
   it is done when each has its new value, as before when each has its old one,
-  and `changed` otherwise, also when a guard does not hold any more. A `false`
-  counts as taken away.
+  and `changed` otherwise, also when a guard does not hold any more, but for a
+  guard `toEnter` (corrected on 2026-12-31, below). A `false` counts as taken
+  away.
 - **"Changed"** can rest on more than one value: a plan gives them as text, its
   `basis`, with the words and the button of "Changed". While the basis of now is
   not the one shown, the confirmation keeps the plan that it showed, and the
@@ -1333,3 +1334,32 @@ allowed writes:
   `src/common/views/action-facts.ts`, which the scaling and the restart call. What a
   scaling writes and says does not change.
 - `lastManagerOfEntry` follows the date of an entry too, when it is asked for it (G3).
+
+Corrected on 2026-12-31, after a review of the code of every action, by a decision
+of the implementation and not of the maintainer:
+
+- **The live value** can be known from an answer of the API server alone, the read
+  after a 422 or after no answer, before the view has it, and for as long as the page
+  is open where the view reads the kind once (SPEC-0004, P19). "Use 5" took it for
+  the write, while the rest of the confirmation went on from the number of the view:
+  a control plane that would go from 5 to 3 read "2 more Machines are created", its
+  form said "1 now", and no name was asked for (G4, P8). The dialog now gives the
+  action that value, as the second argument of `plan` and as `now` of the form and of
+  the preview, until the view has another one than before. The action says from it all
+  that it says from that of the view, by `scalingFrom`, and by `restartFrom` and
+  `upgradingFrom` for SPEC-0020 and SPEC-0025. A plan with a `basis` is still refuted
+  as a whole.
+- **A guard that only lets a write in** is marked `toEnter`, as `spec.paused` beside
+  the version of an upgrade (SPEC-0025, P2). The read after a write does not count it
+  among what was written: with the value that was asked, the write is accepted, late,
+  whatever that field is by then. With the value of before, after a 422, the outcome is
+  `moved`, with the field that kept the write out as its `beside`: "The Cluster was
+  paused meanwhile, and nothing was written.", or, when that field is not a pause, "The
+  Cluster changed meanwhile, and nothing was written. Send it again." After no answer it
+  is `unknown`, as without the guard. It was `changed` in each case: with the version of
+  before the open confirmation then said nothing, and the notification "it was v1.36.4
+  and is now v1.36.4". A guard with no mark counts as before, as the other form of a
+  pause, which leaves the Cluster paused.
+- **An outcome `changed` after no answer** is `unanswered`: the write can have arrived
+  before the value changed again. The notification of an action whose "Changed" has its
+  own words then leaves out "Nothing was written.", which it said after any end (G7).

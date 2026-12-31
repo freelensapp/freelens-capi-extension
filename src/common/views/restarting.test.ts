@@ -11,6 +11,7 @@ import {
   goneRestart,
   machinesOfMembers,
   machinesOfSets,
+  restartFrom,
   restartOf,
   restartPlanOf,
   rolloutAfterRowOf,
@@ -563,6 +564,24 @@ describe.each(KINDS)("the restart of a %s (P1, P2)", (kind) => {
     ]);
   });
 
+  it("goes on from the date that an answer gave as it does once the view has it, and no other (SPEC-0018, G2)", () => {
+    const machines = [machine({ created: NOW - 40 * SECOND, isNew: true }), machine()];
+    const row = { status: statusOf(["Rolling out"]) };
+    const from = (after?: string) => restart(kind, { machines, row, spec: after === undefined ? {} : dated(after) });
+
+    expect(offered(from(DATE)).facts).toMatchObject({ made: 1, older: 1 });
+    expect(offered(from(at(NOW - 30 * SECOND))).facts).toMatchObject({ made: 0, older: 2 });
+    for (const given of [at(NOW - 30 * SECOND), at(NOW + MINUTE)]) {
+      expect(restartFrom(from(DATE), given, NOW)).toEqual(from(given));
+    }
+    expect(restartFrom(from(DATE), null, NOW)).toEqual(from());
+    expect(restartFrom(from(DATE), undefined, NOW)).toEqual(from(DATE));
+
+    const gone = goneRestart(from(DATE));
+
+    expect(restartFrom(gone, at(NOW), NOW)).toBe(gone);
+  });
+
   it("says that the upgrade of the Cluster replaces them again, while its turn has not come and the topology sets no date", () => {
     const words = `The Cluster is upgrading: at the turn of this ${kind} its Machines are replaced again.`;
     const before: Case = {
@@ -869,6 +888,33 @@ describe.each(KINDS)("the restart of a %s whose date the topology sets (P2, G2)"
     expect(factsOf(at(Date.parse(DATE) - 4 * MINUTE))).toMatchObject({ made: 1, older: 2 });
     expect(factsOf(undefined)).toMatchObject({ made: 1, older: 2 });
     expect(factsOf(DATE)).toMatchObject({ made: 0, older: 2 });
+  });
+
+  it("goes on from the date that an answer gave as it does once the view has it, while the object has its own", () => {
+    const machines = [
+      machine({ created: Date.parse(DATE) - 5 * MINUTE }),
+      machine({ created: Date.parse(DATE) + 5 * SECOND, isNew: true }),
+      machine({ created: Date.parse(DATE) + 15 * SECOND, isNew: true }),
+    ];
+    const having = (after?: string) =>
+      restart(
+        kind,
+        owned(kind, {
+          machines,
+          cluster: topologyOf(kind, after === undefined ? {} : dated(after)),
+          spec: dated(DATE),
+          row: { status: statusOf(["Rolling out"]) },
+        }),
+      );
+    const opened = having(DATE);
+    const since = at(Date.parse(DATE) + 10 * SECOND);
+
+    expect(offered(having(since)).facts).toMatchObject({ made: 2, older: 2 });
+    for (const given of [since, at(NOW + MINUTE)]) expect(restartFrom(opened, given, NOW)).toEqual(having(given));
+    // The topology sets none any more: the date is that of the object, which is another write.
+    expect(restartPlanOf(restartFrom(opened, null, NOW), "server", opened)).toEqual(
+      restartPlanOf(having(), "server", opened),
+    );
   });
 
   it("stops a confirmation whose date is in another place by now, both ways, and follows one that changes there", () => {

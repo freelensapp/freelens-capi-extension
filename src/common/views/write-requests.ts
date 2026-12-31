@@ -22,12 +22,25 @@ export interface WriteTarget {
 /** The time of the API server at the click, which `sendWrite` writes as a date of whole seconds in UTC (SPEC-0020, P3). */
 export const SERVER_NOW = Symbol("the time of the API server at the click");
 
+/** What places a field, or must hold beside it. */
+export interface FieldGuard {
+  /** A JSON pointer. */
+  readonly path: string;
+  /** Null for a field that is not set. */
+  readonly value: string | boolean | null;
+  /**
+   * It must hold for the write to enter, and no longer: one that arrived has arrived whatever this field is by then. With
+   * none, the field is a part of what the write is for, as the other form of a pause (SPEC-0018, "The modules").
+   */
+  readonly toEnter?: true;
+}
+
 /** One field of an object, from the value that the confirmation shows to the one that the user asks for. */
 export interface FieldPatch {
   readonly verb: "patch";
   readonly target: WriteTarget;
-  /** What places the field, or must hold beside it, tested after the uid: null for a field that is not set. */
-  readonly guards: readonly { readonly path: string; readonly value: string | boolean | null }[];
+  /** Tested after the uid. */
+  readonly guards: readonly FieldGuard[];
   /** A JSON pointer. */
   readonly path: string;
   /** The field as the confirmation names it: `spec.topology.workers.machineDeployments[md-0].replicas`. */
@@ -144,9 +157,10 @@ export type WriteOutcome =
       readonly message: string;
       readonly causes?: readonly RefusalCause[];
     }
-  | { readonly state: "changed"; readonly now: unknown }
-  /** The same value, at another index of its list. */
-  | { readonly state: "moved" }
+  /** `unanswered`: no answer said that nothing was written, so that it can have been, and changed again after it. */
+  | { readonly state: "changed"; readonly now: unknown; readonly unanswered?: true }
+  /** The same value, at another index of its list or, with `beside`, next to a guard `toEnter` that kept the write out. */
+  | { readonly state: "moved"; readonly beside?: { readonly path: string; readonly now: unknown } }
   /** A 404, another uid, or no item of that name, which `item` then has. */
   | { readonly state: "gone"; readonly item?: string }
   /** `read`: the read after it found the value of before. `sent`: the date that was written for `SERVER_NOW`. */
@@ -495,7 +509,10 @@ export function outcomeWordsOf(
         words: `This ${shown.noun ?? "number"} changed while you were here: it was ${valueWordsOf(shown.from)} and is now ${valueWordsOf(outcome.now)}.`,
       };
     case "moved":
-      if (shown.verb === "annotate") {
+      if (outcome.beside?.path === "/spec/paused" && outcome.beside.now === true) {
+        return { words: `The ${shown.kind} was paused meanwhile, and nothing was written.` };
+      }
+      if (shown.verb === "annotate" || outcome.beside !== undefined) {
         return { words: `The ${shown.kind} changed meanwhile, and nothing was written. Send it again.` };
       }
       return { words: "The list in the topology changed meanwhile, and nothing was written. Send it again." };

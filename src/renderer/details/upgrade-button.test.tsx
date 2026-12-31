@@ -582,7 +582,7 @@ describe("the open confirmation follows the Cluster (SPEC-0025, P1, P2)", () => 
       {
         verb: "patch",
         target: TARGET,
-        guards: [{ path: "/spec/paused", value: false }],
+        guards: [{ path: "/spec/paused", value: false, toEnter: true }],
         path: "/spec/topology/version",
         label: "spec.topology.version",
         from: "v1.36.5",

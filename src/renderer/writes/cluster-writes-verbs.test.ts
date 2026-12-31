@@ -371,8 +371,10 @@ describe("a mark (SPEC-0021)", () => {
       };
 
       it.each(rows)("when the read finds %s", async (_what, request, read, found) => {
+        const known = "now" in Object(found) ? { ...Object(found), unanswered: true } : found;
+
         await expect(send(request, read)).resolves.toEqual(
-          typeof found === "string" ? { state: "unknown", message, read: true } : found,
+          typeof found === "string" ? { state: "unknown", message, read: true } : known,
         );
         expect(sent()).toEqual([`PATCH ${MACHINE}`, `GET ${MACHINE}`]);
       });

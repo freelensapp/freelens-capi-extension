@@ -16,6 +16,7 @@ import {
   upgradeClassOf,
   upgradeFormOf,
   upgradePreviewOf,
+  upgradingFrom,
   versionAskedIn,
 } from "../../common/views/upgrading";
 import { UPGRADE_WORDS } from "../../common/views/words";
@@ -29,7 +30,7 @@ import type { IObservableValue } from "mobx";
 import type { ComponentType, ReactElement } from "react";
 
 import type { PreviewRow, UpgradeClass, UpgradeForm, Upgrading } from "../../common/views/upgrading";
-import type { Action, ActionFormProps } from "../writes/action-state";
+import type { Action, ActionFormProps, ActionPreviewProps } from "../writes/action-state";
 import type { DrawnAction } from "./action-button";
 
 const {
@@ -135,19 +136,19 @@ function actionOf(first: OfferedUpgrade, read: () => Upgrading): Action<string> 
         if (!signal.aborted) runInAction(() => answer.set(upgradeClassOf(found)));
       });
     },
-    plan: (input) => ({ ...upgradeActionOf(read(), open.clusterClass(), input), preview }),
+    plan: (input, now) => ({ ...upgradeActionOf(upgradingFrom(read(), now), open.clusterClass(), input), preview }),
   };
 }
 
 // The form of one action, made with it, so that it stays one component as long as its confirmation is open.
 function formOf(open: OpenUpgrade): ComponentType<ActionFormProps<string>> {
-  return observer(({ input, change, problem }: ActionFormProps<string>) => {
+  return observer(({ input, change, problem, now }: ActionFormProps<string>) => {
     const id = useId();
     const [typed, setTyped] = useState(false);
     const box = useRef<HTMLDivElement>(null);
-    const upgrading = open.now();
+    const upgrading = upgradingFrom(open.now(), now);
     const clusterClass = open.clusterClass();
-    const form = upgradeFormOf(open.offered(), clusterClass);
+    const form = upgradeFormOf(upgrading.state === "offered" ? upgrading : open.offered(), clusterClass);
     const from = upgrading.state === "none" ? null : upgrading.from;
     // With no class, or none of its versions left, there is nothing to type or to choose.
     const closed = clusterClass.state === "not-there" || (form.state === "choice" && form.choices.length === 0);
@@ -293,9 +294,9 @@ function firstStopIn(box: HTMLElement): HTMLElement | undefined {
 }
 
 // The plan and the rows of the parts, for the input of now (P5, P6).
-function previewOf(open: OpenUpgrade): ComponentType {
-  return observer(() => {
-    const preview = upgradePreviewOf(open.now(), open.clusterClass(), open.input.get());
+function previewOf(open: OpenUpgrade): ComponentType<ActionPreviewProps> {
+  return observer(({ now }: ActionPreviewProps) => {
+    const preview = upgradePreviewOf(upgradingFrom(open.now(), now), open.clusterClass(), open.input.get());
 
     if (preview === undefined) return null;
     return (

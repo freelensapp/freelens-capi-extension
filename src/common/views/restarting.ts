@@ -117,6 +117,10 @@ export interface OfferedRestart {
   readonly facts: RestartFacts;
   /** Where the topology sets the date: `target` is the Cluster then, and `from` the date of the entry (P2, G2). */
   readonly place?: TopologyPlace;
+  /** The date of the object itself, which has that of the topology only once it was given it. */
+  readonly own: string | null;
+  /** The Machines that `facts` counts, those that are not deleting; undefined while they were not read. */
+  readonly counted: readonly RestartedMachine[] | undefined;
 }
 
 export type Restart =
@@ -324,15 +328,20 @@ export function restartOf(
     return { state: "off", object: restarted, why, gone: false, ...(clusterNotFound ? { clusterNotFound } : {}) };
   }
 
-  const facts = factsOf(object, row, read, machines, now);
+  const own = afterOf(object.spec);
+  const counted = typeof machines === "string" ? undefined : standing(machines);
+  const from = setBy.by === "topology" ? setBy.after : own;
+  const facts = { ...factsOf(object, row, read), ...countsOf(counted, own, from, now) };
 
   if (setBy.by !== "topology") {
     return {
       state: "offered",
       object: restarted,
       target: writeTargetOf(object, kind, RESOURCES[kind]),
-      from: afterOf(object.spec),
+      from,
       facts,
+      own,
+      counted,
     };
   }
 
@@ -346,10 +355,35 @@ export function restartOf(
     state: "offered",
     object: restarted,
     target: field.target,
-    from: setBy.after,
+    from,
     facts: { ...facts, topology },
     place: field.place,
+    own,
+    counted,
   };
+}
+
+/**
+ * The same restart from the date that an answer of the API server gave, before the view has it (SPEC-0018, "The live
+ * value"); `given` is undefined for none, and `now` is by the clock of the API server. One that is ahead turns the
+ * button off (P4), and the Machines are counted by it (P5).
+ */
+export function restartFrom(restart: Restart, given: FieldPatch["from"] | undefined, now: number): Restart {
+  if (given === undefined || restart.state === "off") return restart;
+
+  const { place, ...rest } = restart;
+  const { object, counted } = rest;
+  const from = dateOf(given);
+
+  if (from !== null && isAhead(startOf(from), now)) {
+    return { state: "off", object, why: RESTART_WORDS.ahead(from), gone: false };
+  }
+
+  const own = place === undefined ? from : rest.own;
+  const facts = { ...rest.facts, ...countsOf(counted, own, from, now) };
+
+  // A topology that has the date no more does not set it: that of the object is another write (P2).
+  return { ...rest, from, facts, own, ...(place === undefined || from === null ? {} : { place }) };
 }
 
 /** The first case of "When it is off" that holds (P4); `topology` is of an object whose date the topology sets. */
@@ -395,22 +429,15 @@ function standing(machines: readonly RestartedMachine[]): readonly RestartedMach
   return machines.filter(({ deleting }) => !deleting);
 }
 
-function factsOf(
-  object: KubeObjectData,
-  { kind, status, setBy, clusterStatus, controlPlane }: RestartRow,
-  cluster: KubeObjectData | undefined,
-  machines: RestartedMachines,
+/** The counts of the confirmation, by the date that the object has and by the one that is written over. */
+function countsOf(
+  counted: readonly RestartedMachine[] | undefined,
+  own: string | null,
+  from: string | null,
   now: number,
-): RestartFacts {
-  const spec = fieldsOf(object.spec);
-  const counted = typeof machines === "string" ? undefined : standing(machines);
-  const template = kind === "KubeadmControlPlane" ? spec?.machineTemplate : spec?.template;
-  const version = kind === "KubeadmControlPlane" ? spec?.version : fieldsOf(fieldsOf(spec?.template)?.spec)?.version;
-  const wanted = fieldsOf(fieldsOf(cluster?.spec)?.topology)?.version;
-  const last = lastWriterOf(object, kind, setBy, cluster);
-  const own = afterOf(spec);
+): Pick<RestartFacts, "machines" | "made" | "older"> {
   // The line is about the date that is written over, which the object may not have yet.
-  const isOlder = isFromBefore(setBy.by === "topology" ? setBy.after : own, now);
+  const isOlder = isFromBefore(from, now);
   // Never new, whatever the cluster still says of them in the second after a restart (F2, F12): by the date that the
   // object has, the one that the rollout began with.
   const isLeft = isFromBefore(own, now);
@@ -419,6 +446,21 @@ function factsOf(
     machines: counted?.length,
     made: counted?.filter((machine) => machine.isNew && !isLeft(machine)).length,
     older: counted?.filter(isOlder).length ?? 0,
+  };
+}
+
+function factsOf(
+  object: KubeObjectData,
+  { kind, status, setBy, clusterStatus, controlPlane }: RestartRow,
+  cluster: KubeObjectData | undefined,
+): Omit<RestartFacts, "machines" | "made" | "older"> {
+  const spec = fieldsOf(object.spec);
+  const template = kind === "KubeadmControlPlane" ? spec?.machineTemplate : spec?.template;
+  const version = kind === "KubeadmControlPlane" ? spec?.version : fieldsOf(fieldsOf(spec?.template)?.spec)?.version;
+  const wanted = fieldsOf(fieldsOf(cluster?.spec)?.topology)?.version;
+  const last = lastWriterOf(object, kind, setBy, cluster);
+
+  return {
     replicas: replicasOf(object),
     strategy: strategyOf(object, kind),
     // Of the status model alone, as every state that a confirmation says.

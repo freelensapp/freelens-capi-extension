@@ -15,6 +15,7 @@ import {
   UPGRADE_CHOICE,
   UPGRADE_FIELD,
   UPGRADE_MACHINES,
+  UPGRADE_NOW,
   UPGRADE_PREVIEW,
   UPGRADE_PROBLEM,
   UpgradeButton,
@@ -347,6 +348,94 @@ describe("the confirmation of an upgrade (SPEC-0025)", () => {
       "changed",
       "This version changed while you were here: it was v1.36.4 and is now v1.36.5.",
       true,
+    ]);
+  });
+
+  it("takes no version from one that an answer gave, whose upgrade is on, before the view has it", async () => {
+    answers[`PATCH ${CLUSTER}`] = () => ({ status: 422, body: { message: "the server rejected our request" } });
+    answers[`GET ${CLUSTER}`] = () => ({
+      status: 200,
+      body: { metadata: { uid: "uid-md" }, spec: { topology: { version: "v1.37.2" } } },
+    });
+    show(OFFERED);
+    await press();
+    await typeAndCheck("v1.37.0");
+    await tick();
+    expect(screen.getByTestId(UPGRADE_PREVIEW)).toBeTruthy();
+    await act(async () => confirm().click());
+    await after(0);
+    expect([state().dataset.state, state().textContent]).toEqual([
+      "changed",
+      "This version changed while you were here: it was v1.36.4 and is now v1.37.2.",
+    ]);
+    expect(screen.getByTestId(UPGRADE_NOW).textContent).toBe("v1.37.2 now");
+    expect(screen.getByTestId(UPGRADE_PROBLEM).textContent).toBe(
+      "The upgrade to v1.37.2 is not finished. Another version can be asked once every part has this one.",
+    );
+    expect(screen.queryByTestId(UPGRADE_PREVIEW)).toBeNull();
+
+    await act(async () => screen.getByTestId("capi-action-use").click());
+    expect([state().dataset.state, confirm().disabled]).toEqual(["input-refused", true]);
+    expect(writes()).toHaveLength(1);
+  });
+
+  // The view does not have the pause yet: the guard on it keeps the version out (P2).
+  const PAUSED_MEANWHILE = "The Cluster was paused meanwhile, and nothing was written.";
+  const clusterNow = (paused: boolean, version: string) => () => ({
+    status: 200,
+    body: { metadata: { uid: "uid-md" }, spec: { paused, topology: { version } } },
+  });
+
+  const refusal = () => ({ status: 422, body: { message: "the server rejected our request" } });
+  const lost = () => ({ status: 504, body: { message: "gateway timeout" } });
+
+  async function send(answer: () => StubAnswer, now: () => StubAnswer) {
+    answers[`PATCH ${CLUSTER}`] = answer;
+    answers[`GET ${CLUSTER}`] = now;
+    show(OFFERED);
+    await press();
+    await typeAndCheck("v1.37.0");
+    await tick();
+    await act(async () => confirm().click());
+    await after(0);
+  }
+
+  it("says that the Cluster was paused meanwhile when that kept the version out, until the input changes", async () => {
+    await send(refusal, clusterNow(true, "v1.36.4"));
+    expect([state().dataset.state, state().textContent, confirm().disabled]).toEqual([
+      "moved",
+      PAUSED_MEANWHILE,
+      false,
+    ]);
+    expect(host.notifications).toEqual([]);
+
+    await typeAndCheck("v1.36.5");
+    expect(state().textContent).toBe("Tick the box to go on.");
+  });
+
+  it("says it in the notification when it was closed meanwhile", async () => {
+    await send(
+      () => {
+        closeAction();
+        return refusal();
+      },
+      clusterNow(true, "v1.36.4"),
+    );
+    expect(host.notifications).toEqual([{ kind: "info", message: `Upgrade Cluster md: ${PAUSED_MEANWHILE}` }]);
+  });
+
+  it("does not take a lost answer for nothing written, whatever the pause is by then", async () => {
+    await send(lost, clusterNow(true, "v1.36.4"));
+    expect(state().textContent).toMatch(
+      /^The cluster did not say whether it was written, and the object still has v1\.36\.4\./,
+    );
+  });
+
+  it("ends when the version arrived with its answer lost, whatever the pause is by then", async () => {
+    await send(lost, clusterNow(true, "v1.37.0"));
+    expect(dialog()).toBeNull();
+    expect(host.notifications).toEqual([
+      { kind: "info", message: "The cluster has the version: v1.37.0 is asked for Cluster md." },
     ]);
   });
 
