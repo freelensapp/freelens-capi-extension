@@ -950,6 +950,11 @@ by the maintainer:
     the JSON, between quotes that nobody had typed, and nothing refused it any more. Its
     digits stay as they were typed, and are refused there as in their field. A member
     that is no number at all, as "1500 bytes", is still a text there.
+
+  Both were then seen in Freelens 2.2.0 on the same day, on two classes that ask for the
+  same names in other ways: a text that was typed for the first class was whole in the
+  JSON of the second, and the 20 digits of a member were there as typed, with "Too large
+  to be written exactly here."
 - **What another class still changed** (P4). Corrected on 2027-01-01, after an independent
   reading of the corrections of the day before, by a decision of the implementation and
   not of the maintainer:

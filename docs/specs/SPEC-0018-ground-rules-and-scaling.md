@@ -1507,7 +1507,20 @@ decision of the implementation and not of the maintainer:
 - **"Send it again."** was all that "Moved" said, and a view that read the object once
   has the place in the list, and the value of a guard, of that read: each send was kept
   out again, for as long as the page was open. The words say now what to do then.
-- **None of it was seen on a cluster.** The unit cases hold it.
+- **The first two were then seen on the real project**, at `v1.15.1` in Freelens 2.2.0 on
+  the same day, by a script that is not in the repository:
+  - with the rollouts paused, 2 Machines at v1.36.4, a template at v1.37.0 and the
+    control plane at v1.37.0, Scale from the tree said "It has Machines at v1.36.4 and the
+    control plane is at v1.37.0: new ones can wait until its rollouts are resumed." From 2
+    to 4 there were still 2 after 45 seconds, and 4 once the rollouts were resumed;
+  - with the control plane at v1.36.4, and so only the template ahead of it, there was no
+    line of versions, and the 4 Machines were there after 22 seconds, the rollouts still
+    paused;
+  - Scale from the page of the MachineDeployments said no line of versions in either
+    case, since that page reads no control plane;
+  - halfway through a rollout, from 2 to 1, the confirmation said "With Machines of more
+    than one MachineSet, those of the older ones can go first, whatever is marked."
+- **The others** are held by the unit cases alone.
 
 Corrected on 2027-01-01, after an independent reading of the corrections of the day
 before, by a decision of the implementation and not of the maintainer, for F12, F13 and

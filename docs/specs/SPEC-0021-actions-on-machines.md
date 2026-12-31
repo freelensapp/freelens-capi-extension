@@ -1057,7 +1057,8 @@ the Machines for 45 seconds:
 
 Corrected on 2026-12-31, after a second reading of the changes of that day, by a
 decision of the implementation and not of the maintainer. Read in the sources at both
-releases, which do the same, and seen on no cluster:
+releases, which do the same; the first two were seen on a cluster later, which corrected
+them again, below:
 
 - **A workload cluster that does not answer** can hold a deletion for as long as that
   lasts also when each wait has a limit, by the hook of a KubeadmControlPlane (F8) or by
@@ -1088,6 +1089,15 @@ did, at `v1.15.1` in Freelens 2.2.0:
   current MachineSet asks for all of them by then (F5): with 1 Machine to have, that is
   the whole of a rollout. The confirmation said there too that a new one is made. Read
   in the sources, and held by the unit cases.
+
+The new sentences were then read in the app the same way:
+
+- halfway, with a new Machine that took 100 seconds to start, the confirmation said that
+  the new Machines are not all available. The older MachineSet went from 2 to 1, and the
+  current one from 1 to 2, within 5 seconds of the moment in which that Machine was
+  available, 112 seconds after the deletion;
+- with 1 Machine to have, it said "No new one is made: its MachineDeployment has more
+  Machines than it wants." In the 45 seconds after the older one was gone none came;
 
 Corrected on 2027-01-01, by a decision of the implementation and not of the
 maintainer, after a reading of these words by somebody who had not written them, in
