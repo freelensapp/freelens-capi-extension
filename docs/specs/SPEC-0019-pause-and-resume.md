@@ -745,8 +745,12 @@ the sources at both releases, and not by the maintainer:
   pause, until the controller looks at the object again, 10 minutes later at most
   by default: a higher number then waits for the resume, and neither the row nor
   the confirmation of Scale says it.
-- **None of it was seen on a cluster**, and no session has these states: the unit
-  cases hold them.
+- **No session has these states**: the unit cases hold them. A script that is not in
+  the repository opened two of them on the real project, at `v1.15.1` in Freelens 2.2.0
+  on the same day. Under `OnDelete` a Resume said "It asks for 5 Machines and has 2: the
+  scaling starts at once.", and the 5 were there 22 seconds later. Under
+  `RollingUpdate`, with a date that had passed during the pause, both Machines were
+  replaced 51 seconds after the resume.
 
 Corrected on 2027-01-01, after an independent reading of the corrections of the day
 before, by a decision of the implementation and not of the maintainer, for F12 and
@@ -775,5 +779,24 @@ before, by a decision of the implementation and not of the maintainer, for F12 a
   and so they are over 1,248 more, each with the new Machines that come up and with some
   that never do. Left out of these is the moment in which all the new ones are available
   already and an older one is still asked for, which ends at the next pass.
+- **Seen on the real project**, at `v1.15.1` in Freelens 2.2.0 on the same day, by
+  scripts that are not in the repository:
+  - at the last step, with a new Machine that was slow to start, the confirmation of the
+    pause said "The rollout that is on still ends: a pause does not stop its last step,
+    and the older Machines go once all the new ones are available. Until then those are
+    not repaired." The older Machine was then marked for remediation. It was unhealthy 14
+    seconds later, with an `OwnerRemediated` that said "Machine won't be remediated
+    because it is pending removal due to rollout", and it began to go 85 seconds after the
+    mark, once the new one was available, with `spec.paused` still true;
+  - of 3, with a `maxSurge` of 0 and the first older Machine held by a hook as it was
+    being deleted, it said "The rollout stops before its first new Machine: one that is
+    going is replaced by another of the older template. Those are not repaired." The
+    older MachineSet asked for 3 again at once. It had 3 again 5 seconds after the hook
+    was removed, and there was no new one until the resume;
+  - the resume of that one said "Its rollout starts at once: 0 of its 3 Machines are up
+    to date.", and the first new Machine was there 9 seconds later;
+  - that of a MachineDeployment at v1.36.4 beside a control plane at v1.37.0 said after it
+    "It is at v1.36.4 and the control plane at v1.37.0: new Machines can wait until they
+    are the same." There was no new Machine after a minute (SPEC-0018).
 - **Left as it was**: the row Rollouts, and the activity Rollout paused, say that the
   rollouts stop also at that step, until the older Machines are gone.

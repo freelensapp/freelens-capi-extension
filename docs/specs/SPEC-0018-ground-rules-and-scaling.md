@@ -1454,9 +1454,14 @@ sources at both releases, and not by the maintainer:
 - **F12 gave the order of one MachineSet as that of a MachineDeployment.** With
   Machines of more than one, a line more says that those of the older ones can go
   first, as the confirmation of "Mark to go first" says already (SPEC-0021).
-- **Neither was seen on a cluster**: both rest on the sources. D6 opens the
-  confirmation of a MachineDeployment under `OnDelete` whose Machines are of an
-  older MachineSet, where no controller runs, and no session pauses its rollouts.
+- **Both were then seen on the real project**, at `v1.15.1` in Freelens 2.2.0 on the
+  same day, by a script that is not in the repository. Under `OnDelete`, with the
+  rollouts paused halfway, 3 to 5 left 3 Machines for the 45 seconds that were
+  watched. From 5 to 4, the rollouts resumed, the one Machine of the older MachineSet
+  went, and the marked one of the current MachineSet stayed. No session has these
+  states: D6 opens the confirmation of a MachineDeployment under `OnDelete` whose
+  Machines are of an older MachineSet, where no controller runs, and none pauses its
+  rollouts.
 
 Corrected on 2026-12-31 with SPEC-0021, under the delegation for milestone 3 and not by
 the maintainer, for F11, F12 and "What the confirmation says":
@@ -1502,7 +1507,20 @@ decision of the implementation and not of the maintainer:
 - **"Send it again."** was all that "Moved" said, and a view that read the object once
   has the place in the list, and the value of a guard, of that read: each send was kept
   out again, for as long as the page was open. The words say now what to do then.
-- **None of it was seen on a cluster.** The unit cases hold it.
+- **The first two were then seen on the real project**, at `v1.15.1` in Freelens 2.2.0 on
+  the same day, by a script that is not in the repository:
+  - with the rollouts paused, 2 Machines at v1.36.4, a template at v1.37.0 and the
+    control plane at v1.37.0, Scale from the tree said "It has Machines at v1.36.4 and the
+    control plane is at v1.37.0: new ones can wait until its rollouts are resumed." From 2
+    to 4 there were still 2 after 45 seconds, and 4 once the rollouts were resumed;
+  - with the control plane at v1.36.4, and so only the template ahead of it, there was no
+    line of versions, and the 4 Machines were there after 22 seconds, the rollouts still
+    paused;
+  - Scale from the page of the MachineDeployments said no line of versions in either
+    case, since that page reads no control plane;
+  - halfway through a rollout, from 2 to 1, the confirmation said "With Machines of more
+    than one MachineSet, those of the older ones can go first, whatever is marked."
+- **The others** are held by the unit cases alone.
 
 Corrected on 2027-01-01, after an independent reading of the corrections of the day
 before, by a decision of the implementation and not of the maintainer, for F12, F13 and
@@ -1535,3 +1553,29 @@ before, by a decision of the implementation and not of the maintainer, for F12, 
   is. With a `maxSurge` of 2 or more the current MachineSet can ask, between two steps,
   for more than the number. Asked for just as many, the project makes no Machine and
   takes the older ones away, while the confirmation says that Machines are created.
+- **Seen on the real project**, at `v1.15.1` in Freelens 2.2.0 on the same day, by
+  scripts that are not in the repository, with a `maxSurge` of 1 and the rollouts paused:
+  - of 3, with 2 older Machines and 2 new ones, Scale to 5 said "2 more Machines are
+    created, all together.", and the current MachineSet had 4 within 2 seconds. Then to
+    4 it said "1 Machine is deleted" and "With its rollout paused it has 1 Machine over
+    its number, which can go too." Both older ones were gone after 5 seconds;
+  - of 3, with 3 older Machines and a new one that was still starting, Scale to 4 said
+    "Its rollouts are paused: the new Machines are of an older MachineSet, and the
+    resume replaces them." The older MachineSet had 4 within 2 seconds. Once the
+    rollouts were resumed, and the new one was available, it asked for 3 and the current
+    one for 2;
+  - with 2 older Machines at v1.36.4, a template and a control plane at v1.37.0, Scale
+    to 3 from the tree said "With its rollouts paused a new Machine is at v1.36.4, and
+    the control plane is at v1.37.0: new ones can wait until the resume." The older
+    MachineSet asked for 3 and still had 2 after 50 seconds, with the two checks on the
+    version in its `ScalingUp`;
+  - with the template at v1.36.4 too, Scale to 3 from the tree said "It is at v1.36.4
+    and the control plane at v1.37.0: new Machines can wait until they are the same."
+    There were still 2 after 45 seconds, and a minute after the resume the current
+    MachineSet had none of its own, with the same two checks. The line on the older
+    MachineSet says both waits now;
+  - under `OnDelete`, with 2 Machines to have, one of them replaced, the rollouts then
+    paused and the older one deleted, the counters said 1 Machine and 1 up to date, and
+    the older MachineSet still asked for 1. Scale to 3 said "Its rollouts are paused,
+    with Machines of an older template: it may scale only once they are resumed." There
+    was still 1 Machine after 45 seconds, and 3 within 4 seconds of the resume.

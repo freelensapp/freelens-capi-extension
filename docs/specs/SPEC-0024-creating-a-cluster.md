@@ -934,6 +934,11 @@ by the maintainer:
   - a number with a blank that JSON does not know, as the no-break space of a copied
     text, left the body with no value. The blanks around a number are taken off
     where it is read, and by "as JSON".
+
+  The first three were then seen in Freelens 2.2.0, on the real project: three lines
+  pasted from the clipboard reached the YAML as three, an entry chosen in one class
+  was a text of the next, and of two sets that ask one label for two values the first
+  said "It does not take the Cluster: it needs cni=one, and the Cluster has cni=two."
 - **What "as JSON" lost or changed** (P4, P7). Corrected on 2026-12-31, after a second
   reading of the changes of that day, by a decision of the implementation:
   - what had no place in the field of the class of now was gone once that field was
@@ -945,6 +950,11 @@ by the maintainer:
     the JSON, between quotes that nobody had typed, and nothing refused it any more. Its
     digits stay as they were typed, and are refused there as in their field. A member
     that is no number at all, as "1500 bytes", is still a text there.
+
+  Both were then seen in Freelens 2.2.0 on the same day, on two classes that ask for the
+  same names in other ways: a text that was typed for the first class was whole in the
+  JSON of the second, and the 20 digits of a member were there as typed, with "Too large
+  to be written exactly here."
 - **What another class still changed** (P4). Corrected on 2027-01-01, after an independent
   reading of the corrections of the day before, by a decision of the implementation and
   not of the maintainer:
@@ -953,3 +963,8 @@ by the maintainer:
     2026-12-31 "as JSON" gave `{}` for it, and lost them. It has them again;
   - "It stays JSON: its fields cannot hold this value." was still there once another class
     was chosen, whose fields hold the value, or which takes nothing but JSON.
+
+  Both were then seen in Freelens 2.2.0 on the same day, on three classes: a text typed in
+  an object whose box was then cleared was whole in the JSON of a class that requires the
+  object, and the line was gone with a class whose fields hold the value, which went back
+  to them.

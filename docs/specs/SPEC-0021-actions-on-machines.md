@@ -1009,8 +1009,8 @@ maintainer, after the words of the confirmations were read against the sources a
   "Once it is gone, a new one is made" was, and nobody makes it before the resume (F5).
   Each has a line now, after the pauses of the Machine and of its MachineSet, and one
   pause alone is said. There is none where its own MachineSet makes the new one, which
-  goes on while its MachineDeployment is paused. Read in the sources, and seen on no
-  cluster.
+  goes on while its MachineDeployment is paused. Of the two pauses that of the
+  rollouts was tried on a cluster, below; the other is read in the sources.
 - **Provisioning** is what the check of the project reads, a control plane that reports
   no version yet (`internal/contract/controlplane.go:277-293`), and no more the
   activity of the status model. A KubeadmControlPlane has that one while any of its
@@ -1040,9 +1040,25 @@ maintainer, after the words of the confirmations were read against the sources a
   wait"; and an infrastructure machine that is gone or being deleted, with which neither
   the drain nor the volumes are waited for (`machine_controller.go:708-710,730-732`).
 
+Seen on the real project on the same day, at `v1.15.1` in Freelens 2.2.0, by a script
+that is not in the repository. It wrote down each confirmation, confirmed, and watched
+the Machines for 45 seconds:
+
+- **The rollouts paused halfway**, under `OnDelete`: the Machine of the older
+  MachineSet that was deleted went, and no new one came before the resume.
+- **Two versions that do not go together**, a MachineSet at v1.36.4 beside a control
+  plane at v1.37.0. After Force remediation the Machine stayed, with an
+  `OwnerRemediated` that is False and names two checks, `KubeadmVersionSkew` and
+  `ControlPlaneVersionSkew`. After Delete it went and no new one came: `ScalingUp` of
+  its MachineSet said "Blocked because", and the same two.
+- **An upgrade that the control plane waits for**, held by the annotation of a hook:
+  after Delete no new one came either, blocked by `ControlPlaneIsStable`, since the
+  KubeadmControlPlane "has a pending version upgrade to v1.37.0".
+
 Corrected on 2026-12-31, after a second reading of the changes of that day, by a
 decision of the implementation and not of the maintainer. Read in the sources at both
-releases, which do the same, and seen on no cluster:
+releases, which do the same; the first two were seen on a cluster later, which corrected
+them again, below:
 
 - **A workload cluster that does not answer** can hold a deletion for as long as that
   lasts also when each wait has a limit, by the hook of a KubeadmControlPlane (F8) or by
@@ -1073,6 +1089,38 @@ did, at `v1.15.1` in Freelens 2.2.0:
   current MachineSet asks for all of them by then (F5): with 1 Machine to have, that is
   the whole of a rollout. The confirmation said there too that a new one is made. Read
   in the sources, and held by the unit cases.
+
+The new sentences were then read in the app the same way:
+
+- halfway, with a new Machine that took 100 seconds to start, the confirmation said that
+  the new Machines are not all available. The number of the older MachineSet went from 2
+  to 1, and that of the current one from 1 to 2, within 5 seconds of the moment in which
+  that Machine was available, 112 seconds after the deletion;
+- with 1 Machine to have, it said "No new one is made: its MachineDeployment has more
+  Machines than it wants." In the 45 seconds after the older one was gone none came;
+- with a workload cluster that never answered again, on a Machine with 10 seconds for
+  each of the three waits, it said "The workload cluster does not answer: the deletion can
+  wait well past these limits, then it goes on by itself." Another with the same limits,
+  deleted there, went by itself after 31 minutes and 43 seconds. Its controller had come
+  back to it after 13, 22 and 32 minutes, and each time found one limit over and went on
+  to the next wait. One with no limit for the deletion of its Node was still at that wait
+  then (F3).
+
+Read the same way on that day, and left as they were:
+
+- **A forced remediation that is one too many for its health check** (F15). With a check
+  that allows no unhealthy Machine the confirmation said that it then starts no
+  remediation at all, this one included. The Machine was unhealthy 24 seconds later, and
+  still there after a minute, with no `OwnerRemediated`. With the mark withdrawn it was
+  healthy again in 14 seconds.
+- **One that waits behind another** (F16). With `maxInFlight` at 1, and a first Machine
+  that a hook held, the second had `OwnerRemediated` False with `RemediationDeferred`,
+  which its details show. Both were gone 7 seconds after the hook was.
+- **A control plane of three halfway through a rollout** (F8, F14). After the deletion of
+  an old member, with one new Machine still starting, the control plane made another as
+  soon as that one was ready: it "can still make a new one". The new member that was then
+  marked to go first was deleted at the next step, a minute later, with two old ones
+  still there: "up to date or not".
 
 Corrected on 2027-01-01, by a decision of the implementation and not of the
 maintainer, after a reading of these words by somebody who had not written them, in
@@ -1121,7 +1169,48 @@ whole MachineDeployment; those with up to 4 after somebody also changed the numb
 deleted a Machine, once, and those with up to 3 after two such changes, also with one of
 the two MachineSets paused by itself. None says the contrary of what always happens
 there, but in a few states with a current MachineSet that is paused by itself. Where the
-rollout can take the number first, no state says that one is made without saying so; a
-few say so where it cannot. Where the words say that none is made and it depends on
-which of two Machines goes first, they take it that the one that was being deleted
-already does, but in a few states.
+rollout can take the number first, no state says that one is made without saying so.
+Some say so where it cannot, most of them with the current MachineSet paused by itself.
+Where the words say that none is made and it depends on which of two Machines goes
+first, they take it that the one that was being deleted already does, but in a few
+states.
+
+Some of them were then read in the app, at `v1.15.1` in Freelens 2.2.0 on the same day, by
+scripts that are not in the repository:
+
+- with 2 Machines scaled to 1 and the first held by a hook, the confirmation of the
+  other said "Once it is gone, its MachineSet makes a new one." and "Other Machines of
+  its MachineSet are being deleted already: the new one can wait until they are gone
+  too." It was gone after 4 seconds. No new one was there for the minute that the hook
+  stayed, and one was within 24 seconds of its removal;
+- with 3 members of a control plane, of which one had just been made again, the
+  confirmation of another said "Its control plane makes a new one only once its other
+  Machines are healthy." with the name of that one. 6 seconds after the deletion the
+  `ScalingUp` of the KubeadmControlPlane was waiting for its components and for etcd to
+  become healthy, with 2 members of 3. The new one came after 26 seconds, with the other
+  two ready;
+- with a workload cluster that did not answer, the confirmation of a forced remediation
+  said that its health check is held back: "The workload cluster cannot be reached: no
+  target is judged." For a minute and a half after it the Machine was as before, with no
+  `OwnerRemediated`. It was found unhealthy and deleted within 30 seconds of the moment
+  in which the cluster answered again;
+- with 1 Machine to have, at the last step of a rollout and with the new Machine not
+  available yet, the confirmation of the older one said "Once it is gone, its MachineSet
+  makes a new one." Another older one was there 5 seconds after the deletion, and went
+  once the new one was available;
+- with 2 Machines to have, at the same step, one of the two older ones held by a hook as
+  it was being deleted and the new one still starting, the confirmation of the other said
+  the same. 15 seconds after the deletion the new Machine was available and the number of
+  the older MachineSet went to 0: none was made, then or once the hook was gone. The
+  words "unless the rollout goes on first" come from there. They were not seen on a
+  cluster: the unit cases hold them;
+- with 1 Machine to have, at v1.36.4 beside a control plane at v1.37.0, the rollouts
+  paused and the new Machine held by a hook as it was being deleted, the confirmation of
+  the older one said "Once it is gone, a new one is made from the new template of its
+  MachineDeployment." and "Other Machines of its MachineDeployment are being deleted
+  already: the new one can wait until they are gone too.", and nothing of the pause. None
+  was there for the 45 seconds that the hook stayed, and one was 5 seconds after its
+  removal, with the rollouts still paused;
+- under `OnDelete`, the entry Force remediation of an older Machine was off, with "The
+  strategy of its MachineDeployment is OnDelete: a Machine is replaced only when
+  somebody deletes it."

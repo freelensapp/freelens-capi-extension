@@ -2955,8 +2955,8 @@ No question is open.
   environment and TRY-IT.md in the place of `examples/` (P30), and in
   "Permissions" every read of the view with its permission, the get of a
   definition by its name, and what the host follows; and that the extension
-  writes nothing. TRY-IT.md installs the extension from the checkout, which has
-  no release yet, walks through the page, the details, the details of the host
+  writes nothing. TRY-IT.md installs the extension from the checkout, as it had
+  no release then, walks through the page, the details, the details of the host
   and the tool of the project on the demo, which it runs with no check for a
   newer clusterctl, as the scripts do (SPEC-0001, R4.9), and through every state
   on the cluster of the definitions; the pass before a review stays with
