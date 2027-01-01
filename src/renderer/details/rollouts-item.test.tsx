@@ -37,12 +37,13 @@ const PAUSE: OfferedRollouts = {
   facts: {
     machines: { upToDate: 1, all: 3 },
     rollingOut: true,
-    endsAnyway: false,
+    underPause: "stops-halfway",
     upgradeWaits: false,
     onDelete: false,
     pausedWhole: false,
     datePassed: false,
     waiting: undefined,
+    hold: undefined,
     manager: "another-tool",
   },
 };

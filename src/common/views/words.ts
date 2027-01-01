@@ -686,8 +686,13 @@ export const ROLLOUT_PAUSE_WORDS = {
   restMayWait:
     "Scaling and deletions go on, but with Machines of an older template a new number may wait until the resume. Unhealthy Machines are replaced until its template is changed during the pause: from then on none is, until the resume.",
   stopsHalfway: "The rollout stops halfway, with Machines of two kinds. Those of the old one are not repaired.",
-  // In its place at the last step of a rollout (SPEC-0019, F12).
+  // In its place while the current MachineSet asks for no Machine yet: an older one gets the number back (SPEC-0019, F12).
+  stopsBeforeTheFirst:
+    "The rollout stops before its first new Machine: one that is going is replaced by another of the older template. Those are not repaired.",
+  // In its place at the last step of a rollout (F12), with no older Machine asked for any more, or with some.
   endsAnyway: "The rollout that is on still ends: a pause does not stop its last step, and the older Machines go.",
+  endsOnceAvailable:
+    "The rollout that is on still ends: a pause does not stop its last step, and the older Machines go once all the new ones are available. Until then those are not repaired.",
   upgradeWaits: "The upgrade of the Cluster waits for it.",
   resumeStarts: (upToDate: number, all: number) =>
     `Its rollout starts at once: ${upToDate} of its ${all} ${all === 1 ? "Machine" : "Machines"} ${upToDate === 1 || all === 1 ? "is" : "are"} up to date.`,

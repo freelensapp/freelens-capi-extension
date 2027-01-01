@@ -15,6 +15,7 @@ import {
 } from "./rollout-pause";
 
 import type { KubeObjectData, MachineDeploymentObject, ObjectStatus } from "../status/index";
+import type { ReadControlPlane } from "./action-facts";
 import type { DeploymentSetRow, InputState, MachineClusterInput } from "./context";
 import type { MachineDeploymentRollout } from "./machine-deployment-details";
 import type { OfferedRollouts, RolloutsPause, RolloutsVerb } from "./rollout-pause";
@@ -29,7 +30,11 @@ const GOES_ON =
 const GOES_ON_DELETE =
   "Scaling and deletions go on, but with Machines of an older template a new number may wait until the resume. Unhealthy Machines are replaced until its template is changed during the pause: from then on none is, until the resume.";
 const HALFWAY = "The rollout stops halfway, with Machines of two kinds. Those of the old one are not repaired.";
+const BEFORE_FIRST =
+  "The rollout stops before its first new Machine: one that is going is replaced by another of the older template. Those are not repaired.";
 const ENDS = "The rollout that is on still ends: a pause does not stop its last step, and the older Machines go.";
+const ENDS_ONCE =
+  "The rollout that is on still ends: a pause does not stop its last step, and the older Machines go once all the new ones are available. Until then those are not repaired.";
 const UPGRADE = "The upgrade of the Cluster waits for it.";
 const ALL = "All its Machines are as its template asks.";
 const NOT_KNOWN =
@@ -64,6 +69,7 @@ interface Case {
   readonly changed?: "yes" | "no" | "not-known";
   readonly clusterDoes?: readonly string[];
   readonly cluster?: MachineClusterInput;
+  readonly controlPlane?: ReadControlPlane;
   /** The one of its revision "1", with 3 Machines, when the case says none. */
   readonly sets?: Sets;
   /** By the clock of the API server. */
@@ -126,10 +132,12 @@ const clusterOf = (metadata: object = {}) =>
 
 function pausingOf(given: Case = {}): RolloutsPause {
   const { does = [], notes, changed, clusterDoes, cluster = clusterOf(), sets = [setOf("1", 3)], now = NOW } = given;
+  const status = statusOf(does, notes, changed);
+  const clusterStatus = clusterDoes && statusOf(clusterDoes);
 
   return rolloutsPauseOf(
     deployment(given),
-    { status: statusOf(does, notes, changed), clusterStatus: clusterDoes && statusOf(clusterDoes), sets, now },
+    { status, clusterStatus, controlPlane: given.controlPlane, sets, now },
     cluster,
   );
 }
@@ -355,6 +363,7 @@ describe("what Pause rollouts says (SPEC-0019, What the confirmation says)", () 
   // The current MachineSet asks for 1 of its 3 Machines, and for all of them.
   const HALF: Case = { revision: "2", sets: [setOf("2", 1), setOf("1", 3)] };
   const LAST: Case = { revision: "2", sets: [setOf("2", 3), setOf("1", 1)] };
+  const LAST_GOING: Case = { revision: "2", sets: [setOf("2", 3), setOf("1", 0)] };
 
   it.each<[string, Case, string[]]>([
     ["nothing else", {}, [WAITS, GOES_ON]],
@@ -364,7 +373,12 @@ describe("what Pause rollouts says (SPEC-0019, What the confirmation says)", () 
       { sets: "not-read", does: ["Rolling out"] },
       [WAITS, GOES_ON, HALFWAY],
     ],
-    ["Rolling out at its last step", { ...LAST, does: ["Rolling out"] }, [WAITS, GOES_ON, ENDS]],
+    ["Rolling out at its last step", { ...LAST, does: ["Rolling out"] }, [WAITS, GOES_ON, ENDS_ONCE]],
+    [
+      "the same, with the older Machines on their way",
+      { ...LAST_GOING, does: ["Rolling out"] },
+      [WAITS, GOES_ON, ENDS],
+    ],
     ["Scaling up alone", { does: ["Scaling up"] }, [WAITS, GOES_ON]],
     ["its Cluster Upgrading", { metadata: OWNED, clusterDoes: ["Upgrading"] }, [WAITS, GOES_ON, UPGRADE]],
     ["its Cluster that does another thing", { metadata: OWNED, clusterDoes: ["Rolling out"] }, [WAITS, GOES_ON]],
@@ -396,15 +410,23 @@ describe("what Pause rollouts says (SPEC-0019, What the confirmation says)", () 
   it.each<[says: string, what: string, surge: number | string, Sets]>([
     [ENDS, "with the current one alone", 0, [setOf("2", 2), setOf("1", 0)]],
     [ENDS, "with none that asks for any, between two steps", 0, [setOf("2", 0), setOf("1", 0)]],
-    [HALFWAY, "with an older one alone", 0, [setOf("2", 0), setOf("1", 2)]],
-    [ENDS, "with the current one at the number", 2, [setOf("2", 3), setOf("1", 2)]],
-    [ENDS, "with the current one that comes to it, the largest", 1, [setOf("2", 2), setOf("1", 1)]],
+    [BEFORE_FIRST, "with an older one alone", 0, [setOf("2", 0), setOf("1", 2)]],
+    [BEFORE_FIRST, "with two older ones alone", 1, [setOf("2", 0), setOf("1", 1), setOf("0", 3)]],
+    [BEFORE_FIRST, "with no current one yet", 1, [setOf("1", 3)]],
+    [HALFWAY, "with no MachineSet that was found", 1, []],
+    [ENDS_ONCE, "with the current one at the number", 2, [setOf("2", 3), setOf("1", 2)]],
+    [ENDS_ONCE, "with the current one that comes to it, the largest", 1, [setOf("2", 2), setOf("1", 1)]],
     [HALFWAY, "with an older one that grows, the largest", 1, [setOf("2", 1), setOf("1", 2)]],
     [HALFWAY, "with the current one that passes it", 2, [setOf("2", 3), setOf("1", 1)]],
-    [ENDS, "with the current one that goes down to it", 1, [setOf("2", 4), setOf("1", 1)]],
-    [ENDS, "with the current one that grows, the newer of two as large", "34%", [setOf("1", 2), setOf("2", 2, LATER)]],
+    [ENDS_ONCE, "with the current one that goes down to it", 1, [setOf("2", 4), setOf("1", 1)]],
+    [
+      ENDS_ONCE,
+      "with the current one that grows, the newer of two as large",
+      "34%",
+      [setOf("1", 2), setOf("2", 2, LATER)],
+    ],
     [HALFWAY, "with an older one that grows, the newer of the two", "34%", [setOf("1", 2, LATER), setOf("2", 2)]],
-    [ENDS, "with an older one that shrinks, the older of the two", 1, [setOf("2", 3, LATER), setOf("1", 3)]],
+    [ENDS_ONCE, "with an older one that shrinks, the older of the two", 1, [setOf("2", 3, LATER), setOf("1", 3)]],
     [HALFWAY, "with the current one that shrinks, the older of the two", 1, [setOf("2", 3), setOf("1", 3, LATER)]],
   ])("%s, %s", (line, _what, maxSurge, sets) => {
     const spec = { rollout: { strategy: { type: "RollingUpdate", rollingUpdate: { maxSurge } } } };
@@ -448,6 +470,9 @@ describe("what Pause rollouts says (SPEC-0019, What the confirmation says)", () 
     expect(says(HALF)).toBe(waits);
     // What a rollout to that version still lacks comes during the pause, once the current MachineSet asks for it all.
     expect(says(LAST)).toBe(version !== "v1.37.0");
+    expect(says(LAST_GOING)).toBe(version !== "v1.37.0");
+    // And none of it while the number is still that of the older one.
+    expect(says({ revision: "2", sets: OLDER_ALONE })).toBe(waits);
     expect(says({ ...LAST, spec: { ...given.spec, ...DELETE_ALONE } })).toBe(version !== "v1.37.0");
     // But for a pause of the whole, which stops that too.
     expect(says({ ...LAST, does: ["Paused"] })).toBe(waits);
@@ -501,6 +526,81 @@ describe("what Resume rollouts says (SPEC-0019, What the confirmation says)", ()
 
   it("says nothing of a rollout or of an upgrade, which are of a Pause", () => {
     expect(resumeSays({ metadata: OWNED, does: ["Rolling out"], clusterDoes: ["Upgrading"] })).toEqual([ALL]);
+  });
+});
+
+describe("what holds back the new Machines that a Resume asks for (SPEC-0018, F12)", () => {
+  const planeOf = (version: string, does: readonly string[] = []) =>
+    ({
+      object: {
+        kind: "KubeadmControlPlane",
+        spec: { version },
+        status: { versions: [{ version, replicas: 1 }] },
+      },
+      status: statusOf(does),
+    }) as unknown as ReadControlPlane;
+  const UPGRADING = planeOf("v1.37.0", ["Upgrading"]);
+  const HOLDS = "The control plane is upgrading: new Machines can wait until it is done.";
+  const STARTS = "Its rollout starts at once: 1 of its 3 Machines is up to date.";
+  const SOME = { replicas: 3, upToDateReplicas: 1 };
+
+  // The topology of its Cluster asks for v1.37.0.
+  it.each<[string, ReadControlPlane, version: string, string[]]>([
+    ["is upgrading", UPGRADING, "v1.37.0", [HOLDS]],
+    [
+      "waits for its upgrade",
+      planeOf("v1.36.4"),
+      "v1.36.4",
+      ["The control plane waits for its upgrade to v1.37.0: new Machines can wait until it is done."],
+    ],
+    [
+      "is past the version of the template",
+      planeOf("v1.37.0"),
+      "v1.36.4",
+      ["It is at v1.36.4 and the control plane at v1.37.0: new Machines can wait until they are the same."],
+    ],
+    ["holds nothing back", planeOf("v1.37.0"), "v1.37.0", []],
+  ])("is said after the rollout that starts, with a control plane that %s", (_what, controlPlane, version, lines) => {
+    const given = { controlPlane, counters: SOME, spec: { template: { spec: { version } } } };
+
+    expect(resumeSays(given)).toEqual([STARTS, ...lines]);
+    // Of no Pause, which asks for none.
+    expect(pauseSays(given)).toEqual([WAITS, GOES_ON]);
+  });
+
+  it("is said where a rollout may start, and not where none is needed, or the whole is paused", () => {
+    expect(resumeSays({ controlPlane: UPGRADING, counters: {} })).toEqual([NOT_KNOWN, HOLDS]);
+    expect(
+      resumeSays({
+        controlPlane: UPGRADING,
+        spec: { rollout: { after: DELETED } },
+        sets: [setOf("1", 3, { created: CREATED })],
+      }),
+    ).toEqual([DATE_PASSED, HOLDS]);
+    expect(resumeSays({ controlPlane: UPGRADING })).toEqual([ALL]);
+    expect(resumeSays({ controlPlane: UPGRADING, counters: SOME, does: ["Paused"] })).toEqual([WHOLE]);
+  });
+
+  it("is said under OnDelete of a higher number that waited, and of no other", () => {
+    const asks = (replicas: number, does: readonly string[] = []) =>
+      resumeSays({
+        controlPlane: UPGRADING,
+        spec: { ...DELETE_ALONE, replicas },
+        revision: "2",
+        sets: TWO,
+        counters: SOME,
+        does,
+      });
+
+    expect(asks(5)).toEqual(["It asks for 5 Machines and has 3: the scaling starts at once.", HOLDS, ON_DELETE]);
+    expect(asks(2)).toEqual(["It asks for 2 Machines and has 3: the scaling starts at once.", ON_DELETE]);
+    expect(asks(3)).toEqual([ON_DELETE]);
+    expect(asks(5, ["Paused"])).toEqual([ON_DELETE, WHOLE]);
+  });
+
+  it("is not said where the control plane or the Cluster was not read", () => {
+    expect(resumeSays({ counters: SOME })).toEqual([STARTS]);
+    expect(resumeSays({ counters: SOME, controlPlane: UPGRADING, cluster: "not-read" })).toEqual([STARTS]);
   });
 });
 
@@ -775,8 +875,10 @@ describe("the pause of the rollouts on every set of the fixtures", () => {
     expect(sayingOf(GOES_ON)).toHaveLength(found.length - 6);
     expect(sayingOf(GOES_ON_DELETE)).toEqual(["rollout-states-on-delete", "topology-states-md-1-jd5hr"]);
     expect(sayingOf(HALFWAY)).toEqual(["rolling-out-md-0-t96dp"]);
-    // Whose current MachineSet asks for all its Machines.
-    expect(sayingOf(ENDS)).toEqual(["machine-states-md-0-h6t4w", "topology-states-md-0-rz8kw"]);
+    expect(sayingOf(BEFORE_FIRST)).toEqual([]);
+    // Whose current MachineSet asks for all its Machines, that of the second beside an older one that asks for some.
+    expect(sayingOf(ENDS)).toEqual(["machine-states-md-0-h6t4w"]);
+    expect(sayingOf(ENDS_ONCE)).toEqual(["topology-states-md-0-rz8kw"]);
     expect(sayingOf(ON_DELETE)).toEqual(["rollout-states-on-delete", "topology-states-md-1-jd5hr"]);
     expect(sayingOf(WHOLE)).toEqual(["kamaji-paused-md-0", "paused-md-0-vzf8f"]);
     expect(sayingOf(UPGRADE)).toEqual([

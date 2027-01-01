@@ -337,7 +337,7 @@ function rolloutSection(
       now + ahead,
     ),
     rollouts: rolloutsRowOf(deployment, status, sets),
-    pausing: rolloutsPauseOf(deployment, { status, clusterStatus, sets, now: now + ahead }, cluster),
+    pausing: rolloutsPauseOf(deployment, { status, clusterStatus, controlPlane, sets, now: now + ahead }, cluster),
     revision: revisionOf(deployment) || undefined,
     sets: setsOf(input, sets),
   };

@@ -44,6 +44,7 @@ const CORE = "cluster.x-k8s.io";
 const CLUSTER = `${CORE}/Cluster`;
 const MACHINE = `${CORE}/Machine`;
 const MACHINE_SET = `${CORE}/MachineSet`;
+const CONTROL_PLANE = `controlplane.${CORE}/KubeadmControlPlane`;
 const REVISION = "machinedeployment.clusters.x-k8s.io/revision";
 const MAX_REPLICAS = "machinedeployment.clusters.x-k8s.io/max-replicas";
 const FORBIDDEN = { refused: true, message: 'forbidden: User "reader" cannot list the resource' };
@@ -762,6 +763,36 @@ describe("Rollout: the instant, the pause and the revision (P9)", () => {
       "It asks for 1 Machine and has 2: the scaling starts at once.",
       "Its strategy is OnDelete: a Machine is replaced only when somebody deletes it.",
     ]);
+  });
+
+  it("gives a Resume what of the control plane holds back the new Machines, as Restart rollout has it (SPEC-0018, F12)", () => {
+    // The version of its own template stays v1.37.0.
+    const resumes = (asked: string, reported: string, options?: Options) =>
+      rolloutsPlanOf(
+        "resume",
+        onPage(PAUSED_ROLLOUTS, {
+          change: (_deployment, objects) => {
+            const plane = named(objects, "KubeadmControlPlane");
+
+            plane.spec.version = asked;
+            plane.status.versions = [{ version: reported, replicas: 1 }];
+          },
+          ...options,
+        }).rollout.pausing,
+      ).then;
+    const STARTS = "Its rollout starts at once: 0 of its 1 Machine is up to date.";
+
+    expect(resumes("v1.37.0", "v1.37.0")).toEqual([STARTS]);
+    expect(resumes("v1.38.0", "v1.37.0")).toEqual([
+      STARTS,
+      "The control plane is upgrading: new Machines can wait until it is done.",
+    ]);
+    expect(resumes("v1.38.0", "v1.38.0")).toEqual([
+      STARTS,
+      "It is at v1.37.0 and the control plane at v1.38.0: new Machines can wait until they are the same.",
+    ]);
+    // A view that could not read it says nothing of it.
+    expect(resumes("v1.38.0", "v1.38.0", { failures: { [CONTROL_PLANE]: [FORBIDDEN] } })).toEqual([STARTS]);
   });
 
   it("offers a Pause or a Resume by the field, with what the model says of the object and of its Cluster (SPEC-0019, P7)", () => {

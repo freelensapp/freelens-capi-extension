@@ -518,6 +518,21 @@ describe("the facts of the confirmation (P7)", () => {
       { olderSetGrows: true, controlPlane: OLDER_VERSION },
     ],
     ["an older one whose version passes", "v1.38.0", "", [setOf("1", 1)], { olderSetGrows: true }],
+    // The resume alone brings none then.
+    [
+      "an older one, its version refused and that of the template the same",
+      "v1.36.4",
+      "",
+      [setOf("1", 1, "v1.36.4")],
+      { olderSetGrows: true, controlPlane: BEHIND },
+    ],
+    [
+      "an older one, its version refused and that of the template too",
+      "v1.38.0",
+      "2",
+      [setOf("2", 1, "v1.38.0"), setOf("1", 2, "v1.36.4")],
+      { olderSetGrows: true, controlPlane: { ...BEHIND, own: "v1.38.0" }, overItsNumber: 2 },
+    ],
     [
       "the older one, the larger of two",
       "v1.37.0",

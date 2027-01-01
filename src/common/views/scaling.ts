@@ -15,6 +15,7 @@ import {
   isDoing,
   newMachineHoldOf,
   topologyFactsOf,
+  versionHoldOf,
   writeTargetOf,
 } from "./action-facts";
 import { countIn } from "./cluster-cells";
@@ -443,8 +444,11 @@ function pausedHoldOf(
 
   if (typeof hold !== "object" || hold.state !== "versions") return hold;
   if (maker === undefined) return undefined;
-  // That of the current one ends when the two versions are the same, and that of an older one at the resume.
-  return isCurrent(maker, object) ? hold : { ...hold, state: "older-version" };
+  // That of the current one ends when the two versions are the same, and that of an older one at the resume, but where a
+  // check refuses the version of the template too: the resume alone brings none then.
+  return isCurrent(maker, object)
+    ? hold
+    : (versionHoldOf(cluster, controlPlane, object) ?? { ...hold, state: "older-version" });
 }
 
 /** Who else writes the number, the topology first, and `last`, the last manager of the field that is written (G3). */
