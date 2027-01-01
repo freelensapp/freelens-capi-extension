@@ -74,6 +74,7 @@ export {
   KCP_CLEANUP_HOOK,
   managesEtcd,
   memberRemovalOf,
+  notReadyForAnother,
   PRE_DRAIN_HOOK,
   PRE_TERMINATE_HOOK,
 } from "./control-plane";

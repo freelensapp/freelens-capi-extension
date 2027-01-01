@@ -113,7 +113,21 @@ is `controlplane/kubeadm/reconcilers/kubeadmcontrolplane/`. What follows
   controller before anything else (`:225-227`). Measured: the DELETE is accepted
   and waits, and on resume it goes on by itself.
 - **F5.** A MachineSet makes a new Machine when it has fewer than its number,
-  those being deleted included, so only once the old one is gone, and none with
+  those being deleted included, so only once the old one is gone, and others that
+  are being deleted with it. For one too many it takes those first, and deletes
+  no other (`reconcilers/machineset/machineset_controller.go:727`;
+  `machineset_deletion_order.go:48-57`): so whether it makes one in the place of
+  a Machine is told by those that stay. An older one makes none all the same where
+  the rollout, under `RollingUpdate`, takes one off its number meanwhile. That can
+  take what the MachineSets ask for past the Machines that it keeps available and
+  the new ones that are not available yet, and those that it took before count until
+  they are gone. So while some of them still go, with a surge and a `maxUnavailable`
+  that are 2 or more together, the last ones that stay are to go as well
+  (`machinedeployment_rollout_rollingupdate.go:369-508,594-754`). Elsewhere too it
+  makes its own only if the rollout does not take that number first, as when a new
+  Machine comes to be available while the old one still goes. With `spec.paused` only
+  the last step does, once the current MachineSet asks for all of them and has them
+  available (`machinedeployment_sync.go:137-146`). It makes none with
   `cluster.x-k8s.io/disable-machine-create` "true", which an old MachineSet has
   under `OnDelete`: the current MachineSet then makes it, from the new template
   (`reconcilers/machinedeployment/mdutil/rollout_planner.go:73-84`;
@@ -129,7 +143,9 @@ is `controlplane/kubeadm/reconcilers/kubeadmcontrolplane/`. What follows
   resume (`machinedeployment_controller.go:189-191,355-357`;
   `machinedeployment_sync.go:44-86,119-146`). Nor does it give any once the
   current one asks for all that it wants, as at the end of a rollout with a surge
-  (`mdutil/util.go:650-651`). And under `RollingUpdate` it takes a number off an
+  (`mdutil/util.go:650-651`): that one then makes what it lacks, and nothing more,
+  once its own checks let it and its own Machines that are being deleted are gone. No
+  pause but its own holds it then. And under `RollingUpdate` it takes a number off an
   older MachineSet only as the new Machines come to be available, so with new ones
   that are not the number can stay where it is
   (`machinedeployment_rollout_rollingupdate.go:440-448`); under `OnDelete` it goes
@@ -173,7 +189,12 @@ is `controlplane/kubeadm/reconcilers/kubeadmcontrolplane/`. What follows
 - **F12.** While one is being deleted the control plane neither scales nor
   remediates (`kcp/preflight.go:100-111`; `kcp/remediation.go:249-261`), nor
   while its topology asks for a version that it has not got yet (SPEC-0018, F11;
-  `kcp/remediation.go:168-201`).
+  `kcp/remediation.go:168-201`). Before it makes a new one each of the others has
+  to have its Node, its API server, controller manager and scheduler Pods healthy,
+  and its etcd Pod and member too where it manages etcd
+  (`kcp/preflight.go:122-148,155-207`). In the place of one that it remediated it
+  asks for one alone with healthy Pods, and for the quorum
+  (`kcp/scale.go:101-109`; `kcp/preflight.go:214-246`).
 
 ### The three marks
 
@@ -405,6 +426,7 @@ form takes that line, with the button off.
 | Force remediation, by its owner                       | A MachinePool, another control plane or nobody owns it                                 | "Its <kind> does not remediate its Machines.", or "Nothing owns this Machine, so nothing remediates it."                                                                                                                                                                                |
 | Force remediation, by its owner                       | It is the only Machine of an initialized KubeadmControlPlane                           | "It is the only Machine of its control plane, which cannot replace it."                                                                                                                                                                                                                 |
 | Force remediation, by its owner                       | Its MachineSet is not the current one (SPEC-0009, P9)                                  | "Its MachineDeployment is replacing it already, or will when its rollouts are resumed."                                                                                                                                                                                                 |
+| Force remediation, by its owner                       | The same, and the strategy of its MachineDeployment is `OnDelete`                      | "Its MachineSet is not the current one, and remediates none. The strategy of its MachineDeployment is OnDelete: a Machine is replaced only when somebody deletes it."                                                                                                                   |
 | Force remediation, by its owner (F16)                 | `etcd` or `components`, proven                                                         | "Its control plane would refuse: ", then the words of Delete from "etcd" or "no other" on                                                                                                                                                                                               |
 | Mark to go first                                      | No controller owns it                                                                  | "Nothing scales it down."                                                                                                                                                                                                                                                               |
 
@@ -442,47 +464,57 @@ there only while its case holds.
 holds, by the rule that tells the stages of a deletion (SPEC-0008, fact 9), the
 Machine itself counted as deleting; of the others, each.
 
-| Case                                                                                                        | Words                                                                                                                                                 |
-| ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| It has no Node                                                                                              | "Its machine goes away."                                                                                                                              |
-| Its Cluster or its control plane is deleting (F2)                                                           | "Its machine goes away, and its Pods are not moved first: its <kind> is being deleted."                                                               |
-| Its Cluster has no other active control plane Machine, and its control plane is not externally managed (F2) | "Its machine goes away. Its Pods are not moved first and its Node is not removed: the Cluster has no other control plane Machine."                    |
-| What this takes was not read                                                                                | "Its machine goes away. Whether its Pods are moved first is not known: <what> was not read."                                                          |
-| `exclude-node-draining` is set                                                                              | "Its Pods are not moved first: it is marked not to be drained. Its Node and its machine go away."                                                     |
-| None of these                                                                                               | "Its Pods are moved to other Nodes. Then its Node and its machine go away."                                                                           |
-| Its MachineSet has no more Machines than it wants                                                           | "Once it is gone, its MachineSet makes a new one."                                                                                                    |
-| The same, a MachineSet that makes none (F5)                                                                 | "Once it is gone, a new one is made from the new template of its MachineDeployment."                                                                  |
-| Its MachineSet, or its KubeadmControlPlane, has more Machines than it wants                                 | "No new one is made: its <kind> has more Machines than it wants."                                                                                     |
-| The current MachineSet of the MachineDeployment that would make it asks for all that it wants already (F5)  | "No new one is made: its MachineDeployment has more Machines than it wants."                                                                          |
-| A KubeadmControlPlane                                                                                       | "Its etcd member is removed.", when etcd is managed; "Once it is gone, its control plane makes a new one. Until then it has one member less."         |
-| Another control plane; a MachinePool                                                                        | "Its <kind> decides whether a new one is made.", "Its infrastructure provider decides whether a new one is made. The MachinePool still asks for <n>." |
-| The owner is deleting, or nobody owns it                                                                    | "No new one is made.", with ": nothing owns this Machine." in the second case                                                                         |
-| The owner was not read                                                                                      | "Its <kind> was not read, so whether a new one is made is not known."                                                                                 |
+| Case                                                                                                             | Words                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| It has no Node                                                                                                   | "Its machine goes away."                                                                                                                              |
+| Its Cluster or its control plane is deleting (F2)                                                                | "Its machine goes away, and its Pods are not moved first: its <kind> is being deleted."                                                               |
+| Its Cluster has no other active control plane Machine, and its control plane is not externally managed (F2)      | "Its machine goes away. Its Pods are not moved first and its Node is not removed: the Cluster has no other control plane Machine."                    |
+| What this takes was not read                                                                                     | "Its machine goes away. Whether its Pods are moved first is not known: <what> was not read."                                                          |
+| `exclude-node-draining` is set                                                                                   | "Its Pods are not moved first: it is marked not to be drained. Its Node and its machine go away."                                                     |
+| None of these                                                                                                    | "Its Pods are moved to other Nodes. Then its Node and its machine go away."                                                                           |
+| Its MachineSet has no more Machines that stay than it wants (F5)                                                 | "Once it is gone, its MachineSet makes a new one."                                                                                                    |
+| The same, an older MachineSet whose rollout goes on (F5)                                                         | "Once it is gone, its MachineSet makes a new one, unless the rollout goes on first."                                                                  |
+| The same, a MachineSet that makes none (F5)                                                                      | "Once it is gone, a new one is made from the new template of its MachineDeployment."                                                                  |
+| Its MachineSet, or its KubeadmControlPlane, has more Machines that stay than it wants                            | "No new one is made: its <kind> has more Machines than it wants."                                                                                     |
+| The rollout takes one off the number of its older MachineSet meanwhile (F5)                                      | "No new one is made: the rollout was to remove a Machine of its MachineSet anyway."                                                                   |
+| The current MachineSet of the MachineDeployment that would make it asks for all that it wants, and has them (F5) | "No new one is made: its MachineDeployment has more Machines than it wants."                                                                          |
+| A KubeadmControlPlane                                                                                            | "Its etcd member is removed.", when etcd is managed; "Once it is gone, its control plane makes a new one. Until then it has one member less."         |
+| Another control plane; a MachinePool                                                                             | "Its <kind> decides whether a new one is made.", "Its infrastructure provider decides whether a new one is made. The MachinePool still asks for <n>." |
+| The owner is deleting, or nobody owns it                                                                         | "No new one is made.", with ": nothing owns this Machine." in the second case                                                                         |
+| The owner was not read                                                                                           | "Its <kind> was not read, so whether a new one is made is not known."                                                                                 |
 
 **Delete, what can hold it.**
 
-| Case                                                                     | Words                                                                                                               |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| It is drained, with no limit                                             | "Moving the Pods has no limit of time: one that may not be moved holds it."                                         |
-| It is drained, with a limit, and its volumes are waited for next (F3)    | "After <10m> it stops waiting for the Pods."                                                                        |
-| The same, and they are not                                               | "After <10m> it stops waiting for the Pods, and goes on."                                                           |
-| Its volumes are waited for, and it is not drained, or with a limit (F3)  | "The volumes of its Node have to be detached first, with no limit of time: a Pod that stays keeps its own."         |
-| The same, with a limit for the volumes                                   | "The volumes of its Node have to be detached first: it waits for <5m> at most."                                     |
-| Workload cluster unreachable (SPEC-0003, P25), with no limit of time     | "The workload cluster does not answer: the deletion can wait for as long as that lasts."                            |
-| The same, and each wait that there is has a limit                        | "The workload cluster does not answer: the deletion can wait well past these limits, then it goes on by itself."    |
-| Hooks but `kcp-cleanup`; one before the drain only if waited for (F2)    | "It waits until somebody takes off: <keys>."                                                                        |
-| Paused, the Machine or its Cluster                                       | "It is paused, by itself or with its Cluster: nothing moves until the pause ends."                                  |
-| Its KubeadmControlPlane alone is paused                                  | "Its control plane is paused: the deletion stops halfway, with the Pods already moved, until the pause ends."       |
-| Its MachineSet alone is paused                                           | "Its MachineSet is paused: no new one is made until the pause ends."                                                |
-| Its MachineDeployment makes the new one (F5), and is paused as a whole   | "Its MachineDeployment is paused: no new one is made until the pause ends."                                         |
-| The same, and its rollouts alone are paused                              | "The rollouts of its MachineDeployment are paused: no new one is made until they are resumed."                      |
-| The same, by a rollout whose new Machines are not all available (F5)     | "The new Machines of its MachineDeployment are not all available: the new one can wait until they are."             |
-| The control plane is Provisioning or Upgrading, and a MachineSet owns it | "The control plane is <upgrading>: the new one can wait until it is done."                                          |
-| In its place, while the control plane waits for an upgrade (F5)          | "The control plane waits for its upgrade to <version>: the new one can wait until it is done."                      |
-| With neither, while the versions of the two do not go together (F5)      | "Its <kind> is at <version> and the control plane at <version>: the new one can wait until they are the same."      |
-| A KubeadmControlPlane makes the new one, and waits for an upgrade (F12)  | "Its control plane waits for its upgrade to <version>: no new one is made until that begins."                       |
-| `etcd` or `components`, not proven                                       | "Its control plane may refuse to let it go, with its Pods already moved: whether <names> are healthy is not known." |
-| A KubeadmControlPlane owns it, and Force remediation is on               | "Force remediation is safer here: the control plane checks its etcd before the Pods are moved, not after."          |
+| Case                                                                                                   | Words                                                                                                               |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| It is drained, with no limit                                                                           | "Moving the Pods has no limit of time: one that may not be moved holds it."                                         |
+| It is drained, with a limit, and its volumes are waited for next (F3)                                  | "After <10m> it stops waiting for the Pods."                                                                        |
+| The same, and they are not                                                                             | "After <10m> it stops waiting for the Pods, and goes on."                                                           |
+| Its volumes are waited for, and it is not drained, or with a limit (F3)                                | "The volumes of its Node have to be detached first, with no limit of time: a Pod that stays keeps its own."         |
+| The same, with a limit for the volumes                                                                 | "The volumes of its Node have to be detached first: it waits for <5m> at most."                                     |
+| Workload cluster unreachable (SPEC-0003, P25), with no limit of time                                   | "The workload cluster does not answer: the deletion can wait for as long as that lasts."                            |
+| The same, and each wait that there is has a limit                                                      | "The workload cluster does not answer: the deletion can wait well past these limits, then it goes on by itself."    |
+| Hooks but `kcp-cleanup`; one before the drain only if waited for (F2)                                  | "It waits until somebody takes off: <keys>."                                                                        |
+| Paused, the Machine or its Cluster                                                                     | "It is paused, by itself or with its Cluster: nothing moves until the pause ends."                                  |
+| Its KubeadmControlPlane alone is paused                                                                | "Its control plane is paused: the deletion stops halfway, with the Pods already moved, until the pause ends."       |
+| Its MachineSet alone is paused                                                                         | "Its MachineSet is paused: no new one is made until the pause ends."                                                |
+| Its MachineDeployment makes the new one (F5), and is paused as a whole                                 | "Its MachineDeployment is paused: no new one is made until the pause ends."                                         |
+| The same, and its rollouts alone are paused                                                            | "The rollouts of its MachineDeployment are paused: no new one is made until they are resumed."                      |
+| The same, and its current MachineSet alone is paused                                                   | "The current MachineSet of its MachineDeployment is paused: no new one is made until the pause ends."               |
+| Its MachineSet has more than it wants with those being deleted (F5)                                    | "Other Machines of its MachineSet are being deleted already: the new one can wait until they are gone too."         |
+| The current MachineSet has the whole number to make, and as many as that with those being deleted (F5) | "Other Machines of its MachineDeployment are being deleted already: the new one can wait until they are gone too."  |
+| Its MachineDeployment makes the new one, by a rollout that waits for its new Machines (F5)             | "The new Machines of its MachineDeployment are not all available: the new one can wait until they are."             |
+| The control plane is Provisioning or Upgrading, and a MachineSet owns it                               | "The control plane is <upgrading>: the new one can wait until it is done."                                          |
+| In its place, while the control plane waits for an upgrade (F5)                                        | "The control plane waits for its upgrade to <version>: the new one can wait until it is done."                      |
+| With neither, while the versions of the two do not go together (F5)                                    | "Its <kind> is at <version> and the control plane at <version>: the new one can wait until they are the same."      |
+| A KubeadmControlPlane makes the new one, and waits for an upgrade (F12)                                | "Its control plane waits for its upgrade to <version>: no new one is made until that begins."                       |
+| The same, and another of its Machines is not healthy, or not known to be (F12)                         | "Its control plane makes a new one only once its other Machines are healthy. Not healthy, or not known: <names>."   |
+| `etcd` or `components`, not proven                                                                     | "Its control plane may refuse to let it go, with its Pods already moved: whether <names> are healthy is not known." |
+| A KubeadmControlPlane owns it, and Force remediation is on                                             | "Force remediation is safer here: the control plane checks its etcd before the Pods are moved, not after."          |
+
+Where the current MachineSet makes the new one and has the whole number to make (F5),
+the pauses of its MachineDeployment and of the older MachineSet have no line: that one
+waits for none of them.
 
 The two waits are those for the Pods and for the volumes. With a workload cluster
 that does not answer there is no limit of time where one of them has none, and,
@@ -498,14 +530,14 @@ has not got yet.
 **The marks.** "What is not undone" is there for Force remediation alone: "Until
 the deletion begins you can withdraw it. After that it cannot be stopped."
 
-| Action                    | What happens then                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | What can hold it, or what else                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Mark to go first          | "Nothing is deleted now. When its <MachineSet> scales down, this Machine goes first." For a MachinePool or another control plane: "Its <kind> may follow the mark, and need not." While its KubeadmControlPlane is Upgrading, Rolling out or Scaling down, in place of all this and with the name to type: "Its control plane is removing Machines now: its next step can delete this one, up to date or not."                                                                                                             | In a MachineDeployment: "Its MachineDeployment can take a Machine of an older MachineSet before it." A KubeadmControlPlane: "A rollout takes it first too."                                                                                                                                                                                                                                                                                                             |
-| Unmark as first to go     | "When its <MachineSet> scales down, it goes by the usual order."                                                                                                                                                                                                                                                                                                                                                                                                                                                           | The case below                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Force remediation         | "The health check <name> declares it unhealthy, and its <MachineSet> deletes it, as with Delete: its Pods are moved first, and a new one is made." For a KubeadmControlPlane, first: "Its control plane checks that it can do without it. If it cannot, nothing is deleted, and the details say why." Always: "From then on it counts as not ready and not available, until it is deleted or you withdraw this." With a `templateRef`: "The health check <name> asks an external controller to repair it, in its own way." | "It can wait behind other remediations: the details say so." Each cause of the row Held back of the check (SPEC-0013, P5), in its words: the check is paused, the workload cluster cannot be reached, and the others. At 0 more allowed, and it healthy: "With this one too many Machines are unhealthy: <name> then starts no remediation at all, this one included, until fewer are." The lines on the waits, the hooks, the pauses and the not proven, as for Delete |
-| Withdraw the remediation  | "The health check judges it again. A Machine that is healthy stays."                                                                                                                                                                                                                                                                                                                                                                                                                                                       | The case below                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Skip remediation          | "Its health checks leave it out: it is not replaced when it turns unhealthy. It can still go by a scale down, a rollout or a deletion." With none that watches it: "No health check watches it now. The mark counts if one does later."                                                                                                                                                                                                                                                                                    | While it is Remediating: "A remediation has begun already, and goes on."                                                                                                                                                                                                                                                                                                                                                                                                |
-| Stop skipping remediation | "Its health checks look at it again, and can replace it at once if it is unhealthy."                                                                                                                                                                                                                                                                                                                                                                                                                                       | The case below                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Action                    | What happens then                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | What can hold it, or what else                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mark to go first          | "Nothing is deleted now. When its <MachineSet> scales down, this Machine goes first." For a MachinePool or another control plane: "Its <kind> may follow the mark, and need not." While its KubeadmControlPlane is Upgrading, Rolling out or Scaling down, in place of all this and with the name to type: "Its control plane is removing Machines now: its next step can delete this one, up to date or not."                                                                                                             | In a MachineDeployment: "Its MachineDeployment can take a Machine of an older MachineSet before it." A KubeadmControlPlane: "A rollout takes it first too."                                                                                                                                                                                                                                                                                                                                                                                       |
+| Unmark as first to go     | "When its <MachineSet> scales down, it goes by the usual order."                                                                                                                                                                                                                                                                                                                                                                                                                                                           | The case below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Force remediation         | "The health check <name> declares it unhealthy, and its <MachineSet> deletes it, as with Delete: its Pods are moved first, and a new one is made." For a KubeadmControlPlane, first: "Its control plane checks that it can do without it. If it cannot, nothing is deleted, and the details say why." Always: "From then on it counts as not ready and not available, until it is deleted or you withdraw this." With a `templateRef`: "The health check <name> asks an external controller to repair it, in its own way." | "It can wait behind other remediations: the details say so." Each cause of the row Held back of the check (SPEC-0013, P5), in its words: the check is paused, the workload cluster cannot be reached, and the others. At 0 more allowed, and it healthy: "With this one too many Machines are unhealthy: <name> then starts no remediation at all, this one included, until fewer are." The lines on the waits, the hooks, the pauses and the not proven, as for Delete; of a workload cluster that does not answer, always the one with no limit |
+| Withdraw the remediation  | "The health check judges it again. A Machine that is healthy stays."                                                                                                                                                                                                                                                                                                                                                                                                                                                       | The case below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Skip remediation          | "Its health checks leave it out: it is not replaced when it turns unhealthy. It can still go by a scale down, a rollout or a deletion." With none that watches it: "No health check watches it now. The mark counts if one does later."                                                                                                                                                                                                                                                                                    | While it is Remediating: "A remediation has begun already, and goes on."                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Stop skipping remediation | "Its health checks look at it again, and can replace it at once if it is unhealthy."                                                                                                                                                                                                                                                                                                                                                                                                                                       | The case below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 Force remediation also says, while its owner would make no new Machine and so
 deletes none (F16): "The control plane waits for its upgrade to <version>: its
@@ -858,7 +890,8 @@ not by the maintainer:
   are healthy is not known.", "Its control plane is paused: it deletes nothing
   until the pause ends." and "Its MachineSet is paused: it deletes nothing until
   the pause ends." With one name the first reads "is healthy", as for Delete. Those
-  on what holds the new Machine back are false too (the last of these notes).
+  on what holds the new Machine back are false too, and that a deletion goes on by
+  itself with a workload cluster that does not answer (the last of these notes).
 - **Several health checks can watch a Machine.** The owner remediates for the
   first by name that has no `templateRef`, and each one that has it gives a line of
   its own. The reasons of the owner turn Force remediation off only when none of
@@ -1039,3 +1072,54 @@ did, at `v1.15.1` in Freelens 2.2.0:
   current MachineSet asks for all of them by then (F5): with 1 Machine to have, that is
   the whole of a rollout. The confirmation said there too that a new one is made. Read
   in the sources, and held by the unit cases.
+
+Corrected on 2027-01-01, by a decision of the implementation and not of the
+maintainer, after a reading of these words by somebody who had not written them, in
+the sources at both releases, which do the same:
+
+- **Whether a new one is made** was told by all the Machines of the MachineSet, those
+  being deleted included. So after a scale down, for as long as the Machine that went
+  was draining, the confirmation of the one that stays said that no new one is made:
+  one is, since the MachineSet has it as one of its number. It is told by those that
+  stay now, and a line of "What can hold it" says that the new one can wait for the
+  others (F5). In a rollout that is not so of every older MachineSet: where the rollout
+  takes one off its number meanwhile none is made, and the confirmation says that. Where
+  it depends on what the rollout does before the old one is gone, it says that one is
+  made unless the rollout goes on first.
+- **The last older Machine of a rollout** was said to have nothing in its place as soon
+  as the current MachineSet asks for all of them, also while that one has not made its
+  own yet, as when the control plane of a Cluster with no topology is upgraded together
+  with it: with 1 Machine to have, somebody was told that the only worker is one too
+  many. It is said now only once the current one has them (F5), and until then what
+  holds that one back is said instead, and that alone: its own Machines that are being
+  deleted, which had no line, and no pause of the MachineDeployment or of the older
+  MachineSet, for which it does not wait.
+- **The other members of a KubeadmControlPlane** that are not healthy keep it from
+  making a new one in the place of one that somebody deletes (F12), and nothing said
+  it, while the confirmations of the scaling and of the restart did. A line names them
+  now. It is not there for Force remediation, after which the control plane asks for
+  less. `notReadyForAnother` of the status model says which they are.
+- **An older Machine under `OnDelete`** was said to be on its way to be replaced, as
+  the reason why its remediation cannot be forced. Nothing replaces it by itself there,
+  and the reason says so.
+- **A pause of the current MachineSet**, where that one is to make the new Machine, had
+  no line, although the note on an older MachineSet above says that it counts.
+- **Force remediation with a workload cluster that does not answer** said, where each
+  wait has a limit, that the deletion then goes on by itself. It does not begin at all:
+  the health check needs that cluster before it judges any Machine
+  (`reconcilers/machinehealthcheck/machinehealthcheck_controller.go:262-274`).
+- **Not said**: that a KubeadmControlPlane makes no new member either while its
+  `CertificatesAvailable` is not True (`kcp/scale.go:111-119`), as after somebody
+  removed a Secret of its certificates. No confirmation of the extension says it.
+
+The words on the new Machine of an older MachineSet were then compared with a model of
+the two controllers, kept out of this repository, over the states in which a rollout
+comes to rest: all those with up to 5 Machines, also with its rollouts paused or the
+whole MachineDeployment; those with up to 4 after somebody also changed the number or
+deleted a Machine, once, and those with up to 3 after two such changes, also with one of
+the two MachineSets paused by itself. None says the contrary of what always happens
+there, but in a few states with a current MachineSet that is paused by itself. Where the
+rollout can take the number first, no state says that one is made without saying so; a
+few say so where it cannot. Where the words say that none is made and it depends on
+which of two Machines goes first, they take it that the one that was being deleted
+already does, but in a few states.

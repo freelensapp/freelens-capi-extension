@@ -112,8 +112,10 @@ export const MACHINE_ACTION_WORDS = {
   drained: "Its Pods are moved to other Nodes. Then its Node and its machine go away.",
   // And what takes its place.
   setMakesOne: "Once it is gone, its MachineSet makes a new one.",
+  setMakesOneOrRolls: "Once it is gone, its MachineSet makes a new one, unless the rollout goes on first.",
   deploymentMakesOne: "Once it is gone, a new one is made from the new template of its MachineDeployment.",
   surplus: (kind: string) => `No new one is made: its ${kind} has more Machines than it wants.`,
+  rolloutTakesIt: "No new one is made: the rollout was to remove a Machine of its MachineSet anyway.",
   etcdMemberRemoved: "Its etcd member is removed.",
   controlPlaneReplacing: "Its control plane is replacing its Machines, and can still make a new one.",
   controlPlaneMakesOne: "Once it is gone, its control plane makes a new one. Until then it has one member less.",
@@ -142,6 +144,10 @@ export const MACHINE_ACTION_WORDS = {
   // Of the MachineDeployment that makes the new one in the place of its MachineSet.
   deploymentPaused: "Its MachineDeployment is paused: no new one is made until the pause ends.",
   rolloutsPaused: "The rollouts of its MachineDeployment are paused: no new one is made until they are resumed.",
+  currentSetPaused:
+    "The current MachineSet of its MachineDeployment is paused: no new one is made until the pause ends.",
+  othersGoing: (kind: string) =>
+    `Other Machines of its ${kind} are being deleted already: the new one can wait until they are gone too.`,
   newNotAvailable:
     "The new Machines of its MachineDeployment are not all available: the new one can wait until they are.",
   controlPlaneHolds: (activity: string) => `The control plane is ${activity}: the new one can wait until it is done.`,
@@ -151,6 +157,8 @@ export const MACHINE_ACTION_WORDS = {
     `Its ${kind} is at ${own} and the control plane at ${plane}: the new one can wait until they are the same.`,
   kubeadmWaits: (version: string) =>
     `Its control plane waits for its upgrade to ${version}: no new one is made until that begins.`,
+  othersNotHealthy: (names: string) =>
+    `Its control plane makes a new one only once its other Machines are healthy. Not healthy, or not known: ${names}.`,
   mayRefuse: (names: string, count: number, isDrained: boolean) =>
     `Its control plane may refuse to let it go${isDrained ? ", with its Pods already moved" : ""}: whether ${names} ${count === 1 ? "is" : "are"} healthy is not known.`,
   notUndone: "A deletion cannot be stopped once it has begun.",
@@ -180,6 +188,9 @@ export const MACHINE_MARK_WORDS = {
   noOwnerRemediates: "Nothing owns this Machine, so nothing remediates it.",
   onlyMember: "It is the only Machine of its control plane, which cannot replace it.",
   replacedAlready: "Its MachineDeployment is replacing it already, or will when its rollouts are resumed.",
+  // In its place under OnDelete.
+  replacedOnDelete:
+    "Its MachineSet is not the current one, and remediates none. The strategy of its MachineDeployment is OnDelete: a Machine is replaced only when somebody deletes it.",
   wouldRefuse: (why: string) => `Its control plane would refuse: ${why}`,
   ownerGoing: (kind: string) => `Its ${kind} is being deleted, and all its Machines with it.`,
   nothingScales: "Nothing scales it down.",

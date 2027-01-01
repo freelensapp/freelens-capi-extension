@@ -884,8 +884,9 @@ whose one `broadcast` has no argument.
   of the request (SPEC-0026, P1 to P8, P11).
 - **The deletion of a Machine.** What a control plane loses with one of its
   Machines is an answer of the status model, `memberRemovalOf` of
-  `src/common/status/control-plane.ts`, and so is why it holds a deletion that
-  has begun, `heldByControlPlane`: no view counts members or a quorum by itself.
+  `src/common/status/control-plane.ts`, and so are why it holds a deletion that
+  has begun, `heldByControlPlane`, and for which of the others it makes no new one
+  yet, `notReadyForAnother`: no view counts members or a quorum by itself.
   `src/common/views/member-removal.ts` takes their input, the Cluster, its
   control plane and its control plane Machines, from the reads that the views of
   a Machine have already. Over them `src/common/views/machine-actions.ts`, pure,

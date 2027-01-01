@@ -3212,3 +3212,8 @@ second, and reads `src/common/parsers/` too.
   not look at them there, and gives the `ControlPlaneAvailable` of the Cluster as
   `True`
   (cluster-api-v1.15.1:core/reconcilers/cluster/cluster_controller_status.go:468-475).
+- Amended by SPEC-0021 on 2027-01-01: `index.ts` exports `notReadyForAnother` of
+  `src/common/status/control-plane.ts`, the Machines of a KubeadmControlPlane that
+  keep it from making a new one in the place of one that somebody deletes, by the
+  conditions that `memberRemovalOf` reads (SPEC-0021, F12). It is one more output
+  beside the result of `statusOf`: no health, activity, note, mark or tone changes.

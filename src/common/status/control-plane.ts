@@ -373,6 +373,25 @@ export function memberRemovalOf(machine: MachineObject, input: MemberInput): Mem
   };
 }
 
+/**
+ * The other Machines of a KubeadmControlPlane that keep it from making a new one in the place of a Machine that somebody
+ * deleted, by name: each that has no Node, or with a Pod, or a member of etcd where it manages that, which is not
+ * healthy or not known to be (SPEC-0021, F12). `owned` are all that it controls. For one that it remediated it asks for
+ * less, so none of this holds there.
+ */
+export function notReadyForAnother(
+  machine: MachineObject,
+  controlPlane: KubeObjectData,
+  owned: readonly MachineObject[],
+): readonly string[] {
+  const types = managesEtcd(controlPlane, owned) ? [...COMPONENT_PODS, ETCD_POD, ETCD_MEMBER] : COMPONENT_PODS;
+
+  return without(machine, owned)
+    .filter((other) => judged(other, types, true) !== "healthy")
+    .map((other) => other.metadata.name)
+    .sort();
+}
+
 function preTerminateHooksOf(machine: MachineObject): string[] {
   const annotations = readFields(fieldOf(readFields(machine.metadata), "annotations"));
 
