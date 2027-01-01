@@ -8,7 +8,7 @@
 // computed for it and of its Cluster as the view read it. `rollouts-item.tsx` draws them. The pause of a whole Cluster
 // is in `pause.ts`.
 
-import { holdLineOf, isDeleting, isDoing, newMachineHoldOf, writeTargetOf } from "./action-facts";
+import { holdLineOf, isDeleting, isDoing, newMachineHoldOf, versionHoldOf, writeTargetOf } from "./action-facts";
 import { lastManagerOf } from "./managed-fields";
 import { countOf, fieldsOf, labelOf, nameOf, namespaceOf, textOf } from "./objects";
 import { reportedVersions, TOPOLOGY_OWNED } from "./replica-cells";
@@ -84,6 +84,8 @@ export interface RolloutsFacts {
   readonly waiting: { readonly wanted: number; readonly has: number } | undefined;
   /** What holds back the new Machines of the template of now, which a Resume asks for (SPEC-0018, F12). */
   readonly hold: NewMachineHold | undefined;
+  /** What holds back those of the older MachineSet that gets the number back, where the pause stops before the first. */
+  readonly olderHold: HoldUnderPause | undefined;
   /** Who else writes the field (SPEC-0018, G3). */
   readonly manager: string | undefined;
 }
@@ -175,16 +177,73 @@ export function pausedScalingOf(deployment: KubeObjectData, sets?: PausedSets): 
     return undefined;
   if (typeof sets !== "object") return { grows: undefined, over: 0 };
 
-  const all = sets.map(({ set }) => set);
-  const active = activeOf(all);
+  const active = activeOf(sets.map(({ set }) => set));
 
   return {
-    grows:
-      active.length === 0
-        ? (all.find((set) => isCurrent(set, deployment)) ?? largestOf(all, "grows"))
-        : largestOf(active, "grows"),
+    grows: makerUnderPauseOf(deployment, sets),
     over: active.length > 1 ? Math.max(0, sumOf(active) - askedOf(deployment)) : 0,
   };
+}
+
+/** The MachineSet that makes the new Machines while the rollouts are paused; undefined where there is none to. */
+function makerUnderPauseOf(deployment: KubeObjectData, sets: PausedSets): KubeObjectData | undefined {
+  const all = typeof sets === "object" ? sets.map(({ set }) => set) : [];
+  const active = activeOf(all);
+
+  return active.length === 0
+    ? (all.find((set) => isCurrent(set, deployment)) ?? largestOf(all, "grows"))
+    : largestOf(active, "grows");
+}
+
+/** What holds back a new Machine while the rollouts are paused: a check that every one waits for, or an older version. */
+export type HoldUnderPause =
+  | NewMachineHold
+  /**
+   * `own` is the version of the older MachineSet that makes it, which a check refuses. `templateToo`: it refuses that of
+   * the template too, so that the resume alone brings none.
+   */
+  | {
+      readonly state: "older-version";
+      readonly own: string;
+      readonly plane: string;
+      readonly templateToo?: true;
+    };
+
+/**
+ * The same of a MachineDeployment: what holds back the MachineSet that makes the new ones, `maker`, since the checks look
+ * at the version and at the annotation of that one (core/reconcilers/machineset/machineset_preflight.go:48-132). Where it
+ * is not known, only what is the same for each.
+ */
+export function holdUnderPauseOf(
+  cluster: KubeObjectData | undefined,
+  controlPlane: ReadControlPlane | undefined,
+  deployment: KubeObjectData,
+  maker: KubeObjectData | undefined,
+): HoldUnderPause | undefined {
+  const hold = newMachineHoldOf(cluster, controlPlane, maker ?? deployment);
+
+  if (typeof hold !== "object" || hold.state !== "versions") return hold;
+  if (maker === undefined) return undefined;
+  // That of the current one ends when the two versions are the same. An older one keeps its own until the resume.
+  if (isCurrent(maker, deployment)) return hold;
+  return {
+    ...hold,
+    state: "older-version",
+    ...(versionHoldOf(cluster, controlPlane, deployment) === undefined ? {} : { templateToo: true }),
+  };
+}
+
+/** The line of it, in a confirmation of a scaling or of a pause. */
+export function holdUnderPauseLineOf(hold: HoldUnderPause, kind: string): string {
+  return isOlderVersion(hold)
+    ? SCALE_WORDS.olderVersionHolds(hold.own, hold.plane, hold.templateToo === true)
+    : holdLineOf(SCALE_WORDS, hold, kind);
+}
+
+export function isOlderVersion(
+  hold: HoldUnderPause | undefined,
+): hold is Extract<HoldUnderPause, { readonly state: "older-version" }> {
+  return typeof hold === "object" && hold.state === "older-version";
 }
 
 /** What some MachineSets ask for together. */
@@ -254,6 +313,7 @@ export function rolloutsPauseOf(
   const underPause = rolloutUnderPauseOf(deployment, sets);
   // A pause of the whole stops that too.
   const endsAnyway = !pausedWhole && (underPause === "ends" || underPause === "ends-once-available");
+  const clusterObject = typeof cluster === "object" ? cluster.object : undefined;
 
   return {
     state: "offered",
@@ -270,7 +330,11 @@ export function rolloutsPauseOf(
       pausedWhole,
       datePassed: isDatePassedOver(deployment, machinesOfSets(sets, deployment), now),
       waiting: waitingOf(deployment, status, sets),
-      hold: newMachineHoldOf(typeof cluster === "object" ? cluster.object : undefined, controlPlane, deployment),
+      hold: newMachineHoldOf(clusterObject, controlPlane, deployment),
+      olderHold:
+        underPause === "stops-before-the-first"
+          ? holdUnderPauseOf(clusterObject, controlPlane, deployment, makerUnderPauseOf(deployment, sets))
+          : undefined,
       manager: lastManagerOf(deployment, "paused"),
     },
   };
@@ -436,13 +500,21 @@ const UNDER_PAUSE_LINES: Readonly<Record<RolloutUnderPause, string>> = {
   ends: ROLLOUT_PAUSE_WORDS.endsAnyway,
 };
 
+/** What becomes of the rollout that is on, and what holds back the Machines that it then asks for. */
+function underPauseLines({ underPause, olderHold }: RolloutsFacts): readonly string[] {
+  return [
+    UNDER_PAUSE_LINES[underPause],
+    ...(olderHold === undefined ? [] : [holdUnderPauseLineOf(olderHold, "MachineDeployment")]),
+  ];
+}
+
 function pauseLines(facts: RolloutsFacts): readonly string[] {
   const held = heldLines(facts);
 
   return [
     ROLLOUT_PAUSE_WORDS.pauseWaits,
     ...(facts.pausedWhole ? [] : [facts.onDelete ? ROLLOUT_PAUSE_WORDS.restMayWait : ROLLOUT_PAUSE_WORDS.restGoesOn]),
-    ...(held.length === 0 && facts.rollingOut ? [UNDER_PAUSE_LINES[facts.underPause]] : held),
+    ...(held.length === 0 && facts.rollingOut ? underPauseLines(facts) : held),
     ...(facts.upgradeWaits ? [ROLLOUT_PAUSE_WORDS.upgradeWaits] : []),
   ];
 }

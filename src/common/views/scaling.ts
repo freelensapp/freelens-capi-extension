@@ -10,12 +10,10 @@ import {
   drainWords,
   fieldOfControlPlane,
   fieldOfEntry,
-  holdLineOf,
   isDeleting,
   isDoing,
   newMachineHoldOf,
   topologyFactsOf,
-  versionHoldOf,
   writeTargetOf,
 } from "./action-facts";
 import { countIn } from "./cluster-cells";
@@ -26,17 +24,23 @@ import { isKubeadmControlPlane } from "./references";
 import { AUTOSCALER_MAX, AUTOSCALER_MIN, MACHINE_DEPLOYMENT_WORKERS, MACHINE_POOL_WORKERS } from "./replica-cells";
 import { templateFieldsOf } from "./replica-sections";
 import { isCurrent } from "./revisions";
-import { heldScalingOf, pausedScalingOf } from "./rollout-pause";
+import {
+  heldScalingOf,
+  holdUnderPauseLineOf,
+  holdUnderPauseOf,
+  isOlderVersion,
+  pausedScalingOf,
+} from "./rollout-pause";
 import { targetOf } from "./upgrading";
 import { REPLICA_WORDS, SCALE_WORDS } from "./words";
 
 import type { KubeObjectData, ObjectStatus } from "../status/index";
-import type { FieldOfTopology, NewMachineHold, ReadControlPlane, TopologyFacts, TopologyPlace } from "./action-facts";
+import type { FieldOfTopology, ReadControlPlane, TopologyFacts, TopologyPlace } from "./action-facts";
 import type { CountedUnit } from "./cluster-cells";
 import type { ControlPlaneRow, MachineClusterInput } from "./context";
 import type { ResolvedReference } from "./references";
 import type { ReplicasSetBy } from "./replica-cells";
-import type { PausedSets } from "./rollout-pause";
+import type { HoldUnderPause, PausedSets } from "./rollout-pause";
 import type { FieldPatch, WriteTarget } from "./write-requests";
 
 /** The kinds of workers that have the button; a control plane has it by `controlPlaneScalingOf` (P1). */
@@ -81,12 +85,6 @@ export interface ScaledObject {
   readonly cluster: string | undefined;
 }
 
-/** What holds the new Machines of a scaling back: a check that every one waits for, or that of an older version. */
-export type ScalingHold =
-  | NewMachineHold
-  /** While its rollouts are paused: `own` is the version of the older MachineSet that makes them. */
-  | { readonly state: "older-version"; readonly own: string; readonly plane: string };
-
 /** What "What the confirmation says" reads, each as the model or the object gives it. */
 export interface ScaleFacts {
   readonly unit: CountedUnit;
@@ -103,7 +101,7 @@ export interface ScaleFacts {
   /** With its rollouts paused halfway: how many Machines it has over its number. */
   readonly overItsNumber?: number;
   /** What of the control plane holds new Machines back (F12), of a KubeadmControlPlane its own (F11). */
-  readonly controlPlane: ScalingHold | undefined;
+  readonly controlPlane: HoldUnderPause | undefined;
   /** Undefined and 0 are no limit (F14). */
   readonly nodeDrainSeconds: number | undefined;
   readonly deletionOrder: string;
@@ -414,7 +412,7 @@ function factsOf(
     controlPlane:
       underPause === undefined
         ? newMachineHoldOf(cluster, controlPlane, object)
-        : pausedHoldOf(cluster, controlPlane, object, underPause.grows),
+        : holdUnderPauseOf(cluster, controlPlane, object, underPause.grows),
     nodeDrainSeconds: templateFieldsOf(spec?.template).nodeDrainTimeoutSeconds,
     deletionOrder: textOf(fieldsOf(spec?.deletion)?.order) || DEFAULT_ORDER,
     bounds:
@@ -427,28 +425,6 @@ function factsOf(
           },
     ...writers,
   };
-}
-
-/**
- * What holds back the new Machines of a MachineDeployment whose rollouts are paused: what holds back the MachineSet that
- * makes them, `maker`, since the checks look at the version and at the annotation of that one
- * (core/reconcilers/machineset/machineset_preflight.go:48-132). Where it is not known, only what is the same for each.
- */
-function pausedHoldOf(
-  cluster: KubeObjectData | undefined,
-  controlPlane: ReadControlPlane | undefined,
-  object: KubeObjectData,
-  maker: KubeObjectData | undefined,
-): ScalingHold | undefined {
-  const hold = newMachineHoldOf(cluster, controlPlane, maker ?? object);
-
-  if (typeof hold !== "object" || hold.state !== "versions") return hold;
-  if (maker === undefined) return undefined;
-  // That of the current one ends when the two versions are the same, and that of an older one at the resume, but where a
-  // check refuses the version of the template too: the resume alone brings none then.
-  return isCurrent(maker, object)
-    ? hold
-    : (versionHoldOf(cluster, controlPlane, object) ?? { ...hold, state: "older-version" });
 }
 
 /** Who else writes the number, the topology first, and `last`, the last manager of the field that is written (G3). */
@@ -570,7 +546,7 @@ function thenOf(
   if (kind === "MachineDeployment" && facts.waitsForResume) lines.push(SCALE_WORDS.waitsForResume);
   if (controlPlane === "kubeadm") {
     if (more > 0) lines.push(SCALE_WORDS.kubeadmAdds(count, unit));
-    if (hold !== undefined) lines.push(scalingHoldLineOf(hold, kind));
+    if (hold !== undefined) lines.push(holdUnderPauseLineOf(hold, kind));
     if (more < 0) lines.push(SCALE_WORDS.kubeadmRemoves(count));
     // One that has 2 passes through no 2 on its way.
     if (more < 0 && to === 1) lines.push(count > 1 ? SCALE_WORDS.kubeadmToOne : SCALE_WORDS.kubeadmOneLeft);
@@ -591,7 +567,7 @@ function thenOf(
       if (facts.overItsNumber !== undefined) lines.push(overLineOf(facts.overItsNumber, facts.unit));
       lines.push(drainWords(facts.nodeDrainSeconds));
     }
-    if (hold !== undefined) lines.push(scalingHoldLineOf(hold, kind));
+    if (hold !== undefined) lines.push(holdUnderPauseLineOf(hold, kind));
   }
   // The rollout is that of a MachineDeployment alone.
   if (kind === "MachineDeployment" && more < 0 && facts.rollingOut) lines.push(SCALE_WORDS.underMaxUnavailable);
@@ -610,18 +586,6 @@ function thenOf(
     }
   }
   return [...lines, ...holdsOf(kind, facts)];
-}
-
-function isOlderVersion(
-  hold: ScalingHold | undefined,
-): hold is Extract<ScalingHold, { readonly state: "older-version" }> {
-  return typeof hold === "object" && hold.state === "older-version";
-}
-
-function scalingHoldLineOf(hold: ScalingHold, kind: string): string {
-  return isOlderVersion(hold)
-    ? SCALE_WORDS.olderVersionHolds(hold.own, hold.plane)
-    : holdLineOf(SCALE_WORDS, hold, kind);
 }
 
 function overLineOf(over: number, unit: CountedUnit): string {

@@ -141,7 +141,9 @@ Paths that begin with the name of a kind are under `core/reconcilers/`, and
   current one there, or past it. With one Machine that step is the whole rollout.
   While the current one asks for no Machine yet, as with a `maxSurge` of 0 until the
   first old Machine is gone, an older one gets the number back, and makes another
-  Machine of its template.
+  Machine of its template, unless a check refuses its version (SPEC-0018, F12), as
+  after an upgrade of the control plane: it makes none then, and nothing takes the
+  place of one that is going before the resume.
   `Paused` stays `False`; a scale down went on, and a change that asked for a
   rollout made no MachineSet (measured). Repairs go on only in the MachineSet whose
   revision is that of the MachineDeployment
@@ -319,22 +321,23 @@ is a line of "What happens then" that is said only while the field is there.
 
 **The rollouts of MachineDeployment md-0**
 
-| Action | Case                                                                     | Words                                                                                                                                                                                                 |
-| ------ | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Pause  | Always                                                                   | "A change of its template waits: no Machine is replaced for it. Scaling and deletions go on. Unhealthy Machines are replaced only until such a change waits: from then on none is, until the resume." |
-| Pause  | The same, under `OnDelete`                                               | "Scaling and deletions go on, but with Machines of an older template a new number may wait until the resume.", in the place of "Scaling and deletions go on." (F12)                                   |
-| Pause  | Rolling out                                                              | "The rollout stops halfway, with Machines of two kinds. Those of the old one are not repaired."                                                                                                       |
-| Pause  | The same, before its first new Machine (F12)                             | In its place: "The rollout stops before its first new Machine: one that is going is replaced by another of the older template. Those are not repaired."                                               |
-| Pause  | The same, at the last step (F12)                                         | In its place: "The rollout that is on still ends: a pause does not stop its last step, and the older Machines go."                                                                                    |
-| Pause  | The same, with an older MachineSet that still asks for a Machine         | In its place: "The rollout that is on still ends: a pause does not stop its last step, and the older Machines go once all the new ones are available. Until then those are not repaired."             |
-| Pause  | Its Cluster is Upgrading                                                 | "The upgrade of the Cluster waits for it."                                                                                                                                                            |
-| Resume | Not all its Machines are up to date                                      | "Its rollout starts at once: 1 of its 3 Machines is up to date."                                                                                                                                      |
-| Resume | All are                                                                  | "All its Machines are as its template asks."                                                                                                                                                          |
-| Resume | The same, and its date for a rollout passed                              | "Its date for a rollout has passed: its Machines are replaced once it is resumed.", in the place of that sentence (F7)                                                                                |
-| Resume | A number waits, under `OnDelete` (F12)                                   | "It asks for 5 Machines and has 3: the scaling starts at once."                                                                                                                                       |
-| Resume | New Machines are asked for, and a check holds them back (SPEC-0018, F12) | What a scaling says of it, as "The control plane is upgrading: new Machines can wait until it is done."                                                                                               |
-| Both   | Its strategy is `OnDelete`                                               | "Its strategy is OnDelete: a Machine is replaced only when somebody deletes it.", in the place of the two on the rollout that is on and of "Its rollout starts at once"                               |
-| Both   | Its Cluster, or its own annotation, pauses it                            | "The MachineDeployment is paused as a whole too, so nothing rolls out until that pause ends."                                                                                                         |
+| Action | Case                                                                                  | Words                                                                                                                                                                                                 |
+| ------ | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pause  | Always                                                                                | "A change of its template waits: no Machine is replaced for it. Scaling and deletions go on. Unhealthy Machines are replaced only until such a change waits: from then on none is, until the resume." |
+| Pause  | The same, under `OnDelete`                                                            | "Scaling and deletions go on, but with Machines of an older template a new number may wait until the resume.", in the place of "Scaling and deletions go on." (F12)                                   |
+| Pause  | Rolling out                                                                           | "The rollout stops halfway, with Machines of two kinds. Those of the old one are not repaired."                                                                                                       |
+| Pause  | The same, before its first new Machine (F12)                                          | In its place: "The rollout stops before its first new Machine: one that is going is replaced by another of the older template. Those are not repaired."                                               |
+| Pause  | The same, and a check holds back the Machines of that older template (SPEC-0018, F12) | After it, what a scaling says of it, as "With its rollouts paused a new Machine is at v1.36.4, and the control plane is at v1.37.0: new ones can wait until the resume."                              |
+| Pause  | The same, at the last step (F12)                                                      | In its place: "The rollout that is on still ends: a pause does not stop its last step, and the older Machines go."                                                                                    |
+| Pause  | The same, with an older MachineSet that still asks for a Machine                      | In its place: "The rollout that is on still ends: a pause does not stop its last step, and the older Machines go once all the new ones are available. Until then those are not repaired."             |
+| Pause  | Its Cluster is Upgrading                                                              | "The upgrade of the Cluster waits for it."                                                                                                                                                            |
+| Resume | Not all its Machines are up to date                                                   | "Its rollout starts at once: 1 of its 3 Machines is up to date."                                                                                                                                      |
+| Resume | All are                                                                               | "All its Machines are as its template asks."                                                                                                                                                          |
+| Resume | The same, and its date for a rollout passed                                           | "Its date for a rollout has passed: its Machines are replaced once it is resumed.", in the place of that sentence (F7)                                                                                |
+| Resume | A number waits, under `OnDelete` (F12)                                                | "It asks for 5 Machines and has 3: the scaling starts at once."                                                                                                                                       |
+| Resume | New Machines are asked for, and a check holds them back (SPEC-0018, F12)              | What a scaling says of it, as "The control plane is upgrading: new Machines can wait until it is done."                                                                                               |
+| Both   | Its strategy is `OnDelete`                                                            | "Its strategy is OnDelete: a Machine is replaced only when somebody deletes it.", in the place of the two on the rollout that is on and of "Its rollout starts at once"                               |
+| Both   | Its Cluster, or its own annotation, pauses it                                         | "The MachineDeployment is paused as a whole too, so nothing rolls out until that pause ends."                                                                                                         |
 
 **Changed**: "The pause changed while you were here." and the button "Show it as
 it is now"; when nothing is left to do, "This Cluster is paused already." or
@@ -761,7 +764,9 @@ before, by a decision of the implementation and not of the maintainer, for F12 a
   press Pause. The confirmation says so while an older MachineSet still asks for one,
   and that none of those is repaired until then (F12).
 - **Before the first new Machine** there are no Machines of two kinds, and the pause
-  takes the step back (F12): it has a line of its own.
+  takes the step back (F12): it has a line of its own. In an upgrade a check can refuse
+  the version of that older MachineSet, and so no other Machine comes in the place of
+  the one that is going until the resume: the line of a scaling says it after that one.
 - **A Resume** says what holds back the new Machines that it asks for, as a scaling and
   a restart do (SPEC-0018, F12): it said only that the rollout starts at once, also
   while the control plane was upgrading, or past the version of the template.

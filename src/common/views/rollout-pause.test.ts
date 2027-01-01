@@ -83,12 +83,13 @@ const setOf = (
   {
     created = CREATED,
     machines = Array(replicas).fill({ metadata: {} }),
-  }: { created?: string; machines?: unknown } = {},
+    version,
+  }: { created?: string; machines?: unknown; version?: string } = {},
 ) =>
   ({
     set: {
       metadata: { creationTimestamp: created, annotations: { [REVISION_ANNOTATION]: revision } },
-      spec: { replicas },
+      spec: { replicas, ...(version === undefined ? {} : { template: { spec: { version } } }) },
     },
     machines,
   }) as unknown as DeploymentSetRow;
@@ -129,6 +130,19 @@ const clusterOf = (metadata: object = {}) =>
   ({
     object: { kind: "Cluster", metadata: { name: "md", ...metadata }, spec: { topology: { version: "v1.37.0" } } },
   }) as unknown as MachineClusterInput;
+
+/** A control plane of kubeadm at a version, with one Machine that reports it, and what it is doing. */
+const planeOf = (version: string, does: readonly string[] = []) =>
+  ({
+    object: {
+      kind: "KubeadmControlPlane",
+      spec: { version },
+      status: { versions: [{ version, replicas: 1 }] },
+    },
+    status: statusOf(does),
+  }) as unknown as ReadControlPlane;
+const UPGRADING = planeOf("v1.37.0", ["Upgrading"]);
+const HOLDS = "The control plane is upgrading: new Machines can wait until it is done.";
 
 function pausingOf(given: Case = {}): RolloutsPause {
   const { does = [], notes, changed, clusterDoes, cluster = clusterOf(), sets = [setOf("1", 3)], now = NOW } = given;
@@ -530,17 +544,6 @@ describe("what Resume rollouts says (SPEC-0019, What the confirmation says)", ()
 });
 
 describe("what holds back the new Machines that a Resume asks for (SPEC-0018, F12)", () => {
-  const planeOf = (version: string, does: readonly string[] = []) =>
-    ({
-      object: {
-        kind: "KubeadmControlPlane",
-        spec: { version },
-        status: { versions: [{ version, replicas: 1 }] },
-      },
-      status: statusOf(does),
-    }) as unknown as ReadControlPlane;
-  const UPGRADING = planeOf("v1.37.0", ["Upgrading"]);
-  const HOLDS = "The control plane is upgrading: new Machines can wait until it is done.";
   const STARTS = "Its rollout starts at once: 1 of its 3 Machines is up to date.";
   const SOME = { replicas: 3, upToDateReplicas: 1 };
 
@@ -601,6 +604,74 @@ describe("what holds back the new Machines that a Resume asks for (SPEC-0018, F1
   it("is not said where the control plane or the Cluster was not read", () => {
     expect(resumeSays({ counters: SOME })).toEqual([STARTS]);
     expect(resumeSays({ counters: SOME, controlPlane: UPGRADING, cluster: "not-read" })).toEqual([STARTS]);
+  });
+});
+
+describe("what holds back a Machine of the older template once a Pause stops before the first new one (SPEC-0018, F12)", () => {
+  const WAITS_FOR_RESUME =
+    "With its rollouts paused a new Machine is at v1.36.4, and the control plane is at v1.37.0: new ones can wait until the resume";
+  const OLD = { version: "v1.36.4" };
+  const SAME = { version: "v1.37.0" };
+  const says = (sets: Sets, controlPlane?: ReadControlPlane, version = "v1.37.0", given: Case = {}) =>
+    pauseSays({
+      revision: "2",
+      does: ["Rolling out"],
+      sets,
+      controlPlane,
+      ...given,
+      spec: { template: { spec: { version } }, ...given.spec },
+    });
+  const AT = planeOf("v1.37.0");
+
+  // The topology of its Cluster asks for v1.37.0, and no check lets another version than that of the control plane pass.
+  it.each<[string, Sets, ReadControlPlane | undefined, version: string, string[]]>([
+    ["its version is refused", [setOf("2", 0), setOf("1", 2, OLD)], AT, "v1.37.0", [`${WAITS_FOR_RESUME}.`]],
+    ["the same, with no current one yet", [setOf("1", 3, OLD)], AT, "v1.37.0", [`${WAITS_FOR_RESUME}.`]],
+    [
+      "that of the template is refused too",
+      [setOf("2", 0), setOf("1", 2, OLD)],
+      AT,
+      "v1.38.0",
+      [`${WAITS_FOR_RESUME}, and then until its template and the control plane are at the same version.`],
+    ],
+    [
+      "that of the largest of two is refused",
+      [setOf("2", 0), setOf("1", 1, SAME), setOf("0", 3, OLD)],
+      AT,
+      "v1.37.0",
+      [`${WAITS_FOR_RESUME}.`],
+    ],
+    [
+      "that of the smaller of two is refused, which makes none",
+      [setOf("2", 0), setOf("1", 3, SAME), setOf("0", 1, OLD)],
+      AT,
+      "v1.37.0",
+      [],
+    ],
+    ["that of the template alone is refused", [setOf("2", 0), setOf("1", 2, SAME)], AT, "v1.38.0", []],
+    ["the control plane is upgrading", [setOf("2", 0), setOf("1", 2, SAME)], UPGRADING, "v1.37.0", [HOLDS]],
+    [
+      "the control plane waits for its upgrade",
+      [setOf("2", 0), setOf("1", 2, OLD)],
+      planeOf("v1.36.4"),
+      "v1.36.4",
+      ["The control plane waits for its upgrade to v1.37.0: new Machines can wait until it is done."],
+    ],
+    ["the control plane was not read", [setOf("2", 0), setOf("1", 2, OLD)], undefined, "v1.37.0", []],
+  ])("is said after it where %s", (_what, sets, controlPlane, version, lines) => {
+    expect(says(sets, controlPlane, version)).toEqual([WAITS, GOES_ON, BEFORE_FIRST, ...lines]);
+  });
+
+  it("is said of no other pause", () => {
+    const first = [setOf("2", 0), setOf("1", 2, OLD)];
+
+    // Of the three other ends of the rollout, each with an older MachineSet at the version that is refused.
+    expect(says([setOf("2", 1, SAME), setOf("1", 3, OLD)], AT)).toEqual([WAITS, GOES_ON, HALFWAY]);
+    expect(says([setOf("2", 3, SAME), setOf("1", 1, OLD)], AT)).toEqual([WAITS, GOES_ON, ENDS_ONCE]);
+    expect(says([setOf("2", 3, SAME), setOf("1", 0, OLD)], AT)).toEqual([WAITS, GOES_ON, ENDS]);
+    expect(says(first, AT, "v1.37.0", { does: [] })).toEqual([WAITS, GOES_ON]);
+    expect(says(first, AT, "v1.37.0", { does: ["Rolling out", "Paused"] })).toEqual([WAITS, WHOLE]);
+    expect(says(first, AT, "v1.37.0", { spec: DELETE_ALONE })).toEqual([WAITS, GOES_ON_DELETE, ON_DELETE]);
   });
 });
 

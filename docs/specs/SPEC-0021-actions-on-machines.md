@@ -118,7 +118,8 @@ is `controlplane/kubeadm/reconcilers/kubeadmcontrolplane/`. What follows
   no other (`reconcilers/machineset/machineset_controller.go:727`;
   `machineset_deletion_order.go:48-57`): so whether it makes one in the place of
   a Machine is told by those that stay. An older one makes none all the same where
-  the rollout, under `RollingUpdate`, takes one off its number meanwhile. That can
+  the rollout, under `RollingUpdate`, takes one off its number meanwhile, while the
+  current one can still make one of its own as the rollout goes on. That can
   take what the MachineSets ask for past the Machines that it keeps available and
   the new ones that are not available yet, and those that it took before count until
   they are gone. So while some of them still go, with a surge and a `maxUnavailable`
@@ -476,7 +477,7 @@ Machine itself counted as deleting; of the others, each.
 | The same, an older MachineSet whose rollout goes on (F5)                                                         | "Once it is gone, its MachineSet makes a new one, unless the rollout goes on first."                                                                  |
 | The same, a MachineSet that makes none (F5)                                                                      | "Once it is gone, a new one is made from the new template of its MachineDeployment."                                                                  |
 | Its MachineSet, or its KubeadmControlPlane, has more Machines that stay than it wants                            | "No new one is made: its <kind> has more Machines than it wants."                                                                                     |
-| The rollout takes one off the number of its older MachineSet meanwhile (F5)                                      | "No new one is made: the rollout was to remove a Machine of its MachineSet anyway."                                                                   |
+| The rollout takes one off the number of its older MachineSet meanwhile (F5)                                      | "Its MachineSet makes no new one: the rollout was to take one of its Machines away anyway."                                                           |
 | The current MachineSet of the MachineDeployment that would make it asks for all that it wants, and has them (F5) | "No new one is made: its MachineDeployment has more Machines than it wants."                                                                          |
 | A KubeadmControlPlane                                                                                            | "Its etcd member is removed.", when etcd is managed; "Once it is gone, its control plane makes a new one. Until then it has one member less."         |
 | Another control plane; a MachinePool                                                                             | "Its <kind> decides whether a new one is made.", "Its infrastructure provider decides whether a new one is made. The MachinePool still asks for <n>." |
@@ -1083,7 +1084,8 @@ the sources at both releases, which do the same:
   one is, since the MachineSet has it as one of its number. It is told by those that
   stay now, and a line of "What can hold it" says that the new one can wait for the
   others (F5). In a rollout that is not so of every older MachineSet: where the rollout
-  takes one off its number meanwhile none is made, and the confirmation says that. Where
+  takes one off its number meanwhile that one makes none, and the confirmation says so of
+  it alone, since the current one can make one of its own then. Where
   it depends on what the rollout does before the old one is gone, it says that one is
   made unless the rollout goes on first.
 - **The last older Machine of a rollout** was said to have nothing in its place as soon
