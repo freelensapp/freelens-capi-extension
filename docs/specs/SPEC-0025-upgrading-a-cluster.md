@@ -333,7 +333,7 @@ It is the shared confirmation. "Look at this first" is a section of the member
 | The control plane is not Healthy                                                    | "The control plane is <health>. It replaces a Machine only while the others are well, so the upgrade can wait, or stop halfway."                                                                           | F10            |
 | It is Rolling out, Scaling or Remediating                                           | "The control plane is <rolling out> already: the upgrade adds to it."                                                                                                                                      | F4             |
 | A part of the workers is not Healthy                                                | "<name> is <health>: its replacement can stop, and what comes after it waits."                                                                                                                             | F9             |
-| A part is paused by itself, or the rollouts of a MachineDeployment are              | "<name> is paused: it replaces nothing until its pause ends."                                                                                                                                              | SPEC-0003, P33 |
+| A part is paused by itself, or the rollouts of a MachineDeployment are              | "<name> is paused: it replaces nothing until its pause ends, and what comes after it can wait until then."                                                                                                 | SPEC-0003, P33 |
 | `TopologyReconciled` is False and weighs as a failure                               | "The topology of the Cluster is failing, as the row Reconciled says. The version would be taken, and nothing starts until that is solved."                                                                 | F1             |
 | The topology has MachinePools, and the model marks the workload cluster unreachable | "The workload cluster is not reached, and with MachinePools Cluster API refuses an upgrade then."                                                                                                          | F3             |
 | The class has an extension for the plan                                             | "Nothing checks v1.37.0 before the write: the class asks its extension for the steps after it. If the extension or the control plane refuses, the upgrade does not go on, and the version cannot go back." | F1, F6         |
@@ -741,3 +741,8 @@ at this first", by a decision of the implementation and not of the maintainer:
   of it is replaced before the resume, and the upgrade waits for it until then (SPEC-0019,
   F12). `spec.paused` of the object is read now, as the restart (SPEC-0020) and the
   actions on a Machine (SPEC-0021) do.
+- **The line on a paused part** said nothing of the others. One that is paused is not
+  passed over, as one that is deferred is: it takes its turn and keeps it until its pause
+  ends, and with one at a time nothing that comes after it goes meanwhile
+  (`exp/topology/desiredstate/desired_state.go:1139-1143`). The words say "can": one with
+  no Machine is not waited for, and with a higher concurrency others go on.

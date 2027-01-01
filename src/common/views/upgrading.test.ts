@@ -1165,12 +1165,14 @@ describe("Look at this first (P8)", () => {
 
   it("says a part that is paused by itself", () => {
     expect(withParts({ ...CONTROL_PLANE, paused: true }, workersPart("md-0", { paused: true }))).toEqual([
-      "KubeadmControlPlane md-x is paused: it replaces nothing until its pause ends.",
-      "md-0 is paused: it replaces nothing until its pause ends.",
+      "KubeadmControlPlane md-x is paused: it replaces nothing until its pause ends, and what comes after it can wait until then.",
+      "md-0 is paused: it replaces nothing until its pause ends, and what comes after it can wait until then.",
     ]);
     expect(
       withParts(CONTROL_PLANE, workersPart("md-0", { paused: true }), workersPart("md-1", { paused: true })),
-    ).toEqual(["md-0 and md-1 are paused: they replace nothing until their pause ends."]);
+    ).toEqual([
+      "md-0 and md-1 are paused: they replace nothing until their pause ends, and what comes after them can wait until then.",
+    ]);
   });
 
   it("says a topology that fails, and a workload cluster not reached only with a MachinePool (F3)", () => {
