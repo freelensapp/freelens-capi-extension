@@ -585,7 +585,8 @@ function wholeJsonOf(field: VariableField, input: VariableInput): string {
   const read = inputFor(field, input);
 
   if (field.value !== undefined && isTyped(read)) return jsonTextOf(read);
-  if (field.value === undefined && read.isSet) {
+  // One that the class requires sends its members also where another class had a box for them, which was cleared.
+  if (field.value === undefined && (read.isSet || (field.needed && [...read.members].length > 0))) {
     const drawn = membersFor(field, read).filter(([, own]) => isTyped(own));
     const names = new Set(drawn.map(([name]) => name));
     const others = [...read.members].filter(([name]) => !names.has(name));

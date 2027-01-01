@@ -818,10 +818,10 @@ by the maintainer:
   refused.
 - **Words that the tables do not have.** "Choose one of its values." is said of
   what was chosen for a class that had another choice of that name, "It stays JSON:
-  its fields cannot hold this value." when "as JSON" cannot be taken back. A field
-  that must be filled has no "Left empty", since the form refuses it empty. An
-  entry of an enum that reads as another value, as `"1"` or `"true"`, has its
-  quotes in the choice.
+  its fields cannot hold this value." when "as JSON" cannot be taken back, as long
+  as the fields of the class chosen cannot hold it. A field that must be filled has
+  no "Left empty", since the form refuses it empty. An entry of an enum that reads
+  as another value, as `"1"` or `"true"`, has its quotes in the choice.
 - **An object with an `enum`** takes JSON: fields would ignore it.
 - **The workers and the numbers.** Of two workers of a list with one name, the
   second is refused. A row whose class has the bounds of an autoscaler has no
@@ -945,3 +945,11 @@ by the maintainer:
     the JSON, between quotes that nobody had typed, and nothing refused it any more. Its
     digits stay as they were typed, and are refused there as in their field. A member
     that is no number at all, as "1500 bytes", is still a text there.
+- **What another class still changed** (P4). Corrected on 2027-01-01, after an independent
+  reading of the corrections of the day before, by a decision of the implementation and
+  not of the maintainer:
+  - an object that the class of now requires has no box, and shows and sends the members
+    that were typed for a class that had one, also where that box was cleared. Since
+    2026-12-31 "as JSON" gave `{}` for it, and lost them. It has them again;
+  - "It stays JSON: its fields cannot hold this value." was still there once another class
+    was chosen, whose fields hold the value, or which takes nothing but JSON.
