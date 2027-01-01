@@ -779,5 +779,11 @@ before, by a decision of the implementation and not of the maintainer, for F12 a
   and so they are over 1,248 more, each with the new Machines that come up and with some
   that never do. Left out of these is the moment in which all the new ones are available
   already and an older one is still asked for, which ends at the next pass.
+- **Seen on the real project**, at `v1.15.1` in Freelens 2.2.0 on the same day, by a
+  script that is not in the repository: with 1 Machine to have and a new one that took
+  100 seconds to start, the confirmation of the pause said "The rollout that is on still
+  ends: a pause does not stop its last step, and the older Machines go." The older
+  MachineSet asked for none as soon as the new Machine was available, 118 seconds later,
+  with `spec.paused` still true.
 - **Left as it was**: the row Rollouts, and the activity Rollout paused, say that the
   rollouts stop also at that step, until the older Machines are gone.

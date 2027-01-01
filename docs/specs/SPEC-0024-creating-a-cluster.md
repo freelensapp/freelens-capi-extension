@@ -963,3 +963,8 @@ by the maintainer:
     2026-12-31 "as JSON" gave `{}` for it, and lost them. It has them again;
   - "It stays JSON: its fields cannot hold this value." was still there once another class
     was chosen, whose fields hold the value, or which takes nothing but JSON.
+
+  Both were then seen in Freelens 2.2.0 on the same day, on three classes: a text typed in
+  an object whose box was then cleared was whole in the JSON of a class that requires the
+  object, and the line was gone with a class whose fields hold the value, which went back
+  to them.

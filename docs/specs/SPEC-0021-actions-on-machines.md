@@ -1173,3 +1173,30 @@ rollout can take the number first, no state says that one is made without saying
 few say so where it cannot. Where the words say that none is made and it depends on
 which of two Machines goes first, they take it that the one that was being deleted
 already does, but in a few states.
+
+Some of them were then read in the app, at `v1.15.1` in Freelens 2.2.0 on the same day, by
+scripts that are not in the repository:
+
+- with 2 Machines scaled to 1 and the first held by a hook, the confirmation of the
+  other said "Once it is gone, its MachineSet makes a new one." and "Other Machines of
+  its MachineSet are being deleted already: the new one can wait until they are gone
+  too." It was gone after 4 seconds. No new one was there for the minute that the hook
+  stayed, and one was within 24 seconds of its removal;
+- with 3 members of a control plane, of which one had just been made again, the
+  confirmation of another said "Its control plane makes a new one only once its other
+  Machines are healthy." with the name of that one. 6 seconds after the deletion the
+  `ScalingUp` of the KubeadmControlPlane was waiting for its components and for etcd to
+  become healthy, with 2 members of 3. The new one came after 26 seconds, with the other
+  two ready;
+- with a workload cluster that did not answer, the confirmation of a forced remediation
+  said that its health check is held back: "The workload cluster cannot be reached: no
+  target is judged." For a minute and a half after it the Machine was as before, with no
+  `OwnerRemediated`. It was found unhealthy and deleted within 30 seconds of the moment
+  in which the cluster answered again;
+- with 1 Machine to have, at the last step of a rollout and with the new Machine not
+  available yet, the confirmation of the older one said "Once it is gone, its MachineSet
+  makes a new one." Another older one was there 5 seconds after the deletion, and went
+  once the new one was available;
+- under `OnDelete`, the entry Force remediation of an older Machine was off, with "The
+  strategy of its MachineDeployment is OnDelete: a Machine is replaced only when
+  somebody deletes it."
