@@ -539,7 +539,7 @@ describe("what happens then, in its place", () => {
     const CURRENT = `${DEPLOYMENT}-k525t`;
     const ONE = `${OLDER}-kkdsc`;
     const OTHER = `${OLDER}-tfl6d`;
-    const TAKEN = "No new one is made: the rollout was to remove a Machine of its MachineSet anyway.";
+    const TAKEN = "Its MachineSet makes no new one: the rollout was to take one of its Machines away anyway.";
     type Counts = readonly [asked: number, available: number, has?: number];
     const counts = (name: string, [replicas, availableReplicas, has = replicas]: Counts) =>
       on("MachineSet", (set) => withStatus(withSpec(set, { replicas }), { replicas: has, availableReplicas }), name);

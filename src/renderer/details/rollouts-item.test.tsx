@@ -44,6 +44,7 @@ const PAUSE: OfferedRollouts = {
     datePassed: false,
     waiting: undefined,
     hold: undefined,
+    olderHold: undefined,
     manager: "another-tool",
   },
 };

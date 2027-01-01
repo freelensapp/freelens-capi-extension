@@ -149,6 +149,7 @@ const LEFT_UNSET = [
 const UPGRADE = { state: "upgrade-waits", to: "v1.37.0" } as const;
 const BEHIND = { state: "versions", own: "v1.36.4", plane: "v1.37.0" } as const;
 const OLDER_VERSION = { ...BEHIND, state: "older-version" } as const;
+const OLDER_AND_TEMPLATE = { ...OLDER_VERSION, templateToo: true } as const;
 
 // A Machine of kubeadm joins a control plane of its own minor version alone.
 const BY_KUBEADM = { configRef: { apiGroup: "bootstrap.cluster.x-k8s.io", kind: "KubeadmConfigTemplate", name: "md" } };
@@ -524,14 +525,14 @@ describe("the facts of the confirmation (P7)", () => {
       "v1.36.4",
       "",
       [setOf("1", 1, "v1.36.4")],
-      { olderSetGrows: true, controlPlane: BEHIND },
+      { olderSetGrows: true, controlPlane: OLDER_AND_TEMPLATE },
     ],
     [
       "an older one, its version refused and that of the template too",
       "v1.38.0",
       "2",
       [setOf("2", 1, "v1.38.0"), setOf("1", 2, "v1.36.4")],
-      { olderSetGrows: true, controlPlane: { ...BEHIND, own: "v1.38.0" }, overItsNumber: 2 },
+      { olderSetGrows: true, controlPlane: OLDER_AND_TEMPLATE, overItsNumber: 2 },
     ],
     [
       "the older one, the larger of two",
@@ -846,14 +847,18 @@ describe("the plan of a scaling", () => {
     const NOT_PAUSED = "Its rollout is paused. Its scaling is not.";
     const GROWS = "Its rollouts are paused: the new Machines are of an older MachineSet, and the resume replaces them.";
     const HELD =
-      "With its rollouts paused a new Machine is at v1.36.4, and the control plane is at v1.37.0: new ones can wait until the resume.";
+      "With its rollouts paused a new Machine is at v1.36.4, and the control plane is at v1.37.0: new ones can wait until the resume";
     const up = (more: Partial<ScaleFacts>) => plan("MachineDeployment", 3, 5, more).then.slice(1);
     const older = { rolloutPaused: true, olderSetGrows: true } as const;
 
     expect(up(older)).toEqual([GROWS]);
     // With no Machine that is out of date the model does not say that the rollout is paused.
     expect(up({ olderSetGrows: true })).toEqual([GROWS]);
-    expect(up({ ...older, controlPlane: OLDER_VERSION })).toEqual([HELD]);
+    // In the place of that line: no new Machine is there for the resume to replace.
+    expect(up({ ...older, controlPlane: OLDER_VERSION })).toEqual([`${HELD}.`]);
+    expect(up({ ...older, controlPlane: OLDER_AND_TEMPLATE })).toEqual([
+      `${HELD}, and then until its template and the control plane are at the same version.`,
+    ]);
     expect(up({ ...older, controlPlane: "upgrading" })).toEqual([
       "The control plane is upgrading: new Machines can wait until it is done.",
       GROWS,

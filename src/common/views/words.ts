@@ -115,7 +115,8 @@ export const MACHINE_ACTION_WORDS = {
   setMakesOneOrRolls: "Once it is gone, its MachineSet makes a new one, unless the rollout goes on first.",
   deploymentMakesOne: "Once it is gone, a new one is made from the new template of its MachineDeployment.",
   surplus: (kind: string) => `No new one is made: its ${kind} has more Machines than it wants.`,
-  rolloutTakesIt: "No new one is made: the rollout was to remove a Machine of its MachineSet anyway.",
+  // Of its MachineSet alone: where the current one still grows, the rollout goes on with a new one of that.
+  rolloutTakesIt: "Its MachineSet makes no new one: the rollout was to take one of its Machines away anyway.",
   etcdMemberRemoved: "Its etcd member is removed.",
   controlPlaneReplacing: "Its control plane is replacing its Machines, and can still make a new one.",
   controlPlaneMakesOne: "Once it is gone, its control plane makes a new one. Until then it has one member less.",
@@ -523,8 +524,8 @@ export const SCALE_WORDS = {
   versionsHold: (own: string, plane: string) =>
     `It is at ${own} and the control plane at ${plane}: new Machines can wait until they are the same.`,
   // In its place while its rollouts are paused and an older MachineSet makes the new Machines, at its own version.
-  olderVersionHolds: (own: string, plane: string) =>
-    `With its rollouts paused a new Machine is at ${own}, and the control plane is at ${plane}: new ones can wait until the resume.`,
+  olderVersionHolds: (own: string, plane: string, templateToo: boolean) =>
+    `With its rollouts paused a new Machine is at ${own}, and the control plane is at ${plane}: new ones can wait until the resume${templateToo ? ", and then until its template and the control plane are at the same version" : ""}.`,
   underMaxUnavailable: "This can leave fewer Machines available than maxUnavailable allows.",
   nothingLeft: (kind: string) => `Nothing is left of this ${kind}: its workloads have no Node of it to run on.`,
   paused: (kind: string) =>
