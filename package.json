@@ -1,6 +1,6 @@
 {
   "name": "@freelensapp/capi-extension",
-  "version": "1.0.0-1",
+  "version": "1.0.0-2",
   "description": "Freelens extension for Cluster API",
   "repository": {
     "type": "git",
