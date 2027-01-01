@@ -30,6 +30,7 @@ const REFUSED = { refused: true, message: "it is forbidden" };
 const DRAIN_NO_LIMIT = "Moving the Pods has no limit of time: one that may not be moved holds it.";
 const DRAINED = "Its Pods are moved to other Nodes. Then its Node and its machine go away.";
 const NEW_FROM_SET = "Once it is gone, its MachineSet makes a new one.";
+const NEW_FROM_OLDER_SET = "Once it is gone, its MachineSet makes a new one, unless the rollout goes on first.";
 const NEW_FROM_DEPLOYMENT = "Once it is gone, a new one is made from the new template of its MachineDeployment.";
 // The one Machine left of an older MachineSet, at v1.35.2 while the current one and the control plane are at v1.36.4.
 const OF_OLDER_SET = "freelens-capi-topology-states-md-0-rz8kw-5xcjq-nh64b";
@@ -488,15 +489,15 @@ describe("what happens then, in its place", () => {
     expect(holdsIn("topology-states", OF_OLDER_SET, { changes: [halfway, upgrading] }).at(-1)).toBe(
       "The control plane is upgrading: the new one can wait until it is done.",
     );
-    // One that is refused nothing makes it at once, and so does the current one, whose version is to be that of the other.
-    expect(successorWith({ changes: [versioned(older, "v1.36.4")] })).toEqual([NEW_FROM_SET]);
+    // One that is refused nothing makes it, and so does the current one, whose version is to be that of the other.
+    expect(successorWith({ changes: [versioned(older, "v1.36.4")] })).toEqual([NEW_FROM_OLDER_SET]);
     expect(successorIn("topology-deferred", "freelens-capi-topology-deferred-md-1-h4dxw-z6rqk-s8nlc")).toEqual([
       NEW_FROM_SET,
     ]);
-    // With no control plane or no MachineDeployment read, nothing says that it leaves it.
-    for (const kind of ["kubeadmControlPlanes", "machineDeployments"] as const) {
-      expect(successorWith({ failures: { [kind]: [REFUSED] } })).toEqual([NEW_FROM_SET]);
-    }
+    // With no control plane or no MachineDeployment read, nothing says that it leaves it, and with no MachineDeployment
+    // nothing says that it is an older one.
+    expect(successorWith({ failures: { kubeadmControlPlanes: [REFUSED] } })).toEqual([NEW_FROM_OLDER_SET]);
+    expect(successorWith({ failures: { machineDeployments: [REFUSED] } })).toEqual([NEW_FROM_SET]);
   });
 
   it("is none where the current MachineSet asks already for all that the MachineDeployment wants (F5)", () => {
@@ -525,14 +526,14 @@ describe("what happens then, in its place", () => {
     const older = OF_OLDER_SET.slice(0, -6);
     const successorWith = (change: Change) => successorIn("topology-states", OF_OLDER_SET, { changes: [change] });
 
-    expect(successorWith(versioned(older, "v1.36.4"))).toEqual([NEW_FROM_SET]);
+    expect(successorWith(versioned(older, "v1.36.4"))).toEqual([NEW_FROM_OLDER_SET]);
     expect(successorWith(on("MachineSet", going, older))).toEqual(["No new one is made."]);
     expect(successorWith(on("MachineSet", replicas(0), older))).toEqual([
       "No new one is made: its MachineSet has more Machines than it wants.",
     ]);
   });
 
-  describe("is none of an older MachineSet whose number the rollout takes one off meanwhile (F5)", () => {
+  describe("is none of an older MachineSet where the rollout takes one off its number meanwhile (F5)", () => {
     const DEPLOYMENT = "freelens-capi-rolling-out-md-0-t96dp";
     const OLDER = `${DEPLOYMENT}-xkg62`;
     const CURRENT = `${DEPLOYMENT}-k525t`;
@@ -562,6 +563,9 @@ describe("what happens then, in its place", () => {
     );
     const pausedSet = (name: string) => on("MachineSet", pausedAlone, name);
     const rollouts = on("MachineDeployment", (deployment) => withSpec(deployment, { paused: true }));
+    const onDelete = on("MachineDeployment", (deployment) =>
+      withSpec(deployment, { rollout: { strategy: { type: "OnDelete" } } }),
+    );
     const upgrading = on("KubeadmControlPlane", (plane) =>
       withStatus(plane, { version: "v1.36.4", versions: [{ version: "v1.36.4", replicas: 1 }] }),
     );
@@ -595,8 +599,7 @@ describe("what happens then, in its place", () => {
       ["in the place of each of two that go", [...step(2, 1, 1, [2, 1], [1, 0]), otherGoes], ONE, []],
       ["while the current one can still grow", step(3, 2, 0, [2, 2, 3], [2, 2]), ONE, []],
       ["while the rollout waits for a new one", step(3, 1, 1, [2, 2, 3], [2, 1]), ONE, []],
-      ["with the rollouts paused", [...last, rollouts], ONE, [OTHERS_GOING]],
-      ["with the MachineDeployment paused", [...last, on("MachineDeployment", pausedAlone)], ONE, [OTHERS_GOING]],
+      ["with the rollouts paused at the last step, which goes on", [...last, rollouts], ONE, [OTHERS_GOING]],
       [
         "with its MachineSet paused",
         [...last, pausedSet(OLDER)],
@@ -615,10 +618,30 @@ describe("what happens then, in its place", () => {
         ONE,
         [OTHERS_GOING],
       ],
+    ])("and a new one, unless the rollout goes on first, %s", (_of, changes, name, waits) => {
+      expect(successorIn("rolling-out", name, { changes })).toEqual([NEW_FROM_OLDER_SET]);
+      expect(holdsIn("rolling-out", name, { changes }).filter((line) => line.includes("new one"))).toEqual(waits);
+    });
+
+    it.each<[of: string, changes: readonly Change[], name: string, waits: readonly string[]]>([
+      ["with the MachineDeployment paused", [...last, on("MachineDeployment", pausedAlone)], ONE, [OTHERS_GOING]],
+      [
+        "with the rollouts paused before the last step",
+        [...step(3, 2, 0, [1, 1, 2], [2, 2]), otherGoes, rollouts],
+        ONE,
+        [OTHERS_GOING],
+      ],
+      ["under OnDelete, while nothing tells it to make none", [...last, onDelete], ONE, [OTHERS_GOING]],
       ["of the current one", [...step(3, 2, 2, [2, 2, 4], [1, 1]), newWorks], `${CURRENT}-b5t8n`, []],
-    ])("and a new one %s", (_of, changes, name, waits) => {
+    ])("and a new one, whatever the rollout does, %s", (_of, changes, name, waits) => {
       expect(successorIn("rolling-out", name, { changes })).toEqual([NEW_FROM_SET]);
       expect(holdsIn("rolling-out", name, { changes }).filter((line) => line.includes("new one"))).toEqual(waits);
+    });
+
+    it("and a new one where the rollouts are paused and the current one was not found", () => {
+      const without = ({ metadata }: KubeObject) => metadata.name === CURRENT;
+
+      expect(successorIn("rolling-out", ONE, { changes: [...last, rollouts], without })).toEqual([NEW_FROM_SET]);
     });
   });
 

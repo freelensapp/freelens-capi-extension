@@ -3964,7 +3964,9 @@ below are those of an example.
   once the current MachineSet has the new ones: "No new one is made: its
   MachineDeployment has more Machines than it wants.", nor where the rollout takes
   one off the number of the older MachineSet meanwhile: "No new one is made: the
-  rollout was to remove a Machine of its MachineSet anyway."
+  rollout was to remove a Machine of its MachineSet anyway." Where that depends on how
+  far the rollout gets before the old one is gone: "Once it is gone, its MachineSet
+  makes a new one, unless the rollout goes on first."
 - **The name is typed**, always (G4). The notification says "Asked to delete
   Machine demo-cp-1. Its details show how far it is.", or, for an answer that
   came late, "Machine demo-cp-1 is being deleted, or is gone already."

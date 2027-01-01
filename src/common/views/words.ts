@@ -112,6 +112,7 @@ export const MACHINE_ACTION_WORDS = {
   drained: "Its Pods are moved to other Nodes. Then its Node and its machine go away.",
   // And what takes its place.
   setMakesOne: "Once it is gone, its MachineSet makes a new one.",
+  setMakesOneOrRolls: "Once it is gone, its MachineSet makes a new one, unless the rollout goes on first.",
   deploymentMakesOne: "Once it is gone, a new one is made from the new template of its MachineDeployment.",
   surplus: (kind: string) => `No new one is made: its ${kind} has more Machines than it wants.`,
   rolloutTakesIt: "No new one is made: the rollout was to remove a Machine of its MachineSet anyway.",

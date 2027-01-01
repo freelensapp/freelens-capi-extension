@@ -97,7 +97,8 @@ export type NodeFate =
 
 /** Whether a new Machine takes its place, and who makes it (F5 to F7). */
 export type Successor =
-  | { readonly state: "machine-set" }
+  /** `rolling`: an older one, which makes none where the rollout takes one off its number first. */
+  | { readonly state: "machine-set"; readonly rolling?: true }
   /** Its MachineSet makes none, and the current one of the MachineDeployment does. */
   | { readonly state: "machine-deployment" }
   /** `first`: with this one it loses its only Machine, and it makes the first of a control plane with no check. */
@@ -411,7 +412,8 @@ function successorOf(
     if (successor.state === "machine-deployment" && hasAll(index, makers, namespace)) {
       return none({ state: "surplus", kind: "MachineDeployment" });
     }
-    return none(successor.state === "machine-set" && makers.losesIt ? { state: "rollout" } : successor);
+    if (successor.state !== "machine-set" || !makers.rolls) return none(successor);
+    return none(makers.losesIt ? { state: "rollout" } : { ...successor, rolling: true });
   }
   if (group === CORE && kind === "MachinePool") {
     const pool = coreObject(index, machinePools, namespace, name);
@@ -517,7 +519,9 @@ interface Makers {
   readonly set: MachineSetObject | undefined;
   /** That it makes none, and leaves it to the current one of its MachineDeployment. */
   readonly leavesIt: boolean;
-  /** That it would make it, but that the rollout of its MachineDeployment takes one off its number. */
+  /** That it makes it, as an older one whose number the rollout of its MachineDeployment goes on taking away. */
+  readonly rolls?: boolean;
+  /** That the rollout takes one off its number before that, as far as what was read tells. */
   readonly losesIt?: boolean;
   /** The one of the two that makes it, whose version the checks compare. */
   readonly maker: MachineSetObject | undefined;
@@ -553,21 +557,29 @@ function makersOf(
   const sets = deployment === undefined ? "not-served" : controlledSetsOf(index, deployment, namespace).machineSets;
   const machineSets = typeof sets === "string" ? undefined : sets;
 
+  const current = deployment && machineSets?.find((each) => isCurrent(each, deployment));
+
   if (!makesNone(set) && !isRefused) {
+    const pause = deploymentPauseOf(index, deployment, now, memo);
     const losesIt =
       isOlder &&
       machineSets !== undefined &&
-      deploymentPauseOf(index, deployment, now, memo) === undefined &&
+      pause === undefined &&
       losesItsNumber(row, set, deployment, machineSets, {
         staying: standing(machinesOf(index, set, namespace)),
         isHeld: newMachineHoldOf(cluster, plane, set) !== undefined,
         isPaused: (each) => isDoing(machineSetRowOf(index, each, now, memo).status, "Paused"),
       });
+    // With its rollouts paused the MachineDeployment still takes the last step, once the new ones are all available
+    // (core/reconcilers/machinedeployment/machinedeployment_sync.go:137-146).
+    const rolls =
+      isOlder &&
+      strategyOf(deployment, "MachineDeployment").type !== "on-delete" &&
+      (pause === undefined || (pause === "rollouts" && asksForAll({ maker: current, deployment })));
 
-    return { set, leavesIt: false, losesIt, maker: set };
+    return { set, leavesIt: false, rolls, losesIt, maker: set };
   }
-  if (deployment === undefined) return { set, leavesIt: true, maker: undefined };
-  return { set, leavesIt: true, maker: machineSets?.find((each) => isCurrent(each, deployment)), deployment };
+  return { set, leavesIt: true, maker: current, deployment };
 }
 
 // Whether the rollout takes one off the number of an older MachineSet once this Machine is gone, before that makes a new
@@ -614,7 +626,7 @@ function losesItsNumber(
 
 // Whether the current MachineSet asks for the whole number of the MachineDeployment already, as while the last of the
 // older Machines are still there. It never asks for more (core/reconcilers/machinedeployment/mdutil/util.go:682-683).
-function asksForAll({ maker, deployment }: Makers): boolean {
+function asksForAll({ maker, deployment }: Pick<Makers, "maker" | "deployment">): boolean {
   const asked = countOf(fieldsOf(maker?.spec)?.replicas);
   const wanted = countOf(fieldsOf(deployment?.spec)?.replicas);
 
@@ -765,7 +777,7 @@ function successorLine(successor: Successor): string {
 
   switch (successor.state) {
     case "machine-set":
-      return words.setMakesOne;
+      return successor.rolling ? words.setMakesOneOrRolls : words.setMakesOne;
     case "machine-deployment":
       return words.deploymentMakesOne;
     case "kubeadm-control-plane":

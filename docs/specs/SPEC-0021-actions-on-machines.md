@@ -123,7 +123,11 @@ is `controlplane/kubeadm/reconcilers/kubeadmcontrolplane/`. What follows
   the new ones that are not available yet, and those that it took before count until
   they are gone. So while some of them still go, with a surge and a `maxUnavailable`
   that are 2 or more together, the last ones that stay are to go as well
-  (`machinedeployment_rollout_rollingupdate.go:369-508,594-754`). It makes none with
+  (`machinedeployment_rollout_rollingupdate.go:369-508,594-754`). Elsewhere too it
+  makes its own only if the rollout does not take that number first, as when a new
+  Machine comes to be available while the old one still goes. With `spec.paused` only
+  the last step does, once the current MachineSet asks for all of them and has them
+  available (`machinedeployment_sync.go:137-146`). It makes none with
   `cluster.x-k8s.io/disable-machine-create` "true", which an old MachineSet has
   under `OnDelete`: the current MachineSet then makes it, from the new template
   (`reconcilers/machinedeployment/mdutil/rollout_planner.go:73-84`;
@@ -469,6 +473,7 @@ Machine itself counted as deleting; of the others, each.
 | `exclude-node-draining` is set                                                                                   | "Its Pods are not moved first: it is marked not to be drained. Its Node and its machine go away."                                                     |
 | None of these                                                                                                    | "Its Pods are moved to other Nodes. Then its Node and its machine go away."                                                                           |
 | Its MachineSet has no more Machines that stay than it wants (F5)                                                 | "Once it is gone, its MachineSet makes a new one."                                                                                                    |
+| The same, an older MachineSet whose rollout goes on (F5)                                                         | "Once it is gone, its MachineSet makes a new one, unless the rollout goes on first."                                                                  |
 | The same, a MachineSet that makes none (F5)                                                                      | "Once it is gone, a new one is made from the new template of its MachineDeployment."                                                                  |
 | Its MachineSet, or its KubeadmControlPlane, has more Machines that stay than it wants                            | "No new one is made: its <kind> has more Machines than it wants."                                                                                     |
 | The rollout takes one off the number of its older MachineSet meanwhile (F5)                                      | "No new one is made: the rollout was to remove a Machine of its MachineSet anyway."                                                                   |
@@ -1078,7 +1083,9 @@ the sources at both releases, which do the same:
   one is, since the MachineSet has it as one of its number. It is told by those that
   stay now, and a line of "What can hold it" says that the new one can wait for the
   others (F5). In a rollout that is not so of every older MachineSet: where the rollout
-  takes one off its number meanwhile none is made, and the confirmation says that.
+  takes one off its number meanwhile none is made, and the confirmation says that. Where
+  it depends on what the rollout does before the old one is gone, it says that one is
+  made unless the rollout goes on first.
 - **The last older Machine of a rollout** was said to have nothing in its place as soon
   as the current MachineSet asks for all of them, also while that one has not made its
   own yet, as when the control plane of a Cluster with no topology is upgraded together
@@ -1107,9 +1114,12 @@ the sources at both releases, which do the same:
 
 The words on the new Machine of an older MachineSet were then compared with a model of
 the two controllers, kept out of this repository, over the states in which a rollout
-comes to rest: all those with up to 5 Machines; those with up to 4 after somebody also
-changed the number or deleted a Machine, once; and those with up to 3 after two such
-changes. None says the contrary of what always happens there, but in a few states with a
-current MachineSet that is paused by itself. Where it depends on which of two Machines
-goes first, the words take it that the one that was being deleted already does, but in a
-few states.
+comes to rest: all those with up to 5 Machines, also with its rollouts paused or the
+whole MachineDeployment; those with up to 4 after somebody also changed the number or
+deleted a Machine, once, and those with up to 3 after two such changes, also with one of
+the two MachineSets paused by itself. None says the contrary of what always happens
+there, but in a few states with a current MachineSet that is paused by itself. Where the
+rollout can take the number first, no state says that one is made without saying so; a
+few say so where it cannot. Where the words say that none is made and it depends on
+which of two Machines goes first, they take it that the one that was being deleted
+already does, but in a few states.
