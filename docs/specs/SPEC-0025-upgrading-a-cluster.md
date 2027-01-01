@@ -748,11 +748,15 @@ at this first", by a decision of the implementation and not of the maintainer:
   (`exp/topology/desiredstate/desired_state.go:1139-1143`). The words say "can": with a
   higher concurrency others go on. One with no Machine is not waited for, and one that is
   kept back never takes its turn: of these the line is that of before.
-- **Seen on the real project**, at `v1.15.1` in Freelens 2.2.0 on the same day, by a
-  script that is not in the repository: with the rollouts of its 2 workers paused first,
-  the confirmation of the upgrade from v1.36.4 to v1.37.0 said "general is paused: it
-  replaces nothing until its pause ends." The MachineDeployment had the new version 35
-  seconds later, as soon as the control plane had it. For the minute after that neither
-  Machine was replaced, and the `TopologyReconciled` of the Cluster said that the
-  MachineDeployment was upgrading. The first new Machine was there 3 seconds after the
-  resume.
+- **Seen on the real project**, at `v1.15.1` in Freelens 2.2.0 on the same day, by
+  scripts that are not in the repository, each time from v1.36.4 to v1.37.0:
+  - of two MachineDeployments with a Machine each the rollouts of the first were paused
+    before, and the confirmation said "first is paused: it replaces nothing until its
+    pause ends, and what comes after it can wait until then." The first had the new
+    version 35 seconds later, as soon as the control plane had it. For the minute and a
+    half before the resume it replaced nothing, and the second stayed at v1.36.4. The
+    first new Machine was there 4 seconds after the resume, the second had the version
+    after 30, and the upgrade was over after 58;
+  - with a first one that had no Machine the confirmation said "first is paused: it
+    replaces nothing until its pause ends." The second did not wait for it: both had the
+    new version within 3 seconds of one another.
