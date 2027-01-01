@@ -114,6 +114,7 @@ export const MACHINE_ACTION_WORDS = {
   setMakesOne: "Once it is gone, its MachineSet makes a new one.",
   deploymentMakesOne: "Once it is gone, a new one is made from the new template of its MachineDeployment.",
   surplus: (kind: string) => `No new one is made: its ${kind} has more Machines than it wants.`,
+  rolloutTakesIt: "No new one is made: the rollout was to remove a Machine of its MachineSet anyway.",
   etcdMemberRemoved: "Its etcd member is removed.",
   controlPlaneReplacing: "Its control plane is replacing its Machines, and can still make a new one.",
   controlPlaneMakesOne: "Once it is gone, its control plane makes a new one. Until then it has one member less.",
@@ -144,8 +145,8 @@ export const MACHINE_ACTION_WORDS = {
   rolloutsPaused: "The rollouts of its MachineDeployment are paused: no new one is made until they are resumed.",
   currentSetPaused:
     "The current MachineSet of its MachineDeployment is paused: no new one is made until the pause ends.",
-  othersGoing:
-    "Other Machines of its MachineSet are being deleted already: the new one can wait until they are gone too.",
+  othersGoing: (kind: string) =>
+    `Other Machines of its ${kind} are being deleted already: the new one can wait until they are gone too.`,
   newNotAvailable:
     "The new Machines of its MachineDeployment are not all available: the new one can wait until they are.",
   controlPlaneHolds: (activity: string) => `The control plane is ${activity}: the new one can wait until it is done.`,

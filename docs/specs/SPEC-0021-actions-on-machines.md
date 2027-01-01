@@ -117,7 +117,13 @@ is `controlplane/kubeadm/reconcilers/kubeadmcontrolplane/`. What follows
   are being deleted with it. For one too many it takes those first, and deletes
   no other (`reconcilers/machineset/machineset_controller.go:727`;
   `machineset_deletion_order.go:48-57`): so whether it makes one in the place of
-  a Machine is told by those that stay. It makes none with
+  a Machine is told by those that stay. An older one makes none all the same where
+  the rollout, under `RollingUpdate`, takes one off its number meanwhile. That can
+  take what the MachineSets ask for past the Machines that it keeps available and
+  the new ones that are not available yet, and those that it took before count until
+  they are gone. So while some of them still go, with a surge and a `maxUnavailable`
+  that are 2 or more together, the last ones that stay are to go as well
+  (`machinedeployment_rollout_rollingupdate.go:369-508,594-754`). It makes none with
   `cluster.x-k8s.io/disable-machine-create` "true", which an old MachineSet has
   under `OnDelete`: the current MachineSet then makes it, from the new template
   (`reconcilers/machinedeployment/mdutil/rollout_planner.go:73-84`;
@@ -133,8 +139,9 @@ is `controlplane/kubeadm/reconcilers/kubeadmcontrolplane/`. What follows
   resume (`machinedeployment_controller.go:189-191,355-357`;
   `machinedeployment_sync.go:44-86,119-146`). Nor does it give any once the
   current one asks for all that it wants, as at the end of a rollout with a surge
-  (`mdutil/util.go:650-651`): that one then makes what it lacks, once its own
-  checks let it, and nothing more. And under `RollingUpdate` it takes a number off an
+  (`mdutil/util.go:650-651`): that one then makes what it lacks, and nothing more,
+  once its own checks let it and its own Machines that are being deleted are gone. No
+  pause but its own holds it then. And under `RollingUpdate` it takes a number off an
   older MachineSet only as the new Machines come to be available, so with new ones
   that are not the number can stay where it is
   (`machinedeployment_rollout_rollingupdate.go:440-448`); under `OnDelete` it goes
@@ -464,6 +471,7 @@ Machine itself counted as deleting; of the others, each.
 | Its MachineSet has no more Machines that stay than it wants (F5)                                                 | "Once it is gone, its MachineSet makes a new one."                                                                                                    |
 | The same, a MachineSet that makes none (F5)                                                                      | "Once it is gone, a new one is made from the new template of its MachineDeployment."                                                                  |
 | Its MachineSet, or its KubeadmControlPlane, has more Machines that stay than it wants                            | "No new one is made: its <kind> has more Machines than it wants."                                                                                     |
+| The rollout takes one off the number of its older MachineSet meanwhile (F5)                                      | "No new one is made: the rollout was to remove a Machine of its MachineSet anyway."                                                                   |
 | The current MachineSet of the MachineDeployment that would make it asks for all that it wants, and has them (F5) | "No new one is made: its MachineDeployment has more Machines than it wants."                                                                          |
 | A KubeadmControlPlane                                                                                            | "Its etcd member is removed.", when etcd is managed; "Once it is gone, its control plane makes a new one. Until then it has one member less."         |
 | Another control plane; a MachinePool                                                                             | "Its <kind> decides whether a new one is made.", "Its infrastructure provider decides whether a new one is made. The MachinePool still asks for <n>." |
@@ -472,31 +480,36 @@ Machine itself counted as deleting; of the others, each.
 
 **Delete, what can hold it.**
 
-| Case                                                                                       | Words                                                                                                               |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| It is drained, with no limit                                                               | "Moving the Pods has no limit of time: one that may not be moved holds it."                                         |
-| It is drained, with a limit, and its volumes are waited for next (F3)                      | "After <10m> it stops waiting for the Pods."                                                                        |
-| The same, and they are not                                                                 | "After <10m> it stops waiting for the Pods, and goes on."                                                           |
-| Its volumes are waited for, and it is not drained, or with a limit (F3)                    | "The volumes of its Node have to be detached first, with no limit of time: a Pod that stays keeps its own."         |
-| The same, with a limit for the volumes                                                     | "The volumes of its Node have to be detached first: it waits for <5m> at most."                                     |
-| Workload cluster unreachable (SPEC-0003, P25), with no limit of time                       | "The workload cluster does not answer: the deletion can wait for as long as that lasts."                            |
-| The same, and each wait that there is has a limit                                          | "The workload cluster does not answer: the deletion can wait well past these limits, then it goes on by itself."    |
-| Hooks but `kcp-cleanup`; one before the drain only if waited for (F2)                      | "It waits until somebody takes off: <keys>."                                                                        |
-| Paused, the Machine or its Cluster                                                         | "It is paused, by itself or with its Cluster: nothing moves until the pause ends."                                  |
-| Its KubeadmControlPlane alone is paused                                                    | "Its control plane is paused: the deletion stops halfway, with the Pods already moved, until the pause ends."       |
-| Its MachineSet alone is paused                                                             | "Its MachineSet is paused: no new one is made until the pause ends."                                                |
-| Its MachineDeployment makes the new one (F5), and is paused as a whole                     | "Its MachineDeployment is paused: no new one is made until the pause ends."                                         |
-| The same, and its rollouts alone are paused                                                | "The rollouts of its MachineDeployment are paused: no new one is made until they are resumed."                      |
-| The same, and its current MachineSet alone is paused                                       | "The current MachineSet of its MachineDeployment is paused: no new one is made until the pause ends."               |
-| Its MachineSet has more than it wants with those being deleted (F5)                        | "Other Machines of its MachineSet are being deleted already: the new one can wait until they are gone too."         |
-| Its MachineDeployment makes the new one, by a rollout that waits for its new Machines (F5) | "The new Machines of its MachineDeployment are not all available: the new one can wait until they are."             |
-| The control plane is Provisioning or Upgrading, and a MachineSet owns it                   | "The control plane is <upgrading>: the new one can wait until it is done."                                          |
-| In its place, while the control plane waits for an upgrade (F5)                            | "The control plane waits for its upgrade to <version>: the new one can wait until it is done."                      |
-| With neither, while the versions of the two do not go together (F5)                        | "Its <kind> is at <version> and the control plane at <version>: the new one can wait until they are the same."      |
-| A KubeadmControlPlane makes the new one, and waits for an upgrade (F12)                    | "Its control plane waits for its upgrade to <version>: no new one is made until that begins."                       |
-| The same, and another of its Machines is not healthy, or not known to be (F12)             | "Its control plane makes a new one only once its other Machines are healthy. Not healthy, or not known: <names>."   |
-| `etcd` or `components`, not proven                                                         | "Its control plane may refuse to let it go, with its Pods already moved: whether <names> are healthy is not known." |
-| A KubeadmControlPlane owns it, and Force remediation is on                                 | "Force remediation is safer here: the control plane checks its etcd before the Pods are moved, not after."          |
+| Case                                                                                                   | Words                                                                                                               |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| It is drained, with no limit                                                                           | "Moving the Pods has no limit of time: one that may not be moved holds it."                                         |
+| It is drained, with a limit, and its volumes are waited for next (F3)                                  | "After <10m> it stops waiting for the Pods."                                                                        |
+| The same, and they are not                                                                             | "After <10m> it stops waiting for the Pods, and goes on."                                                           |
+| Its volumes are waited for, and it is not drained, or with a limit (F3)                                | "The volumes of its Node have to be detached first, with no limit of time: a Pod that stays keeps its own."         |
+| The same, with a limit for the volumes                                                                 | "The volumes of its Node have to be detached first: it waits for <5m> at most."                                     |
+| Workload cluster unreachable (SPEC-0003, P25), with no limit of time                                   | "The workload cluster does not answer: the deletion can wait for as long as that lasts."                            |
+| The same, and each wait that there is has a limit                                                      | "The workload cluster does not answer: the deletion can wait well past these limits, then it goes on by itself."    |
+| Hooks but `kcp-cleanup`; one before the drain only if waited for (F2)                                  | "It waits until somebody takes off: <keys>."                                                                        |
+| Paused, the Machine or its Cluster                                                                     | "It is paused, by itself or with its Cluster: nothing moves until the pause ends."                                  |
+| Its KubeadmControlPlane alone is paused                                                                | "Its control plane is paused: the deletion stops halfway, with the Pods already moved, until the pause ends."       |
+| Its MachineSet alone is paused                                                                         | "Its MachineSet is paused: no new one is made until the pause ends."                                                |
+| Its MachineDeployment makes the new one (F5), and is paused as a whole                                 | "Its MachineDeployment is paused: no new one is made until the pause ends."                                         |
+| The same, and its rollouts alone are paused                                                            | "The rollouts of its MachineDeployment are paused: no new one is made until they are resumed."                      |
+| The same, and its current MachineSet alone is paused                                                   | "The current MachineSet of its MachineDeployment is paused: no new one is made until the pause ends."               |
+| Its MachineSet has more than it wants with those being deleted (F5)                                    | "Other Machines of its MachineSet are being deleted already: the new one can wait until they are gone too."         |
+| The current MachineSet has the whole number to make, and as many as that with those being deleted (F5) | "Other Machines of its MachineDeployment are being deleted already: the new one can wait until they are gone too."  |
+| Its MachineDeployment makes the new one, by a rollout that waits for its new Machines (F5)             | "The new Machines of its MachineDeployment are not all available: the new one can wait until they are."             |
+| The control plane is Provisioning or Upgrading, and a MachineSet owns it                               | "The control plane is <upgrading>: the new one can wait until it is done."                                          |
+| In its place, while the control plane waits for an upgrade (F5)                                        | "The control plane waits for its upgrade to <version>: the new one can wait until it is done."                      |
+| With neither, while the versions of the two do not go together (F5)                                    | "Its <kind> is at <version> and the control plane at <version>: the new one can wait until they are the same."      |
+| A KubeadmControlPlane makes the new one, and waits for an upgrade (F12)                                | "Its control plane waits for its upgrade to <version>: no new one is made until that begins."                       |
+| The same, and another of its Machines is not healthy, or not known to be (F12)                         | "Its control plane makes a new one only once its other Machines are healthy. Not healthy, or not known: <names>."   |
+| `etcd` or `components`, not proven                                                                     | "Its control plane may refuse to let it go, with its Pods already moved: whether <names> are healthy is not known." |
+| A KubeadmControlPlane owns it, and Force remediation is on                                             | "Force remediation is safer here: the control plane checks its etcd before the Pods are moved, not after."          |
+
+Where the current MachineSet makes the new one and has the whole number to make (F5),
+the pauses of its MachineDeployment and of the older MachineSet have no line: that one
+waits for none of them.
 
 The two waits are those for the Pods and for the volumes. With a workload cluster
 that does not answer there is no limit of time where one of them has none, and,
@@ -1064,13 +1077,16 @@ the sources at both releases, which do the same:
   was draining, the confirmation of the one that stays said that no new one is made:
   one is, since the MachineSet has it as one of its number. It is told by those that
   stay now, and a line of "What can hold it" says that the new one can wait for the
-  others (F5).
+  others (F5). In a rollout that is not so of every older MachineSet: where the rollout
+  takes one off its number meanwhile none is made, and the confirmation says that.
 - **The last older Machine of a rollout** was said to have nothing in its place as soon
   as the current MachineSet asks for all of them, also while that one has not made its
   own yet, as when the control plane of a Cluster with no topology is upgraded together
   with it: with 1 Machine to have, somebody was told that the only worker is one too
   many. It is said now only once the current one has them (F5), and until then what
-  holds that one back is said instead.
+  holds that one back is said instead, and that alone: its own Machines that are being
+  deleted, which had no line, and no pause of the MachineDeployment or of the older
+  MachineSet, for which it does not wait.
 - **The other members of a KubeadmControlPlane** that are not healthy keep it from
   making a new one in the place of one that somebody deletes (F12), and nothing said
   it, while the confirmations of the scaling and of the restart did. A line names them
@@ -1088,3 +1104,12 @@ the sources at both releases, which do the same:
 - **Not said**: that a KubeadmControlPlane makes no new member either while its
   `CertificatesAvailable` is not True (`kcp/scale.go:111-119`), as after somebody
   removed a Secret of its certificates. No confirmation of the extension says it.
+
+The words on the new Machine of an older MachineSet were then compared with a model of
+the two controllers, kept out of this repository, over the states in which a rollout
+comes to rest: all those with up to 5 Machines; those with up to 4 after somebody also
+changed the number or deleted a Machine, once; and those with up to 3 after two such
+changes. None says the contrary of what always happens there, but in a few states with a
+current MachineSet that is paused by itself. Where it depends on which of two Machines
+goes first, the words take it that the one that was being deleted already does, but in a
+few states.

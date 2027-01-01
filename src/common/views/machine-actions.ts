@@ -16,6 +16,7 @@ import {
   PRE_TERMINATE_HOOK,
 } from "../status/index";
 import { holdLineOf, isDoing, newMachineHoldOf, versionHoldOf } from "./action-facts";
+import { conditionOf } from "./cluster-cells";
 import {
   controlledMachinesOf,
   controlledSetsOf,
@@ -103,6 +104,8 @@ export type Successor =
   | { readonly state: "kubeadm-control-plane"; readonly first?: boolean }
   /** Of its owner, or of the MachineDeployment that would make it. */
   | { readonly state: "surplus"; readonly kind: string }
+  /** Its older MachineSet makes none, since the rollout takes one off the number that it asks for. */
+  | { readonly state: "rollout" }
   /** A KubeadmControlPlane past its number while it replaces its Machines. */
   | { readonly state: "replacing" }
   | { readonly state: "other-control-plane"; readonly kind: string }
@@ -136,8 +139,11 @@ export interface MachineFacts {
     | "rollouts"
     | "current-machine-set"
     | undefined;
-  /** Its MachineSet has more than it wants. Where one is made all the same, the others that are going hold it back. */
-  readonly othersGoing: boolean;
+  /**
+   * Whose Machines that are going hold the new one back, as what makes it counts them: those of its MachineSet, or those
+   * of the current one of its MachineDeployment.
+   */
+  readonly othersGoing: "MachineSet" | "MachineDeployment" | undefined;
   /** The new one comes from its MachineDeployment, whose rollout waits until the new Machines are available. */
   readonly rolloutWaits: boolean;
   /** What holds back a new Machine of its MachineSet or of its KubeadmControlPlane, and a remediation by either. */
@@ -279,7 +285,7 @@ function factsOf(index: ContextIndex, machine: MachineObject, now: number, memo:
   const reference = kubeadm ? { apiGroup: owner.group, kind: owner.kind, name: owner.name } : namedControlPlaneOf(row);
   const plane = reference && readControlPlaneOf(index, reference, namespaceOf(machine) ?? "", now, memo);
   const replacing = kubeadm && (isDoing(plane?.status, "Rolling out") || isDoing(plane?.status, "Upgrading"));
-  const makers = makersOf(index, row, owner, plane);
+  const makers = makersOf(index, row, owner, plane, now, memo);
   const input = roleOf(machine) === MACHINE_WORDS.controlPlane ? memberInputOf(index, machine) : undefined;
   const nodeCause = nodeCauseOf(index, row, true);
   const node = nodeFateOf(row, nodeCause);
@@ -402,11 +408,10 @@ function successorOf(
     const state = makers.leavesIt ? "machine-deployment" : "machine-set";
     const successor = replacedBy(index, makers.set, owner, namespace, state);
 
-    return none(
-      successor.state === "machine-deployment" && hasAll(index, makers, namespace)
-        ? { state: "surplus", kind: "MachineDeployment" }
-        : successor,
-    );
+    if (successor.state === "machine-deployment" && hasAll(index, makers, namespace)) {
+      return none({ state: "surplus", kind: "MachineDeployment" });
+    }
+    return none(successor.state === "machine-set" && makers.losesIt ? { state: "rollout" } : successor);
   }
   if (group === CORE && kind === "MachinePool") {
     const pool = coreObject(index, machinePools, namespace, name);
@@ -474,15 +479,20 @@ function replacedBy(
   return standing(machines) > wanted ? { state: "surplus", kind } : { state };
 }
 
-// Whether its MachineSet has more than it wants, those that are going counted, as it counts them itself: it makes a new
-// one only once it has fewer (core/reconcilers/machineset/machineset_controller.go:622, 778). One that makes none gives
-// its number to the current one no sooner, since that leaves it by the Machines that it still has
-// (core/reconcilers/machinedeployment/machinedeployment_rollout_ondelete.go:111).
-function hasMoreThanItWants(index: ContextIndex, set: MachineSetObject | undefined, namespace: string): boolean {
-  const machines = set === undefined ? [] : controlledMachinesOf(index, set, CORE, namespace);
+function machinesOf(index: ContextIndex, set: MachineSetObject, namespace: string): readonly MachineObject[] {
+  const machines = controlledMachinesOf(index, set, CORE, namespace);
+
+  return typeof machines === "string" ? [] : machines;
+}
+
+// How many Machines a MachineSet has past the number that it wants, those that are going counted, as it counts them
+// itself: it makes a new one only once it has fewer (core/reconcilers/machineset/machineset_controller.go:622, 778).
+// Undefined while it is not known.
+function excessOf(index: ContextIndex, set: MachineSetObject | undefined, namespace: string): number | undefined {
+  const machines = set === undefined ? "not-served" : controlledMachinesOf(index, set, CORE, namespace);
   const wanted = countOf(fieldsOf(set?.spec)?.replicas);
 
-  return typeof machines !== "string" && wanted !== undefined && machines.length > wanted;
+  return typeof machines === "string" || wanted === undefined ? undefined : machines.length - wanted;
 }
 
 // The control plane that a reference names, with its status, while it is read; undefined otherwise.
@@ -507,6 +517,8 @@ interface Makers {
   readonly set: MachineSetObject | undefined;
   /** That it makes none, and leaves it to the current one of its MachineDeployment. */
   readonly leavesIt: boolean;
+  /** That it would make it, but that the rollout of its MachineDeployment takes one off its number. */
+  readonly losesIt?: boolean;
   /** The one of the two that makes it, whose version the checks compare. */
   readonly maker: MachineSetObject | undefined;
   /** Of one that leaves it, alone. */
@@ -519,11 +531,14 @@ interface Makers {
 // core/reconcilers/machinedeployment/machinedeployment_rollout_planner.go:263).
 function makersOf(
   index: ContextIndex,
-  { machine, cluster }: Pick<MachineRow, "machine" | "cluster">,
+  row: MachineRow,
   owner: Owner | undefined,
   plane: ReadControlPlane | undefined,
+  now: number,
+  memo: StatusMemo,
 ): Makers {
-  const namespace = namespaceOf(machine) ?? "";
+  const namespace = namespaceOf(row.machine) ?? "";
+  const cluster = typeof row.cluster === "object" ? row.cluster.object : undefined;
   const set =
     owner?.group === CORE && owner.kind === "MachineSet"
       ? coreObject(index, index.objects.machineSets, namespace, owner.name)
@@ -533,22 +548,68 @@ function makersOf(
 
   const found = machineSetOwnerOf(index, set, namespace);
   const deployment = found.state === "given" ? found.object : undefined;
-  const isRefused =
-    deployment !== undefined &&
-    !isCurrent(set, deployment) &&
-    versionHoldOf(typeof cluster === "object" ? cluster.object : undefined, plane, set) !== undefined;
+  const isOlder = deployment !== undefined && !isCurrent(set, deployment);
+  const isRefused = isOlder && versionHoldOf(cluster, plane, set) !== undefined;
+  const sets = deployment === undefined ? "not-served" : controlledSetsOf(index, deployment, namespace).machineSets;
+  const machineSets = typeof sets === "string" ? undefined : sets;
 
-  if (!makesNone(set) && !isRefused) return { set, leavesIt: false, maker: set };
+  if (!makesNone(set) && !isRefused) {
+    const losesIt =
+      isOlder &&
+      machineSets !== undefined &&
+      deploymentPauseOf(index, deployment, now, memo) === undefined &&
+      losesItsNumber(row, set, deployment, machineSets, {
+        staying: standing(machinesOf(index, set, namespace)),
+        isHeld: newMachineHoldOf(cluster, plane, set) !== undefined,
+        isPaused: (each) => isDoing(machineSetRowOf(index, each, now, memo).status, "Paused"),
+      });
+
+    return { set, leavesIt: false, losesIt, maker: set };
+  }
   if (deployment === undefined) return { set, leavesIt: true, maker: undefined };
+  return { set, leavesIt: true, maker: machineSets?.find((each) => isCurrent(each, deployment)), deployment };
+}
 
-  const { machineSets } = controlledSetsOf(index, deployment, namespace);
+// Whether the rollout takes one off the number of an older MachineSet once this Machine is gone, before that makes a new
+// one in its place: it can, where the MachineSets ask for more than it keeps and waits for
+// (core/reconcilers/machinedeployment/machinedeployment_rollout_rollingupdate.go:216-397, 574-625).
+function losesItsNumber(
+  row: MachineRow,
+  set: MachineSetObject,
+  deployment: MachineDeploymentObject,
+  machineSets: readonly MachineSetObject[],
+  { staying, isHeld, isPaused }: { staying: number; isHeld: boolean; isPaused: (set: MachineSetObject) => boolean },
+): boolean {
+  const strategy = strategyOf(deployment, "MachineDeployment");
+  const wanted = countOf(fieldsOf(deployment.spec)?.replicas);
 
-  return {
-    set,
-    leavesIt: true,
-    maker: typeof machineSets === "string" ? undefined : machineSets.find((each) => isCurrent(each, deployment)),
-    deployment,
-  };
+  if (strategy.type === "on-delete" || wanted === undefined) return false;
+
+  const isAvailable = conditionOf(row.conditions, "Available")?.status === "True";
+  const askedOf = (each: MachineSetObject) => countOf(fieldsOf(each.spec)?.replicas) ?? 0;
+  const hasOf = (each: MachineSetObject) => countOf(fieldsOf(each.status)?.replicas) ?? 0;
+  // Without this one.
+  const availableOf = (each: MachineSetObject) =>
+    (countOf(fieldsOf(each.status)?.availableReplicas) ?? 0) - (each === set && isAvailable ? 1 : 0);
+  const sumOf = (numberOf: (each: MachineSetObject) => number) =>
+    machineSets.reduce((sum, each) => sum + numberOf(each), 0);
+
+  const kept = wanted - strategy.unavailable;
+  // The new ones that are not available yet.
+  const notYet = sumOf((each) => (isCurrent(each, deployment) ? Math.max(askedOf(each) - availableOf(each), 0) : 0));
+  // Those past the number of another one that is paused, which counts them until its pause ends.
+  const counted = sumOf((each) => (each !== set && isPaused(each) ? Math.max(hasOf(each) - askedOf(each), 0) : 0));
+  // Those that its MachineSet is to make already, in the place of others.
+  const due = askedOf(set) - staying;
+
+  if (sumOf(askedOf) - kept - notYet - counted - due <= 0) return false;
+  // Its number has no Machine behind it then. One that is paused makes the new one before it tells that this is gone.
+  if (isHeld) return true;
+  if (isPaused(set)) return false;
+  // It takes none off that could cost an available Machine that it keeps, but where no other step is left to it.
+  return (
+    availableOf(set) <= 0 || sumOf(availableOf) > kept || (notYet === 0 && sumOf(askedOf) >= wanted + strategy.surge)
+  );
 }
 
 // Whether the current MachineSet asks for the whole number of the MachineDeployment already, as while the last of the
@@ -606,7 +667,12 @@ function heldBackOf(
   const cluster = typeof row.cluster === "object" ? row.cluster.object : undefined;
   // The rule of a Machine takes the pause of its Cluster too, and so do those of its owners.
   const paused = isDoing(row.status, "Paused");
-  const nothing = { othersGoing: false, rolloutWaits: false, controlPlane: undefined, othersNotHealthy: [] } as const;
+  const nothing = {
+    othersGoing: undefined,
+    rolloutWaits: false,
+    controlPlane: undefined,
+    othersNotHealthy: [],
+  } as const;
 
   if (owner !== undefined && isKubeadmControlPlane(owner.group, owner.kind)) {
     const owned = plane === undefined ? [] : controlledMachinesOf(index, plane.object, owner.group, namespace);
@@ -626,14 +692,24 @@ function heldBackOf(
   const { set, maker, deployment } = makers;
   const isPaused = (each: MachineSetObject | undefined) =>
     each !== undefined && isDoing(machineSetRowOf(index, each, now, memo).status, "Paused");
-  // Its own comes first: while it is paused its number does not leave it, whoever makes the new one.
+  // The current one has the whole number already: no step of the rollout is left between it and what it lacks, and only
+  // what holds itself does, its pause, its checks and its own Machines that are going.
+  const isAlone = asksForAll(makers);
   const madeBy = () =>
-    deploymentPauseOf(index, deployment, now, memo) ?? (isPaused(maker) ? "current-machine-set" : undefined);
+    (isAlone ? undefined : deploymentPauseOf(index, deployment, now, memo)) ??
+    (isPaused(maker) ? "current-machine-set" : undefined);
 
   return {
     ...nothing,
-    paused: paused ? "machine" : isPaused(set) ? "machine-set" : madeBy(),
-    othersGoing: hasMoreThanItWants(index, set, namespace),
+    // Its own comes first: while it is paused its number does not leave it, whoever makes the new one.
+    paused: paused ? "machine" : !isAlone && isPaused(set) ? "machine-set" : madeBy(),
+    othersGoing: isAlone
+      ? (excessOf(index, maker, namespace) ?? -1) >= 0
+        ? "MachineDeployment"
+        : undefined
+      : (excessOf(index, set, namespace) ?? 0) > 0
+        ? "MachineSet"
+        : undefined,
     rolloutWaits: isRolloutWaiting(makers),
     controlPlane: newMachineHoldOf(cluster, plane, maker),
   };
@@ -641,7 +717,8 @@ function heldBackOf(
 
 // The pause of the MachineDeployment that is to give the new one to its current MachineSet. Paused as a whole it does
 // nothing; with its rollouts paused it leaves the number of an older MachineSet as it is, and the new one waits for the
-// resume (core/reconcilers/machinedeployment/machinedeployment_controller.go:178, 331-341).
+// resume, but where the current one has the whole number already
+// (core/reconcilers/machinedeployment/machinedeployment_controller.go:178, 331-341).
 function deploymentPauseOf(
   index: ContextIndex,
   deployment: MachineDeploymentObject | undefined,
@@ -695,6 +772,8 @@ function successorLine(successor: Successor): string {
       return words.controlPlaneMakesOne;
     case "surplus":
       return words.surplus(successor.kind);
+    case "rollout":
+      return words.rolloutTakesIt;
     case "replacing":
       return words.controlPlaneReplacing;
     case "other-control-plane":
@@ -806,7 +885,7 @@ export function deletionHoldsOf(facts: MachineFacts, duration: DurationText): re
     lines.push(pausedLine(paused, facts));
   }
   if (maker !== undefined) {
-    if (othersGoing) lines.push(words.othersGoing);
+    if (othersGoing !== undefined) lines.push(words.othersGoing(othersGoing));
     if (rolloutWaits) lines.push(words.newNotAvailable);
     if (controlPlane !== undefined) lines.push(holdLineOf(words, controlPlane, maker));
     if (othersNotHealthy.length > 0) lines.push(words.othersNotHealthy(namesInWords(othersNotHealthy)));
