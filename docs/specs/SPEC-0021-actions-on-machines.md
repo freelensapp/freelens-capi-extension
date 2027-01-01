@@ -1169,10 +1169,11 @@ whole MachineDeployment; those with up to 4 after somebody also changed the numb
 deleted a Machine, once, and those with up to 3 after two such changes, also with one of
 the two MachineSets paused by itself. None says the contrary of what always happens
 there, but in a few states with a current MachineSet that is paused by itself. Where the
-rollout can take the number first, no state says that one is made without saying so; a
-few say so where it cannot. Where the words say that none is made and it depends on
-which of two Machines goes first, they take it that the one that was being deleted
-already does, but in a few states.
+rollout can take the number first, no state says that one is made without saying so.
+Some say so where it cannot, most of them with the current MachineSet paused by itself.
+Where the words say that none is made and it depends on which of two Machines goes
+first, they take it that the one that was being deleted already does, but in a few
+states.
 
 Some of them were then read in the app, at `v1.15.1` in Freelens 2.2.0 on the same day, by
 scripts that are not in the repository:
@@ -1197,6 +1198,19 @@ scripts that are not in the repository:
   available yet, the confirmation of the older one said "Once it is gone, its MachineSet
   makes a new one." Another older one was there 5 seconds after the deletion, and went
   once the new one was available;
+- with 2 Machines to have, at the same step, one of the two older ones held by a hook as
+  it was being deleted and the new one still starting, the confirmation of the other said
+  the same. 15 seconds after the deletion the new Machine was available and the number of
+  the older MachineSet went to 0: none was made, then or once the hook was gone. The
+  words "unless the rollout goes on first" come from there. They were not seen on a
+  cluster: the unit cases hold them;
+- with 1 Machine to have, at v1.36.4 beside a control plane at v1.37.0, the rollouts
+  paused and the new Machine held by a hook as it was being deleted, the confirmation of
+  the older one said "Once it is gone, a new one is made from the new template of its
+  MachineDeployment." and "Other Machines of its MachineDeployment are being deleted
+  already: the new one can wait until they are gone too.", and nothing of the pause. None
+  was there for the 45 seconds that the hook stayed, and one was 5 seconds after its
+  removal, with the rollouts still paused;
 - under `OnDelete`, the entry Force remediation of an older Machine was off, with "The
   strategy of its MachineDeployment is OnDelete: a Machine is replaced only when
   somebody deletes it."
