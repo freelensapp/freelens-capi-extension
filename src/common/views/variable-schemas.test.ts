@@ -801,6 +801,18 @@ describe("what was typed for a class that had another field of the name (P4)", (
     expect(withJson(fieldOf(NETWORK), NOT_SET, true)).toEqual(typedJson(""));
   });
 
+  it("is JSON with its members, of an object that the class requires, its box cleared for a class that had one", () => {
+    const required = fieldOf(NETWORK, true);
+    const cleared = { ...typedMembers({ cidr: "10.0.0.0/8", mtu: "1400" }), isSet: false };
+    const there = withJson(required, cleared, true);
+
+    expect(sentOf(required, cleared)).toEqual([{ cidr: "10.0.0.0/8", mtu: 1400 }]);
+    expect(sentOf(required, there)).toEqual(sentOf(required, cleared));
+    expect(sentOf(required, withJson(required, there, false))).toEqual(sentOf(required, cleared));
+    // Under a class that has the box it is not set, and its JSON is empty.
+    expect(withJson(fieldOf(NETWORK), cleared, true)).toEqual(typedJson(""));
+  });
+
   it("is there again for the first class, and so are the members that had no place in the other", () => {
     const [list, network] = [fieldOf(LIST), fieldOf(NETWORK)];
     const input = typed('{"cidr": "a", "vlan": 3, "debug": null}', "json");

@@ -887,6 +887,7 @@ describe("what was typed, for a class whose fields are others (SPEC-0024, P4)", 
   const NUMBER = { type: "integer" };
   const objectOf = (properties: object) => ({ type: "object", properties });
   const LIST = { type: "array" };
+  const STAYS_JSON = "It stays JSON: its fields cannot hold this value.";
   const FIRST = [
     variable("size", true, { ...TEXT, enum: ["m5.large", "m5.xlarge"] }),
     variable("ids", true, LIST),
@@ -991,11 +992,35 @@ describe("what was typed, for a class whose fields are others (SPEC-0024, P4)", 
     expect(ids()).toBe('["i-1"]');
     turn("as fields");
     expect(ids()).toBe('["i-1"]');
-    expect(formText()).toContain("It stays JSON: its fields cannot hold this value.");
+    expect(formText()).toContain(STAYS_JSON);
 
     choose(control(FIELD.clusterClass), "quick-start");
     expect(ids()).toBe('["i-1"]');
+    // This class takes nothing else, and has no way back to fields.
+    expect(formText()).not.toContain(STAYS_JSON);
     expect(variablesOf(given, shown.input())).toEqual(VALUES);
+  });
+
+  it("is said to stay JSON as long as the fields of the class cannot hold it", () => {
+    const given = actionOf(
+      { namespace: "default" },
+      { classes: read([optional("quick-start", objectOf({ host: TEXT }))]) },
+    );
+    const turn = (words: string) => fireEvent.click(screen.getByRole("button", { name: `extra ${words}` }));
+
+    show(given);
+    fireEvent.click(screen.getByTestId(CREATION_IDS.moreVariables));
+    turn("as JSON");
+    type(FIELD.variable("extra"), '{"port": 3}');
+    turn("as fields");
+    expect(formText()).toContain(STAYS_JSON);
+
+    hold(given, optional("other", objectOf({ host: TEXT, zone: TEXT })));
+    expect(formText()).toContain(STAYS_JSON);
+    hold(given, optional("other", objectOf({ port: NUMBER })));
+    expect(formText()).not.toContain(STAYS_JSON);
+    turn("as fields");
+    expect(control(FIELD.variable("extra", "port")).value).toBe("3");
   });
 
   it("counts among the variables that are set only where it has a place", () => {

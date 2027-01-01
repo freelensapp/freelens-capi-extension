@@ -99,13 +99,15 @@ interface VariableRowProps extends Pick<VariableFieldsProps, "saysOf" | "onLeave
 function VariableRow({ field, input, change, saysOf, onLeave }: VariableRowProps): ReactElement {
   const { name, members = [] } = field;
   const id = FIELD.variable(name);
-  // Why an input is JSON: said until something else is typed.
+  // Why an input is JSON: said until something else is typed, as long as the fields of the class cannot hold it.
   const [said, setSaid] = useState<{ readonly input: VariableInput; readonly words: string }>();
   const focusLater = useFocusAfter(elementIdOf(id));
   const read = inputFor(field, input);
   const own = read.asJson ? field.json : field.value;
   const turns = field.value?.form !== "json";
   const words = read.asJson ? CREATION_WORDS.asFields : CREATION_WORDS.asJson;
+  // The class can be another by now, whose fields hold what those of the one before could not.
+  const isStillSo = said?.input === input && turns && withJson(field, input, false) === input;
   // A field of one line cannot hold a text of several: the variable turns into JSON, whose field has the focus then.
   const takeLines = (typed: VariableInput) => {
     const next = withJson(field, typed, true);
@@ -165,7 +167,7 @@ function VariableRow({ field, input, change, saysOf, onLeave }: VariableRowProps
                 </button>
               ) : null}
             </div>
-            <div role="status">{said?.input === input ? said.words : null}</div>
+            <div role="status">{isStillSo ? said.words : null}</div>
           </>
         )}
       </CreationField>

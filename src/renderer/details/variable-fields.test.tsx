@@ -201,8 +201,10 @@ describe("the field of a variable", () => {
     expect(controlOf("network").value).toBe('{"vlan": 3}');
     expect(within(rowOf("network")).getByText("It stays JSON: its fields cannot hold this value.")).toBeTruthy();
 
-    type(controlOf("network"), '{"mtu": 1300}');
+    // Said of what was there as the button was pressed alone.
+    type(controlOf("network"), '{"vlan": 30}');
     expect(screen.queryByText("It stays JSON: its fields cannot hold this value.")).toBeNull();
+    type(controlOf("network"), '{"mtu": 1300}');
     fireEvent.click(screen.getByRole("button", { name: "network as fields" }));
     expect(controlOf("network", "mtu").value).toBe("1300");
     expect(sent()).toEqual([{ name: "network", value: { mtu: 1300 } }]);
