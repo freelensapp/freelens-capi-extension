@@ -1572,7 +1572,8 @@ before, by a decision of the implementation and not of the maintainer, for F12, 
   - with the template at v1.36.4 too, Scale to 3 from the tree said "It is at v1.36.4
     and the control plane at v1.37.0: new Machines can wait until they are the same."
     There were still 2 after 45 seconds, and a minute after the resume the current
-    MachineSet had none of its own, with the same two checks;
+    MachineSet had none of its own, with the same two checks. The line on the older
+    MachineSet says both waits now;
   - under `OnDelete`, with 2 Machines to have, one of them replaced, the rollouts then
     paused and the older one deleted, the counters said 1 Machine and 1 up to date, and
     the older MachineSet still asked for 1. Scale to 3 said "Its rollouts are paused,
