@@ -478,8 +478,16 @@ function partOf(
     keptBack,
     unwell: health === undefined || health === "none" || health === "Healthy" ? undefined : health,
     busy: busy.length === 0 ? undefined : listed(busy.map((name) => name.toLowerCase())),
-    paused: found !== undefined && (isDoing(found.status, "Paused") || isDoing(found.status, "Rollout paused")),
+    paused: found !== undefined && (isDoing(found.status, "Paused") || areRolloutsPaused(part, found.object)),
   };
+}
+
+/**
+ * Whether the rollouts of a MachineDeployment are paused. By the field, since the model has an activity for it only while
+ * some of its Machines are not up to date, and it is the upgrade that makes them so.
+ */
+function areRolloutsPaused({ kind }: TopologyPart, object: KubeObjectData): boolean {
+  return kind === MACHINE_DEPLOYMENT_WORKERS.kind && fieldsOf(object.spec)?.paused === true;
 }
 
 function absentWordsOf({ object }: TopologyPart): string | undefined {

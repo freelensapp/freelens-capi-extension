@@ -619,6 +619,16 @@ describe("what the confirmation of an offered upgrade rests on", () => {
         controlPlane.metadata.annotations = { "cluster.x-k8s.io/paused": "" };
       }).facts.parts.map(({ paused }) => paused),
     ).toEqual([true, false]);
+    // Of its rollouts too, also with every Machine up to date, as they are until the upgrade comes to it; and by that
+    // field of a MachineDeployment alone.
+    for (const type of ["RollingUpdate", "OnDelete"]) {
+      const { facts } = offeredIn("healthy", (found) => {
+        Object.assign(found.one("MachineDeployment").spec, { paused: true, rollout: { strategy: { type } } });
+        found.controlPlane.spec.paused = true;
+      });
+
+      expect(facts.parts.map(({ paused }) => paused)).toEqual([false, true]);
+    }
     expect(
       offeredIn("healthy", ({ cluster }) => {
         cluster.status.conditions = [

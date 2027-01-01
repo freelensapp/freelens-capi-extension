@@ -333,7 +333,7 @@ It is the shared confirmation. "Look at this first" is a section of the member
 | The control plane is not Healthy                                                    | "The control plane is <health>. It replaces a Machine only while the others are well, so the upgrade can wait, or stop halfway."                                                                           | F10            |
 | It is Rolling out, Scaling or Remediating                                           | "The control plane is <rolling out> already: the upgrade adds to it."                                                                                                                                      | F4             |
 | A part of the workers is not Healthy                                                | "<name> is <health>: its replacement can stop, and what comes after it waits."                                                                                                                             | F9             |
-| A part is paused by itself                                                          | "<name> is paused: it replaces nothing until its pause ends."                                                                                                                                              | SPEC-0003, P33 |
+| A part is paused by itself, or the rollouts of a MachineDeployment are              | "<name> is paused: it replaces nothing until its pause ends."                                                                                                                                              | SPEC-0003, P33 |
 | `TopologyReconciled` is False and weighs as a failure                               | "The topology of the Cluster is failing, as the row Reconciled says. The version would be taken, and nothing starts until that is solved."                                                                 | F1             |
 | The topology has MachinePools, and the model marks the workload cluster unreachable | "The workload cluster is not reached, and with MachinePools Cluster API refuses an upgrade then."                                                                                                          | F3             |
 | The class has an extension for the plan                                             | "Nothing checks v1.37.0 before the write: the class asks its extension for the steps after it. If the extension or the control plane refuses, the upgrade does not go on, and the version cannot go back." | F1, F6         |
@@ -670,7 +670,8 @@ not by the maintainer:
 - **The box of P9** is there only once a version is accepted: before that the form
   already says what is missing.
 - **A part that is kept back** is not said to be unhealthy, nor to wait under
-  `OnDelete`, in "Look at this first": it is not replaced. Its pause is said.
+  `OnDelete`, in "Look at this first": it is not replaced. Its pause is said, and so
+  is that of its rollouts.
 - **With the control plane not read**, the line of "Look at this first" names the
   version of the first step, the one that the control plane would refuse.
 - **A part with no object, or not read,** has "N/A" under "What happens", unless it
@@ -728,3 +729,15 @@ maintainer:
   first.
 - **A version that arrived** with its answer lost is accepted, late, also when the Cluster
   was paused after it.
+
+Corrected on 2027-01-01, after an independent reading of the code of the actions, for "Look
+at this first", by a decision of the implementation and not of the maintainer:
+
+- **A MachineDeployment whose rollouts are paused** had its line only while the status
+  model gives it Rollout paused, which it does while some of its Machines are not up to
+  date, and never under `OnDelete`. One that was paused ahead of the upgrade, with all of
+  them up to date, was not named: the topology gives it the new version all the same
+  (`exp/topology/desiredstate/desired_state.go`, with no look at that field), no Machine
+  of it is replaced before the resume, and the upgrade waits for it until then (SPEC-0019,
+  F12). `spec.paused` of the object is read now, as the restart (SPEC-0020) and the
+  actions on a Machine (SPEC-0021) do.
