@@ -619,6 +619,16 @@ describe("what the confirmation of an offered upgrade rests on", () => {
         controlPlane.metadata.annotations = { "cluster.x-k8s.io/paused": "" };
       }).facts.parts.map(({ paused }) => paused),
     ).toEqual([true, false]);
+    // Of its rollouts too, also with every Machine up to date, as they are until the upgrade comes to it; and by that
+    // field of a MachineDeployment alone.
+    for (const type of ["RollingUpdate", "OnDelete"]) {
+      const { facts } = offeredIn("healthy", (found) => {
+        Object.assign(found.one("MachineDeployment").spec, { paused: true, rollout: { strategy: { type } } });
+        found.controlPlane.spec.paused = true;
+      });
+
+      expect(facts.parts.map(({ paused }) => paused)).toEqual([false, true]);
+    }
     expect(
       offeredIn("healthy", ({ cluster }) => {
         cluster.status.conditions = [
@@ -1155,12 +1165,41 @@ describe("Look at this first (P8)", () => {
 
   it("says a part that is paused by itself", () => {
     expect(withParts({ ...CONTROL_PLANE, paused: true }, workersPart("md-0", { paused: true }))).toEqual([
-      "KubeadmControlPlane md-x is paused: it replaces nothing until its pause ends.",
-      "md-0 is paused: it replaces nothing until its pause ends.",
+      "KubeadmControlPlane md-x is paused: it replaces nothing until its pause ends, and what comes after it can wait until then.",
+      "md-0 is paused: it replaces nothing until its pause ends, and what comes after it can wait until then.",
     ]);
     expect(
       withParts(CONTROL_PLANE, workersPart("md-0", { paused: true }), workersPart("md-1", { paused: true })),
-    ).toEqual(["md-0 and md-1 are paused: they replace nothing until their pause ends."]);
+    ).toEqual([
+      "md-0 and md-1 are paused: they replace nothing until their pause ends, and what comes after them can wait until then.",
+    ]);
+  });
+
+  it("does not say that the others can wait for a paused part with no Machine, nor for one that is kept back too", () => {
+    const empty = { count: 0, machines: [] };
+
+    expect(
+      withParts(
+        CONTROL_PLANE,
+        workersPart("md-0", { paused: true, ...empty }),
+        workersPart("md-1", { paused: true }),
+        poolPart("mp-0", { paused: true, ...empty }),
+      ),
+    ).toEqual([
+      "md-1 is paused: it replaces nothing until its pause ends, and what comes after it can wait until then.",
+      "md-0 and mp-0 are paused: they replace nothing until their pause ends.",
+    ]);
+    for (const keptBack of [{ by: "defer" }, { by: "hold", entry: "md-0" }] as const) {
+      expect(withParts(CONTROL_PLANE, workersPart("md-0", { paused: true, keptBack }))?.[0]).toBe(
+        "md-0 is paused: it replaces nothing until its pause ends.",
+      );
+    }
+    // How many it has was not read.
+    expect(
+      withParts(CONTROL_PLANE, workersPart("md-0", { paused: true, count: undefined, machines: undefined })),
+    ).toEqual([
+      "md-0 is paused: it replaces nothing until its pause ends, and what comes after it can wait until then.",
+    ]);
   });
 
   it("says a topology that fails, and a workload cluster not reached only with a MachinePool (F3)", () => {

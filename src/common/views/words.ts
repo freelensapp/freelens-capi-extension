@@ -931,6 +931,11 @@ export const UPGRADE_WORDS = {
       : `${names} is ${health}: its replacement can stop, and what comes after it waits.`,
   partPaused: (names: string, several: boolean) =>
     several
+      ? `${names} are paused: they replace nothing until their pause ends, and what comes after them can wait until then.`
+      : `${names} is paused: it replaces nothing until its pause ends, and what comes after it can wait until then.`,
+  // In its place where the upgrade does not wait for it: with no Machine, or kept back too.
+  partPausedAlone: (names: string, several: boolean) =>
+    several
       ? `${names} are paused: they replace nothing until their pause ends.`
       : `${names} is paused: it replaces nothing until its pause ends.`,
   topologyFailing:

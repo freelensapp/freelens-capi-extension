@@ -478,8 +478,16 @@ function partOf(
     keptBack,
     unwell: health === undefined || health === "none" || health === "Healthy" ? undefined : health,
     busy: busy.length === 0 ? undefined : listed(busy.map((name) => name.toLowerCase())),
-    paused: found !== undefined && (isDoing(found.status, "Paused") || isDoing(found.status, "Rollout paused")),
+    paused: found !== undefined && (isDoing(found.status, "Paused") || areRolloutsPaused(part, found.object)),
   };
+}
+
+/**
+ * Whether the rollouts of a MachineDeployment are paused. By the field, since the model has an activity for it only while
+ * some of its Machines are not up to date, and it is the upgrade that makes them so.
+ */
+function areRolloutsPaused({ kind }: TopologyPart, object: KubeObjectData): boolean {
+  return kind === MACHINE_DEPLOYMENT_WORKERS.kind && fieldsOf(object.spec)?.paused === true;
 }
 
 function absentWordsOf({ object }: TopologyPart): string | undefined {
@@ -776,9 +784,14 @@ function lookFirstOf({ from, facts }: Offered, version: string, plan: UpgradePla
   // The control plane by its kind too: its name can be that of an entry.
   if (owner?.paused) lines.push(UPGRADE_WORDS.partPaused(`${owner.kind} ${owner.name}`, false));
 
+  // One that is kept back never takes its turn, and one with no Machine is done with it at once: nothing waits for them.
+  const isWaitedFor = ({ keptBack, count }: UpgradePart) => keptBack === undefined && count !== 0;
   const paused = workers.filter((part) => part.paused);
+  const holding = paused.filter(isWaitedFor);
+  const alone = paused.filter((part) => !isWaitedFor(part));
 
-  if (paused.length > 0) lines.push(UPGRADE_WORDS.partPaused(namesOf(paused), paused.length > 1));
+  if (holding.length > 0) lines.push(UPGRADE_WORDS.partPaused(namesOf(holding), holding.length > 1));
+  if (alone.length > 0) lines.push(UPGRADE_WORDS.partPausedAlone(namesOf(alone), alone.length > 1));
   if (facts.failing) lines.push(UPGRADE_WORDS.topologyFailing);
   if (facts.unreachable && workers.some(({ kind }) => kind === MACHINE_POOL_WORKERS.kind)) {
     lines.push(UPGRADE_WORDS.unreachable);
