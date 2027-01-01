@@ -1320,6 +1320,61 @@ describe("the button Scale (SPEC-0018, P1, P2, P4)", () => {
     expect(thenOf("9")).not.toContain(held);
   });
 
+  it("says in the three, while its rollouts are paused halfway, which MachineSet grows and what is over its number", async () => {
+    const paused = viewOf("rolling-out", (_objects, deployment) => {
+      deployment.spec.paused = true;
+    });
+    const GROWS = "Its rollouts are paused: the new Machines are of an older MachineSet, and the resume replaces them.";
+    const OVER = "With its rollout paused it has 1 Machine over its number, which can go too.";
+
+    published(sourceOf(paused));
+    for (const show of [() => page(paused), () => panelOf(paused, viewHostOfMocks()), () => inTree(paused)]) {
+      const { unmount } = show();
+
+      await settle();
+      expect(thenOf("9")).toContain(GROWS);
+      expect(openedAction()?.action.plan("1").then).toContain(OVER);
+      act(() => closeAction());
+      unmount();
+    }
+    page(viewOf("rolling-out"));
+    expect(thenOf("9")).not.toContain(GROWS);
+    expect(openedAction()?.action.plan("1").then).not.toContain(OVER);
+  });
+
+  it("says nothing of its MachineSets while they were not read, with its rollouts paused, and tells that it has none", () => {
+    const WAITS =
+      "Its rollouts are paused, with Machines of an older template: it may scale only once they are resumed.";
+    const unread = { failures: { [`${CORE}/MachineSet`]: [FORBIDDEN] } };
+    const paused: Change = (_objects, deployment) => {
+      deployment.spec.paused = true;
+    };
+    // All its Machines are up to date by its counters, so that nothing waits for the resume unless its MachineSets say so.
+    const onDelete: Change = (_objects, deployment) => {
+      Object.assign(deployment.spec, { paused: true, rollout: { strategy: { type: "OnDelete" } } });
+    };
+    const withNone: Change = (objects, deployment) => {
+      onDelete(objects, deployment);
+      for (const set of objects.filter(({ kind }) => kind === "MachineSet")) objects.splice(objects.indexOf(set), 1);
+    };
+    const cases: readonly (readonly [View, readonly string[]])[] = [
+      [
+        viewOf("rolling-out", paused, unread),
+        ["7 more Machines are created, all together.", "Its rollout is paused. Its scaling is not."],
+      ],
+      [viewOf("rollout-states", onDelete, unread, "-percentages"), ["7 more Machines are created, all together."]],
+      [viewOf("rollout-states", withNone, {}, "-percentages"), [WAITS, "7 more Machines are created, all together."]],
+    ];
+
+    for (const [view, lines] of cases) {
+      const { unmount } = page(view);
+
+      expect(thenOf("9")).toEqual(lines);
+      act(() => closeAction());
+      unmount();
+    }
+  });
+
   it.each<[state: string, change: Change | undefined, waits: string]>([
     [
       "without-topology",

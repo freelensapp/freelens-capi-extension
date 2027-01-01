@@ -15,6 +15,7 @@ import {
   replicasSetByOwner,
   replicasSetByTopology,
 } from "./replica-cells";
+import { REVISION_ANNOTATION } from "./revisions";
 import { controlPlaneScalingOf, goneScaling, numberOfNow, scalePlanOf, scalingFrom, scalingOf } from "./scaling";
 import { controlPlaneNodeUnit } from "./tree-cells";
 
@@ -25,15 +26,8 @@ import type { NewMachineHold } from "./action-facts";
 import type { MachineClusterInput } from "./context";
 import type { ResolvedReference } from "./references";
 import type { ReplicasSetBy } from "./replica-cells";
-import type {
-  OfferedScaling,
-  ScaledControlPlane,
-  ScaledKind,
-  ScaledRow,
-  ScaleFacts,
-  Scaling,
-  ScalingHold,
-} from "./scaling";
+import type { PausedSets } from "./rollout-pause";
+import type { OfferedScaling, ScaledControlPlane, ScaledKind, ScaledRow, ScaleFacts, Scaling } from "./scaling";
 
 // The cases of SPEC-0018, "Tests", U3: who may be scaled, on every object of the fixtures and on copies with one thing
 // changed, and each row of "What the form refuses" and of "What the confirmation says"; the kinds of the workers first,
@@ -155,6 +149,22 @@ const LEFT_UNSET = [
 const UPGRADE = { state: "upgrade-waits", to: "v1.37.0" } as const;
 const BEHIND = { state: "versions", own: "v1.36.4", plane: "v1.37.0" } as const;
 const OLDER_VERSION = { ...BEHIND, state: "older-version" } as const;
+
+// A Machine of kubeadm joins a control plane of its own minor version alone.
+const BY_KUBEADM = { configRef: { apiGroup: "bootstrap.cluster.x-k8s.io", kind: "KubeadmConfigTemplate", name: "md" } };
+/** A MachineSet of a MachineDeployment, by its revision, the number that it asks for and its version. */
+const setOf = (revision: string, replicas: number, version = "v1.37.0") => ({
+  set: {
+    apiVersion: "cluster.x-k8s.io/v1beta2",
+    kind: "MachineSet",
+    // The one of a higher revision is made later.
+    metadata: {
+      creationTimestamp: `2025-12-31T23:0${revision}:00Z`,
+      annotations: { [REVISION_ANNOTATION]: revision },
+    },
+    spec: { replicas, template: { spec: { version, bootstrap: BY_KUBEADM } } },
+  } as unknown as KubeObjectData,
+});
 
 const REVISIONS_OF = "freelens-capi-without-topology-md-0";
 const controlledSet = SETS.get("without-topology")
@@ -422,18 +432,20 @@ describe("the facts of the confirmation (P7)", () => {
     ).toBe(true);
   });
 
-  it("say that the number may wait for the resume of the rollouts, as their row does by the counters (F13)", () => {
+  it("say that the number may wait for the resume of the rollouts, as their row does by the MachineSets or by the counters (F13)", () => {
     const factsWith = (
       paused: boolean,
       of: readonly [string, ScaledKind, string],
       status: object = {},
       metadata: object = {},
+      sets?: PausedSets,
     ) =>
       offeredIn(...of, {
         change: (object) => ({
           ...withMetadata(withSpec(object, { paused, rollout: { strategy: { type: "OnDelete" } } }), { ...metadata }),
           status: { ...(object as { readonly status?: object }).status, ...status },
         }),
+        row: { sets },
       }).facts;
     const whole = { annotations: { "cluster.x-k8s.io/paused": "" } };
 
@@ -446,6 +458,23 @@ describe("the facts of the confirmation (P7)", () => {
       ...PLAIN,
       waitsForResume: true,
     });
+    // The MachineSets say it whatever the counters do, and no fact of a rollout that is paused halfway is of this strategy.
+    expect(factsWith(true, OFFERED.MachineDeployment, {}, {}, [setOf("2", 1), setOf("1", 1)])).toEqual({
+      ...PLAIN,
+      waitsForResume: true,
+    });
+    expect(factsWith(true, OFFERED.MachineDeployment, { upToDateReplicas: 0 }, {}, [])).toMatchObject({
+      waitsForResume: true,
+    });
+    expect(
+      factsWith(
+        true,
+        OFFERED.MachineDeployment,
+        { upToDateReplicas: undefined },
+        { annotations: { [REVISION_ANNOTATION]: "2" } },
+        [setOf("2", 2), setOf("1", 0)],
+      ),
+    ).toEqual(PLAIN);
     // Paused whole it does not write them, and they say nothing of its Machines then, as the note does.
     expect(factsWith(true, OFFERED.MachineDeployment, { upToDateReplicas: undefined }, whole)).toEqual({
       ...PLAIN,
@@ -476,38 +505,121 @@ describe("the facts of the confirmation (P7)", () => {
     expect(offeredIn(state, kind, name).facts.controlPlane).toBeUndefined();
   });
 
-  // The control plane of the fixture is at v1.37.0. None is reported before Cluster API v1.14.
-  it.each<[template: string, reported: readonly string[] | undefined, hold: ScalingHold | undefined]>([
-    ["v1.37.0", ["v1.37.0"], undefined],
-    ["v1.37.0", ["v1.36.4"], OLDER_VERSION],
-    ["v1.37.0", ["v1.36.4", "v1.37.0"], OLDER_VERSION],
-    ["v1.38.0", ["v1.37.0"], undefined],
-    ["v1.38.0", undefined, undefined],
-    // The resume alone brings none.
-    ["v1.36.4", ["v1.36.4"], BEHIND],
-    ["v1.36.4", ["v1.36.4", "v1.37.0"], BEHIND],
-  ])("compare, while its rollouts are paused, no template at %s but its Machines at %j (F12)", (version, of, hold) => {
-    const [state, name] = ["rollout-states", "freelens-capi-rollout-states-paused"];
+  type UnderPause = Pick<Partial<ScaleFacts>, "controlPlane" | "olderSetGrows" | "overItsNumber">;
+
+  // The control plane of the fixture is at v1.37.0, and the number of now is 1.
+  it.each<[what: string, template: string, revision: string, sets: PausedSets | undefined, says: UnderPause]>([
+    ["the current one", "v1.37.0", "2", [setOf("2", 1)], {}],
+    [
+      "an older one, its template changed since",
+      "v1.37.0",
+      "",
+      [setOf("1", 1, "v1.36.4")],
+      { olderSetGrows: true, controlPlane: OLDER_VERSION },
+    ],
+    ["an older one whose version passes", "v1.38.0", "", [setOf("1", 1)], { olderSetGrows: true }],
+    // The resume alone brings none then.
+    [
+      "an older one, its version refused and that of the template the same",
+      "v1.36.4",
+      "",
+      [setOf("1", 1, "v1.36.4")],
+      { olderSetGrows: true, controlPlane: BEHIND },
+    ],
+    [
+      "an older one, its version refused and that of the template too",
+      "v1.38.0",
+      "2",
+      [setOf("2", 1, "v1.38.0"), setOf("1", 2, "v1.36.4")],
+      { olderSetGrows: true, controlPlane: { ...BEHIND, own: "v1.38.0" }, overItsNumber: 2 },
+    ],
+    [
+      "the older one, the larger of two",
+      "v1.37.0",
+      "2",
+      [setOf("2", 1), setOf("1", 3, "v1.36.4")],
+      { olderSetGrows: true, controlPlane: OLDER_VERSION, overItsNumber: 3 },
+    ],
+    [
+      "the current one, as large as the older",
+      "v1.37.0",
+      "2",
+      [setOf("2", 2), setOf("1", 2, "v1.36.4")],
+      { overItsNumber: 3 },
+    ],
+    ["the current one, whose version is refused", "v1.36.4", "2", [setOf("2", 1, "v1.36.4")], { controlPlane: BEHIND }],
+    [
+      "the current one, whose version is refused, as large as the older",
+      "v1.38.0",
+      "2",
+      [setOf("2", 1, "v1.38.0"), setOf("1", 1)],
+      { controlPlane: { ...BEHIND, own: "v1.38.0" }, overItsNumber: 1 },
+    ],
+    [
+      "the newest older one, with no Machine anywhere",
+      "v1.37.0",
+      "",
+      [setOf("0", 0), setOf("1", 0, "v1.36.4")],
+      { olderSetGrows: true, controlPlane: OLDER_VERSION },
+    ],
+    ["none, with no MachineSet yet", "v1.36.4", "", [], {}],
+    ["one that is not known, with none read", "v1.36.4", "2", "not-read", {}],
+    ["one that is not known, in a view that has none", "v1.36.4", "2", undefined, {}],
+  ])(
+    "compare, while its rollouts are paused, the version of the MachineSet that makes the new Machines: %s (F13)",
+    (_what, version, revision, sets, says) => {
+      const [state, name] = ["rollout-states", "freelens-capi-rollout-states-paused"];
+      const set = SETS.get(state) as ObjectSet;
+      const [plane] = set.ofKind("KubeadmControlPlane", CONTROL_PLANE);
+      const controlPlane = { object: plane as unknown as KubeObjectData, status: set.statusOf(plane, CAPTURE) };
+      const factsWith = (spec: object, more: object = {}) =>
+        offeredIn(state, "MachineDeployment", name, {
+          change: (object) => {
+            const template = fieldsOf(fieldsOf(object.spec)?.template);
+
+            return withStatus(
+              withMetadata(
+                withSpec(object, {
+                  ...spec,
+                  template: { ...template, spec: { ...fieldsOf(template?.spec), version } },
+                }),
+                { annotations: { [REVISION_ANNOTATION]: revision } },
+              ),
+              // What its Nodes report, which no check reads, and which can have another text.
+              { versions: [{ version: "v1.36.4+provider.1", replicas: 1 }], ...more },
+            );
+          },
+          row: { controlPlane, sets },
+        }).facts;
+      const underPause = ({ controlPlane: hold, olderSetGrows, overItsNumber }: ScaleFacts) => ({
+        controlPlane: hold,
+        olderSetGrows,
+        overItsNumber,
+      });
+
+      expect(underPause(factsWith({}))).toEqual(says);
+      // By the field: with no Machine that is out of date the model gives no activity.
+      expect(underPause(factsWith({}, { conditions: [] }))).toEqual(says);
+      // From the resume on, the current MachineSet takes the version of the template.
+      expect(underPause(factsWith({ paused: false }))).toEqual(
+        version === "v1.37.0" ? {} : { controlPlane: { ...BEHIND, own: version } },
+      );
+    },
+  );
+
+  it("say, while its rollouts are paused, what holds back the Machines of every MachineSet, read or not", () => {
+    const [state, name] = ["topology-hook-blocked", "freelens-capi-topology-hook-blocked-md-0-5z68p"];
     const set = SETS.get(state) as ObjectSet;
     const [plane] = set.ofKind("KubeadmControlPlane", CONTROL_PLANE);
     const controlPlane = { object: plane as unknown as KubeObjectData, status: set.statusOf(plane, CAPTURE) };
-    const offered = (spec: object) =>
-      offeredIn(state, "MachineDeployment", name, {
-        change: (object) => {
-          const template = fieldsOf(fieldsOf(object.spec)?.template);
 
-          return withStatus(
-            withSpec(object, { ...spec, template: { ...template, spec: { ...fieldsOf(template?.spec), version } } }),
-            { versions: of?.map((each) => ({ version: each, replicas: 1 })) },
-          );
-        },
-        row: { controlPlane },
+    for (const sets of [[setOf("0", 1, "v1.35.0")], [], "pending", undefined] as const) {
+      const change = (object: KubeObject) => withSpec(object, { paused: true });
+
+      expect(offeredIn(state, "MachineDeployment", name, { change, row: { controlPlane, sets } }).facts).toMatchObject({
+        controlPlane: UPGRADE,
       });
-    const others = { state: "versions", own: version, plane: "v1.37.0" };
-
-    expect(offered({}).facts).toMatchObject({ rolloutPaused: true, controlPlane: hold });
-    // From the resume on, the current MachineSet takes the version of the template.
-    expect(offered({ paused: false }).facts.controlPlane).toEqual(version === "v1.37.0" ? undefined : others);
+    }
   });
 
   it.each(Object.values(OFFERED))(
@@ -730,19 +842,52 @@ describe("the plan of a scaling", () => {
     }
   });
 
-  it("says that new Machines wait for the resume in the place of a scaling that is not paused (F12)", () => {
-    const held = { rolloutPaused: true, controlPlane: OLDER_VERSION } as const;
-    const HELD =
-      "It has Machines at v1.36.4 and the control plane is at v1.37.0: new ones can wait until its rollouts are resumed.";
+  it("says of an older MachineSet that makes the new Machines what the resume does, in the place of a scaling that is not paused (F13)", () => {
     const NOT_PAUSED = "Its rollout is paused. Its scaling is not.";
+    const GROWS = "Its rollouts are paused: the new Machines are of an older MachineSet, and the resume replaces them.";
+    const HELD =
+      "With its rollouts paused a new Machine is at v1.36.4, and the control plane is at v1.37.0: new ones can wait until the resume.";
+    const up = (more: Partial<ScaleFacts>) => plan("MachineDeployment", 3, 5, more).then.slice(1);
+    const older = { rolloutPaused: true, olderSetGrows: true } as const;
 
-    expect(plan("MachineDeployment", 3, 5, held).then).toEqual(["2 more Machines are created, all together.", HELD]);
-    expect(plan("MachineDeployment", 3, 5, { ...held, controlPlane: BEHIND }).then.slice(2)).toEqual([NOT_PAUSED]);
+    expect(up(older)).toEqual([GROWS]);
+    // With no Machine that is out of date the model does not say that the rollout is paused.
+    expect(up({ olderSetGrows: true })).toEqual([GROWS]);
+    expect(up({ ...older, controlPlane: OLDER_VERSION })).toEqual([HELD]);
+    expect(up({ ...older, controlPlane: "upgrading" })).toEqual([
+      "The control plane is upgrading: new Machines can wait until it is done.",
+      GROWS,
+    ]);
+    expect(up({ rolloutPaused: true, controlPlane: BEHIND })).toEqual([
+      "It is at v1.36.4 and the control plane at v1.37.0: new Machines can wait until they are the same.",
+      NOT_PAUSED,
+    ]);
+    expect(up({ ...older, paused: true })).toEqual([PAUSED("MachineDeployment")]);
     // Going down no Machine is made, and the number waits for nothing.
-    expect(plan("MachineDeployment", 3, 2, held).then).toEqual(
-      plan("MachineDeployment", 3, 2, { rolloutPaused: true }).then,
+    expect(plan("MachineDeployment", 3, 2, { ...older, controlPlane: OLDER_VERSION }).then).toEqual([
+      deletedWords("1 Machine is deleted"),
+      OLDER,
+      NO_LIMIT,
+      NOT_PAUSED,
+    ]);
+  });
+
+  it("says after what is deleted how many Machines it has over its number, while its rollout is paused halfway (F13)", () => {
+    const down = (overItsNumber: number) =>
+      plan("MachineDeployment", 3, 1, { rolloutPaused: true, overItsNumber }).then;
+    const over = (count: string) => `With its rollout paused it has ${count} over its number, which can go too.`;
+
+    expect(down(1)).toEqual([
+      deletedWords("2 Machines are deleted, all together"),
+      OLDER,
+      over("1 Machine"),
+      NO_LIMIT,
+      "Its rollout is paused. Its scaling is not.",
+    ]);
+    expect(down(2)).toContain(over("2 Machines"));
+    expect(plan("MachineDeployment", 3, 5, { rolloutPaused: true, overItsNumber: 1 }).then).not.toContain(
+      over("1 Machine"),
     );
-    expect(plan("MachineDeployment", 3, 2, held).then.at(-1)).toBe(NOT_PAUSED);
   });
 
   it("says first that the number may wait for the resume of the rollouts, up and down, under OnDelete alone (F13)", () => {

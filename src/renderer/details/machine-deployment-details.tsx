@@ -396,6 +396,8 @@ export function MachineDeploymentSections({
       unit: "Machines",
       controlPlane,
       clusterStatus,
+      // Those that load, or were not read, leave what they would say unsaid.
+      sets: sets.state === "rows" ? sets.rows : sets.state === "none" ? [] : "not-read",
       gone,
     },
     row.cluster,

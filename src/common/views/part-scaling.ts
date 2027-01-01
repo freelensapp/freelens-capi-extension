@@ -7,8 +7,10 @@
 // row Desired of the object of the entry, from the reads that the details of the Cluster have. `cluster-details-v1beta2.tsx`
 // draws them.
 
+import { controlledSetsOf } from "./context";
 import { replicasSetBy as controlPlaneSetBy } from "./control-plane-cells";
 import { replicasSetBy as poolSetBy } from "./machine-pool-cells";
+import { namespaceOf } from "./objects";
 import { MACHINE_DEPLOYMENT_WORKERS, MACHINE_POOL_WORKERS, replicasSetByTopology } from "./replica-cells";
 import { controlPlaneScalingOf, goneScaling, isOfSameObject, scalingOf } from "./scaling";
 import { controlPlaneNodeUnit } from "./tree-cells";
@@ -51,7 +53,7 @@ export function partScalingsOf(
     const scaling =
       part.role === "control-plane"
         ? controlPlaneOf(found, details, parts, index)
-        : workersOf(found, part.kind === MACHINE_POOL_WORKERS.kind ? "MachinePool" : "MachineDeployment", parts);
+        : workersOf(found, part.kind === MACHINE_POOL_WORKERS.kind ? "MachinePool" : "MachineDeployment", parts, index);
 
     return { entry, state: "of-object", scaling };
   });
@@ -110,6 +112,7 @@ function workersOf(
   { object, status }: Part,
   kind: "MachineDeployment" | "MachinePool",
   { row: { cluster, status: clusterStatus, controlPlane } }: ClusterParts,
+  index: ContextIndex,
 ): Scaling {
   const read = { object: cluster };
   const shared = { status, clusterStatus, gone: false };
@@ -120,6 +123,9 @@ function workersOf(
 
     return scalingOf(object, { ...shared, kind, setBy: poolSetBy(object, read), unit, controlPlane: undefined }, read);
   }
+
+  const { machineSets } = controlledSetsOf(index, object, namespaceOf(object) ?? "");
+
   return scalingOf(
     object,
     {
@@ -128,6 +134,7 @@ function workersOf(
       setBy: replicasSetByTopology(object, read, MACHINE_DEPLOYMENT_WORKERS),
       unit: "Machines",
       controlPlane: typeof controlPlane === "object" ? controlPlane : undefined,
+      sets: typeof machineSets === "string" ? machineSets : machineSets.map((set) => ({ set })),
     },
     read,
   );

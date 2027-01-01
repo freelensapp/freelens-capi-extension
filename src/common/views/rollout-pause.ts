@@ -8,20 +8,22 @@
 // computed for it and of its Cluster as the view read it. `rollouts-item.tsx` draws them. The pause of a whole Cluster
 // is in `pause.ts`.
 
-import { isDeleting, isDoing, writeTargetOf } from "./action-facts";
+import { holdLineOf, isDeleting, isDoing, newMachineHoldOf, writeTargetOf } from "./action-facts";
 import { lastManagerOf } from "./managed-fields";
 import { countOf, fieldsOf, labelOf, nameOf, namespaceOf, textOf } from "./objects";
 import { reportedVersions, TOPOLOGY_OWNED } from "./replica-cells";
-import { isDatePassedOver, machinesOfSets, strategyOf } from "./restarting";
+import { createdAt, isDatePassedOver, machinesOfSets, strategyOf } from "./restarting";
 import { isCurrent, revisionOf } from "./revisions";
 import {
   MACHINE_DEPLOYMENT_DETAIL_WORDS,
   MACHINE_DEPLOYMENT_WORDS,
   PAUSE_ACTION_WORDS,
   ROLLOUT_PAUSE_WORDS,
+  SCALE_WORDS,
 } from "./words";
 
 import type { KubeObjectData, ObjectStatus } from "../status/index";
+import type { NewMachineHold, ReadControlPlane } from "./action-facts";
 import type { DeploymentSetRow, InputState, MachineClusterInput } from "./context";
 import type { PausePlan } from "./pause";
 import type { FieldPatch, WriteTarget } from "./write-requests";
@@ -39,6 +41,8 @@ export interface RolloutsInput {
   readonly status: ObjectStatus;
   /** What the model computed for its Cluster, whose Upgrading is asked; undefined while that was not read. */
   readonly clusterStatus: ObjectStatus | undefined;
+  /** The control plane of its Cluster, for what holds back the Machines that a Resume asks for; undefined while not read. */
+  readonly controlPlane: ReadControlPlane | undefined;
   /** Its MachineSets with their Machines, or how they are not given. */
   readonly sets: readonly DeploymentSetRow[] | InputState;
   /** By the clock of the API server, in milliseconds. */
@@ -52,11 +56,23 @@ export interface RolloutsObject {
   readonly cluster: string | undefined;
 }
 
+/** What becomes of a rollout that is on once the rollouts are paused (F12). */
+export type RolloutUnderPause =
+  /** The current MachineSet asks for no Machine yet, and the number goes back to the older ones. */
+  | "stops-before-the-first"
+  | "stops-halfway"
+  /** Its last step goes on, and the older Machines that are still asked for go once all the new ones are available. */
+  | "ends-once-available"
+  /** The same, with no older one that is asked for any more. */
+  | "ends";
+
 /** What "What the confirmation says" reads, each as the model or the object gives it. */
 export interface RolloutsFacts {
   /** The counters of the status; undefined while they are not written, or may be older than what waits. */
   readonly machines: { readonly upToDate: number; readonly all: number } | undefined;
   readonly rollingOut: boolean;
+  /** By what its MachineSets ask for, whether a rollout is on or not. */
+  readonly underPause: RolloutUnderPause;
   /** The upgrade of its Cluster is on, and waits for this MachineDeployment (`upgradeNeeds`). */
   readonly upgradeWaits: boolean;
   readonly onDelete: boolean;
@@ -66,6 +82,8 @@ export interface RolloutsFacts {
   readonly datePassed: boolean | undefined;
   /** The number that it asks for and that of its Machines, while the difference waits for the resume. */
   readonly waiting: { readonly wanted: number; readonly has: number } | undefined;
+  /** What holds back the new Machines of the template of now, which a Resume asks for (SPEC-0018, F12). */
+  readonly hold: NewMachineHold | undefined;
   /** Who else writes the field (SPEC-0018, G3). */
   readonly manager: string | undefined;
 }
@@ -98,21 +116,30 @@ function fieldOf(deployment: KubeObjectData): boolean | null {
   return typeof paused === "boolean" ? paused : null;
 }
 
+/** The MachineSets of a MachineDeployment, as far as the pause looks at them, or how they are not given. */
+export type PausedSets = readonly { readonly set: KubeObjectData }[] | InputState;
+
+/** The number that a MachineDeployment or a MachineSet asks for. */
+function askedOf(object: KubeObjectData): number {
+  return countOf(fieldsOf(object.spec)?.replicas) ?? 0;
+}
+
+/** Those that ask for some Machine: a new number goes to no other while there is one. */
+function activeOf(sets: readonly KubeObjectData[]): readonly KubeObjectData[] {
+  return sets.filter((set) => askedOf(set) > 0);
+}
+
 /** Whether a new number waits for the resume of the rollouts: it does, it may, or nothing holds it. */
 export type HeldScaling = "holds" | "may" | "no";
 
 /**
  * Whether the pause of its rollouts holds a new number of a MachineDeployment, which it does under OnDelete alone
- * (F12). Among several MachineSets with Machines only RollingUpdate shares a number, and one that is alone gets it
+ * (F12). Among several MachineSets with Machines only RollingUpdate gives a number to one, and one that is alone gets it
  * whole (core/reconcilers/machinedeployment/machinedeployment_sync.go:115-221). Under OnDelete an older one makes no
  * Machine, so a higher number waits there too (machinedeployment_rollout_planner.go:207-208). Where the MachineSets are
  * not given it goes by the counters, which do not tell the two.
  */
-export function heldScalingOf(
-  deployment: KubeObjectData,
-  status: ObjectStatus,
-  sets?: RolloutsInput["sets"],
-): HeldScaling {
+export function heldScalingOf(deployment: KubeObjectData, status: ObjectStatus, sets?: PausedSets): HeldScaling {
   if (fieldOf(deployment) !== true || strategyOf(deployment, "MachineDeployment").type !== "on-delete") return "no";
   if (typeof sets !== "object") {
     const machines = machinesOf(deployment, status);
@@ -120,10 +147,59 @@ export function heldScalingOf(
     return machines !== undefined && machines.upToDate >= machines.all ? "no" : "may";
   }
 
-  const active = sets.filter(({ set }) => (countOf(fieldsOf(set.spec)?.replicas) ?? 0) > 0);
+  const all = sets.map(({ set }) => set);
+  const active = activeOf(all);
 
   if (active.length > 1) return "holds";
-  return (active.length === 1 ? active : sets).some(({ set }) => isCurrent(set, deployment)) ? "no" : "may";
+  return (active.length === 1 ? active : all).some((set) => isCurrent(set, deployment)) ? "no" : "may";
+}
+
+/** What a new number meets while the rollouts of a MachineDeployment are paused under RollingUpdate (F12). */
+export interface PausedScaling {
+  /** The MachineSet that makes the Machines of a higher one; undefined where it has none, or they are not given. */
+  readonly grows: KubeObjectData | undefined;
+  /** How many Machines its MachineSets ask for over its own number, as a rollout that stopped halfway leaves them. */
+  readonly over: number;
+}
+
+/**
+ * The same, by what the controller does at each pass while they are paused, when it makes no MachineSet for a new
+ * template: the whole of what a number adds goes to the one that asks for some Machine; with none of them to the current
+ * one, else to the newest; and with more than one to the largest, the newer of two that are as large
+ * (core/reconcilers/machinedeployment/machinedeployment_sync.go:115-221;
+ * core/reconcilers/machinedeployment/mdutil/util.go:96-103, 260-280). Undefined while nothing pauses them, and under
+ * OnDelete, whose number waits (`heldScalingOf`).
+ */
+export function pausedScalingOf(deployment: KubeObjectData, sets?: PausedSets): PausedScaling | undefined {
+  if (fieldOf(deployment) !== true || strategyOf(deployment, "MachineDeployment").type === "on-delete")
+    return undefined;
+  if (typeof sets !== "object") return { grows: undefined, over: 0 };
+
+  const all = sets.map(({ set }) => set);
+  const active = activeOf(all);
+
+  return {
+    grows:
+      active.length === 0
+        ? (all.find((set) => isCurrent(set, deployment)) ?? largestOf(all, "grows"))
+        : largestOf(active, "grows"),
+    over: active.length > 1 ? Math.max(0, sumOf(active) - askedOf(deployment)) : 0,
+  };
+}
+
+/** What some MachineSets ask for together. */
+function sumOf(sets: readonly KubeObjectData[]): number {
+  return sets.reduce((sum, set) => sum + askedOf(set), 0);
+}
+
+/** The largest of some, of two that are as large the newer one when it grows and the older one when it shrinks. */
+function largestOf(sets: readonly KubeObjectData[], change: "grows" | "shrinks"): KubeObjectData | undefined {
+  const most = Math.max(...sets.map(askedOf));
+  const byAge = sets
+    .filter((set) => askedOf(set) === most)
+    .sort((one, other) => (createdAt(one) ?? 0) - (createdAt(other) ?? 0));
+
+  return byAge.at(change === "grows" ? -1 : 0);
 }
 
 /**
@@ -157,7 +233,7 @@ export function rolloutsRowOf(
 /** Which action the row ends with, on or off with why, and what it rests on ("Where the actions are"). */
 export function rolloutsPauseOf(
   deployment: KubeObjectData,
-  { status, clusterStatus, sets, now }: RolloutsInput,
+  { status, clusterStatus, controlPlane, sets, now }: RolloutsInput,
   cluster: MachineClusterInput,
 ): RolloutsPause {
   const from = fieldOf(deployment);
@@ -173,6 +249,12 @@ export function rolloutsPauseOf(
   if (isDeleting(deployment) || (typeof cluster === "object" && isDeleting(cluster.object))) {
     return { state: "off", verb, object, why: ROLLOUT_PAUSE_WORDS.deleting, gone: false };
   }
+
+  const pausedWhole = isDoing(status, "Paused");
+  const underPause = rolloutUnderPauseOf(deployment, sets);
+  // A pause of the whole stops that too.
+  const endsAnyway = !pausedWhole && (underPause === "ends" || underPause === "ends-once-available");
+
   return {
     state: "offered",
     verb,
@@ -182,22 +264,53 @@ export function rolloutsPauseOf(
     facts: {
       machines: machinesOf(deployment, status),
       rollingOut: isDoing(status, "Rolling out"),
-      upgradeWaits: isDoing(clusterStatus, "Upgrading") && upgradeNeeds(deployment, cluster),
+      underPause,
+      upgradeWaits: isDoing(clusterStatus, "Upgrading") && upgradeNeeds(deployment, cluster, endsAnyway),
       onDelete: strategyOf(deployment, "MachineDeployment").type === "on-delete",
-      pausedWhole: isDoing(status, "Paused"),
+      pausedWhole,
       datePassed: isDatePassedOver(deployment, machinesOfSets(sets, deployment), now),
       waiting: waitingOf(deployment, status, sets),
+      hold: newMachineHoldOf(typeof cluster === "object" ? cluster.object : undefined, controlPlane, deployment),
       manager: lastManagerOf(deployment, "paused"),
     },
   };
 }
 
 /**
+ * What becomes of the rollout that is on once the rollouts are paused, by what the controller does then. Once no older
+ * MachineSet asks for a Machine the current one gets the number whole; while the current one asks for none the older ones
+ * get it back; and once the current one asks for just the number, the older ones go as soon as all its Machines are
+ * available. Before that, under RollingUpdate, what they ask for together is brought to the number and its surge over the
+ * largest of them, which can be the current one: it reaches the number so, or passes it
+ * (core/reconcilers/machinedeployment/machinedeployment_sync.go:115-221;
+ * core/reconcilers/machinedeployment/mdutil/util.go:80-103, 260-280, 705-718).
+ */
+function rolloutUnderPauseOf(deployment: KubeObjectData, sets: PausedSets): RolloutUnderPause {
+  // With none that was read, what a pause does to most of them.
+  if (typeof sets !== "object" || sets.length === 0) return "stops-halfway";
+
+  const all = sets.map(({ set }) => set);
+  const active = activeOf(all);
+  const current = all.find((set) => isCurrent(set, deployment));
+
+  if (current !== undefined && active.every((set) => set === current)) return "ends";
+  if (current === undefined || askedOf(current) === 0) return "stops-before-the-first";
+
+  const wanted = askedOf(deployment);
+  const strategy = strategyOf(deployment, "MachineDeployment");
+  const change = strategy.type === "rolling" ? wanted + strategy.surge - sumOf(active) : 0;
+  const isLargest = largestOf(active, change > 0 ? "grows" : "shrinks") === current;
+
+  return askedOf(current) + (isLargest ? change : 0) === wanted ? "ends-once-available" : "stops-halfway";
+}
+
+/**
  * Whether an upgrade of its Cluster still has to pass by this MachineDeployment: one of the topology, since it goes over
  * no other, that has not the version of the topology yet, or some of whose Machines are not reported at that version, as
- * the project tells it (internal/topology/check/upgrade.go:34-66). With no count of its Machines it is taken to.
+ * the project tells it (internal/topology/check/upgrade.go:34-66). With no count of its Machines it is taken to. One
+ * whose rollout to that version ends during the pause too keeps nothing waiting.
  */
-function upgradeNeeds(deployment: KubeObjectData, cluster: MachineClusterInput): boolean {
+function upgradeNeeds(deployment: KubeObjectData, cluster: MachineClusterInput, endsAnyway: boolean): boolean {
   if (labelOf(deployment, TOPOLOGY_OWNED) === undefined) return false;
 
   const wanted = typeof cluster === "object" ? fieldsOf(fieldsOf(cluster.object.spec)?.topology)?.version : undefined;
@@ -208,7 +321,7 @@ function upgradeNeeds(deployment: KubeObjectData, cluster: MachineClusterInput):
     .filter((each) => each.version === version)
     .reduce((sum, { count = 0 }) => sum + count, 0);
 
-  return version !== wanted || all === undefined || there < all;
+  return version !== wanted || (!endsAnyway && (all === undefined || there < all));
 }
 
 /**
@@ -316,26 +429,38 @@ function heldLines({ onDelete, pausedWhole }: RolloutsFacts): readonly string[] 
   ];
 }
 
+const UNDER_PAUSE_LINES: Readonly<Record<RolloutUnderPause, string>> = {
+  "stops-before-the-first": ROLLOUT_PAUSE_WORDS.stopsBeforeTheFirst,
+  "stops-halfway": ROLLOUT_PAUSE_WORDS.stopsHalfway,
+  "ends-once-available": ROLLOUT_PAUSE_WORDS.endsOnceAvailable,
+  ends: ROLLOUT_PAUSE_WORDS.endsAnyway,
+};
+
 function pauseLines(facts: RolloutsFacts): readonly string[] {
   const held = heldLines(facts);
 
   return [
     ROLLOUT_PAUSE_WORDS.pauseWaits,
     ...(facts.pausedWhole ? [] : [facts.onDelete ? ROLLOUT_PAUSE_WORDS.restMayWait : ROLLOUT_PAUSE_WORDS.restGoesOn]),
-    ...(held.length === 0 && facts.rollingOut ? [ROLLOUT_PAUSE_WORDS.stopsHalfway] : held),
+    ...(held.length === 0 && facts.rollingOut ? [UNDER_PAUSE_LINES[facts.underPause]] : held),
     ...(facts.upgradeWaits ? [ROLLOUT_PAUSE_WORDS.upgradeWaits] : []),
   ];
 }
 
 function resumeLines(facts: RolloutsFacts): readonly string[] {
-  const { pausedWhole, waiting } = facts;
+  const { pausedWhole, waiting, hold } = facts;
   const held = heldLines(facts);
   const rollout = rolloutLineOf(facts);
+  const isNoneNeeded = rollout === ROLLOUT_PAUSE_WORDS.allUpToDate;
+  const scales = waiting !== undefined && !pausedWhole;
+  // By the rollout that starts, or by a higher number.
+  const asksForMachines = (held.length === 0 && !isNoneNeeded) || (scales && waiting.wanted > waiting.has);
 
   return [
     // Beside why no rollout goes on by itself, only that none is needed.
-    ...(held.length === 0 || rollout === ROLLOUT_PAUSE_WORDS.allUpToDate ? [rollout] : []),
-    ...(waiting === undefined || pausedWhole ? [] : [ROLLOUT_PAUSE_WORDS.scalingStarts(waiting.wanted, waiting.has)]),
+    ...(held.length === 0 || isNoneNeeded ? [rollout] : []),
+    ...(scales ? [ROLLOUT_PAUSE_WORDS.scalingStarts(waiting.wanted, waiting.has)] : []),
+    ...(hold !== undefined && asksForMachines ? [holdLineOf(SCALE_WORDS, hold, "MachineDeployment")] : []),
     ...held,
   ];
 }

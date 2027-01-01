@@ -756,8 +756,10 @@ step 11 to that of the definitions, so that the pages have something to follow.
 <!-- write: patch machinedeployments.cluster.x-k8s.io /spec/paused -->
 <!-- pre-review: none, the pause of a rollout, a write of the manual verification of SPEC-0009 -->
 7. **The rollouts paused.** Start another rollout as in step 6, and pause it
-   before it ends, with the button Pause rollouts of the row Rollouts in its
-   details, once you confirm it. While its Machines differ from the spec, the
+   while its current MachineSet asks for 1 Machine of 2, with the button Pause
+   rollouts of the row Rollouts in its details, once you confirm it: from when it
+   asks for both the rollout ends during the pause too, and the confirmation says
+   so. While its Machines differ from the spec, the
    activity is Rollout paused, and the Status says "Paused by spec.paused of
    this MachineDeployment. The rollouts stop, and the object still scales."; the
    row Rollouts of the section Rollout reads "paused by spec.paused". Its

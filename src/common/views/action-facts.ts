@@ -160,19 +160,15 @@ export function newMachineHoldOf(
 /** The version of a new Machine beside that of the control plane, when a check refuses the two. */
 export type VersionHold = Extract<NewMachineHold, { readonly state: "versions" }>;
 
-/**
- * The last of those checks alone, which compares the version of the template of `maker`. `version` takes its place where
- * a new Machine has another one.
- */
+/** The last of those checks alone, which compares the version of the template of `maker`. */
 export function versionHoldOf(
   cluster: KubeObjectData | undefined,
   controlPlane: ReadControlPlane | undefined,
   maker: KubeObjectData | undefined,
-  version?: string,
 ): VersionHold | undefined {
   const plane = textOf(fieldsOf(controlPlane?.object.spec)?.version);
   const template = fieldsOf(fieldsOf(fieldsOf(maker?.spec)?.template)?.spec);
-  const own = version ?? textOf(template?.version);
+  const own = textOf(template?.version);
 
   if (cluster === undefined || maker === undefined || !plane || !own) return undefined;
   return isVersionRefused(own, plane, template, topologyVersionOf(cluster) !== undefined, checksRunBy(maker))
