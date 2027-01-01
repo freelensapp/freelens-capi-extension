@@ -103,9 +103,10 @@ and the confirmation shows its message.
 "Pause rollouts" and "Resume rollouts" are one button, which ends the row
 "Rollouts" of the section Rollout of the details of a MachineDeployment, wherever
 they show. While its rollouts are paused no Machine is replaced for a change of
-its template; its scaling and its deletions go on, unless it is paused as a whole
-too. Under the strategy `OnDelete` a new number can wait for the resume all the
-same, once there are Machines of an older template.
+its template, but for a rollout at its last step, which still ends; its scaling
+and its deletions go on, unless it is paused as a whole too. Under the strategy
+`OnDelete` a new number can wait for the resume all the same, once there are
+Machines of an older template.
 An unhealthy Machine is replaced until the template is changed during the
 pause, and then not before the resume, and one of the old kind in a rollout that
 stopped halfway is not. What is written is the field of the MachineDeployment

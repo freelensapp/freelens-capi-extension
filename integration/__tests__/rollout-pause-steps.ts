@@ -66,6 +66,7 @@ export const REST_GOES_ON =
 export const STILL_SCALES = "The rollouts stop, and the object still scales.";
 export const NONE_REPAIRED = "No unhealthy Machine is replaced until the resume.";
 const NOT_ROLLING_OUT = "The rollout stops halfway";
+const NOT_ENDING = "The rollout that is on still ends";
 const NOT_UPGRADING = "The upgrade of the Cluster waits for it.";
 const NOT_PAUSED_ANY_MORE = "Its rollouts are not paused any more.";
 
@@ -245,7 +246,7 @@ export function rolloutPauseCases(inputs: PauseStepInputs): void {
 
           await untilRow(view, false);
           await act("pause", ofTopology, view, [PAUSE_WAITS, REST_GOES_ON], {
-            never: [NOT_ROLLING_OUT, NOT_UPGRADING],
+            never: [NOT_ROLLING_OUT, NOT_ENDING, NOT_UPGRADING],
           });
           // The session made none of its MachineSets, so that nothing says that none of them is the current one.
           await untilRow(view, true, [STILL_SCALES]);

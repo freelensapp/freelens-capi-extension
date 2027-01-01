@@ -4,8 +4,15 @@ import { READ_NO_DEPLOYMENT } from "../../../test/provider-sources";
 import { treeSourceOf } from "../../../test/tree-sources";
 import { indexContext, machineDeploymentRowOf, StatusMemo } from "./context";
 import { machineDeploymentDetailsOf } from "./machine-deployment-details";
-import { REVISION_ANNOTATION } from "./revisions";
-import { goneRollouts, heldScalingOf, rolloutsPauseOf, rolloutsPlanOf, rolloutsRowOf } from "./rollout-pause";
+import { REVISION_ANNOTATION, revisionOf } from "./revisions";
+import {
+  goneRollouts,
+  heldScalingOf,
+  pausedScalingOf,
+  rolloutsPauseOf,
+  rolloutsPlanOf,
+  rolloutsRowOf,
+} from "./rollout-pause";
 
 import type { KubeObjectData, MachineDeploymentObject, ObjectStatus } from "../status/index";
 import type { DeploymentSetRow, InputState, MachineClusterInput } from "./context";
@@ -22,6 +29,7 @@ const GOES_ON =
 const GOES_ON_DELETE =
   "Scaling and deletions go on, but with Machines of an older template a new number may wait until the resume. Unhealthy Machines are replaced until its template is changed during the pause: from then on none is, until the resume.";
 const HALFWAY = "The rollout stops halfway, with Machines of two kinds. Those of the old one are not repaired.";
+const ENDS = "The rollout that is on still ends: a pause does not stop its last step, and the older Machines go.";
 const UPGRADE = "The upgrade of the Cluster waits for it.";
 const ALL = "All its Machines are as its template asks.";
 const NOT_KNOWN =
@@ -37,6 +45,8 @@ const NONE_REPAIRED = "No unhealthy Machine is replaced until the resume.";
 const DELETED = "2025-12-31T23:59:50Z";
 const CREATED = "2025-12-31T23:00:00Z";
 const NOW = Date.parse("2026-01-01T00:00:00Z");
+/** What makes a MachineSet the newer of two. */
+const LATER = { created: "2025-12-31T23:30:00Z" };
 
 /** Its MachineSets as its view reads them, or how they are not given. */
 type Sets = readonly DeploymentSetRow[] | InputState;
@@ -190,6 +200,42 @@ describe("whether a new number waits for the resume of the rollouts (SPEC-0018, 
   });
 });
 
+describe("what a new number meets while the rollouts are paused under RollingUpdate (SPEC-0018, F13)", () => {
+  const meets = (sets: Sets | undefined, given: Case = {}) => {
+    const found = pausedScalingOf(deployment({ paused: true, revision: "2", ...given }), sets);
+
+    return found && { grows: found.grows && revisionOf(found.grows), over: found.over };
+  };
+
+  // It asks for 3. The one of the revision "2" is the current one.
+  it.each<[string, Sets, { readonly grows?: string; readonly over: number }]>([
+    ["the one MachineSet that asks for some", [setOf("2", 3)], { grows: "2", over: 0 }],
+    ["the same, an older one", [setOf("2", 0), setOf("1", 3)], { grows: "1", over: 0 }],
+    ["the same, before the next pass gives it a lower number", [setOf("2", 5)], { grows: "2", over: 0 }],
+    ["the largest of two, the older", [setOf("2", 1, LATER), setOf("1", 3)], { grows: "1", over: 1 }],
+    ["the largest of two, the current one", [setOf("2", 3), setOf("1", 1, LATER)], { grows: "2", over: 1 }],
+    ["the newer of two that are as large", [setOf("2", 2, LATER), setOf("1", 2)], { grows: "2", over: 1 }],
+    // A template that is again that of before makes current a MachineSet that is there.
+    ["the same, the older revision made later", [setOf("2", 2), setOf("3", 2, LATER)], { grows: "3", over: 1 }],
+    ["the largest of three", [setOf("2", 1, LATER), setOf("1", 1), setOf("0", 2)], { grows: "0", over: 1 }],
+    ["none over its number, with fewer than it", [setOf("2", 1, LATER), setOf("1", 1)], { grows: "2", over: 0 }],
+    ["the current one, with none that asks for any", [setOf("1", 0, LATER), setOf("2", 0)], { grows: "2", over: 0 }],
+    ["else the newest of them", [setOf("0", 0), setOf("1", 0, LATER)], { grows: "1", over: 0 }],
+    ["none, with no MachineSet", [], { over: 0 }],
+  ])("goes to %s", (_what, sets, found) => {
+    expect(meets(sets)).toEqual(found);
+  });
+
+  it("is not known while its MachineSets are not given, and is asked only of one whose rollouts are paused", () => {
+    for (const sets of [undefined, "pending", "held", "not-read"] as const) {
+      expect(meets(sets)).toEqual({ grows: undefined, over: 0 });
+    }
+    for (const paused of [undefined, false]) expect(meets(TWO, { paused })).toBeUndefined();
+    // Whose number waits, or may.
+    expect(meets(TWO, { spec: DELETE_ALONE })).toBeUndefined();
+  });
+});
+
 describe("the row Rollouts (SPEC-0019, P7, Where the actions are)", () => {
   const CURRENT = [setOf("1", 3)];
   const NONE_CURRENT = [setOf("0", 3)];
@@ -306,9 +352,19 @@ describe("the action that the row offers (SPEC-0019, P7)", () => {
 });
 
 describe("what Pause rollouts says (SPEC-0019, What the confirmation says)", () => {
+  // The current MachineSet asks for 1 of its 3 Machines, and for all of them.
+  const HALF: Case = { revision: "2", sets: [setOf("2", 1), setOf("1", 3)] };
+  const LAST: Case = { revision: "2", sets: [setOf("2", 3), setOf("1", 1)] };
+
   it.each<[string, Case, string[]]>([
     ["nothing else", {}, [WAITS, GOES_ON]],
-    ["Rolling out", { does: ["Rolling out"] }, [WAITS, GOES_ON, HALFWAY]],
+    ["Rolling out", { ...HALF, does: ["Rolling out"] }, [WAITS, GOES_ON, HALFWAY]],
+    [
+      "Rolling out, with its MachineSets not read",
+      { sets: "not-read", does: ["Rolling out"] },
+      [WAITS, GOES_ON, HALFWAY],
+    ],
+    ["Rolling out at its last step", { ...LAST, does: ["Rolling out"] }, [WAITS, GOES_ON, ENDS]],
     ["Scaling up alone", { does: ["Scaling up"] }, [WAITS, GOES_ON]],
     ["its Cluster Upgrading", { metadata: OWNED, clusterDoes: ["Upgrading"] }, [WAITS, GOES_ON, UPGRADE]],
     ["its Cluster that does another thing", { metadata: OWNED, clusterDoes: ["Rolling out"] }, [WAITS, GOES_ON]],
@@ -327,7 +383,7 @@ describe("what Pause rollouts says (SPEC-0019, What the confirmation says)", () 
     ["OnDelete and paused whole", { spec: DELETE_ALONE, does: ["Paused"] }, [WAITS, ON_DELETE, WHOLE]],
     [
       "every other case",
-      { metadata: OWNED, does: ["Rolling out"], clusterDoes: ["Upgrading"] },
+      { ...HALF, metadata: OWNED, does: ["Rolling out"], clusterDoes: ["Upgrading"] },
       [WAITS, GOES_ON, HALFWAY, UPGRADE],
     ],
   ])("with %s", (_what, given, lines) => {
@@ -335,6 +391,27 @@ describe("what Pause rollouts says (SPEC-0019, What the confirmation says)", () 
   });
 
   // The Cluster asks for v1.37.0 (internal/topology/check/upgrade.go:34-66 of the project).
+  // It asks for 3, and the one of the revision "2" is the current one. What they ask for together is brought to 3 and
+  // the surge first, over the largest of them.
+  it.each<[says: string, what: string, surge: number | string, Sets]>([
+    [ENDS, "with the current one alone", 0, [setOf("2", 2), setOf("1", 0)]],
+    [ENDS, "with none that asks for any, between two steps", 0, [setOf("2", 0), setOf("1", 0)]],
+    [HALFWAY, "with an older one alone", 0, [setOf("2", 0), setOf("1", 2)]],
+    [ENDS, "with the current one at the number", 2, [setOf("2", 3), setOf("1", 2)]],
+    [ENDS, "with the current one that comes to it, the largest", 1, [setOf("2", 2), setOf("1", 1)]],
+    [HALFWAY, "with an older one that grows, the largest", 1, [setOf("2", 1), setOf("1", 2)]],
+    [HALFWAY, "with the current one that passes it", 2, [setOf("2", 3), setOf("1", 1)]],
+    [ENDS, "with the current one that goes down to it", 1, [setOf("2", 4), setOf("1", 1)]],
+    [ENDS, "with the current one that grows, the newer of two as large", "34%", [setOf("1", 2), setOf("2", 2, LATER)]],
+    [HALFWAY, "with an older one that grows, the newer of the two", "34%", [setOf("1", 2, LATER), setOf("2", 2)]],
+    [ENDS, "with an older one that shrinks, the older of the two", 1, [setOf("2", 3, LATER), setOf("1", 3)]],
+    [HALFWAY, "with the current one that shrinks, the older of the two", 1, [setOf("2", 3), setOf("1", 3, LATER)]],
+  ])("%s, %s", (line, _what, maxSurge, sets) => {
+    const spec = { rollout: { strategy: { type: "RollingUpdate", rollingUpdate: { maxSurge } } } };
+
+    expect(pauseSays({ revision: "2", does: ["Rolling out"], spec, sets })).toEqual([WAITS, GOES_ON, line]);
+  });
+
   it.each<[string, boolean, string, object]>([
     ["has the version before", true, "v1.36.4", { replicas: 2, versions: [{ version: "v1.36.4", replicas: 2 }] }],
     [
@@ -360,9 +437,20 @@ describe("what Pause rollouts says (SPEC-0019, What the confirmation says)", () 
     ["is done with it", false, "v1.37.0", { replicas: 2, versions: [{ version: "v1.37.0", replicas: 2 }] }],
     ["has the version and no Machine", false, "v1.37.0", { replicas: 0 }],
   ])("that the upgrade waits, of one of the topology that %s: %s", (_what, waits, version, counters) => {
-    const spec = { template: { spec: { version } } };
+    const given = {
+      metadata: { ...OWNED, annotations: { [REVISION_ANNOTATION]: "2" } },
+      clusterDoes: ["Upgrading"],
+      spec: { template: { spec: { version } } },
+      counters,
+    };
+    const says = (more: Case) => pauseSays({ ...given, ...more }).includes(UPGRADE);
 
-    expect(pauseSays({ metadata: OWNED, clusterDoes: ["Upgrading"], spec, counters }).includes(UPGRADE)).toBe(waits);
+    expect(says(HALF)).toBe(waits);
+    // What a rollout to that version still lacks comes during the pause, once the current MachineSet asks for it all.
+    expect(says(LAST)).toBe(version !== "v1.37.0");
+    expect(says({ ...LAST, spec: { ...given.spec, ...DELETE_ALONE } })).toBe(version !== "v1.37.0");
+    // But for a pause of the whole, which stops that too.
+    expect(says({ ...LAST, does: ["Paused"] })).toBe(waits);
   });
 });
 
@@ -686,11 +774,9 @@ describe("the pause of the rollouts on every set of the fixtures", () => {
     // But of the two that are paused as a whole, and of the two under OnDelete.
     expect(sayingOf(GOES_ON)).toHaveLength(found.length - 6);
     expect(sayingOf(GOES_ON_DELETE)).toEqual(["rollout-states-on-delete", "topology-states-md-1-jd5hr"]);
-    expect(sayingOf(HALFWAY)).toEqual([
-      "machine-states-md-0-h6t4w",
-      "rolling-out-md-0-t96dp",
-      "topology-states-md-0-rz8kw",
-    ]);
+    expect(sayingOf(HALFWAY)).toEqual(["rolling-out-md-0-t96dp"]);
+    // Whose current MachineSet asks for all its Machines.
+    expect(sayingOf(ENDS)).toEqual(["machine-states-md-0-h6t4w", "topology-states-md-0-rz8kw"]);
     expect(sayingOf(ON_DELETE)).toEqual(["rollout-states-on-delete", "topology-states-md-1-jd5hr"]);
     expect(sayingOf(WHOLE)).toEqual(["kamaji-paused-md-0", "paused-md-0-vzf8f"]);
     expect(sayingOf(UPGRADE)).toEqual([

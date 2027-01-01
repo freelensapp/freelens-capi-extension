@@ -130,6 +130,22 @@ describe("the scalings of the entries of a topology", () => {
     ]);
   });
 
+  it("say of a MachineDeployment whose rollouts are paused what its own MachineSets do with a new number", () => {
+    // The older one asks for 2 and the current one for 1, of the 2 that it wants.
+    const workersIn = (paused: boolean, source?: SourceOptions) => {
+      const change = ofKind("MachineDeployment", (object) => withSpec(object, { paused }));
+      const { facts } = (scalingsIn("rolling-out", { change, source })[1] as { readonly scaling: OfferedScaling })
+        .scaling;
+
+      return [facts.olderSetGrows, facts.overItsNumber];
+    };
+
+    expect(workersIn(true)).toEqual([true, 1]);
+    expect(workersIn(false)).toEqual([undefined, undefined]);
+    // While they load it says nothing of them.
+    expect(workersIn(true, { pending: ["machineSets"] })).toEqual([undefined, undefined]);
+  });
+
   it("count the replicas of a pool, whose infrastructure the details of a Cluster do not read", () => {
     const pool = scalingsIn("machine-pools").find(
       (part) => part.state === "of-object" && part.scaling.object.kind === "MachinePool",

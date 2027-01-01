@@ -828,8 +828,10 @@ whose one `broadcast` has no argument.
   (`rolloutsPlanOf`), over the object, the results of the status model for it and
   for its Cluster, the Cluster and the MachineSets as the view read them, and the
   time of the API server: no read is added for it. Whether the pause holds a new
-  number back is `heldScalingOf`, which the scaling asks too, by the counters of the
-  object alone, since it is not given the MachineSets (SPEC-0018, F13).
+  number back is `heldScalingOf`, and which MachineSet a new number goes to
+  `pausedScalingOf`, the one place that says how the project picks it. The scaling
+  asks both, over the MachineSets that its row has in `sets`, or the counters of the
+  object where those were not read (SPEC-0018, F13).
   `RolloutsItem` of `src/renderer/details/rollouts-item.tsx` draws the row in the
   three places, over `ActionButton`.
 - **The restart of a rollout** (SPEC-0020) is an action on a MachineDeployment and

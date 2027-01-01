@@ -258,7 +258,8 @@ export function machinesOfMembers(members: MemberRows<MemberResult>): RestartedM
   }));
 }
 
-function createdAt(object: KubeObjectData): number | undefined {
+/** The creation of an object, in milliseconds; undefined for one that has no date that can be read. */
+export function createdAt(object: KubeObjectData): number | undefined {
   const parsed = parseTime(metadataOf(object)?.creationTimestamp);
 
   return parsed.state === "accepted" ? parsed.instant : undefined;
